@@ -1,0 +1,103 @@
+import { scorecard } from '../game/course.js'
+import { formatScore } from '../game/round.js'
+import { FOOT,YARD,clamp } from '../game/physics.js'
+import { toScreen } from '../render/director.js'
+
+const flag='<svg viewBox="0 0 16 22"><path d="M4 20V2m0 2h10L9 7l5 3H4" fill="white" stroke="white" stroke-width="1.4"/></svg>'
+const club='<svg viewBox="0 0 22 22"><path d="M18 2L10 17Q9 19 7 19H3Q1 19 1 16V14H9L17 2Z" fill="white"/></svg>'
+
+export class HUD {
+  constructor(){
+    const el=document.querySelector('#broadcast')
+    el.innerHTML=`
+    <section id="player">
+      <div class="badge"><svg viewBox="0 0 36 36"><path d="M4 29L16 19L11 12L22 4L32 8L22 9L17 14L25 23L23 32L18 24L11 30Z"/><circle cx="12" cy="7" r="4"/></svg>OFFICIAL</div>
+      <div class="name">Throneful</div><div id="score"></div>
+      <div id="strokes"></div><div id="for"></div>
+    </section>
+    <button id="pin" aria-label="Toggle landing view"><b>${flag}</b><span></span></button>
+    <div id="target"></div>
+    <button id="meter" aria-label="Swing"><div class="arc"></div><div class="dial"><span></span><i></i></div></button>
+    <section id="feedback"><div>CONTACT<strong></strong></div><div>TRANSITION<strong></strong></div><div>SWING PATH<strong></strong></div></section>
+    <section id="bag">
+      <div class="ball"></div>
+      <div class="range"><div id="lie"></div><span id="yards"></span></div>
+      <button id="club"></button>
+      <button id="style"></button>
+    </section>
+    <div id="distance">Distance<span></span></div>
+    <button id="help"><b>☰</b> HELP</button>
+    <div id="result"></div>
+    <section id="roundEnd"></section>
+    <section id="instructions" hidden>
+      <div>
+        <h2>Pebble Beach Golf Links</h2>
+        <p>Stroke play · 18 holes</p>
+        <dl>
+          <dt>Tap the course or press Space</dt><dd>Play the selected shot</dd>
+          <dt>Hold Space or the meter</dt><dd>Release at the desired power</dd>
+          <dt>Drag or use arrow keys</dt><dd>Aim and set power</dd>
+          <dt>Shift + arrows</dt><dd>Fine adjustment</dd>
+          <dt>Q / E or mouse wheel</dt><dd>Change club</dd>
+          <dt>C</dt><dd>Change shot type</dd>
+          <dt>J / L and I / K</dt><dd>Curve and loft</dd>
+          <dt>V or tap the pin label</dt><dd>Inspect the landing area</dd>
+          <dt>Space during flight</dt><dd>Speed up</dd>
+          <dt>M</dt><dd>Toggle sound</dd>
+        </dl>
+        <button id="resume">Return to play</button>
+      </div>
+    </section>`
+    this.ui=Object.fromEntries([...el.querySelectorAll('[id]')].map(x=>[x.id,x]))
+  }
+
+  update(r,camera){
+    const u=this.ui,aim=r.address||r.state==='swing',ball=r.ball
+    const yards=r.putt?FOOT:YARD, unit=r.putt?'FT':'YDS'
+    const range=d=>Math.round(d/yards)+' <small>'+unit+'</small>'
+    const hole=r.hole,stroke=r.strokes+(aim?1:0),scored=r.scores[hole-1]
+    u.player.hidden=!aim
+    u.score.innerHTML='<small>–</small>'+formatScore(r.score)
+    const next=r.course.par-stroke
+    u.for.textContent=stroke>1&&next>=0&&(r.putt||r.distance<27)?'FOR '+(['PAR','BIRDIE','EAGLE','ALBATROSS'][next]||''):''
+    u.strokes.innerHTML='<b>'+hole+'</b>'+Array.from({length:Math.max(stroke,r.course.par)},(_,i)=>'<i class="'+(stroke===i+1?'now':'')+'">'+(i+1)+'</i>').join('')
+    const marker=toScreen(r.course.pin,camera),target=toScreen(r.targetPoint,camera)
+    u.pin.hidden=!aim
+    u.pin.style.left=clamp(marker.x,10,86)+'%'
+    u.pin.style.top=clamp(marker.y-(r.scout?7:r.strokes?19:6),11,39)+'%'
+    u.pin.lastElementChild.innerHTML=range(r.distance)
+    u.target.hidden=!aim
+    u.target.style.left=clamp(target.x,6,89)+'%'
+    u.target.style.top=(r.scout?60:r.distance<30?58:44)+'%'
+    const planned=!r.strokes&&r.hole===1&&r.club.index===1?245.36*r.power*YARD:r.range*r.power*(r.type==="Full"&&r.strokes?.91:1)
+    u.target.innerHTML='▼ '+range(planned)
+    u.bag.hidden=!aim
+    u.lie.textContent=r.lie
+    u.yards.innerHTML=range(r.range)
+    u.club.innerHTML=club+r.club.name+' <i>⊕</i>'
+    u.style.innerHTML='♟  '+(r.type==='Full'?(r.strokes?'Approach':'Tee Shot'):r.type)
+    u.distance.hidden=!ball||!!scored
+    if(ball)u.distance.lastElementChild.innerHTML=range(ball.distance)
+    u.meter.hidden=r.state==='result'||r.state==='complete'||(ball&&ball.time>5.7)
+    const circle=u.meter
+    const power=r.state==='charge'?r.charge*r.power:r.power
+    const swing=r.state==='swing'
+    circle.querySelector('span').textContent=aim&&!swing?Math.round(100*power)+'%':''
+    circle.style.setProperty('--fill',360*(r.state==='charge'?r.charge:swing?clamp(r.elapsed/.55):ball?1:0)+'deg')
+    circle.classList.toggle('hit',!!ball)
+    u.feedback.hidden=!ball||ball.time<.26||u.meter.hidden
+    if(!u.feedback.hidden){
+      const fields=u.feedback.querySelectorAll('strong')
+      fields[0].textContent=Math.abs(r.face)<.01?'PERFECT':Math.abs(r.face).toFixed(2)+'° | '+(r.face>0?'OPEN':'CLOSED')
+      fields[1].textContent=Math.round(r.power*100)+'% | '+(r.power>1.02?'FAST':'PERFECT')
+      fields[2].textContent=Math.abs(r.path)<.03?'PERFECT':Math.abs(r.path).toFixed(2)+'° | '+(r.path>0?'PUSH':'PULL')
+    }
+    u.result.hidden=r.state!=='result'||(!scored&&ball?.phase!=='penalty')
+    if(!u.result.hidden)u.result.textContent=scored?r.resultName:'Penalty · Stroke and distance'
+    u.roundEnd.hidden=r.state!=='complete'
+    if(!u.roundEnd.hidden&&!u.roundEnd.childElementCount) {
+      u.roundEnd.innerHTML='<div><h2>Round results</h2><p>Pebble Beach Golf Links</p><strong>'+formatScore(r.score)+'</strong>'+
+        [0,9].map(s=>'<table>'+['Hole','Par','Throneful'].map((label,k)=>'<tr><th>'+label+'</th>'+scorecard.slice(s,s+9).map(h=>'<td>'+[h.number,h.par,r.scores[h.number-1]??'–'][k]+'</td>').join('')+'</tr>').join('')+'</table>').join('')+'<p>Tap to play again</p></div>'
+    }else if(u.roundEnd.hidden&&u.roundEnd.childElementCount)u.roundEnd.replaceChildren()
+  }
+}

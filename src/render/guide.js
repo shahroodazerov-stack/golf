@@ -1,0 +1,43 @@
+import * as T from 'three'
+import { mesh } from './common.js'
+
+export class Tracer {
+  constructor(scene) {
+    const geo=new T.BufferGeometry()
+    this.vertices=new Float32Array(8192*3)
+    this.colors=new Float32Array(8192*4)
+    geo.setAttribute('position',new T.BufferAttribute(this.vertices,3).setUsage(T.DynamicDrawUsage))
+    geo.setAttribute('color',new T.BufferAttribute(this.colors,4).setUsage(T.DynamicDrawUsage))
+    const indices=[]
+    for(let i=0;i<8190;i+=2)indices.push(i,i+1,i+2,i+2,i+1,i+3)
+    geo.setIndex(indices)
+    this.mesh=mesh(scene,geo,new T.MeshBasicMaterial({vertexColors:true,transparent:true,side:T.DoubleSide,depthWrite:false}),0,0,0,false)
+    this.mesh.frustumCulled=false
+    this.mesh.material.forceSinglePass=true
+    this.geo=geo
+  }
+  update(r,camera) {
+    const live=!!r.ball
+    const points=live?r.trail:r.line
+    const count=Math.min(4095,points.length)
+    this.mesh.visible=r.state!=='result' && !r.scout && !r.putt && count>1
+    if(!this.mesh.visible)return
+    const start=live?Math.max(0,count-280):0
+    let offset=0
+    const dir=new T.Vector3(),eye=new T.Vector3()
+    for(let j=start;j<count;j++) {
+      const p=points[j]
+      const f=(j-start)/Math.max(1,count-start)
+      eye.subVectors(camera.position,p)
+      const w=eye.length()*(.0021-.0011*f)
+      dir.subVectors(points[Math.min(j+1,count-1)],points[Math.max(j-1,0)]).cross(eye).setLength(w)
+      for(let sign of [-1,1]){
+        this.vertices.set([p.x+dir.x*sign,p.y+dir.y*sign,p.z+dir.z*sign],offset*3)
+        this.colors.set([.018,.38,.67,live?.82*f+.13:.67-.37*f],offset*4)
+        offset++
+      }
+    }
+    this.geo.setDrawRange(0,(offset/2-1)*6)
+    this.geo.attributes.position.needsUpdate=this.geo.attributes.color.needsUpdate=true
+  }
+}

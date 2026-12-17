@@ -1,0 +1,84 @@
+import {clamp} from './physics.js'
+export function controls(game) {
+  const r=game.round
+  const keys=new Set()
+  let drag=null
+  function start() {
+    if(game.help){game.toggleHelp();return}
+    game.sound?.resume()
+    if(r.address)r.begin()
+    else r.advance()
+  }
+  function release(face=0,path=0) {
+    if(!game.help)r.release(face,path)
+  }
+  window.addEventListener('keydown',e=>{
+    if(e.metaKey||e.ctrlKey||e.altKey)return
+    if(e.code==='Space'||e.code.startsWith('Arrow'))e.preventDefault()
+    if(e.repeat)return
+    keys.add(e.code)
+    if(['Escape','KeyH','Slash'].includes(e.code))game.toggleHelp()
+    else if(!game.help){
+      switch(e.code){
+        case 'Space':case 'Enter':start();break
+        case 'KeyQ':r.changeClub(-1);break
+        case 'KeyE':r.changeClub(1);break
+        case 'KeyC':r.changeType();break
+        case 'KeyV':case 'KeyZ':if(r.address)r.scout=!r.scout;break
+        case 'KeyM':game.sound?.toggle();break
+      }
+    }
+  })
+  window.addEventListener('keyup',e=>{
+    keys.delete(e.code)
+    if(e.code==='Space'||e.code==='Enter')release()
+  })
+  window.addEventListener('blur',()=>{
+    keys.clear()
+    drag=null
+    if(r.state==='charge')r.setState('aim')
+  })
+  const canvas=document.querySelector('#course')
+  canvas.addEventListener('wheel',e=>{
+    e.preventDefault()
+    if(!game.help)r.changeClub(Math.sign(e.deltaY))
+  },{passive:false})
+  canvas.addEventListener('pointerdown',e=>{
+    if(game.help||drag||e.button!==0)return
+    canvas.setPointerCapture(e.pointerId)
+    if(!r.address){r.advance();return}
+    drag={id:e.pointerId,x:e.clientX,y:e.clientY,aim:r.aim,power:r.power}
+  })
+  canvas.addEventListener('pointermove',e=>{
+    if(!drag||e.pointerId!==drag.id)return
+    const dx=(e.clientX-drag.x)/innerWidth,dy=(e.clientY-drag.y)/innerHeight
+    if(!drag.moved&&Math.abs(dx)+Math.abs(dy)<.009)return
+    drag.moved=true
+    r.adjust(drag.aim+dx*(r.putt?.44:1.1)-r.aim,clamp(drag.power-dy,.002,1)-r.power)
+  })
+  canvas.addEventListener('pointerup',e=>{
+    if(drag?.id!==e.pointerId)return
+    if(!drag.moved){start();release()}
+    drag=null
+  })
+  canvas.addEventListener('pointercancel',()=>drag=null)
+  const button=(id,action)=>document.querySelector('#'+id).addEventListener('click',action)
+  button('help',()=>game.toggleHelp())
+  button('resume',()=>game.toggleHelp())
+  button('pin',()=>{if(r.address)r.scout=!r.scout})
+  button('club',()=>r.changeClub(r.club.index===13?-13:1))
+  button('style',()=>r.changeType())
+  const meter=document.querySelector('#meter')
+  meter.addEventListener('pointerdown',e=>{meter.setPointerCapture(e.pointerId);start()})
+  meter.addEventListener('pointerup',()=>release())
+  meter.addEventListener('pointercancel',()=>{if(r.state==='charge')r.setState('aim')})
+  const axis=(a,b)=>Number(keys.has(a))-Number(keys.has(b))
+  return dt=>{
+    if(game.help||r.state!=='aim')return
+    const s=dt*(keys.has('ShiftLeft')?.23:1)
+    const yaw=axis('ArrowRight','ArrowLeft')||axis('KeyD','KeyA')
+    const power=axis('ArrowUp','ArrowDown')||axis('KeyW','KeyS')
+    const shape=axis('KeyL','KeyJ'),loft=axis('KeyI','KeyK')
+    if(yaw||power||shape||loft)r.adjust(yaw*s*(r.putt?.158:.34),power*s*(r.putt?.09:.34),shape*s*35,loft*s*14)
+  }
+}

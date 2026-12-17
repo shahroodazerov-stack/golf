@@ -1,0 +1,109 @@
+import * as T from 'three'
+import './style.css'
+import { Round } from './game/round.js'
+import { RADIUS,clamp } from './game/physics.js'
+import { controls } from './game/input.js'
+import { terrain, shadeMap } from './render/terrain.js'
+import { lighting, forest, ocean } from './render/landscape.js'
+import { mesh,box,disposeScene } from './render/common.js'
+import { loadPlayer, Golfer } from './render/golfer.js'
+import { Tracer } from './render/guide.js'
+import { cameraPose } from './render/director.js'
+import { HUD } from './ui/hud.js'
+
+const params=new URLSearchParams(location.search)
+const renderer=new T.WebGLRenderer({canvas:document.querySelector('#course'),antialias:true,powerPreference:'high-performance'})
+renderer.shadowMap.enabled=true
+renderer.shadowMap.type=T.PCFShadowMap
+const scene=new T.Scene(),camera=new T.PerspectiveCamera(36,16/9,.04,3000)
+const round=new Round(clamp(Math.round(+params.get('hole'))||1,1,18))
+const hud=new HUD()
+const game={round,scene,camera,renderer,hud,help:false,draw,
+  toggleHelp(){
+    this.help=!this.help
+    hud.ui.instructions.hidden=!this.help
+    if(this.help && round.state==='charge')round.setState('aim')
+  }
+}
+const input=controls(game)
+let golfer,ground,waves,light,ball,tracer,course,flag,shade
+const asset=await loadPlayer()
+
+function build(){
+  if(course){
+    golfer.skeleton.dispose()
+    shade.map.dispose()
+    disposeScene(scene)
+  }
+  const c=course=round.course
+  light=lighting(scene,c)
+  golfer=new Golfer(scene,asset)
+  shade=shadeMap(c)
+  forest(scene,c,shade)
+  ground=terrain(scene,c,shade)
+  waves=ocean(scene,c)
+  tracer=new Tracer(scene)
+  ball=mesh(scene,new T.SphereGeometry(RADIUS,32,20),0xfffef9)
+  for(const x of [-1.75,1.75])box(scene,0x269fd2,x,.092,0,.184,.184,.184)
+  flag=new T.Group()
+  flag.position.copy(c.pin)
+  scene.add(flag)
+  for(let i=0;i<5;i++)mesh(flag,new T.CylinderGeometry(.012,.012,.45,10),i%2?0x289eb2:0xffffff,0,i*.45+.225,0)
+  box(flag,0xffffff,.236,2.09,0,.471,.312,.01)
+  Object.assign(game,{golfer,c})
+}
+
+function resize(){
+  renderer.setPixelRatio(Math.min(devicePixelRatio,1.65,2160/innerWidth))
+  renderer.setSize(innerWidth,innerHeight)
+  camera.aspect=innerWidth/innerHeight
+  camera.updateProjectionMatrix()
+}
+window.addEventListener('resize',resize)
+resize()
+build()
+
+function draw(){
+  if(course!==round.course)build()
+  const r=round,c=course
+  const player=cameraPose(camera,r)
+  const height=c.height(r.origin.x,r.origin.z)
+  golfer.root.visible=player
+  if(player)golfer.update(r.origin,r.aim,r.club,r.type,r.swingTime,r.power,height)
+  light.target.position.copy(r.origin)
+  light.position.copy(c.sun).multiplyScalar(72).add(r.origin)
+  ball.position.copy(r.current)
+  ball.visible=r.ball?.phase!=='holed'
+  ball.scale.setScalar(clamp(camera.position.distanceTo(ball.position)*.086,1,4))
+  ground.ball.value.copy(ball.position)
+  ground.showGrid.value=r.address&&(r.scout||r.distance<28)?1:0
+  ground.clock.value=r.time
+  flag.visible=!r.putt
+  if(waves)waves.value=r.time
+  tracer.update(r,camera)
+  hud.update(r,camera)
+  renderer.render(scene,camera)
+}
+
+let last
+function animate(now) {
+  const dt=last?Math.min(.25,(now-last)/1000):0
+  last=now
+  if(game.help)return
+  input(dt)
+  round.tick(dt)
+  draw()
+}
+function ready(){
+  T.DefaultLoadingManager.onLoad=undefined
+  document.querySelector('#loading').hidden=true
+  if(params.has('frame')){
+    round.fire()
+    round.tick(Math.max(0,(Number(params.get('frame'))-473)/30))
+  }
+  if(params.has('scout'))round.scout=true
+  draw()
+  window.golf=game
+  if(!params.has('still'))renderer.setAnimationLoop(animate)
+}
+T.DefaultLoadingManager.onLoad=ready

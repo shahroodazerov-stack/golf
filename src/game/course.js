@@ -141,15 +141,15 @@ export class Course {
   }
 
   teeEdge(x,d) {
-    return Math.max(Math.abs(x)-3.9, Math.abs(d-3.5)-6.6)
+    return Math.max(Math.abs(x)-3.9, Math.abs(d-1.15)-4.85)
   }
 
   cut(x,d) {
-    return Math.min(this.teeEdge(x,d),Math.max(13-d,d-this.length,
+    return Math.min(this.teeEdge(x,d),Math.max(12-d,d-this.length,
       Math.abs(x-this.center(d))-this.width(d)))
   }
 
-  path(d) { return this.center(d)+(this.coast===1 ? -1 : 1)*(15+14*smooth(5,85,d)+1.6*Math.sin(.07*d)) }
+  path(d) { return this.center(d)+(this.coast===1 ? -1 : 1)*(6+23*smooth(2,68,d)+1.05*Math.sin(.108*d)) }
 
   surface(x,z) {
     const d=-z, shore=this.shore(x,d)
@@ -174,7 +174,8 @@ export class Course {
     let rise = this.rise*smooth(.06,.97,t)
     if(this.number===6)rise=19*smooth(.58,.87,t)-3*smooth(.23,.42,t)
     if(this.number===8)rise=9*smooth(.02,.45,t)-13*smooth(.52,.92,t)
-    const surround=rise+grain*(.59+rough*1.4)+rough*2.4 + Math.sin(d*.032)*1.4
+    const detail = .14+.86*smooth(50,140,d)
+    const surround=rise+grain*(.59*detail+rough*1.4)+rough*2.4 + Math.sin(d*.032)*1.4*detail-.34*smooth(5,14,d)*smooth(105,56,d)
     const putting = this.rise + .063*Math.sin(u*.21+this.number)*Math.cos(v*.29)
       + u*.004*Math.cos(this.number) + v*(.004+.006*Math.sin(this.number*2))
     const bunker = this.sand(x,d)

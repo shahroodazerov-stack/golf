@@ -1,0 +1,151 @@
+import * as T from 'three'
+import { mesh, texture } from './common.js'
+import { random } from '../game/course.js'
+
+export function lighting(scene,c) {
+  scene.fog=new T.FogExp2(0xb6cbd3,.00168)
+  const ambient=new T.HemisphereLight(0xd6e5ff,0xb2ab73,1.12)
+  const sun=new T.DirectionalLight(0xffebca,6.7)
+  scene.add(ambient,sun,sun.target)
+  sun.position.copy(c.sun).multiplyScalar(72)
+  sun.castShadow=true
+  sun.shadow.mapSize.set(2048,2048)
+  Object.assign(sun.shadow.camera,{left:-11,right:11,bottom:-11,top:11,near:1,far:148})
+  sun.shadow.camera.updateProjectionMatrix()
+  sun.shadow.bias=-.00006
+  sun.shadow.normalBias=.008
+  sun.shadow.radius=1.45
+  const sky=new T.ShaderMaterial({
+    side:T.BackSide,depthWrite:false,
+    uniforms:{env:{value:texture('sky.webp')},sun:{value:c.sun}},
+    vertexShader:`
+      varying vec3 ray;
+      void main(){
+        ray=position;
+        gl_Position=projectionMatrix*vec4(mat3(viewMatrix)*position,1.);
+        gl_Position.z=gl_Position.w;
+      }`,
+    fragmentShader:`
+      varying vec3 ray;
+      uniform sampler2D env;
+      uniform vec3 sun;
+      void main(){
+        vec3 dir=normalize(ray);
+        vec2 uv=vec2(.595+(atan(dir.x,-dir.z)-atan(sun.x,-sun.z))*.159155,.5+asin(dir.y)*.31831);
+        vec3 clouds=texture2D(env,uv).rgb;
+        float f=clamp(dir.y*2.3,0.,1.);
+        vec3 sky=mix(vec3(.67,.795,.855),vec3(.084,.238,.424),pow(f,.6));
+        float cloud=smoothstep(.13,.8,clouds.r-clouds.b*.4);
+        vec3 col=mix(sky,vec3(.83,.852,.84)*(.62+.45*clouds.r),cloud*.28);
+        float r=distance(dir,sun);
+        col+=vec3(1.,.82,.5)*(.037/(.055+r)+exp(-r*15.)*.31+smoothstep(.011,.006,r)*1.3);
+        gl_FragColor=vec4(col,1.);
+        #include <colorspace_fragment>
+      }`
+  })
+  const dome=mesh(scene,new T.SphereGeometry(25,40,20),sky,0,0,0,false)
+  dome.frustumCulled=false
+  dome.renderOrder=-10
+  return sun
+}
+
+export function ocean(scene,c) {
+  if(!c.coast)return
+  const time={value:0}
+  const mat=new T.ShaderMaterial({
+    uniforms:{sun:{value:c.sun},time,noise:{value:texture('turf.webp',false)}},
+    vertexShader:`
+      varying vec3 oceanPos;
+      void main(){
+        oceanPos=(modelMatrix*vec4(position,1.)).xyz;
+        gl_Position=projectionMatrix*viewMatrix*vec4(oceanPos,1.);
+      }`,
+    fragmentShader:`
+      varying vec3 oceanPos;
+      uniform vec3 sun;
+      uniform float time;
+      uniform sampler2D noise;
+      void main(){
+        vec2 p=oceanPos.xz;
+        vec3 eye=normalize(cameraPosition-oceanPos);
+        vec3 wave=texture2D(noise,p*vec2(.014,.073)+time*.007).rgb-.38;
+        wave+=texture2D(noise,p*vec2(.047,.173)-time*.013).bgr-.34;
+        vec3 norm=normalize(vec3(wave.r*.29,1.,wave.g*.45));
+        float fr=pow(1.-max(0.,dot(eye,norm)),4.);
+        float glint=max(0.,dot(reflect(-eye,norm),sun));
+        float haze=smoothstep(50.,1100.,distance(cameraPosition,oceanPos));
+        vec3 sea=mix(vec3(.037,.091,.135),vec3(.56,.665,.695),fr*.87);
+        sea+=vec3(1.,.83,.54)*(pow(glint,230.)*.63+pow(glint,1800.));
+        gl_FragColor=vec4(mix(sea,vec3(.57,.68,.73),haze),1.);
+        #include <colorspace_fragment>
+      }`
+  })
+  const sea=mesh(scene,new T.PlaneGeometry(4500,4500),mat,0,c.sea,-c.length*.5,false)
+  sea.rotation.x=-Math.PI/2
+  return time
+}
+
+export function forest(scene,c,shade) {
+  const rng=random(c.number*7301)
+  const forest=[]
+  function plant(x,d,h,w,type) {
+    if(c.shore(x,d)<3 || c.green(x,d)<6 || Math.abs(x-c.path(d))<2)return
+    forest.push({x,d,y:c.height(x,-d),h,w,type,light:.74+rng()*.55})
+    shade.shadow(x,-d,h,w*.44)
+  }
+  for(let side of [-1,1]){
+    for(let i=0;i<c.length+190;i++) {
+      const d=-40+(c.length+134)*rng()
+      let margin=31+Math.min(Math.abs(d),100)*.06
+      if(c.coast===side || c.coast===2) {
+        if(d>5)continue
+        margin+=40
+      }
+      if(c.coast && d>22 && c.number!==5)margin+=32
+      const x=c.center(Math.min(c.length,d))+side*(margin+Math.pow(rng(),1.4)*85)
+      const h=9+rng()*15
+      plant(x,d,h,h*(.78+.68*rng()),Math.floor(rng()*3))
+    }
+  }
+  if(!c.coast)for(let j=0;j<240;j++){
+    const h=12+rng()*15
+    plant(c.turn+(rng()-.5)*210,c.length+42+rng()*69,h,h*(.8+.55*rng()),j%3)
+  }
+  if(!c.coast || c.number===4 || c.number===5){
+    for(let d=10;d<140;d+=6+rng()*10) {
+      const h=8+rng()*7
+      plant(18+3*rng()+d*.09,d,h,h*1.3,Math.floor(rng()*3))
+      plant(-21-9*rng(),d+3,h*.88,h*1.1,Math.floor(rng()*3))
+    }
+    plant(9.1,10,14,15,0)
+    plant(12.1,16,11,12,0)
+    plant(-16,21,9,12,1)
+  }
+  const names=['tree_small_02','island_tree_01','jacaranda_tree']
+  const groups=[]
+  for(let i=0;i<names.length;i++) {
+    const items=forest.filter(t=>t.type===i)
+    const map=texture(names[i]+'_0_-105.webp',true,false)
+    const mat=new T.MeshBasicMaterial({map,alphaTest:.33,side:T.DoubleSide})
+    const geo=new T.PlaneGeometry(1,1)
+    const trees=new T.InstancedMesh(geo,mat,items.length)
+    const matrix=new T.Matrix4(),color=new T.Color()
+    items.forEach((t,j)=>{
+      matrix.makeScale(t.w*1.38,t.h*1.38,1).setPosition(t.x,t.y+t.h*.48,-t.d)
+      trees.setMatrixAt(j,matrix)
+      trees.setColorAt(j,color.setRGB(1.95*t.light,1.94*t.light,1.48*t.light))
+    })
+    mat.onBeforeCompile=shader=>{
+      shader.vertexShader=shader.vertexShader.replace('#include <project_vertex>',`
+        vec3 center=instanceMatrix[3].xyz;
+        vec3 dir=normalize(vec3(cameraPosition.x-center.x,0.,cameraPosition.z-center.z));
+        vec3 offset=vec3(dir.z,0.,-dir.x)*position.x*instanceMatrix[0][0]+vec3(0.,position.y*instanceMatrix[1][1],0.);
+        vec4 mvPosition=modelViewMatrix*vec4(center+offset,1.);
+        gl_Position=projectionMatrix*mvPosition;
+      `)
+    }
+    scene.add(trees)
+    groups.push(trees)
+  }
+  return groups
+}

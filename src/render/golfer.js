@@ -1,0 +1,222 @@
+import * as T from 'three'
+import { mesh, box, texture } from './common.js'
+import { swingPose, jointBetween } from './swing.js'
+
+const V=(...a)=>new T.Vector3(...a)
+const up=V(0,1,0)
+const forward=V(0,0,1)
+const qBetween=(a,b)=>new T.Quaternion().setFromUnitVectors(a.normalize(),b.normalize())
+const mat=(color,roughness=.82,metalness=0)=>new T.MeshStandardMaterial({color,roughness,metalness})
+
+function ellipse(group,material,x,y,z,w,h,d){
+  const obj=mesh(group,new T.SphereGeometry(1,26,16),material,x,y,z)
+  obj.scale.set(w,h,d)
+  return obj
+}
+
+function taper(group,material,a,b,r1,r2,segments=16) {
+  const obj=mesh(group,new T.CylinderGeometry(r2,r1,a.distanceTo(b),segments),material)
+  obj.position.lerpVectors(a,b,.5)
+  obj.quaternion.copy(qBetween(up.clone(),b.clone().sub(a)))
+  return obj
+}
+
+function cap(head,dark,white) {
+  const top=mesh(head,new T.SphereGeometry(1,36,18,0,Math.PI*2,0,1.63),dark,0,.069,-.003)
+  top.scale.set(.098,.102,.126)
+  const brim=ellipse(head,dark,0,.06,.13,.091,.006,.088)
+  brim.rotation.x=.18
+  for(let i=0;i<brim.geometry.attributes.position.count;i++) {
+    const p=brim.geometry.attributes.position
+    p.setY(i,p.getY(i)-3*p.getX(i)**2)
+  }
+  brim.geometry.computeVertexNormals()
+  ellipse(head,dark,0,.171,-.003,.009,.005,.009)
+  for(let i of [-1,1]){
+    taper(head,white,V(-.012,.096,.119),V(.011,.099+i*.005,.118),.0017,.001)
+    ellipse(head,dark,.068*i,.011,-.032,.017,.056,.041)
+  }
+}
+
+function shoes(bone,side,black,trim) {
+  const g=new T.Group()
+  bone.add(g)
+  g.rotation.y=side*.12
+  const sole=ellipse(g,trim,0,-.061,.063,.064,.018,.157)
+  const top=ellipse(g,black,0,-.031,.07,.06,.054,.147)
+  const instep=ellipse(g,black,0,-.002,.018,.054,.064,.096)
+  for(let part of [sole,top,instep]) {
+    const p=part.geometry.attributes.position
+    for(let j=0;j<p.count;j++){
+      const z=p.getZ(j)
+      p.setX(j,p.getX(j)*(.96+.14*z))
+      if(part===top) p.setY(j,p.getY(j)*(1-.38*z)-.28*z)
+      if(part===sole)p.setY(j,p.getY(j)*.82+.4*z*z)
+    }
+    part.geometry.computeVertexNormals()
+  }
+  for(let j=0;j<5;j++)taper(g,trim,V(-.023,.046-.008*j,.063+.014*j),V(.023,.046-.008*j,.063+.014*j),.002,.002,6)
+}
+
+function addEquipment(holder,club) {
+  holder.clear()
+  const grip=mat(0x191919),steel=mat(0xc7ccce,.22,.65), black=mat(0x272936,.23,.64)
+  const wood=club.index<2, putter=club.index===13
+  taper(holder,grip,V(0,-.12,0),V(0,.16,0),.014,.011)
+  taper(holder,steel,V(0,.153,0),V(0,.992,0),.005,.0034)
+  taper(holder,steel,V(0,.94,0),V(0,.99,0),.006,.009)
+  if(wood) {
+    ellipse(holder,black,-.037,1,-.021,.049,.029,.044)
+    const face=ellipse(holder,steel,.007,1,-.018,.009,.023,.036)
+    face.rotation.z=.18
+  }else{
+    const blade=box(holder,steel,-.005,.99,0,putter?.026:.014,putter?.021:.037,.102)
+    blade.rotation.z=putter?0:.51
+    box(holder,black,-.011,.99,0,.004,.011,.085)
+  }
+}
+
+export async function loadPlayer() {
+  const get=async file=>{
+    const r=await fetch(import.meta.env.BASE_URL+'assets/player.'+file)
+    if(!r.ok)throw new Error('Missing golfer geometry')
+    return file==='json'?r.json():r.arrayBuffer()
+  }
+  const [rig,data]=await Promise.all([get('json'),get('bin')])
+  let offset=0
+  function read(type,count,n) {
+    const arr=new type(data,offset,count*n)
+    offset+=arr.byteLength
+    return new T.BufferAttribute(arr,n)
+  }
+  const geometry={}
+  for(const [name,count,indices] of rig.groups) {
+    const g=new T.BufferGeometry()
+    g.setAttribute('position',read(Float32Array,count,3))
+    g.setAttribute('uv',read(Float32Array,count,2))
+    g.setAttribute('skinIndex',read(Uint8Array,count,4))
+    g.setAttribute('skinWeight',read(Float32Array,count,4))
+    g.setIndex(read(Uint32Array,indices,1))
+    g.computeVertexNormals()
+    geometry[name]=g
+  }
+  return {rig,geometry}
+}
+
+export class Golfer {
+  constructor(scene,asset) {
+    const {rig,geometry}=asset
+    this.root=new T.Group()
+    scene.add(this.root)
+    this.bones={}
+    this.bind={}
+    const bones=rig.names.map((name,i)=>{
+      const b=new T.Bone()
+      b.name=name
+      b.position.fromArray(rig.pivots[i])
+      this.root.add(b)
+      this.bones[name]=b
+      this.bind[name]=b.position.clone()
+      return b
+    })
+    this.root.updateMatrixWorld(true)
+    const skeleton=new T.Skeleton(bones)
+    this.skeleton=skeleton
+    const red=mat(0x971416), slacks=mat(0x303133), capMat=mat(0x232426)
+    const leather=mat(0x19191c,.38),trim=mat(0x48474b,.55),glove=mat(0xefefed)
+    const skin=mat(0xfff4e7,.62)
+    skin.map=texture('complexion.webp')
+    this.materials={polo:red,pants:slacks,skin}
+    for(const [name,g] of Object.entries(geometry)){
+      const material=this.materials[name]
+      material.side=T.DoubleSide
+      const m=new T.SkinnedMesh(g,material)
+      m.bind(skeleton,new T.Matrix4())
+      m.frustumCulled=false
+      m.castShadow=m.receiveShadow=true
+      this.root.add(m)
+    }
+    const {head,torso,pelvis}=this.bones
+    cap(head,capMat,glove)
+    for(let side of [-1,1]) {
+      const tag=side===1?'L':'R'
+      const eye=ellipse(head,glove,.031*side,.044,.083,.015,.014,.015)
+      ellipse(head,leather,eye.position.x,.043,.097,.006,.006,.002)
+      shoes(this.bones['foot'+tag],side,leather,trim)
+      const hand=this.bones['hand'+tag]
+      const handMat=side===1?glove:mat(0x8d5135)
+      ellipse(hand,handMat,0,0,0,.038,.052,.036)
+      for(let j=0;j<4;j++)ellipse(hand,handMat,-.018*side,-.03+j*.019,.014,.028,.012,.023)
+      ellipse(hand,handMat,side*.019,.007,.023,.015,.041,.019).rotation.z=-side*.28
+      const collar=box(torso,red,side*.055,.558,.096,.057,.094,.011)
+      collar.rotation.set(-.55,0,.52*side)
+    }
+    const band=mesh(torso,new T.CylinderGeometry(.082,.094,.054,36,1,true),red,0,.584,.022)
+    band.scale.z=1.05
+    band.rotation.x=-.17
+    box(torso,red,0,.508,.125,.026,.094,.009)
+    for(let i=0;i<2;i++)ellipse(torso,0x65140f,0,.486+i*.028,.133,.004,.004,.003)
+    const belt=mesh(pelvis,new T.CylinderGeometry(1,1.03,.039,48),leather,0,.07,.025)
+    belt.scale.set(.182,1,.134)
+    box(pelvis,trim,0,.07,.162,.06,.037,.009)
+    this.club=new T.Group()
+    this.root.add(this.club)
+  }
+
+  update(origin,aim,club,type,time,power,groundY) {
+    if(this.index!==club.index) {
+      addEquipment(this.club,club)
+      this.index=club.index
+    }
+    const pose=swingPose(time,club,type,power,origin.y-groundY)
+    const {pelvis,hipQ,torsoQ,neckQ,headQ,grip,shaft,shaftLength,reach,stance,heel,release}=pose
+    this.root.rotation.y=Math.PI/2-aim
+    this.root.scale.set(1,.906,1)
+    this.root.position.copy(origin).setY(groundY)
+    this.root.position.addScaledVector(forward.clone().applyQuaternion(this.root.quaternion),-reach)
+    const b=this.bones,p=this.bind
+    function place(name,position,q) {
+      b[name].position.copy(position)
+      b[name].quaternion.copy(q)
+    }
+    function from(parent,child){
+      return p[child].clone().sub(p[parent]).applyQuaternion(b[parent].quaternion).add(b[parent].position)
+    }
+    function segment(name,next,start,end) {
+      place(name,start,qBetween(p[next].clone().sub(p[name]),end.clone().sub(start)))
+    }
+    place('pelvis',pelvis,hipQ)
+    place('torso',pelvis,torsoQ)
+    place('neck',from('torso','neck'),neckQ)
+    place('head',from('neck','head'),headQ)
+    this.club.position.copy(grip)
+    this.club.quaternion.copy(qBetween(up.clone(),shaft.clone()))
+    this.club.scale.y=shaftLength
+    for(let sign of [-1,1]) {
+      const left=sign===1
+      const side=left?'L':'R'
+      const foot='foot'+side,shin='shin'+side,thigh='thigh'+side
+      const upper='upper'+side,lower='lower'+side,hand='hand'+side
+      const hip=from('pelvis',thigh)
+      const lift=left?0:heel
+      const footQ=new T.Quaternion().setFromEuler(new T.Euler(1.11*lift,sign*.085+lift*1.04,0,'YXZ'))
+      const ankle=V(sign*stance+lift*.083,.078+.127*lift,.018+.043*lift)
+      const knee=jointBetween(hip,ankle,V(sign*.09+heel*.8,0,1),.444,.474)
+      place(foot,ankle,footQ)
+      segment(thigh,shin,hip,knee)
+      segment(shin,foot,knee,ankle)
+      const shoulder=from('torso',upper)
+      const palm=grip.clone().addScaledVector(shaft,-sign*.043)
+      palm.x+=sign*.02
+      if(!left)palm.lerp(shoulder.clone().add(V(-.044,-.627,-.13)),release)
+      const wrist=palm.clone().lerp(shoulder,.139)
+      const pole=V(sign*.38,-.68,-.6).applyQuaternion(torsoQ)
+      if(!left)pole.lerp(V(-.2,-1,-.28),pose.back)
+      else pole.lerp(V(.08,-.7,-1),pose.follow)
+      const elbow=jointBetween(shoulder,wrist,pole,.304,.315)
+      segment(upper,lower,shoulder,elbow)
+      segment(lower,hand,elbow,wrist)
+      place(hand,palm,this.club.quaternion)
+    }
+  }
+}
