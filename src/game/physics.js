@@ -1,0 +1,210 @@
+import { Vector3 } from 'three'
+
+export const YARD = 0.9144
+export const FOOT = 0.3048
+export const RADIUS = 0.021335
+export const CUP = 0.053975
+export const DT = 1 / 240
+export const GRAVITY = 9.80665
+const RAD = Math.PI / 180
+const AERO = 1.21 * Math.PI * RADIUS ** 2 / (2 * 0.04593)
+export const clamp = (x, min = 0, max = 1) => Math.max(min, Math.min(max, x))
+export const smooth = (a, b, x) => {
+  const t = clamp((x-a)/(b-a))
+  return t*t*(3-2*t)
+}
+
+// Club distances are shown in yards. Launch speed is m/s, loft degrees, spin rpm.
+export const clubs = [
+  ['Driver', 289, 77.28, 11.8, 2290],
+  ['3 Wood', 258, 65.98, 13.5, 3200],
+  ['3 Iron', 227, 57.80, 15, 3800],
+  ['4 Iron', 217, 55.56, 15.8, 4400],
+  ['5 Iron', 205, 53.77, 17.3, 5000],
+  ['6 Iron', 193, 52.15, 18.5, 5600],
+  ['7 Iron', 180, 50.54, 20, 6400],
+  ['8 Iron', 166, 48.67, 22.6, 7300],
+  ['9 Iron', 159, 48.03, 24.7, 8200],
+  ['PW', 139, 43.38, 27, 9000],
+  ['50° Wedge', 125, 40.58, 30.5, 9500],
+  ['56° Wedge', 112, 38, 34, 10200],
+  ['60° Wedge', 101, 36.07, 38, 10800],
+  ['Putter', 44, 0, 0, 0],
+].map(([name, yards, speed, angle, rpm], index) => ({name, yards, speed, angle, rpm, index}))
+
+// Restitution, rolling deceleration, impact friction. A 3.2 m (10.5 ft) Stimp
+// green dissipates the energy of a 1.83 m/s ball at about 0.52 m/s².
+export const surfaces = {
+  Green: [.42, .52, .23],
+  Fringe: [.38, .94, .27],
+  'Tee Box': [.46, 1.12, .24],
+  Fairway: [.48, 1.15, .23],
+  'Light Rough': [.34, 2.1, .34],
+  Rough: [.24, 3.65, .40],
+  Bunker: [.13, 6, .57],
+  Path: [.72, .8, .17],
+  Water: [0, 10, .7],
+  Rocks: [.55, 3, .3],
+}
+
+export function launch({ club, power = 1, aim = 0, face = 0, path = 0,
+  loft = 0, shape = 0, lie = 1, type = 'Full', wind = new Vector3() }) {
+  const putt = club.name === 'Putter'
+  const chip = type === 'Chip', pitch = type === 'Pitch', splash = type === 'Splash'
+  const angle = RAD * (chip ? 17 : splash ? 47 : pitch ? 37 : club.angle + loft)
+  const heading = aim + RAD * (face * .8 + path * .2)
+  const scale = Math.pow(clamp(power, 0, 1.1), .67) * Math.sqrt(lie)
+  const speed = putt ? Math.sqrt(surfaces.Green[1] * Math.expm1(2 * .013 * club.yards * YARD * power) / .013) :
+    (chip ? 10.35 : splash ? 17 : pitch ? 24 : club.speed) * scale
+  const v = new Vector3(Math.sin(heading), 0, -Math.cos(heading))
+  v.multiplyScalar(speed * Math.cos(angle))
+  v.y = speed * Math.sin(angle)
+  const rpm = (chip ? 1500 : pitch || splash ? 4700 : club.rpm) * scale
+  return { v, spin: rpm * Math.PI / 30, tilt: RAD * (shape + (face-path)*2.4), wind, putt }
+}
+
+// Each step is independent of render rate. Coordinates use Y up and -Z downrange.
+// The terrain supplies the same height and lie queries used to build the mesh.
+export class BallFlight {
+  constructor(origin, shot, course) {
+    this.course = course
+    this.position = origin.clone()
+    this.origin = origin.clone()
+    this.velocity = shot.v.clone()
+    this.wind = shot.wind.clone()
+    this.spin = shot.spin
+    this.tilt = shot.tilt
+    this.phase = shot.putt ? 'roll' : 'flight'
+    this.time = 0
+    this.bounces = 0
+    this.apex = origin.y
+    this.carry = 0
+    this.tmp = new Vector3()
+    this.normal = new Vector3()
+    this.events = []
+    this.cupCooldown = 0
+    this.lie = course.surface(origin.x, origin.z)
+  }
+
+  get distance() {
+    return Math.hypot(this.position.x-this.origin.x, this.position.z-this.origin.z)
+  }
+
+  get done() {
+    return this.phase === 'rest' || this.phase === 'holed' || this.phase === 'penalty'
+  }
+
+  event(type, speed = 0) {
+    this.events.push({type, speed, time:this.time, position:this.position.clone()})
+  }
+
+  step() {
+    if (this.done) return
+    this.time += DT
+    const p = this.position, v = this.velocity, c = this.course
+    if (this.phase === 'sink') {
+      const f = (this.time - this.sinkTime) / .25
+      p.lerp(c.pin, .13)
+      p.y = c.pin.y + RADIUS - Math.min(1, f*f)*.126
+      if (f >= 1) this.phase = 'holed'
+      return
+    }
+    if (this.phase === 'flight') this.air()
+    else this.roll()
+    p.addScaledVector(v, DT)
+    this.apex = Math.max(this.apex, p.y)
+    const y = c.height(p.x, p.z) + RADIUS
+    if (p.y <= y || this.phase === 'roll') {
+      this.lie = c.surface(p.x,p.z)
+      if (this.lie === 'Water' || this.lie === 'Rocks' || c.out?.(p.x,p.z)) {
+        this.phase = 'penalty'
+        this.event(this.lie === 'Water' ? 'splash' : 'out')
+        return
+      }
+      p.y = y
+      if (this.phase === 'flight') this.bounce()
+      if (this.phase === 'roll') this.checkCup()
+    }
+    if (this.time > 40 && !this.done) this.phase = 'rest'
+  }
+
+  air() {
+    const a = this.tmp.copy(this.velocity).sub(this.wind)
+    const speed = a.length()
+    const ratio = this.spin * RADIUS / Math.max(1, speed)
+    const lift = Math.min(.33, 1.65 * ratio / (1 + 2.15*ratio))
+    const drag = .213 + .19*Math.min(.65, ratio) + .085*(1-smooth(13,32,speed))
+    const horizontal = Math.hypot(a.x,a.z) || 1
+    const dx = a.x / horizontal, dz = a.z / horizontal
+    const up = Math.cos(this.tilt) * lift
+    const curve = Math.sin(this.tilt) * lift * speed
+    const k = AERO * speed * DT
+    this.velocity.x += k * (-drag*a.x - up*a.y*dx - curve*dz)
+    this.velocity.y += k * (-drag*a.y + up*horizontal) - GRAVITY*DT
+    this.velocity.z += k * (-drag*a.z - up*a.y*dz + curve*dx)
+    this.spin *= Math.exp(-DT / 23)
+  }
+
+  bounce() {
+    const p=this.position, v=this.velocity
+    const n=this.course.normal(p.x,p.z,this.normal)
+    const impact=-n.dot(v)
+    if (impact < 0) return
+    if (!this.bounces) this.carry=this.distance
+    this.bounces++
+    if (impact > .6) this.event('bounce',impact)
+    const [e,,mu]=surfaces[this.lie]
+    const rebound = impact * e / (1 + impact*.095)
+    v.addScaledVector(n,impact)
+    const speed = v.length()
+    const grip = Math.min((speed + RADIUS*this.spin)*2/7, mu*(impact+rebound))
+    const turf = Math.exp(-impact * (this.lie === 'Green' ? .054 : this.lie === 'Fairway' ? .048 : mu*.52))
+    v.multiplyScalar((speed-grip) * turf / Math.max(.001,speed))
+    this.spin = Math.max(0, this.spin - 2.5*grip/RADIUS) * .66
+    if (rebound > .52 && this.bounces < 9) v.addScaledVector(n,rebound)
+    else this.phase = 'roll'
+  }
+
+  roll() {
+    const v=this.velocity,p=this.position
+    const n=this.course.normal(p.x,p.z,this.normal)
+    v.addScaledVector(n, -v.dot(n))
+    const slope = this.tmp.set(0,-GRAVITY,0).addScaledVector(n, GRAVITY*n.y)
+    const friction=surfaces[this.lie][1]
+    v.addScaledVector(slope, DT*5/7)
+    const speed=v.length()
+    if (speed <= friction*DT + .007) v.set(0,0,0)
+    else v.multiplyScalar(1-(friction + .013*speed*speed)*DT/speed)
+  }
+
+  checkCup() {
+    const v=this.velocity,p=this.position,pin=this.course.pin
+    const dx=p.x-pin.x,dz=p.z-pin.z, r=Math.hypot(dx,dz)
+    const speed=v.length()
+    if (r < CUP && this.time > this.cupCooldown) {
+      const eccentricity = Math.abs(dx*v.z-dz*v.x) / (CUP*Math.max(.01,speed))
+      if (speed < 1.66 * Math.sqrt(Math.max(0,1-eccentricity**2))) {
+        this.phase='sink'
+        this.sinkTime=this.time
+        this.event('cup',speed)
+        return
+      }
+      if (speed < 3.2 && eccentricity > .45) {
+        const turn = Math.sign(dx*v.z-dz*v.x) * (3.2-speed)*1.2
+        v.applyAxisAngle(this.tmp.set(0,1,0),-turn).multiplyScalar(.65)
+        this.event('lip',speed)
+      }
+      this.cupCooldown=this.time+.15
+    }
+    if (speed===0) {
+      this.phase='rest'
+      this.event('rest')
+    }
+  }
+}
+
+export function simulate(origin, shot, course) {
+  const ball = new BallFlight(origin, shot, course)
+  while (!ball.done) ball.step()
+  return ball
+}

@@ -1,0 +1,196 @@
+import { Vector3 } from 'three'
+import { YARD, RADIUS, smooth, clamp } from './physics.js'
+
+// The pin yardages are the HUD readings, which differ from the signs on the tees.
+// The plan is in local metres, looking down -Z from each tee. Fairway bunkers
+// use station and offset from the mowing line. Greenside traps are relative to pin.
+const holes = [
+  // par, yards, dogleg, rise, green radii, sun bearing, starting club, coastal side
+  [4,357,  66, -2, 11,16, -104,1,0],
+  [5,508, -34, -8, 12,17,  -49,0,0],
+  [4,385,-101,  4, 11,13,   96,3,0],
+  [4,345,  25, -3, 10,14,   69,0,1],
+  [3,203,   0, -7,  9,15,   64,5,1],
+  [5,527,  53, 16, 13,15,  115,0,1],
+  [3,112,   0,-13, 10,14,  105,12,2],
+  [4,443, 145, -4, 10,13,  133,1,1],
+  [4,488,  21,-14, 11,14,  -76,0,1],
+  [4,437, -27, -7, 10,16,  -96,0,1],
+  [4,384,  20, 11, 10,14,   29,0,0],
+  [3,205,   0, -4, 15,11,   -9,5,0],
+  [4,439,  32,  5, 10,16,    3,0,0],
+  [5,529, 142, 14, 13,14,   -9,1,0],
+  [4,399, -10, -6, 11,15,   -6,0,0],
+  [4,393,  42, -6, 10,14,   71,1,0],
+  [3,172,   0, -3, 20,11,  102,8,2],
+  [5,502,-114,  3, 12,16,   -7,0,-1],
+]
+
+const drives = [
+  [[186,-16,9,6],[229,-17,8,8],[272,-18,6,4]],
+  [[220,18,8,8],[246,19,6,7],[275,-21,9,7],[325,20,5,12]],
+  [[160,21,6,9],[182,17,8,10],[202,20,5,11],[217,16,6,9]],
+  [[164,-9,9,6],[185,18,5,14],[222,-17,9,7],[249,14,6,12]],
+  [],
+  [[199,-19,10,16],[232,-24,8,11],[257,-21,7,14],[285,-14,7,7]],
+  [],
+  [[164,-19,7,12],[206,18,7,8],[278,-27,8,6]],
+  [[192,-24,8,8],[275,-21,9,11],[310,-23,10,5]],
+  [[171,-24,8,9],[195,-18,9,8],[220,-24,6,5]],
+  [[138,18,6,13],[184,20,7,11],[226,22,5,8],[261,-22,10,7]],
+  [],
+  [[222,22,6,6],[252,20,6,7],[278,20,6,6],[242,-23,6,21]],
+  [[205,18,11,12],[243,-20,10,14],[276,19,9,9],[332,20,7,11]],
+  [[174,18,9,11],[212,-23,6,13],[260,20,7,13]],
+  [[143,20,5,13],[217,-20,7,11],[256,18,6,7]],
+  [],
+  [[213,24,5,12],[270,24,11,8],[340,-22,4,26],[386,-20,5,25],[371,19,9,10]]
+]
+const traps = [
+  [[-17,5,5,15],[-16,-9,6,7],[16,-8,6,6],[17,4,5,7]],
+  [[-18,-5,7,16],[17,-12,7,5],[17,2,6,8]],
+  [[-15,-8,6,10],[15,6,5,9],[-5,17,10,4]],
+  [[-14,-6,6,9],[14,0,5,9],[1,18,9,4]],
+  [[-13,4,4,7],[11,9,3,5],[12,-10,5,8]],
+  [[-16,-6,6,9],[17,2,5,12],[-2,19,10,5]],
+  [[-15,-3,5,10],[-12,-13,4,4],[-8,15,5,3],[-1,18,4,3],[9,14,6,3],[14,4,3,5]],
+  [[-15,-6,6,8],[15,-4,5,8],[9,14,6,5],[-9,14,6,4]],
+  [[-12,-14,5,8],[14,3,4,9],[-13,9,6,5]],
+  [[-14,3,5,11],[-7,-15,7,4],[14,6,5,7]],
+  [[15,-9,7,14],[-16,-3,5,10],[13,11,6,6]],
+  [[-4,-16,15,6],[9,13,7,4],[18,4,4,8]],
+  [[-16,-6,8,12],[14,-6,5,8],[-6,19,6,5]],
+  [[-8,-17,12,7],[17,-6,6,9],[-16,9,5,6]],
+  [[-16,-2,6,10],[15,10,6,7]],
+  [[-13,9,6,6],[14,-4,5,9],[4,16,6,4]],
+  [[-8,-16,12,6],[-21,-8,5,10],[12,13,9,4],[-13,12,7,4],[22,2,4,6],[19,-9,6,5]],
+  [[-17,-1,5,17],[17,0,6,11],[-2,20,10,4]]
+]
+
+export const scorecard = holes.map(([par,yards],i)=>({number:i+1,par,yards}))
+
+export function random(seed) {
+  return () => {
+    seed = (Math.imul(seed,1664525) + 1013904223) >>> 0
+    return seed / 4294967296
+  }
+}
+
+export class Course {
+  constructor(number = 1) {
+    this.number = number
+    const [par,yards,turn,rise,rx,rz,bearing,club,coast] = holes[number-1]
+    Object.assign(this,{par,yards,turn,rise,rx,rz,club,coast})
+    this.length = Math.sqrt((yards*YARD)**2-turn**2)
+    this.sun = new Vector3(Math.sin(bearing*Math.PI/180),.328,-Math.cos(bearing*Math.PI/180)).normalize()
+    this.sea = [0,0,0,-14,-20,-17,-20,-24,-25,-18,0,0,0,0,0,0,-10,-5][number-1]
+    this.bunkers = [
+      ...drives[number-1].map(([d,x,w,l])=>[this.center(d)+x,d,w,l]),
+      ...traps[number-1].map(([x,d,w,l])=>[turn+x,this.length+d,w,l]),
+    ]
+    this.pin = new Vector3(turn,this.height(turn,-this.length),-this.length)
+    this.tee = new Vector3(0,this.height(0,0)+RADIUS+.033,0)
+    this.wind = new Vector3(.58*Math.cos(number*4),0,1.3*Math.sin(number*2))
+    if (number===1) this.wind.set(.1,0,-.09)
+  }
+
+  center(d) {
+    const bend = this.number===1 ? .64 : this.number===8 ? .50 : this.number===14 ? .39 : .47
+    const t = Math.max(0,d/this.length-bend)/(1-bend)
+    return this.turn * (Math.sqrt(t*t+.008)-.08944)/.9146
+  }
+
+  width(d) {
+    const landing = smooth(48,132,d)
+    const approach = smooth(this.length-75,this.length-8,d)
+    return (7 + landing*(12 + Math.sin(d*.071)*2 + Math.sin(d*.033)*2.2))*(1-.58*approach)
+  }
+
+  // Positive values are inland. The eighth has a ravine cutting into the bluff.
+  shore(x,d) {
+    if (!this.coast) return 999
+    const t = d/this.length
+    const offset = x-this.center(d)
+    const ripple = Math.sin(d*.153)*1.8+Math.sin(d*.52)*.64+Math.sin(x*.37)*1.35
+    if (this.coast === 2) {
+      const extra = this.number===17 ? 12 : 0
+      return Math.min(this.length+26-d, 26+extra+32*smooth(.96,.3,t)-Math.abs(offset)) + ripple
+    }
+    let edge = 29 + 45*smooth(.75,.16,t)+5*Math.sin(d*.047)
+    if (this.number===8) edge = 37 - 86*smooth(.57,.73,t)*smooth(.91,.75,t)
+    if (this.number===18) edge = 28+9*Math.sin(t*6)+14*smooth(.85,1,t)
+    if (this.number===9 || this.number===10) edge = 30+14*smooth(.66,.15,t)
+    if (this.number===5) edge = 17+30*smooth(.95,.35,t)
+    return edge - offset*this.coast + ripple
+  }
+
+  green(x,d) {
+    const u=(x-this.turn)/this.rx, v=(d-this.length)/this.rz
+    return (Math.hypot(u+.17*v,v)+.065*Math.sin(4*u+this.number)*Math.sin(4*v)-1)*Math.min(this.rx,this.rz)
+  }
+
+  sand(x,d) {
+    let best=50
+    for(const [cx,cd,rx,rd] of this.bunkers) {
+      const u=(x-cx)/rx,v=(d-cd)/rd
+      if(Math.abs(u)>1.7||Math.abs(v)>1.7)continue
+      const shape=Math.hypot(u+.24*v,v)+.126*Math.sin(6*v+cx)*Math.cos(4*u)+.068*Math.sin(7*u+cd)
+      best=Math.min(best,(shape-1)*Math.min(rx,rd))
+    }
+    return best
+  }
+
+  teeEdge(x,d) {
+    return Math.max(Math.abs(x)-3.9, Math.abs(d-3.5)-6.6)
+  }
+
+  cut(x,d) {
+    return Math.min(this.teeEdge(x,d),Math.max(13-d,d-this.length,
+      Math.abs(x-this.center(d))-this.width(d)))
+  }
+
+  path(d) { return this.center(d)+(this.coast===1 ? -1 : 1)*(15+14*smooth(5,85,d)+1.6*Math.sin(.07*d)) }
+
+  surface(x,z) {
+    const d=-z, shore=this.shore(x,d)
+    if (shore < -6) return 'Water'
+    if (shore < .25) return 'Rocks'
+    if (this.sand(x,d)<0) return 'Bunker'
+    if (this.green(x,d)<0) return 'Green'
+    if (this.green(x,d)<1.2) return 'Fringe'
+    if (this.teeEdge(x,d)<0) return 'Tee Box'
+    if (Math.abs(x-this.path(d)) < 1.5 && d < this.length-28) return 'Path'
+    const cut=this.cut(x,d)
+    return cut<0 ? 'Fairway' : cut<2.1 ? 'Light Rough' : 'Rough'
+  }
+
+  height(x,z) {
+    const d=-z, t=d/this.length
+    const u=x-this.turn, v=d-this.length
+    const rough = smooth(13,60,Math.abs(x-this.center(d)))
+    const tee = smooth(0,12,this.teeEdge(x,d))
+    const g = smooth(0,8,this.green(x,d))
+    const grain = Math.sin(x*.085+d*.034)+Math.cos(d*.122+x*.023)*.57 + Math.sin(x*.045-d*.051)*.81
+    let rise = this.rise*smooth(.06,.97,t)
+    if(this.number===6)rise=19*smooth(.58,.87,t)-3*smooth(.23,.42,t)
+    if(this.number===8)rise=9*smooth(.02,.45,t)-13*smooth(.52,.92,t)
+    const surround=rise+grain*(.59+rough*1.4)+rough*2.4 + Math.sin(d*.032)*1.4
+    const putting = this.rise + .063*Math.sin(u*.21+this.number)*Math.cos(v*.29)
+      + u*.004*Math.cos(this.number) + v*(.004+.006*Math.sin(this.number*2))
+    const bunker = this.sand(x,d)
+    const grass = tee*(putting*(1-g)+g*surround) - .76*smooth(1.9,-1.7,bunker) + .10*smooth(1.6,.25,Math.abs(bunker))
+    const edge=this.shore(x,d)
+    if(edge>2)return grass
+    const cliff=smooth(2,-6,edge)
+    return grass*(1-cliff)+cliff*(this.sea-1.3+.68*Math.sin(1.3*d)*Math.cos(.9*x))
+  }
+
+  normal(x,z,out=new Vector3()) {
+    const h=.025
+    return out.set(this.height(x-h,z)-this.height(x+h,z),2*h,this.height(x,z-h)-this.height(x,z+h)).normalize()
+  }
+
+  out(x,z) {
+    return z>36 || -z>this.length+64 || Math.abs(x-this.center(-z))>94
+  }
+}
