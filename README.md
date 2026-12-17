@@ -28,3 +28,7 @@ The ball advances at 240 Hz in metres. The preview and live shot use the same eq
 For repeatable camera comparisons, open `/?still&frame=465` at 640 × 360. The reference drive starts at frame 473 and strikes at 499. Use `/?hole=7` to start from a different hole, or `/?still&hole=7&scout` for its landing view.
 
 The original course survey, animation and physics data are unavailable. The models, materials and mechanics are estimates. See [asset credits](CREDITS.md).
+
+## Development handoff
+
+Read [HANDOFF.md](HANDOFF.md) for the current build, known issues, test results, reference timing, screenshots and recommended next steps. The [offline tools](tools/offline/README.md) preserve the original mesh export, tree baking and frame analysis workflows. The game runs with the assets already in this repository.
