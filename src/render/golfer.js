@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { mesh, box, texture } from './common.js'
+import { mesh, box, texture, disposeScene } from './common.js'
 import { swingPose, jointBetween } from './swing.js'
 
 const V=(...a)=>new T.Vector3(...a)
@@ -55,11 +55,16 @@ function shoes(bone,side,black,trim) {
     }
     part.geometry.computeVertexNormals()
   }
+  for(let j=0;j<8;j++){
+    const z=[-.046,.006,.114,.173][j>>1]
+    const spike=mesh(g,new T.CylinderGeometry(.011,.014,.009,7),0xbebcb3,j%2?.031:-.031,-.075,z)
+    spike.position.y+=.005*((z-.063)/.14)**2
+  }
   for(let j=0;j<5;j++)taper(g,trim,V(-.023,.046-.008*j,.063+.014*j),V(.023,.046-.008*j,.063+.014*j),.002,.002,6)
 }
 
 function addEquipment(holder,club) {
-  holder.clear()
+  disposeScene(holder)
   const grip=mat(0x191919),steel=mat(0xc7ccce,.22,.65), black=mat(0x272936,.23,.64)
   const wood=club.index<2, putter=club.index===13
   taper(holder,grip,V(0,-.12,0),V(0,.16,0),.014,.011)
@@ -122,8 +127,8 @@ export class Golfer {
     this.root.updateMatrixWorld(true)
     const skeleton=new T.Skeleton(bones)
     this.skeleton=skeleton
-    const red=mat(0x971416), slacks=mat(0x303133), capMat=mat(0x232426)
-    const leather=mat(0x19191c,.38),trim=mat(0x48474b,.55),glove=mat(0xefefed)
+    const red=mat(0x891010), slacks=mat(0x29292a), capMat=mat(0x232426)
+    const leather=mat(0x202124,.31),trim=mat(0x555459,.44),glove=mat(0xefefed)
     const skin=mat(0xfff4e7,.62)
     skin.map=texture('complexion.webp')
     this.materials={polo:red,pants:slacks,skin}
@@ -144,7 +149,8 @@ export class Golfer {
       ellipse(head,leather,eye.position.x,.043,.097,.006,.006,.002)
       shoes(this.bones['foot'+tag],side,leather,trim)
       const hand=this.bones['hand'+tag]
-      const handMat=side===1?glove:mat(0x8d5135)
+      const handMat=side===1?glove:mat(0x78412d)
+      this['wrist'+tag]=taper(this.root,handMat,V(),up.clone(),.032,.039)
       ellipse(hand,handMat,0,0,0,.038,.052,.036)
       for(let j=0;j<4;j++)ellipse(hand,handMat,-.018*side,-.03+j*.019,.014,.028,.012,.023)
       ellipse(hand,handMat,side*.019,.007,.023,.015,.041,.019).rotation.z=-side*.28
@@ -199,24 +205,32 @@ export class Golfer {
       const upper='upper'+side,lower='lower'+side,hand='hand'+side
       const hip=from('pelvis',thigh)
       const lift=left?0:heel
-      const footQ=new T.Quaternion().setFromEuler(new T.Euler(1.11*lift,sign*.085+lift*1.04,0,'YXZ'))
-      const ankle=V(sign*stance+lift*.083,.078+.127*lift,.018+.043*lift)
-      const knee=jointBetween(hip,ankle,V(sign*.09+heel*.8,0,1),.444,.474)
+      // Pivot about the ball of the trailing foot, keeping its toe planted.
+      const yaw=sign*.125
+      const footQ=new T.Quaternion().setFromEuler(new T.Euler(1.34*lift,yaw+lift*1.5,0,'YXZ'))
+      const toe=V(0,-.075,.207)
+      const ankle=V(sign*stance,.078,.03).add(toe.clone().applyAxisAngle(up,yaw))
+        .sub(toe.applyQuaternion(footQ))
+      const knee=jointBetween(hip,ankle,V(sign*.12+heel*2.9,0,1-heel*.87),.439,.464)
       place(foot,ankle,footQ)
       segment(thigh,shin,hip,knee)
       segment(shin,foot,knee,ankle)
       const shoulder=from('torso',upper)
       const palm=grip.clone().addScaledVector(shaft,-sign*.043)
-      palm.x+=sign*.02
-      if(!left)palm.lerp(shoulder.clone().add(V(-.044,-.627,-.13)),release)
+      palm.x+=sign*.012
+      if(!left)palm.lerp(shoulder.clone().add(V(-.019,-.621,.046)),release)
       const wrist=palm.clone().lerp(shoulder,.139)
       const pole=V(sign*.38,-.68,-.6).applyQuaternion(torsoQ)
-      if(!left)pole.lerp(V(-.2,-1,-.28),pose.back)
-      else pole.lerp(V(.08,-.7,-1),pose.follow)
-      const elbow=jointBetween(shoulder,wrist,pole,.304,.315)
+      if(!left)pole.lerp(V(-.2,-1,-.28),pose.back).lerp(V(.8,-.9,.41),pose.follow)
+      else pole.lerp(V(-.175,-.48,-1),pose.follow)
+      const elbow=jointBetween(shoulder,wrist,pole,.291,.303)
       segment(upper,lower,shoulder,elbow)
       segment(lower,hand,elbow,wrist)
       place(hand,palm,this.club.quaternion)
+      const cuff=this['wrist'+side]
+      cuff.position.lerpVectors(wrist,palm,.5)
+      cuff.scale.y=wrist.distanceTo(palm)+.014
+      cuff.quaternion.copy(qBetween(up.clone(),palm.clone().sub(wrist)))
     }
   }
 }

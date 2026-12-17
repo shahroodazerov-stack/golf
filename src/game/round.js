@@ -1,10 +1,11 @@
 import { Vector3 } from 'three'
 import { Course, scorecard } from './course.js'
-import { BallFlight, clubs, launch, simulate, clamp, YARD, DT, RADIUS } from './physics.js'
+import { BallFlight, clubs, launch, simulate, clamp, FOOT, YARD, DT, RADIUS } from './physics.js'
 
 export const formatScore = n=>n>0?'+'+n:n<0?String(n):'E'
 export const scoreName = n=>['Albatross','Eagle','Birdie','Par','Bogey','Double Bogey','Triple Bogey'][n+3]??formatScore(n)
-const impactFrame=499
+// The ball is still teed at frame 498 and already in flight at 499.
+export const CONTACT=498.25
 const lieFactor={'Tee Box':1,Fairway:1,'Light Rough':.93,Rough:.78,Fringe:.97,Green:1,Bunker:.72,Path:1}
 const horizontal=(p,q)=>Math.hypot(q.x-p.x,q.z-p.z)
 const bearing=(p,q)=>Math.atan2(q.x-p.x,p.z-q.z)
@@ -167,7 +168,7 @@ export class Round {
     this.power=clamp(power,.001,1.075)
     this.face=clamp(face,-12,12)
     this.path=clamp(path,-18,18)
-    this.windup=(impactFrame-473)/30
+    this.windup=(CONTACT-473)/30
     this.setState('swing')
     this.events.push({type:'start'})
   }
@@ -225,7 +226,7 @@ export class Round {
     }
     if(this.state==='flight'){
       this.accumulator+=dt*(this.fast?8:1)
-      while(this.accumulator>=DT&&!this.ball.done){
+      while(this.accumulator+1e-10>=DT&&!this.ball.done){
         this.ball.step()
         this.accumulator-=DT
         if(this.trail.at(-1).distanceToSquared(this.ball.position)>.075)this.trail.push(this.ball.position.clone())

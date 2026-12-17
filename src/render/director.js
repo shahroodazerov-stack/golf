@@ -10,7 +10,7 @@ export function cameraPose(camera,round) {
   const portrait=Math.max(1,1.47/camera.aspect)
   const distance=r.putt?4.66:4.34
   const fov=36
-  const pitch=-.045+smooth(0,1.44,t)*(r.putt?.01:r.type==='Full'?.112:.063)
+  const pitch=-.045+smooth(0,1.04,t)*(r.putt?.01:r.type==='Full'?.071:.063)+.008*smooth(1,4,t)
   const height=c.height(p.x,p.z)
   const at=(point,along,across,up)=>point.clone().addScaledVector(forward,along).addScaledVector(right,across).add(v(0,up,0))
   const framing=(position,look,angle)=>{

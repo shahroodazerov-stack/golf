@@ -1,44 +1,58 @@
 import { Euler,Quaternion,Vector3 } from 'three'
 import { clamp, smooth } from '../game/physics.js'
+import { CONTACT } from '../game/round.js'
 
-// Time in 30 fps reference frames relative to impact (frame 499).
-// Local frame: +X toward the hole, +Y up, +Z from feet toward the ball.
-// Entries are pelvis translation, hip/chest yaw, spine tilt, roll, grip, shaft direction.
+// Opening 3 wood. +X points downrange and +Z runs from the feet to the ball.
+// Frame, pelvis XYZ, hip/chest yaw, tilt, roll, grip XYZ, shaft direction.
+// Grip and club head positions use rays through the measured screen positions
+// at 640x360. Depth and occluded poses are inferred from reach and club length.
 const keys=[
-  [-26,0,.946,-.055, 0,0,30,0,   .018,.73,.31,   0,-.72,.69],
-  [-22,-.01,.942,-.05,-7,-18,30,-1,  -.196,.727,.298, -.50,-.658,.54],
-  [-19,-.034,.936,-.06,-16,-39,31,-4, -.404,.78,.26, -.737,-.56,.392],
-  [-16,-.054,.936,-.067,-27,-59,31,-7, -.57,1.08,.15, -.76,.52,-.36],
-  [-13,-.054,.94,-.076,-38,-81,32,-10, -.502,1.424,.023, -.29,.68,-.26],
-  [-10,-.04,.941,-.072,-44,-95,32,-10, -.446,1.617,-.057, .962,.24,.09],
-  [-8,-.018,.937,-.07,-40,-99,33,-10, -.438,1.636,-.074, .99,.02,.055],
-  [-7,.006,.93,-.069,-31,-97,34,-9, -.426,1.603,-.058, .993,.02,.018],
-  [-5,.048,.91,-.064,-11,-79,35,-6, -.46,1.476,-.025, .43,.86,-.25],
-  [-4,.074,.899,-.058,4,-58,34,-6, -.446,1.267,.069, -.64,.68,-.18],
-  [-3,.092,.897,-.049,15,-38,34,-3, -.443,1.07,.13, -.81,.41,-.37],
-  [-2,.11,.903,-.038,24,-20,34,0, -.232,.834,.296, -.95,-.006,-.05],
-  [-1,.125,.921,-.034,32,-1,32,5, -.094,.744,.322, -.4,-.65,.618],
-  [0,.136,.944,-.035,39,14,30,8, .071,.73,.31, -.07,-.72,.69],
-  [1,.142,.947,-.037,44,31,29,12, .293,.753,.306, .658,-.59,.47],
-  [2,.15,.951,-.043,51,47,27,13, .532,.925,.221, .982,.04,-.2],
-  [3,.156,.949,-.048,55,61,23,12, .639,1.151,.088, .574,.5,-.645],
-  [4,.167,.944,-.058,61,75,19,10, .669,1.4,-.093, .112,.55,-.877],
-  [6,.184,.945,-.063,71,93,13,7, .524,1.688,-.254, -.614,.31,-.72],
-  [9,.208,.955,-.054,78,105,7,4, .236,1.766,-.27, -.985,.08,-.072],
-  [14,.233,.964,-.046,86,112,2,3, .102,1.737,-.257, -.858,-.289,.431],
-  [25,.254,.968,-.04,90,117,-3,1, .075,1.69,-.249, -.535,-.382,.76],
-  [60,.25,.966,-.04,90,114,-3,1, .081,1.67,-.25, -.536,-.396,.747],
-  [86,.23,.96,-.046,78,95,-2,0, .29,1.63,-.25, -.552,-.25,.77],
-  [100,.219,.956,-.045,68,83,1,0, .548,1.453,-.18, -.53,.84,.07],
-  [117,.184,.942,-.049,60,72,3,0, .55,1.171,-.069, .05,.988,-.08],
-  [150,.139,.946,-.04,55,71,2,0, .49,1.028,-.046, .34,.94,-.12]
+  [473,0,.946,-.031, 0,0,31,0, .018,.774,.304, -.02,-.77,.64],
+  [476,-.008,.944,-.032,-4,-12,31,-1, -.135,.79,.298, -.23,-.755,.614],
+  [478,-.017,.943,-.031,-10,-22,31,-3, -.26,.81,.277, -.407,-.703,.579],
+  [479,-.023,.942,-.031,-13,-28,31,-4, -.33,.824,.258, -.56,-.65,.52],
+  [480,-.03,.941,-.032,-16,-35,31,-5, -.4,.835,.24, -.77,-.5,.398],
+  [481,-.035,.94,-.035,-20,-41,31,-6, -.48,.871,.218, -.92,-.305,.24],
+  [482,-.041,.939,-.036,-23,-47,31,-7, -.53,.941,.178, -.997,-.07,-.028],
+  [483,-.046,.938,-.038,-27,-54,31,-8, -.56,1.013,.123, -.94,.235,-.244],
+  [484,-.05,.938,-.04,-31,-61,31,-9, -.56,1.134,.049, -.798,.43,-.421],
+  [485,-.052,.939,-.043,-35,-70,31,-10, -.56,1.27,-.01, -.52,.684,-.51],
+  [486,-.051,.94,-.046,-38,-80,31,-10, -.52,1.442,-.059, .125,.86,-.501],
+  [487,-.049,.941,-.05,-40,-86,31,-10, -.50,1.578,-.048, .688,.689,-.23],
+  [488,-.044,.942,-.05,-42,-90,32,-10, -.46,1.64,-.015, .925,.38,.016],
+  [490,-.033,.942,-.048,-44,-94,32,-10, -.44,1.664,.015, .976,.077,.201],
+  [492,.003,.938,-.046,-34,-93,33,-9, -.41,1.611,.022, .943,.257,.21],
+  [493,.024,.929,-.044,-24,-86,34,-8, -.405,1.542,.028, .845,.533,.046],
+  [494,.052,.92,-.042,-12,-74,35,-7, -.42,1.456,.044, .637,.75,-.175],
+  [495,.074,.91,-.033,3,-56,35,-5, -.43,1.27,.093, .183,.881,-.435],
+  [496,.094,.91,-.025,18,-34,35,-3, -.39,1.047,.204, -.605,.638,-.478],
+  [497,.114,.916,-.02,29,-12,35,1, -.245,.875,.335, -.993,.045,-.11],
+  [498,.128,.927,-.017,38,9,34,6, -.024,.81,.351, -.36,-.69,.624],
+  [CONTACT,.133,.93,-.015,41,15,34,8, .07,.774,.308, -.073,-.746,.66],
+  [499,.142,.934,-.013,48,32,33,12, .265,.865,.28, .751,-.481,.453],
+  [500,.152,.938,-.011,55,50,29,14, .51,.961,.233, .998,-.057,.02],
+  [501,.158,.943,-.011,61,67,24,13, .61,1.182,.168, .641,.47,-.607],
+  [502,.167,.949,-.01,66,78,20,11, .66,1.403,.127, -.15,.633,-.758],
+  [503,.176,.956,-.008,72,89,16,9, .65,1.599,.031, -.494,.467,-.733],
+  [504,.187,.968,-.006,78,98,12,7, .62,1.705,-.052, -.906,.158,-.394],
+  [505,.199,.981,-.004,81,105,9,6, .57,1.733,-.095, -.979,-.049,.195],
+  [506,.21,.991,0,84,110,7,5, .51,1.734,-.11, -.799,-.239,.552],
+  [507,.221,.997,.004,86,114,5,4, .45,1.723,-.082, -.39,-.54,.745],
+  [509,.237,1.003,.012,89,119,2,3, .37,1.696,-.024, -.197,-.475,.858],
+  [513,.25,1.008,.019,91,123,-1,2, .32,1.681,.0, -.16,-.36,.92],
+  [522,.256,1.01,.024,92,123,-2,1, .311,1.676,.009, -.17,-.34,.93],
+  [557,.25,1.009,.024,91,119,-2,1, .32,1.68,.012, -.19,-.34,.92],
+  [585,.232,1,.022,82,109,-1,1, .355,1.635,.023, -.66,.49,.56],
+  [599,.218,.993,.017,75,95,1,0, .533,1.473,.006, -.43,.902,-.019],
+  [616,.201,.99,.008,70,84,3,0, .619,1.21,-.041, -.125,.991,.042],
+  [649,.16,.979,.002,61,78,4,0, .552,1.005,-.028, .07,.99,.095]
 ]
 const rad=Math.PI/180
 const vector=(...args)=>new Vector3(...args)
 const rotation=(x,y,z)=>new Quaternion().setFromEuler(new Euler(x*rad,y*rad,z*rad,'XYZ'))
 
 function interpolate(f) {
-  const i=Math.max(1,keys.findIndex(k=>k[0]>=clamp(f,-26,150)))
+  const i=Math.max(1,keys.findIndex(k=>k[0]>=clamp(f,keys[0][0],keys.at(-1)[0])))
   const a=keys[Math.max(i-2,0)], b=keys[i-1], c=keys[i], d=keys[Math.min(i+1,keys.length-1)]
   const dt=c[0]-b[0],t=clamp((f-b[0])/dt)
   return b.map((v,j)=>{
@@ -51,14 +65,14 @@ export function swingPose(time, club, type, power=1, height=.054) {
   const putt=type==='Putt', short=putt||type==='Chip'
   const t=time*30
   const iron=clamp((club.index-1)/10)
-  const reach=putt?.57:.958-.282*iron
+  const reach=putt?.57:.94-.264*iron
   const offset=putt?.79:1
   const behind=t<=0 ? smooth(0,-24,t) : smooth(0,20,t)
-  const f=short ? 0 : t*(1-.4*behind*(1-power))
-  const pose=interpolate(f)
+  const f=short ? 0 : t*(1-.4*behind*Math.max(0,.97-power))
+  const pose=interpolate(CONTACT+f)
   let [,x,y,z,hip,chest,tilt,roll,gx,gy,gz,sx,sy,sz]=pose
-  const neutral=interpolate(-26)
-  const back=smooth(0,-9,t)
+  const neutral=keys[0]
+  const back=smooth(0,-9,t)*smooth(-25,-14,t)
   const through=smooth(0,11,t)
   if (short) {
     const arc=(putt?.15+.32*power:.35+.66*power)
@@ -78,26 +92,33 @@ export function swingPose(time, club, type, power=1, height=.054) {
     sy=-Math.cos(phase)
     sz=putt?.36:.51
   }
+  // Side bend is sustained through the finish as the player watches the ball.
+  if(!short){
+    tilt+=smooth(4,15,t)*19-smooth(70,118,t)*9
+    gy-=smooth(6,13,t)*.044*(1-smooth(16,32,t))
+    gx+=smooth(5,13,t)*.18*(1-smooth(68,95,t))
+    gz-=smooth(5,13,t)*.045*(1-smooth(68,95,t))
+  }
   const pitch=short?0:iron*5
   const grip=vector(gx,gy,gz)
   const address=vector(neutral[8],neutral[9],neutral[10])
   const target=vector(0,height/.906,reach)
   const shaft=vector(sx,sy,sz).normalize()
   const shaftLength=short ? vector(0,.726,.315).distanceTo(target) : address.distanceTo(target)
-  const contact=1-smooth(0,short?4:1.15,Math.abs(t))
+  const contact=1-smooth(0,short?4:.28,Math.abs(t))
   if (t<-19&&!short)shaft.lerp(target.clone().sub(address).normalize(),smooth(-19,-26,t)).normalize()
-  if(!short && t<-20)shaft.z-=.095*smooth(-20,-25,t)
+
   shaft.lerp(target.clone().sub(grip).normalize(),contact).normalize()
   if (!short)grip.y+=.003*Math.sin(t*.09)*(1-back)*(1-through)
   const pelvis=vector(x,y-.018,z-.012)
   const torsoQ=rotation(tilt+pitch+1,chest,roll+2*back)
   const hipQ=rotation(7,hip,0)
-  const looking=smooth(3,22,t)
-  const headQ=rotation((putt?53:47+pitch)*(1-looking),looking*85-back*9,0)
+  const looking=short ? 0 : smooth(3,15,t)
+  const headQ=rotation((putt?53:47+pitch)*(1-looking)+looking*19,looking*94-back*9,0)
   const neckQ=torsoQ.clone().slerp(headQ,.51)
   return {pelvis,hipQ,torsoQ,neckQ,headQ,grip,shaft,shaftLength,reach,
-    stance:offset*(.305-.06*iron),heel:short?0:smooth(-5,11,t),
-    release:short?0:smooth(84,110,t),chest,follow:through,back}
+    stance:offset*(.305-.06*iron),heel:short?0:.58*smooth(-4,0,t)+.42*smooth(0,10,t),
+    release:short?0:smooth(155,178,t),chest,follow:through,back}
 }
 
 // A two-link chain with an explicit bend plane prevents elbow/knee flipping.
