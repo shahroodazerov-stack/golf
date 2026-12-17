@@ -17,7 +17,7 @@ export const smooth = (a, b, x) => {
 // Club distances are shown in yards. Launch speed is m/s, loft degrees, spin rpm.
 export const clubs = [
   ['Driver', 289, 77.28, 11.8, 2290],
-  ['3 Wood', 258, 65.98, 13.5, 3200],
+  ['3 Wood', 258, 70.55, 8.67, 3200],
   ['3 Iron', 227, 57.80, 15, 3800],
   ['4 Iron', 217, 55.56, 15.8, 4400],
   ['5 Iron', 205, 53.77, 17.3, 5000],
@@ -53,14 +53,15 @@ export function launch({ club, power = 1, aim = 0, face = 0, path = 0,
   const chip = type === 'Chip', pitch = type === 'Pitch', splash = type === 'Splash'
   const angle = RAD * (chip ? 17 : splash ? 47 : pitch ? 37 : club.angle + loft)
   const heading = aim + RAD * (face * .8 + path * .2)
-  const scale = Math.pow(clamp(power, 0, 1.1), .67) * Math.sqrt(lie)
+  const wood = club.index === 1 && type === 'Full'
+  const scale = Math.pow(clamp(power, 0, 1.1), wood ? .80 : .67) * Math.sqrt(lie)
   const speed = putt ? Math.sqrt(surfaces.Green[1] * Math.expm1(2 * .013 * club.yards * YARD * power) / .013) :
     (chip ? 10.35 : splash ? 17 : pitch ? 24 : club.speed) * scale
   const v = new Vector3(Math.sin(heading), 0, -Math.cos(heading))
   v.multiplyScalar(speed * Math.cos(angle))
   v.y = speed * Math.sin(angle)
   const rpm = (chip ? 1500 : pitch || splash ? 4700 : club.rpm) * scale
-  return { v, spin: rpm * Math.PI / 30, tilt: RAD * (shape + (face-path)*2.4), wind, putt }
+  return { v, wood, spin: rpm * Math.PI / 30, tilt: RAD * (shape + (face-path)*2.4), wind, putt }
 }
 
 // Each step is independent of render rate. Coordinates use Y up and -Z downrange.
@@ -72,6 +73,7 @@ export class BallFlight {
     this.origin = origin.clone()
     this.velocity = shot.v.clone()
     this.wind = shot.wind.clone()
+    this.wood = shot.wood
     this.spin = shot.spin
     this.tilt = shot.tilt
     this.phase = shot.putt ? 'roll' : 'flight'
@@ -132,8 +134,17 @@ export class BallFlight {
     const a = this.tmp.copy(this.velocity).sub(this.wind)
     const speed = a.length()
     const ratio = this.spin * RADIUS / Math.max(1, speed)
-    const lift = Math.min(.33, 1.65 * ratio / (1 + 2.15*ratio))
-    const drag = .213 + .19*Math.min(.65, ratio) + .085*(1-smooth(13,32,speed))
+    let lift = Math.min(.33, 1.65 * ratio / (1 + 2.15*ratio))
+    let drag = .213 + .19*Math.min(.65, ratio) + .085*(1-smooth(13,32,speed))
+    // Effective 3 wood coefficients estimated from the opening drive's
+    // distance readouts and projected arc. Spin is relative to the nominal
+    // spin after decay. After a bounce use the residual spin model above.
+    if(this.wood && !this.bounces){
+      const u=clamp((speed-40)/30,-1,1)
+      const spin=clamp(this.spin/(3200*Math.PI/30)*Math.exp(this.time/23))
+      lift=clamp(.338-.334*u+.0325*u*u,0,.53)*Math.sqrt(spin/.98)
+      drag=.3313-.09884*u
+    }
     const horizontal = Math.hypot(a.x,a.z) || 1
     const dx = a.x / horizontal, dz = a.z / horizontal
     const up = Math.cos(this.tilt) * lift
@@ -150,7 +161,10 @@ export class BallFlight {
     const n=this.course.normal(p.x,p.z,this.normal)
     const impact=-n.dot(v)
     if (impact < 0) return
-    if (!this.bounces) this.carry=this.distance
+    if (!this.bounces) {
+      this.carry=this.distance
+      this.firstBounce=this.time
+    }
     this.bounces++
     if (impact > .6) this.event('bounce',impact)
     const [e,,mu]=surfaces[this.lie]
@@ -158,7 +172,9 @@ export class BallFlight {
     v.addScaledVector(n,impact)
     const speed = v.length()
     const grip = Math.min((speed + RADIUS*this.spin)*2/7, mu*(impact+rebound))
-    const turf = Math.exp(-impact * (this.lie === 'Green' ? .054 : this.lie === 'Fairway' ? .048 : mu*.52))
+    const fairwayLoss=this.wood ? .05842 : .048
+    const loss=this.lie==='Green' ? .054 : this.lie==='Fairway' ? fairwayLoss : mu*.52
+    const turf=Math.exp(-impact*loss)
     v.multiplyScalar((speed-grip) * turf / Math.max(.001,speed))
     this.spin = Math.max(0, this.spin - 2.5*grip/RADIUS) * .66
     if (rebound > .52 && this.bounces < 9) v.addScaledVector(n,rebound)

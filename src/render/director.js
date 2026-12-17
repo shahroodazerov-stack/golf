@@ -2,6 +2,55 @@ import { Vector3 } from 'three'
 import { clamp, smooth } from '../game/physics.js'
 
 const v=(...args)=>new Vector3(...args)
+// Chase camera fitted to the first fairway landing. The coordinates describe
+// framing relative to the moving ball, in seconds from first ground contact.
+// Time, horizontal setback, elevation, screen X/Y in 640x360, pan relative to aim.
+const follow=[
+  [-2.3,47,20,320,241,-.01],
+  [-1.5,35,21.2,320,232,-.01],
+  [-.83,22,22,320,201,-.013],
+  [-.17,14.7,26,320,200,-.013],
+  [0,13.8,25,320,203,-.013],
+  [.5,11.8,19,333,146,0],
+  [.86,11.6,8.2,342,168,.017],
+  [1.17,11.4,3.9,350,188,.029],
+  [1.83,10,2.45,369,220,.071],
+  [2.5,9.3,2.55,387,232,.106],
+  [3.17,9,2.78,393,244,.127],
+  [3.83,8.6,3.02,385,257,.15],
+  [4.5,8.1,3.24,368,270,.176],
+  [5.2,7.5,3.35,341,278,.19],
+  [6,7.3,3.38,320,278,.2]
+]
+function chase(camera,r,elapsed){
+  const bounce=r.ball.firstBounce??r.predicted.firstBounce??r.predicted.time
+  const sec=clamp(elapsed-bounce,follow[0][0],follow.at(-1)[0])
+  const i=Math.max(1,follow.findIndex(k=>k[0]>=sec))
+  const a=follow[Math.max(0,i-2)],b=follow[i-1],c=follow[i],d=follow[Math.min(follow.length-1,i+1)]
+  const dt=c[0]-b[0],u=(sec-b[0])/dt
+  const [,back,height,x,y,pan]=b.map((v,j)=>{
+    const left=dt*(c[j]-a[j])/(c[0]-a[0]),right=dt*(d[j]-v)/(d[0]-b[0])
+    return v+(c[j]-v)*u*u*(3-2*u)+u*(1-u)*((1-u)*left-u*right)
+  })
+  const scale=clamp(r.distance/180,.58,1)
+  const ball=r.current
+  camera.fov=34.4+1.6*smooth(-1.5,-.1,sec)
+  // Offset the camera along the inverse projection ray through the target
+  // pixel. A moving ball can then travel across the frame during touchdown.
+  const focal=180/Math.tan(camera.fov*Math.PI/360)
+  const alpha=Math.atan2(height,back)
+  camera.rotation.set(Math.atan2(y-180,focal)-alpha,-r.aim-pan,0)
+  const ray=v((x-320)*Math.min(1,camera.aspect)/focal,(180-y)/focal,-1)
+  ray.applyQuaternion(camera.quaternion).setLength(scale*Math.hypot(back,height))
+  camera.position.copy(ball).sub(ray)
+  const p=camera.position
+  p.y=Math.max(p.y,r.course.height(p.x,p.z)+.85)
+}
+
+export function cutTime(r){
+  return Math.min(5.35,(r.predicted.firstBounce??r.predicted.time)*.78,r.distance*.036)
+}
+
 export function cameraPose(camera,round) {
   const r=round,c=r.course,aim=r.aim,p=r.origin
   const forward=v(Math.sin(aim),0,-Math.cos(aim)),right=v(-forward.z,0,forward.x)
@@ -22,7 +71,8 @@ export function cameraPose(camera,round) {
   tee.y=height+1.34
   camera.position.copy(tee)
   camera.rotation.order='YXZ'
-  camera.rotation.set(pitch,-aim-.02165,0)
+  const pan=.012*smooth(.1,1.1,t)
+  camera.rotation.set(pitch,-aim-.02165+pan,0)
   camera.fov=fov
   let showPlayer=true
   if(r.scout && r.address){
@@ -40,14 +90,8 @@ export function cameraPose(camera,round) {
       behind.y=Math.max(behind.y,c.height(behind.x,behind.z)+.9)
       framing(behind,at(ball,.54,0,.18),36)
       showPlayer=false
-    }else if(!r.putt && t>Math.min(5.33,r.predicted.time*.48,r.distance*.036)){
-      const ground=c.height(ball.x,ball.z)
-      const h=Math.max(0,ball.y-ground)
-      const rise=clamp(h*.6+4,4,19)
-      const k=smooth(0,2.4,elapsed-(r.ball.firstBounce??r.predicted.events[0]?.time??4))
-      const behind=at(ball,-rise-1.7,2.3,(1-k)*(rise*1.37)+k*1.12)
-      behind.y=Math.max(behind.y,c.height(behind.x,behind.z)+.84)
-      framing(behind,at(ball,.09,0,k*.5),39-k*11)
+    }else if(!r.putt && t>=cutTime(r)){
+      chase(camera,r,elapsed)
       showPlayer=false
     }
   }

@@ -5,7 +5,7 @@ import { BallFlight, clubs, launch, simulate, clamp, FOOT, YARD, DT, RADIUS } fr
 export const formatScore = n=>n>0?'+'+n:n<0?String(n):'E'
 export const scoreName = n=>['Albatross','Eagle','Birdie','Par','Bogey','Double Bogey','Triple Bogey'][n+3]??formatScore(n)
 // The ball is still teed at frame 498 and already in flight at 499.
-export const CONTACT=498.25
+export const CONTACT=498.125
 const lieFactor={'Tee Box':1,Fairway:1,'Light Rough':.93,Rough:.78,Fringe:.97,Green:1,Bunker:.72,Path:1}
 const horizontal=(p,q)=>Math.hypot(q.x-p.x,q.z-p.z)
 const bearing=(p,q)=>Math.atan2(q.x-p.x,p.z-q.z)

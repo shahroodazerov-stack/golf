@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { cutTime } from './director.js'
 import { mesh } from './common.js'
 
 export class Tracer {
@@ -22,18 +23,23 @@ export class Tracer {
     const count=Math.min(4095,points.length)
     this.mesh.visible=r.state!=='result' && !r.scout && !r.putt && count>1
     if(!this.mesh.visible)return
-    const start=live?Math.max(0,count-280):0
+    const chase=live && r.ball.time>=cutTime(r)
+    const start=chase?Math.max(0,count-12):0
+    if(chase && r.ball.bounces>1){
+      this.mesh.visible=false
+      return
+    }
     let offset=0
     const dir=new T.Vector3(),eye=new T.Vector3()
     for(let j=start;j<count;j++) {
       const p=points[j]
       const f=(j-start)/Math.max(1,count-start)
       eye.subVectors(camera.position,p)
-      const w=eye.length()*(.0021-.0011*f)
+      const w=eye.length()*(chase?.00096:.0025-.0016*f)
       dir.subVectors(points[Math.min(j+1,count-1)],points[Math.max(j-1,0)]).cross(eye).setLength(w)
       for(let sign of [-1,1]){
         this.vertices.set([p.x+dir.x*sign,p.y+dir.y*sign,p.z+dir.z*sign],offset*3)
-        this.colors.set([.018,.38,.67,live?.82*f+.13:.67-.37*f],offset*4)
+        this.colors.set([.018,.38,.67,chase?.66*f:live?.33+.38*f:.63-.43*f],offset*4)
         offset++
       }
     }

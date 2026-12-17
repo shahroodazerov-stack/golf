@@ -55,3 +55,18 @@ test('first swing follows the measured hand path and launches between frames 498
     if(frame===499)check(r.current,315,241,6,'ball at frame 499')
   }
 })
+
+test('opening broadcast cuts on frame 659 and follows the ball to rest',()=>{
+  const r=new Round()
+  const camera=new PerspectiveCamera(36,16/9,.04,3000)
+  r.fire()
+  let previous=473
+  for(const [frame,u,v] of [[658],[659,320,232],[679,320,201],[719,333,146],
+    [739,350,188],[759,369,220],[799,393,244],[839,368,270]]){
+    r.tick((frame-previous)/30)
+    previous=frame
+    assert.equal(cameraPose(camera,r),frame===658)
+    const {x,y}=toScreen(r.current,camera)
+    if(frame>658)assert.ok(Math.hypot(6.4*x-u,3.6*y-v)<5,'ball on frame '+frame)
+  }
+})
