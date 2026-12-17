@@ -8,3 +8,7 @@ The meshes and textures listed here are available under [CC0 1.0](https://creati
 * Tree renders were baked with Blender Cycles from Poly Haven's [Tree Small 02](https://polyhaven.com/a/tree_small_02), [Island Tree 01](https://polyhaven.com/a/island_tree_01) and [Jacaranda Tree](https://polyhaven.com/a/jacaranda_tree).
 
 The supplied recording informed the timing, layout and visual design. This is an unofficial recreation.
+
+Foreground foliage also uses the oak leaf texture from [EZ Tree](https://github.com/dgreenheck/ez-tree), © 2024 Daniel Greenheck, under the [MIT license](public/assets/OAK-LICENSE.txt).
+
+The shoreline includes optimized geometry from [Coast Rocks 01](https://polyhaven.com/a/coast_rocks_01), Poly Haven, CC0.

@@ -1,0 +1,80 @@
+import * as T from 'three'
+import { texture } from './common.js'
+import { random } from '../game/course.js'
+
+// Three-dimensional foreground trunks and leaf clusters complement distant
+// Cycles tree renders. Keep the nearby trees in world space during camera moves.
+export function foreground(scene,c,model){
+  const randomize=random(c.number*39617)
+  const geo=new T.BufferGeometry()
+  geo.setAttribute('position',new T.Float32BufferAttribute(model.v,3))
+  geo.setAttribute('uv',new T.Float32BufferAttribute(model.uv,2))
+  geo.setIndex(model.f)
+  geo.computeVertexNormals()
+  const bark=texture('trunk.webp')
+  bark.flipY=false
+  const trunks=[],sprigs=[]
+  const dummy=new T.Object3D()
+  function bush(x,y,z,width,h,count){
+    for(let j=0;j<count;j++){
+      const angle=randomize()*Math.PI*2,u=randomize()*2-1
+      const r=Math.sqrt(1-u*u)*(.52+.49*randomize())
+      const dx=Math.cos(angle)*r, dz=Math.sin(angle)*r
+      const length=Math.sqrt(width*h)*(.29+.29*randomize())
+      dummy.position.set(x+dx*width,y+u*h*.94,z+dz*width)
+      dummy.rotation.set(randomize()*.84+.32,angle,randomize()*2-1,'YXZ')
+      dummy.scale.set(length*.98,length*1.4,1)
+      dummy.updateMatrix()
+      sprigs.push([dummy.matrix.clone(),.29+.44*randomize()+.32*u-.41*dx])
+    }
+  }
+  function tree(x,d,height,yaw){
+    if(c.shore(x,d)<2)return
+    const y=c.height(x,-d)-.09
+    dummy.position.set(x,y,-d)
+    dummy.rotation.set(0,yaw,0)
+    dummy.scale.setScalar(height/4.46)
+    dummy.updateMatrix()
+    const matrix=dummy.matrix.clone()
+    trunks.push(matrix)
+    for(let j=0;j<19;j++){
+      const p=new T.Vector3(randomize()*1.9-.88,2+2.0*randomize(),randomize()*2.76-.71).applyMatrix4(matrix)
+      const w=(.075+.078*randomize())*height
+      bush(p.x,p.y,p.z,w*1.44,w*.87,98)
+    }
+  }
+  if(!c.coast||[4,5,6].includes(c.number)){
+    tree(10.9,11,13.5,-1.19)
+    tree(14.1,19,14.7,-.4)
+    tree(9.3,32,10.6,2.45)
+    tree(-19.9,34,9.3,.86)
+    tree(-18.3,43,10,.55)
+    for(let d=6;d<=24;d+=.62){
+      const x=c.path(d)+2.15+randomize()*.35
+      if(c.shore(x,d)>2)bush(x,c.height(x,-d)+.34,-d,.75,.49+randomize()*.43,94)
+    }
+  }
+  const wood=new T.InstancedMesh(geo,new T.MeshLambertMaterial({map:bark}),trunks.length)
+  trunks.forEach((m,i)=>wood.setMatrixAt(i,m))
+  wood.castShadow=wood.receiveShadow=true
+  scene.add(wood)
+  const leafMat=new T.MeshLambertMaterial({map:texture('oak.webp',true,false),side:T.DoubleSide,alphaTest:.37})
+  leafMat.onBeforeCompile=s=>{
+    s.vertexShader=s.vertexShader.replace('#include <defaultnormal_vertex>',`
+      #include <defaultnormal_vertex>
+      transformedNormal=mat3(viewMatrix)*normalize(vec3(-.55,.77,.2)+.57*mat3(instanceMatrix)*objectNormal);
+    `)
+    s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_begin>',`
+      #include <normal_fragment_begin>
+      normal*=faceDirection;
+    `)
+  }
+  const leaves=new T.InstancedMesh(new T.PlaneGeometry(1,1),leafMat,sprigs.length)
+  const shade=new T.Color()
+  sprigs.forEach(([m,l],i)=>{
+    leaves.setMatrixAt(i,m)
+    leaves.setColorAt(i,shade.setRGB(.54*l,.51*l,.38*l))
+  })
+  leaves.castShadow=true
+  scene.add(leaves)
+}

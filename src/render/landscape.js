@@ -117,15 +117,16 @@ export function forest(scene,c,shade) {
       plant(18+3*rng()+d*.09,d,h,h*1.3,Math.floor(rng()*3))
       plant(-21-9*rng(),d+3,h*.88,h*1.1,Math.floor(rng()*3))
     }
-    plant(9.1,10,14,15,0)
+    plant(10.5,14,14,15,0)
     plant(12.1,16,11,12,0)
     plant(-16,21,9,12,1)
   }
   const names=['tree_small_02','island_tree_01','jacaranda_tree']
   const groups=[]
-  for(let i=0;i<names.length;i++) {
-    const items=forest.filter(t=>t.type===i)
-    const map=texture(names[i]+'_0_-105.webp',true,false)
+  for(let i=0;i<names.length;i++) for(let variant=0;variant<3;variant++){
+    const items=forest.filter((t,j)=>t.type===i && Math.floor(j/5)%3===variant)
+    const light=c.sun.z<-.79?-170:c.sun.z>.7?-25:-105
+    const map=texture(names[i]+'_'+[0,135,245][variant]+'_'+light+'.webp',true,false)
     const mat=new T.MeshBasicMaterial({map,alphaTest:.33,side:T.DoubleSide})
     const geo=new T.PlaneGeometry(1,1)
     const trees=new T.InstancedMesh(geo,mat,items.length)

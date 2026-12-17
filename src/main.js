@@ -9,6 +9,9 @@ import { mesh,box,disposeScene } from './render/common.js'
 import { loadPlayer, Golfer } from './render/golfer.js'
 import { Tracer } from './render/guide.js'
 import { cameraPose } from './render/director.js'
+import { coast } from './render/coast.js'
+import { foreground } from './render/vegetation.js'
+import { gallery,loadFans } from './render/gallery.js'
 import { HUD } from './ui/hud.js'
 
 const params=new URLSearchParams(location.search)
@@ -27,7 +30,8 @@ const game={round,scene,camera,renderer,hud,help:false,draw,
 }
 const input=controls(game)
 let golfer,ground,waves,light,ball,tracer,course,flag,shade
-const asset=await loadPlayer()
+const [asset,fans,trunk,rocks]=await Promise.all([loadPlayer(),loadFans(),fetch(import.meta.env.BASE_URL+'assets/trunk.json').then(r=>r.json()),fetch(import.meta.env.BASE_URL+'assets/outcrop.json').then(r=>r.json())])
+let crowd
 
 function build(){
   if(course){
@@ -40,11 +44,14 @@ function build(){
   golfer=new Golfer(scene,asset)
   shade=shadeMap(c)
   forest(scene,c,shade)
+  foreground(scene,c,trunk)
+  crowd=gallery(scene,c,fans,shade)
   ground=terrain(scene,c,shade)
   waves=ocean(scene,c)
+  coast(scene,c,rocks)
   tracer=new Tracer(scene)
   ball=mesh(scene,new T.SphereGeometry(RADIUS,32,20),0xfffef9)
-  for(const x of [-1.75,1.75])box(scene,0x269fd2,x,.092,0,.184,.184,.184)
+
   flag=new T.Group()
   flag.position.copy(c.pin)
   scene.add(flag)
@@ -80,6 +87,8 @@ function draw(){
   ground.clock.value=r.time
   flag.visible=!r.putt
   if(waves)waves.value=r.time
+  crowd.time.value=r.time
+  crowd.cheer.value=r.ball&&r.ball.time<3?1:0
   tracer.update(r,camera)
   hud.update(r,camera)
   renderer.render(scene,camera)

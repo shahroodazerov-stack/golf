@@ -92,6 +92,7 @@ export class Course {
     this.tee = new Vector3(0,this.height(0,0)+RADIUS+.033,0)
     this.wind = new Vector3(.58*Math.cos(number*4),0,1.3*Math.sin(number*2))
     if (number===1) this.wind.set(.1,0,-.09)
+    if (number===17) this.wind.set(0,0,-2.6)
   }
 
   center(d) {
@@ -125,7 +126,12 @@ export class Course {
   }
 
   green(x,d) {
-    const u=(x-this.turn)/this.rx, v=(d-this.length)/this.rz
+    let u=(x-this.turn)/this.rx, v=(d-this.length)/this.rz
+    if(this.number===17) {
+      const X=x-this.turn,D=d-this.length
+      u=(X*.83-D*.56)/18
+      v=(D*.83+X*.56)/9.5
+    }
     return (Math.hypot(u+.17*v,v)+.065*Math.sin(4*u+this.number)*Math.sin(4*v)-1)*Math.min(this.rx,this.rz)
   }
 

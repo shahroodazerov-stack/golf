@@ -1,0 +1,284 @@
+import * as T from 'three'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { random } from '../game/course.js'
+import { mesh, box } from './common.js'
+
+const clothes=[0x132f57,0x244069,0xffffff,0xe7ecf3,0xb5cede,0x202028,0xc8443a,0xe9b5a4,0x1d795f,0x2382ad,0x808aa4,0x652746,0xddd6b1,0xf1f1ec]
+const pants=[0x404956,0x968d74,0xe3d2b2,0xc9ad7d,0x30323a,0x18191b,0x7d8798,0xffffff]
+const skins=[0xebb597,0x9a654c,0xc08966,0xdd9f73,0x634030,0xecbf9c]
+const hair=[0x432e24,0x211e1b,0x78523a,0x31302c,0xa36a42,0xe9d1ad]
+const pick=(a,rng)=>a[Math.floor(rng()*a.length)]
+
+function fanGeometry(data) {
+  const raw=new T.BufferGeometry()
+  raw.setAttribute('position',new T.Float32BufferAttribute(data.v,3))
+  raw.setIndex(data.f)
+  raw.computeVertexNormals()
+  const head=new T.SphereGeometry(1,8,4,0,Math.PI*2,0,Math.PI*.57)
+  head.scale(.101,.108,.128)
+  head.translate(0,1.739,.047)
+  const brim=new T.SphereGeometry(1,8,4)
+  brim.scale(.092,.011,.094)
+  brim.translate(0,1.733,.162)
+  raw.deleteAttribute('uv')
+  head.deleteAttribute('uv')
+  brim.deleteAttribute('uv')
+  const geo=mergeGeometries([raw,head,brim]).toNonIndexed()
+  const pos=geo.attributes.position
+  const regions=[]
+  for(let j=0;j<pos.count;j+=3) {
+    let x=0,y=0,z=0
+    for(let i=j;i<j+3;i++){
+      x+=Math.abs(pos.getX(i))/3
+      y+=pos.getY(i)/3
+      z+=pos.getZ(i)/3
+    }
+    let label=0
+    if(j>=data.f.length)label=6
+    else if(y>1.564)label=y>1.77||z<.005?4:2
+    else if(y>1.029||x>.204&&y>.72)label=x>.197&&y<1.301?2:0
+    else if(y<.102)label=3
+    else if(y<.557)label=5
+    else label=1
+    regions.push(label,label,label)
+  }
+  geo.setAttribute('region',new T.Float32BufferAttribute(regions,1))
+  return geo
+}
+
+export async function loadFans(){
+  const fetchPart=async name=>(await fetch(import.meta.env.BASE_URL+'assets/'+name+'.json')).json()
+  return Promise.all([fetchPart('fan'),fetchPart('near')])
+}
+
+function people(scene,items,model,rng,time,cheer){
+  if(!items.length)return
+  const geo=fanGeometry(model)
+  const material=new T.MeshLambertMaterial()
+  const audience=new T.InstancedMesh(geo,material,items.length)
+  const colors=[],faces=[],hats=[],motion=[]
+  const dummy=new T.Object3D()
+  const shade=new T.Color()
+  items.forEach(({x,y,z,yaw},i)=>{
+    const w=.83+rng()*.395,h=.846+rng()*.218
+    dummy.position.set(x,y-.018,z)
+    dummy.scale.set(w,h,w)
+    dummy.rotation.set(0,yaw+.56*(rng()-.5),.074*(rng()-.5),'YXZ')
+    dummy.updateMatrix()
+    audience.setMatrixAt(i,dummy.matrix)
+    audience.setColorAt(i,shade.set(pick(clothes,rng)))
+    colors.push(...shade.set(pick(pants,rng)).toArray())
+    faces.push(...shade.set(pick(skins,rng)).toArray())
+    hats.push(...shade.set(pick(rng()<.59?clothes:hair,rng)).toArray())
+    motion.push(rng()*6.283,rng(),rng(),rng())
+  })
+  for(const [key,value] of Object.entries({trousers:colors,faceColor:faces,hat:hats,motion})){
+    geo.setAttribute(key,new T.InstancedBufferAttribute(new Float32Array(value),key==='motion'?4:3))
+  }
+  material.onBeforeCompile=s=>{
+    s.uniforms.time=time
+    s.uniforms.cheer=cheer
+    s.vertexShader=`
+      uniform float time;
+      uniform float cheer;
+      attribute float region;
+      attribute vec3 trousers;
+      attribute vec3 faceColor;
+      attribute vec3 hat;
+      attribute vec4 motion;
+    `+s.vertexShader.replace('#include <color_vertex>',`
+      #include <color_vertex>
+      if(region==1. || region==5.)vColor.rgb=trousers;
+      if(region==2. || (region==5. && motion.z>.5))vColor.rgb=faceColor;
+      if(region==3.)vColor.rgb=mix(trousers*.11,vec3(.81),step(.62,motion.y));
+      if(region==4.)vColor.rgb=vec3(.033,.023,.017);
+      if(region==6.)vColor.rgb=hat;
+      vColor.rgb*=(.65+.22*position.y)*(.28+.6*smoothstep(-8.,9.,instanceMatrix[3].x));
+    `).replace('#include <begin_vertex>',`
+      #include <begin_vertex>
+      if(region==6. && motion.w<.49)transformed=vec3(0.,1.73,.04);
+      float phase=motion.x+time*(.7+motion.y);
+      float upper=smoothstep(.72,1.68,position.y);
+      transformed.x+=upper*.024*sin(phase);
+      transformed.z+=upper*(.034*cos(phase*.61)+.027*motion.y);
+      float arm=smoothstep(.161,.207,abs(position.x))*smoothstep(.72,1.04,position.y)*(1.-smoothstep(1.32,1.445,position.y));
+      float raise=step(.48,motion.y)*(.39+.15*motion.z)+cheer*.62;
+      transformed.z+=arm*(1.43-position.y)*raise;
+      transformed.y+=arm*pow(max(0.,1.43-position.y),1.4)*raise*1.52;
+      transformed.x-=arm*position.x*min(1.,raise)*(.75+.18*sin(phase*10.)*cheer);
+      transformed.y+=cheer*.049*max(0.,sin(phase*5.));
+    `)
+  }
+  audience.receiveShadow=true
+  audience.frustumCulled=true
+  scene.add(audience)
+}
+
+function signage(w,h,draw) {
+  const canvas=document.createElement('canvas')
+  canvas.width=w
+  canvas.height=h
+  const ctx=canvas.getContext('2d')
+  ctx.textAlign='center'
+  ctx.textBaseline='middle'
+  draw(ctx,w,h)
+  const map=new T.CanvasTexture(canvas)
+  map.colorSpace=T.SRGBColorSpace
+  map.anisotropy=4
+  return new T.MeshLambertMaterial({map,side:T.DoubleSide})
+}
+
+function emblem(g,x,y,r){
+  g.save()
+  g.translate(x,y)
+  g.beginPath()
+  g.arc(0,0,r,0,2*Math.PI)
+  g.clip()
+  g.fillStyle='#fff'
+  g.fillRect(-r,-r,2*r,2*r)
+  for(let i=0;i<7;i++){
+    g.beginPath()
+    g.ellipse(-.48*r,-.99*r,r*1.42,r*(.14+i*.267),-.15,0,Math.PI)
+    g.lineWidth=r*.10
+    g.strokeStyle='#60b9d6'
+    g.stroke()
+  }
+  g.restore()
+}
+
+function signTexture(c,marker=false) {
+  return signage(384,marker?384:840,(g,w,h)=>{
+    const grad=g.createLinearGradient(0,0,0,h)
+    grad.addColorStop(0,'#69c5df')
+    grad.addColorStop(1,'#188ebd')
+    g.fillStyle=grad
+    g.fillRect(0,0,w,h)
+    const top=marker?160:102
+    emblem(g,marker?190:95,top,marker?80:37)
+    g.fillStyle='white'
+    g.font='600 57px Arial'
+    g.fillText('AT&T',marker?191:236,marker?289:102)
+    if(!marker){
+      g.font='bold 215px Arial'
+      g.fillText(c.number,192,298)
+      g.font='bold 36px Arial'
+      g.fillText('PAR '+c.par,192,473)
+      g.fillText(c.yards+' YARDS',192,520)
+      g.fillStyle='#f5eee1'
+      g.fillRect(0,589,w,251)
+      g.fillStyle='#279dc2'
+      g.beginPath();g.arc(192,729,96,0,Math.PI*2);g.fill()
+      g.fillStyle='#1f4330'
+      g.beginPath();g.ellipse(195,715,69,24,-.22,0,Math.PI*2);g.fill()
+      g.fillRect(189,730,9,54)
+      g.fillStyle='#ebe5ba'
+      g.beginPath();g.ellipse(186,795,82,17,0,0,Math.PI*2);g.fill()
+    }
+  })
+}
+
+function hospitality(scene,c,x,d,width,levels=1) {
+  const base=c.height(x,-d)
+  const y=base+levels*3
+  const wall=0xf1eee6
+  box(scene,wall,x,base+levels*1.4-.35,-d,width,levels*3+.7,8)
+  for(let l=0;l<levels;l++){
+    box(scene,0x243743,x,base+1.8+3*l,-d+4.04,width-.4,1.89,.12)
+    box(scene,wall,x,base+.7+3*l,-d+4.74,width+.55,.18,1.91)
+  }
+  for(let j=-width/2;j<=width/2;j+=2.5)box(scene,wall,x+j,base+levels*1.5,-d+4.18,.14,levels*3,.21)
+  for(let side of [-1,1]){
+    const roof=box(scene,wall,x,y+.61,-d+side*2.22,width+.5,.14,4.87)
+    roof.rotation.x=side*.29
+  }
+}
+
+export function gallery(scene,c,models,shade){
+  const rng=random(c.number*19223)
+  const time={value:0},cheer={value:0}
+  const far=[],near=[]
+  function fan(x,d,yaw){
+    const y=c.height(x,-d)
+    if(c.shore(x,d)<1.2||c.sand(x,d)<.45||c.green(x,d)<2.1)return
+    const target=d<31?near:far
+    target.push({x,y,z:-d,yaw})
+    shade.shadow(x,-d,1.62,.45)
+  }
+  // Galleries follow the ropes down both sides of the tee and outside the turn.
+  for(const side of [-1,1]) {
+    for(let j=0;j<2;j++){
+      for(let d=11.7;d<111;d+=.63+rng()*.34){
+        if(c.number===7&&d>33||c.number===17&&side===-1||side===1&&d<28||rng()<.23||d>58&&d<72)continue
+        const x=side*(6.4+Math.min(1,d/81)*14.5+j*.69+rng()*.28)
+        fan(x,d,-side*.86)
+      }
+    }
+  }
+  for(let d=126;d<c.length-10;d+=.71+rng()*.37){
+    if(rng()<.27)continue
+    const side=c.coast===1 || c.number===13?-1:1
+    const x=c.center(d)+side*(c.width(d)+4.9+rng()*1.8)
+    fan(x,d,-side*1.73)
+  }
+  if(c.number!==7 && c.number!==17){
+    for(let j=0;j<2;j++){
+      for(let a=-1.9;a<1.88;a+=.029+rng()*.012){
+        const x=c.turn+(c.rx+11+j*.72+rng()*.4)*Math.sin(a)
+        const d=c.length+(c.rz+9+j*.78+rng()*.4)*Math.cos(a)
+        if(rng()<.07||c.coast===1&&x>c.turn+4)continue
+        fan(x,d,-a)
+      }
+    }
+  }
+  if(c.number===17)grandstand(scene,c,far,rng)
+  people(scene,near,models[1],rng,time,cheer)
+  people(scene,far,models[0],rng,time,cheer)
+  const sign=signTexture(c),cube=signTexture(c,true)
+  for(const x of [-1.72,1.665]){
+    const marker=box(scene,cube,x,.094,0,.188,.188,.188)
+    marker.rotation.y=x<0?.53:-.47
+  }
+  const sx=4.74,sd=5.77
+  const panel=mesh(scene,new T.PlaneGeometry(.81,1.58),sign,sx,c.height(sx,-sd)+.784,-sd)
+  panel.rotation.y=-.34
+  for(let i=0;i<3;i++)for(let side of [-1,1]){
+    const d=14+i*9,x=side*1.46
+    box(scene,cube,x,c.height(x,-d)+.09,-d,.18,.18,.18)
+  }
+  if(c.number===1){
+    hospitality(scene,c,-25,75,11)
+    hospitality(scene,c,28,74,11)
+  }
+  if([2,11,15,16,18].includes(c.number))hospitality(scene,c,c.turn+9,c.length+42,39,2)
+  if([3,6,8,14].includes(c.number))hospitality(scene,c,-18,34,19,2)
+  if(c.number===7)return {time,cheer}
+  const side=c.coast===1?-1:1
+  const towerX=c.turn+(c.number===17?-15:side*5),towerD=c.length+c.rz+5
+  const y=c.height(towerX,-towerD)
+  const wall=0xfffcf6
+  box(scene,wall,towerX,y+2.75,-towerD,3.5,5.7,3.5)
+  box(scene,wall,towerX,y+7.35,-towerD,4.24,.21,4.24)
+  box(scene,0x233547,towerX,y+6.1,-towerD,3.28,1.1,3.28)
+  for(let x of [-1.62,1.62])for(let z of [-1.62,1.62])box(scene,wall,towerX+x,y+6.39,-towerD+z,.091,1.9,.091)
+  mesh(scene,new T.PlaneGeometry(1.97,4.28),sign,towerX,y+3.28,-towerD+1.76)
+  return {time,cheer}
+}
+
+function grandstand(scene,c,far,rng){
+  const x=23,d=c.length-4,y=c.rise
+  const gray=0x919aa3,white=0xe9eff6
+  box(scene,white,x,y+.17,-d,.17,2.4,44)
+  for(let row=0;row<7;row++){
+    const level=y+1.4+.41*row
+    const edge=x+.38+.92*row
+    box(scene,gray,edge,level-.20,-d,1,.44,44)
+    box(scene,0x35425a,edge+.1,level+.18,-d,.38,.37,44)
+    for(let j=-27;j<=27;j++){
+      if(j%12===0||rng()<.18)continue
+      far.push({x:edge,y:level+.09,z:-d+.78*j,yaw:-Math.PI*.5})
+    }
+  }
+  box(scene,white,x+6.58,y+2.3,-d,.2,5.7,44)
+  for(let j=-22;j<=22;j+=2)box(scene,gray,x+6.58,y+5.51,-d+j,.052,1.3,.052)
+  box(scene,gray,x+6.58,y+6.12,-d,.061,.061,44)
+}
