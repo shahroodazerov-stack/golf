@@ -64,6 +64,7 @@ uniform float ninthHole;
 uniform float tenthHole;
 uniform float eleventhHole;
 uniform float twelfthHole;
+uniform float thirteenthHole;
 uniform float sixthHole;
 uniform float seventhHole;
 uniform float eighthHole;
@@ -239,6 +240,17 @@ const terrainColor = `
     base*=1.-.51*(1.-smoothstep(-11.2,-8.,vShore.x+mottling*2.));
     base*=1.13+.19*putting+.41*(1.-band(trap,0.));
   }
+  if(thirteenthHole>.5){
+    float nearGreen=1.-smoothstep(21.,32.,length(rel));
+    float tower=1.-smoothstep(1.14,1.68,abs(rel.x-.044*rel.y-3.69));
+    float tree=1.-smoothstep(1.3,4.9,abs(rel.x-.055*rel.y-8.1+7.*broad));
+    float branches=smoothstep(-.21,.21,sin(rel.y*.57+rel.x*.4)+.94*sin(.68*rel.x+1.26*rel.y+12.*broad));
+    float shade=max(tower,tree*(.58+.42*branches))*smoothstep(-23.,-21.,rel.y)*(1.-smoothstep(11.,13.,rel.y));
+    canopy=mix(canopy,1.-.925*shade,nearGreen);
+    base*=mix(vec3(1.23,1.09,.96),vec3(.94,1.14,.95),putting);
+    float path=1.-smoothstep(1.01,1.11,abs(dTee-6.49-.115*q.x));
+    base=mix(base,vec3(.19,.172,.137)*(1.+grain),path);
+  }
   if(twelfthHole>.5){
     // The cypresses shade the pin and the face of the near bunker.
     // Their footprint breaks into smaller patches behind the green.
@@ -367,7 +379,7 @@ const terrainColor = `
     vec2 crosshair=abs(fract(line-.5)-.5);
     float dots=1.-smoothstep(.015,.032+length(fwidth(line))*.3,
       min(length(vec2(shift.x,crosshair.y)),length(vec2(shift.y,crosshair.x))));
-    base=mix(base,ink,showGrid*(1.-smoothstep(0.,1.5,green))*(lines*.16+dots*.45));
+    base=mix(base,ink,showGrid*(1.-smoothstep(0.,1.5,green))*(lines*.16+dots*(.45-.34*thirteenthHole)));
   }
   diffuseColor.rgb=base;
 `
@@ -380,7 +392,7 @@ export function terrain(scene,c,shade) {
     shadeSize:{value:shade.size},shadeOffset:{value:shade.offset},
     fourthHole:{value:Number(c.number===4)},fifthHole:{value:Number(c.number===5)},ninthHole:{value:Number(c.number===9)},tenthHole:{value:Number(c.number===10)},
     sixthHole:{value:Number(c.number===6)},seventhHole:{value:Number(c.number===7)},eighthHole:{value:Number(c.number===8)},peninsula:{value:Number(c.number===17)},
-    thirdHole:{value:Number(c.number===3)},eleventhHole:{value:Number(c.number===11)},twelfthHole:{value:Number(c.number===12)},
+    thirdHole:{value:Number(c.number===3)},eleventhHole:{value:Number(c.number===11)},twelfthHole:{value:Number(c.number===12)},thirteenthHole:{value:Number(c.number===13)},
     firstHole:{value:Number(c.number===1)},secondHole:{value:Number(c.number===2)},lightDir:{value:c.sun.clone()},
     cup:{value:c.pin},ball:{value:c.tee.clone()},showGrid:{value:0},clock:{value:0}
   }

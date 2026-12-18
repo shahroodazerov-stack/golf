@@ -52,6 +52,8 @@ export const surfaces = {
 // the default ball model takes over. The wood and spinning wedge also have
 // distinct spin transfer on contact with the turf.
 const flights={
+  runningDrive:{center:45,width:30,drag:[.2546999,-.0536108],lift:[.06,-.0273601,.193325],rpm:2290,max:1.5},
+  risingWedge:{center:28,width:14,drag:[.3903605,.00095397],lift:[.326994,-.103857,.299659],rpm:10050,max:1.5},
   climbingDrive:{center:45,width:30,drag:[.283538,-.078981],lift:[.081813,.034924,-.093179],rpm:2290,max:1.5},
   openWedge:{center:28,width:14,drag:[.405108,-.103266],lift:[.417587,-.5,.3],rpm:10200,max:1.5},
   powerDrive:{center:45,width:30,drag:[.252821,-.074776],lift:[.078513,-.015643,.203123],rpm:2396,max:1.5},
@@ -100,7 +102,9 @@ function calibratedFlight(index,loft){
     const low={curve:flights.driver,mix:1,velocity:-1.757,fairway:-.015}
     if(loft<=-5.8)return low
     const power={curve:flights.powerDrive,mix:smooth(0,-1.26,loft),velocity:.55889,fairway:-.013110532899086827}
-    return loft>=-1.92?power:blendFlight(power,low,smooth(-1.92,-5.8,loft))
+    if(loft<=-1.26)return loft>=-1.92?power:blendFlight(power,low,smooth(-1.92,-5.8,loft))
+    const running={curve:flights.runningDrive,velocity:7.5823,mix:smooth(0,-.62,loft),fairway:-0.0293955298544}
+    return loft>=-.96?running:blendFlight(running,power,smooth(-.96,-1.26,loft))
   }
   if(index===5 && loft<0)return {curve:flights.lowIron,mix:smooth(0,-1.28,loft),velocity:2.39,green:-.001036847}
   if(index===5 && loft>0){
@@ -114,9 +118,13 @@ function calibratedFlight(index,loft){
   if(index===11 && loft>0 && loft<9.8){
     const base={curve:flights.wedge,mix:smooth(0,1.68,loft),velocity:-1.173,green:.0363284704}
     if(loft<=1.7)return base
-    const t=smooth(1.7,7,loft),mix=smooth(9.8,7.5,loft)
+    const rising={curve:flights.risingWedge,mix:1,velocity:1.8728696734376697,green:0.004122215920787422,rebound:1.3692827392464217}
+    const t=smooth(1.7,4.65,loft),mix=smooth(9.8,7.5,loft)
+    if(loft<4.65)return {...blendFlight(base,rising,t),green:base.green+t*(rising.green-base.green),rebound:1+t*(rising.rebound-1)}
+    if(loft<=5.1)return rising
     const open={curve:flights.openWedge,velocity:1.81967,green:.01116119859132779,rebound:1.3211079569874906}
-    return {...blendFlight(base,open,t),mix,green:base.green+t*(open.green-base.green),rebound:1+t*(open.rebound-1)}
+    const u=smooth(5.1,7,loft)
+    return {...blendFlight(rising,open,u),mix,green:rising.green+u*(open.green-rising.green),rebound:rising.rebound+u*(open.rebound-rising.rebound)}
   }
   return null
 }

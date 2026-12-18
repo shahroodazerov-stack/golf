@@ -1,24 +1,26 @@
 import {scorecard} from '../game/course.js'
 import {formatScore} from '../game/round.js'
 
-// Nine-hole lower third. The circular and square outlines denote scores
+// The lower third expands on the back nine. The circular and square outlines denote scores
 // under and over par. Each ring is one stroke, including the eagle.
 export function scorePanel(canvas,r){
-  const start=r.hole>9?9:0
-  const scores=r.scores.slice(start,start+9)
-  const pars=scorecard.slice(start,start+9).map(h=>h.par)
-  const key=[...scores,r.score,start].join('/')
+  const wide=r.hole>9,width=wide?526:288
+  const scores=r.scores.slice(0,wide?18:9)
+  const pars=scorecard.slice(0,wide?18:9).map(h=>h.par)
+  const key=[...scores,r.score,width].join('/')
   if(key===canvas.dataset.score)return
   canvas.dataset.score=key
+  canvas.style.width=width/6.4+'em'
+  canvas.width=width*3
   const g=canvas.getContext('2d')
   g.setTransform(3,0,0,3,0,0)
-  g.clearRect(0,0,288,58)
+  g.clearRect(0,0,width,58)
   g.fillStyle='#181b29ed'
-  g.fillRect(0,0,288,26)
+  g.fillRect(0,0,width,26)
   g.fillStyle='#2a2e37c7'
-  g.fillRect(0,26,288,12)
+  g.fillRect(0,26,width,12)
   g.fillStyle='#1e202886'
-  g.fillRect(0,38,288,20)
+  g.fillRect(0,38,width,20)
   g.fillStyle='#e9e9ea'
   g.beginPath()
   g.arc(24,12,4.3,0,2*Math.PI)
@@ -33,12 +35,12 @@ export function scorePanel(canvas,r){
   g.fillText('✓  Throneful',85,11)
   g.textAlign='center'
   g.font='700 16px Arial'
-  g.fillText(formatScore(r.score),268,19)
+  g.fillText(formatScore(r.score),width-20,19)
   g.font='600 5.8px Arial'
   for(const [i,par] of pars.entries()){
-    const x=70+21.65*i
+    const x=70+21.65*i+(i>=9?21.65:0)
     g.fillStyle='#acaeb9'
-    g.fillText(i+start+1,x,22)
+    g.fillText(i+1,x,22)
     g.fillStyle='#eceef4'
     g.fillText(par,x,34)
     if(scores[i]==null)continue
@@ -55,6 +57,15 @@ export function scorePanel(canvas,r){
     }
   }
   const total=a=>a.reduce((x,y)=>x+y,0)
-  g.fillText(total(pars),268,34)
-  g.fillText(total(scores),268,50.5)
+  const totals=(x,from,to)=>{
+    g.fillText(total(pars.slice(from,to)),x,34)
+    const range=scores.slice(from,to)
+    if(range.length===to-from&&range.every(Number.isFinite))g.fillText(total(range),x,50.5)
+  }
+  totals(268,0,9)
+  if(wide){
+    totals(481,9,18)
+    g.fillText(total(pars),506,34)
+    g.fillText(total(scores),506,50.5)
+  }
 }

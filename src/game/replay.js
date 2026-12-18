@@ -126,10 +126,21 @@ export const shots=[
   {start:25622,scout:[25646,25734],contact:25766.5,power:.68,offset:0.038323200,loft:4.7400151,club:12,
     target:10,addressPower:83,adjust:[25647,25696,8,81],range:43,meter:{face:-15.20,path:0,power:68,transition:'UNDERSWING'}},
   {start:25852,contact:25963.5,power:.81,offset:0.008928311,loft:0,club:12,target:8,addressPower:81,
-    adjust:[25887,25904,7,80],range:43,meter:{face:1.99,path:6.09,power:81,transition:'PERFECT'}}
+    adjust:[25887,25904,7,80],range:43,meter:{face:1.99,path:6.09,power:81,transition:'PERFECT'}},
+
+  // Thirteenth. The drive runs through the gap between four bunkers.
+  // A short birdie attempt leaves a second putt to save par.
+  {start:26623,scout:[26983,27076],contact:27123.5,cut:27283,power:1,aim:.0532932766056,loft:-.75999086531,club:0,
+    target:296,adjust:[27025,27068,297,100],addressPower:100,meter:{face:0,path:0,power:100,transition:'PERFECT'}},
+  {start:27572,scout:[27592,27724],contact:27768.5,cut:27905,power:.98,offset:.01040992661,loft:4.828548592,club:11,
+    target:109,addressPower:99,adjust:[27665,27711,109,100],meter:{face:-7.15,path:0,power:98,transition:'UNDERSWING'}},
+  {start:28199,contact:28322.5,power:.08632964826,offset:-.01395890946,target:12,addressPower:51,
+    meter:{face:-4.17,path:-6.87,power:54,transition:'OVERSWING'}},
+  {start:28474,contact:28575.5,power:.01496929954,offset:.02405799786,target:2,addressPower:29,
+    meter:{face:3.96,path:0,power:38,transition:'OVERSWING'}}
 ]
 export const FPS=30
-export const lastFrame=26622
+export const lastFrame=28898
 
 // Presentation time and scoring time diverge during a broadcast replay.
 // Preserve the original result and resimulate from the same launch inputs

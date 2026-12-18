@@ -39,7 +39,7 @@ const drives = [
   [[263,-22,5,11],[268,-19,4,6],[278,-19,5,6]],
   [],
   [],
-  [[222,22,6,6],[252,20,6,7],[278,20,6,6],[242,-23,6,21]],
+  [[263,16.7,5.71,4.12],[270.5,15.9,4.59,4.08],[278,12.99,5.91,4.08],[265,-19,3.78,19]],
   [[205,18,11,12],[243,-20,10,14],[276,19,9,9],[332,20,7,11]],
   [[174,18,9,11],[212,-23,6,13],[260,20,7,13]],
   [[143,20,5,13],[217,-20,7,11],[256,18,6,7]],
@@ -59,7 +59,7 @@ const traps = [
   [[-13,-4,4,8],[-9,11,7,3],[.8,11,6,3],[8,8,4,5],[10,3,3,5]],
   [],
   [],
-  [[-16,-6,8,12],[14,-6,5,8],[-6,19,6,5]],
+  [],
   [[-8,-17,12,7],[17,-6,6,9],[-16,9,5,6]],
   [[-16,-2,6,10],[15,10,6,7]],
   [[-13,9,6,6],[14,-4,5,9],[4,16,6,4]],
@@ -81,6 +81,12 @@ const eleventhTraps=sections([
   [[-.45,8.87,2.6],[1.9,8.13,2.53],[4.05,7.26,2.1]],
   [[6.88,-3.85,2.33],[8.45,-6.75,2.83],[7.83,-10.02,3.1],[7.45,-12.21,3.47],
    [4.92,-14.65,3.47],[1.32,-14.26,4.43],[-1.26,-13.82,3.88]]
+])
+
+const thirteenthTraps=sections([
+  [[-15.11,-4.13,3.38],[-14.12,-1.78,3.96],[-14.48,1.19,3.6],
+   [-13.61,4.13,3.7],[-11.82,6.23,2.75],[-11.36,-4.95,2.83],[-9.96,-6.85,3.22]],
+  [[12.72,4.12,3.32],[12.18,.72,2.53],[11.96,-1.13,2.68],[10.81,-3.26,3.15]]
 ])
 
 const twelfthTraps=sections([
@@ -222,10 +228,15 @@ export class Course {
       this.wind.set(-.037,0,-.38)
       this.sun.set(.222,.146,-1).normalize()
     }
+    if (number===13){
+      this.wind.set(.047,0,-.37)
+      this.sun.set(.048,.145,-1).normalize()
+    }
     if (number===17) this.wind.set(0,0,-2.6)
   }
 
   center(d) {
+    if(this.number===13)return .047*d+13.18*smooth(289,this.length,d)
     if(this.number===11)return -2.8*smooth(90,220,d)+22.8*smooth(223,this.length,d)
     if(this.number===10)return -30.4*smooth(65,288,d)+3.4*smooth(328,this.length,d)
     if(this.number===9)return 12*smooth(106,271,d)+1.5*smooth(270,298,d)+7.5*smooth(333,this.length,d)
@@ -236,6 +247,7 @@ export class Course {
   }
 
   width(d) {
+    if(this.number===13)return 6.6+11.52*smooth(70,155,d)-3.24*smooth(215,256,d)+2.64*smooth(272,302,d)-11*smooth(319,372,d)
     if(this.number===4){
       const land=smooth(56,146,d)
       return 6.41+(13.3+1.54*Math.sin(.079*d))*land-11*smooth(221,291,d)
@@ -307,6 +319,10 @@ export class Course {
 
   green(x,d) {
     let u=(x-this.turn)/this.rx, v=(d-this.length)/this.rz
+    if(this.number===13){
+      const X=x-this.turn,D=d-this.length
+      return (Math.hypot((.989*X-.14*D+.5)/8.68,(.14*X+.989*D-1.82)/12.98)-1)*9.1+.45*Math.sin(.52*D-.14*X)
+    }
     if(this.number===12){
       const X=x-this.turn,D=d-this.length
       const width=10.94-.81*Math.sin(.56*D)
@@ -383,6 +399,9 @@ export class Course {
 
   sand(x,d) {
     let best=50
+    if(this.number===13 && Math.abs(d-this.length)<23 && Math.abs(x-this.turn)<23){
+      best=contourSand(thirteenthTraps,x-this.turn,d-this.length)
+    }
     if(this.number===12 && Math.abs(d-this.length)<25 && Math.abs(x-this.turn)<25){
       best=contourSand(twelfthTraps,x-this.turn,d-this.length)
     }
@@ -607,6 +626,16 @@ export class Course {
       surround+=runway*(.032*d+.5+.21*grain-surround)
       surround-=smooth(-17,-80,d)*24
     }
+    if(this.number===13){
+      const side=x-this.center(d)
+      const cross=.016*side+.091*Math.max(0,Math.abs(side)-15)*Math.sign(side)
+      const slope=1.61+.007*(d-267)+1.25*smooth(297,357,d)+cross+.06*grain
+      const stretch=smooth(171,244,d)*smooth(369,313,d)
+      surround+=(slope-surround)*stretch
+      const rise=5.38+.26*grain+.082*Math.max(0,u-3)-.036*Math.max(0,-u-13)
+      surround+=(rise-surround)*smooth(47,23,Math.hypot(u,v))
+      surround-=smooth(3,7,d)*smooth(96,26,d)*1.73
+    }
     if(this.number===12){
       const edge=smooth(43,21,Math.hypot(u,v))
       const bank=this.rise+.057+.39*grain-.59*smooth(6,13,v)-1.42*smooth(10,18,v)*smooth(8,2,u)+.37*smooth(13,19,v)
@@ -617,6 +646,7 @@ export class Course {
     }
     let putting = this.rise + .063*Math.sin(u*.21+this.number)*Math.cos(v*.29)
       + u*.004*Math.cos(this.number) + v*(.004+.006*Math.sin(this.number*2))
+    if(this.number===13 && g<1)putting=this.rise+.0023*v+.0065*u
     if(this.number===12 && g<1){
       putting=this.rise-.005*v+.003*u
     }

@@ -20,7 +20,7 @@ export function lighting(scene,c) {
   sun.userData.direction=direction
   const sky=new T.ShaderMaterial({
     side:T.BackSide,depthWrite:false,
-    uniforms:{seventh:{value:Number(c.number===7)},eighth:{value:Number(c.number===8||c.number===11)},establishing:{value:Number(c.number>100)},env:{value:texture('sky.webp')},sun:{value:direction},cloudiness:{value:c.number===12?.074:c.number===2?.18:c.number===9||c.number===10?.28:c.number===4?.39:1}},
+    uniforms:{seventh:{value:Number(c.number===7)},eighth:{value:Number(c.number===8||c.number===11)},establishing:{value:Number(c.number>100)},env:{value:texture('sky.webp')},sun:{value:direction},cloudiness:{value:c.number===13?.26:c.number===12?.074:c.number===2?.18:c.number===9||c.number===10?.28:c.number===4?.39:1}},
     vertexShader:`
       varying vec3 ray;
       void main(){
@@ -115,6 +115,12 @@ export function updateLight(light,c,origin){
     const back=smooth(49,15,origin.distanceTo(c.pin))
     direction.set(.81-.64*back,.24-.048*back,.56+.415*back).normalize()
     light.intensity=8.14
+  }
+  if(c.number===13){
+    const intoGreen=smooth(150,55,origin.distanceTo(c.pin))
+    const green=smooth(22,7,origin.distanceTo(c.pin))
+    direction.set(.074+.032*intoGreen-.043*green,.145+.009*green,-1).normalize()
+    light.intensity=7.91
   }
   if(c.number===12){
     const near=smooth(36,19,origin.distanceTo(c.pin))
@@ -214,6 +220,11 @@ export function forest(scene,c,shade) {
   const forest=[]
   function plant(x,d,h,w,type) {
     if(c.shore(x,d)<3 || c.green(x,d)<6 || Math.abs(x-c.path(d))<2)return
+    if(c.number===13){
+      if(d<53&&x>0||d>185&&x<c.center(d)&&d<c.length+44)return
+      if(d>280&&d<c.length+39&&x<c.turn+37)return
+      if(d>=c.length+39&&x<c.turn+24){h*=.21;w*=.39}
+    }
     if(c.number===12){
       if(d<48||d>c.length-34&&Math.abs(x)<41&&d<c.length+36)return
       if(d>c.length-14){
@@ -313,6 +324,16 @@ export function forest(scene,c,shade) {
       const x=c.center(Math.min(c.length,d))+side*(margin+Math.pow(rng(),1.4)*85)
       const h=8+rng()*13
       plant(x,d,h,h*(.78+.68*rng()),Math.floor(rng()*3))
+    }
+  }
+  if(c.number===13){
+    for(let i=0;i<125;i++){
+      const x=c.turn+31+29*rng(),d=c.length-103+158*rng(),h=9+13*rng()
+      forest.push({x,d,y:c.height(x,-d),h,w:h*.91,type:i%3,light:.86})
+    }
+    for(let i=0;i<77;i++){
+      const x=c.turn-127+1.81*i,d=c.length+54+44*rng(),h=2.5+3*rng()
+      forest.push({x,d,y:c.height(x,-d),h,w:h*1.21,type:i%3,light:1})
     }
   }
   if(c.number===12){

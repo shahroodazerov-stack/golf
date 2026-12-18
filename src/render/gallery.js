@@ -203,6 +203,8 @@ export function gallery(scene,c,models,shade){
   const time={value:0},cheer={value:0}
   const far=[],near=[]
   function fan(x,d,yaw){
+    if(c.number===13&&d>266&&d<293&&x<c.center(d))return
+    if(c.number===13&&(d>c.length-24&&x>c.turn+1.75||d<94&&x<0||d>=94&&d<c.length-24&&x>c.center(d)))return
     if(c.number===12&&d<c.length-13&&(x>0||d>74))return
     if(c.number===11){
       if(x>c.center(d)-1 || d>104&&d<219&&x>-36)return
@@ -419,6 +421,25 @@ export function gallery(scene,c,models,shade){
       }
     }
   }
+  if(c.number===13){
+    for(let row=0;row<3;row++){
+      for(let j=0;j<72;j++){
+        const a=-1.91+j*.031
+        const x=c.turn+(19.54+.87*row)*Math.sin(a)+rng()*.34
+        const d=c.length+(19.7+row*.86)*Math.cos(a)+rng()*.77
+        if(rng()>.13&&x<c.turn+1.75)fan(x,d,-a)
+      }
+      for(let j=0;j<42;j++){
+        const d=249+j*.84
+        fan(c.center(d)-24.35-row*.72-rng()*.43,d,1.49)
+      }
+      for(let j=0;j<33;j++){
+        const d=10+j*.69
+        fan(5.47+d*.16+row*.68+rng()*.27,d,-1.28)
+      }
+    }
+    grandstand(scene,far,rng,c.turn+18.7,c.rise+.67,-c.length-15.32,-.61,15.44,8,tournamentBanner())
+  }
   if(c.number===17)peninsula(scene,c,far,rng)
   people(scene,near,models[1],rng,time,cheer)
   people(scene,far,models[0],rng,time,cheer)
@@ -426,6 +447,40 @@ export function gallery(scene,c,models,shade){
   for(const x of [-1.72,1.665]){
     const marker=box(scene,cube,x,.094,0,.188,.188,.188)
     marker.rotation.y=x<0?.53:-.47
+  }
+  if(c.number===13){
+    scoringTower(scene,c,c.turn+4.18,c.length+24.14,-.2,13,.823)
+    scoringTower(scene,c,19.75,29.9,-.34,12,.57)
+    const pieces=new T.Group()
+    for(const [dx,dz,w] of [[11,29,10.13],[32,-54,15.7]]){
+      const x=c.turn+dx,z=-c.length-dz,y=c.height(x,z)
+      box(pieces,0xdddace,x,y+1.13,z,w,4.38,7.8)
+      const roof=mesh(pieces,new T.ConeGeometry(1,2.24,4),0x4c4a47,x,y+4.38,z)
+      roof.rotation.y=Math.PI/4
+      roof.scale.set((w+.68)*.707,1,6.15)
+      box(pieces,0xc6b7a1,x+w*.27,y+4.82,z,1.04,2.21,1.1)
+      for(const offset of [-.32,-.06,.16,.37]){
+        box(pieces,0x293130,x+w*offset,y+2.11,z+3.91,1.54,1.13,.075)
+        for(const side of [-1,1])box(pieces,0xc3d3cc,x+w*offset+side*.35,y+2.11,z+3.96,.64,.94,.049)
+      }
+    }
+    for(const [dx,dz] of [[-.2,43.7],[-14.4,32.9]]){
+      const x=c.turn+dx,z=-c.length-dz,y=c.height(x,z)
+      const shade=mesh(pieces,new T.ConeGeometry(2.75,1.36,4),0xeeeeee,x,y+3.07,z)
+      shade.rotation.y=.41
+      shade.position.y-=.87
+      for(const a of [-1,1])for(const b of [-1,1])box(pieces,0x9da09e,x+a*1.61,y+.97,z+b*1.6,.07,2.3,.07)
+    }
+    mergeStructures(scene,pieces)
+    for(const side of [-1,1]){
+      const board=mesh(scene,new T.PlaneGeometry(4.12,1.11),tournamentBanner(),3.88*side,.49,-.22)
+      board.rotation.y=-1.41*side
+      for(const d of [22.71,39.2]){
+        const x=side*1.49+.041*d
+        box(scene,cube,x,c.height(x,-d)+.091,-d,.18,.18,.18)
+      }
+    }
+    return {time,cheer}
   }
   if(c.number===12){
     scoringTower(scene,c,14.12,c.length+18.36,-.31,12,.94)
@@ -639,12 +694,12 @@ function scoringTower(scene,c,x,d,angle,number,scale=1){
       g.fillStyle='#fffef7'
       g.fillRect(0,0,w,h)
       g.font='bold 150px Arial'
-      g.fillStyle=number===12?'#185ba2':'#59a5b0'
+      g.fillStyle=number>=12&&number<=13?'#185ba2':'#59a5b0'
       g.fillText(String(number),290,143)
       g.beginPath()
       g.arc(192,395,117,0,Math.PI*2)
       g.clip()
-      g.fillStyle=number===12?'#1a76bb':'#64bdd9'
+      g.fillStyle=number>=12&&number<=13?'#1a76bb':'#64bdd9'
       g.fillRect(0,0,w,h)
       g.fillStyle='#ece1a9'
       g.beginPath()
@@ -671,7 +726,7 @@ function scoringTower(scene,c,x,d,angle,number,scale=1){
   }
   for(const h of [6.31,6.73])box(tower,rail,0,h,1.32,2.66,.041,.041)
   box(tower,rail,1.47,7.1,1.47,.03,2.54,.03)
-  if(c.number===12){
+  if(c.number===12||c.number===13){
     // The distant tower shadow is included in the baked turf shade.
     tower.traverse(piece=>{
       if(!piece.isMesh)return
@@ -679,8 +734,8 @@ function scoringTower(scene,c,x,d,angle,number,scale=1){
       if(piece.material.color){
         piece.material.color.multiplyScalar(1.29)
         if(piece.material.map){
-          piece.material.color.setScalar(2.16)
-        }else piece.material.emissive.setRGB(.328,.413,.473)
+          piece.material.color.setScalar(c.number===13?1.39:2.16)
+        }else piece.material.emissive.setRGB(.328,.413,.473).multiplyScalar(c.number===13?.63:1)
       }
     })
   }

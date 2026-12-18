@@ -103,11 +103,11 @@ export function fistPump(r,age){
   const lift=1-smooth(80,99,age),reach=smooth(48,66,age)
   const walk=smooth(83,112,age),cycle=(age-87)*Math.PI/16
   const step=Math.sin(cycle)*walk
-  const bearing=-2.19
+  const bearing=r.hole===13?-2.88:-2.19
   const x=r.origin.x+.52+.031*Math.max(0,age-67)*walk
   const z=r.origin.z+.32+.14*turn+.011*Math.max(0,age-67)*walk
   p.origin=V(x,c.height(x,z),z)
-  p.yaw=-bearing-.12-.95*turn+.51*relax
+  p.yaw=-bearing-.12-.95*turn+(r.hole===13?.08:.51)*relax
   p.bearing=bearing
   p.scale=V(.926,.916,.917)
   p.pelvis.set(.023*step,.973-.035*step*step,0)
@@ -124,6 +124,7 @@ export function fistPump(r,age){
     q.multiply(Q(lift*(.31-.52*step*sign),0,0))
   }
   const fist=V(-.151-.055*Math.cos(age*.077),1.565-.074*reach,.382+.146*reach)
+  if(r.hole===13)fist.x-=.115
   const right=V(-.249,.851,.108+.21*step).lerp(fist,lift)
   const left=V(.273,.827+.278*relax,.125+.13*relax-.13*step)
   p.grip.copy(left)
@@ -140,9 +141,67 @@ export function pumpCamera(camera,r,frame){
   const actor=fistPump(r,age)
   const t=smooth(38,109,age)
   const x=351-16*t,y=1.287-.027*t
-  const focal=3226,depth=7.51
+  const focal=3226,depth=r.hole===13?7.23:7.51
   camera.fov=2*Math.atan(180/focal)*180/Math.PI
-  camera.rotation.set(.023,-actor.bearing,0,'YXZ')
+  camera.rotation.set(r.hole===13?-.058:.023,-actor.bearing,0,'YXZ')
+  const ray=V((x-320)/focal,0,-1).applyQuaternion(camera.quaternion)
+  camera.position.copy(actor.origin).add(V(0,y,0)).addScaledVector(ray,-depth)
+}
+
+// At the thirteenth the putter supports the right hand on the way down.
+// The player retrieves the ball and acknowledges both sides of the green.
+export function salute(r,age){
+  const rise=smooth(20,69,age),turn=smooth(31,94,age)
+  const first=smooth(78,108,age)*(1-smooth(146,166,age))
+  const second=smooth(174,197,age)*(1-smooth(207,243,age))
+  const pivot=smooth(140,204,age)
+  const walk=smooth(166,227,age)
+  const cycle=(age-168)*Math.PI/16
+  const stride=Math.sin(cycle)*walk
+  const p=swingPose(-1,r.club,r.type,r.power,0)
+  const bearing=-2.944+.49*smooth(138,260,age)
+  const c=r.course
+  p.origin=c.pin.clone().add(V(.65-.29*turn+.011*Math.max(0,age-162)*walk,0,.21-.033*Math.max(0,age-162)*walk))
+  p.origin.y=c.height(p.origin.x,p.origin.z)
+  p.yaw=-bearing-1.3+1.59*turn-1.42*pivot+.67*smooth(213,261,age)
+  p.scale=V(.943,.927,.964)
+  p.pelvis.set(.028*stride,.911+.069*rise-.022*stride*stride,0)
+  p.hipQ.copy(Q(.42*(1-rise),.121*stride,0))
+  p.torsoQ.copy(Q(1.37-1.3*rise,.23*first-.15*stride,-.33*(1-rise)-.134*first))
+  p.neckQ.copy(Q(1.36-1.28*rise,.24*(1-rise),0))
+  p.headQ.copy(Q(1.51-1.47*rise+.11*second,.35-.46*pivot+.18*first,.04*stride))
+  p.stance=.187-.071*walk
+  p.follow=p.back=p.heel=p.release=0
+  p.step=(sign,ankle,q)=>{
+    const lift=Math.max(0,sign*Math.cos(cycle))*walk
+    ankle.z+=sign*(.29*stride-.14*(1-turn))
+    ankle.y+=.103*lift
+    q.multiply(Q(lift*(.33-.46*sign*stride),0,0))
+  }
+  const left=V(.233,.1,.61).lerp(V(.37,.886,.126+.18*stride),rise)
+  const right=V(-.433,.791,.59).lerp(V(-.31,.874,.138-.23*stride),rise)
+  left.lerp(V(.878,1.838,.141),first)
+  left.lerp(V(.654,1.941,.45),second)
+  p.palm=(sign,hand)=>hand.copy(sign>0?left:right)
+  p.pole=(sign,pole)=>{if(sign>0)pole.lerp(V(.41,-1,-.18),first+second)}
+  p.hand=(sign,q)=>{if(sign>0)q.copy(Q(-.23,-.65,1.19*(first+second)))}
+  p.grip.copy(right)
+  p.shaft.set(-.03-.19*rise,-1+.71*rise,.12-.94*rise).normalize()
+  p.shaftLength=.81
+  p.retrieved=age>16
+  p.ballHand='handL'
+  p.bearing=bearing
+  return p
+}
+
+export function saluteCamera(camera,r,age){
+  const actor=salute(r,age)
+  const t=smooth(17,69,age),w=smooth(95,217,age)
+  const focal=2840-307*w,depth=5.52+.39*w
+  const x=511-173*t-14*w
+  const y=.607+.742*t+.012*w
+  camera.fov=2*Math.atan(180/focal)*180/Math.PI
+  camera.rotation.set(-.056+.106*t,-actor.bearing,0,'YXZ')
   const ray=V((x-320)/focal,0,-1).applyQuaternion(camera.quaternion)
   camera.position.copy(actor.origin).add(V(0,y,0)).addScaledVector(ray,-depth)
 }

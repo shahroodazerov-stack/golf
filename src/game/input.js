@@ -57,7 +57,7 @@ export function controls(game) {
       <dt>Shift + left / right</dt><dd>Step one second</dd>
       <dt>M</dt><dd>Toggle sound</dd>
       <dt>Escape</dt><dd>Return to live play</dd>`
-    document.querySelector('#instructions p').textContent='Replay · Holes 1–12'
+    document.querySelector('#instructions p').textContent='Replay · Holes 1–13'
     document.getElementById('resume').textContent='Return to replay'
     return ()=>{}
   }

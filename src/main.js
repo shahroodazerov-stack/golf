@@ -13,7 +13,7 @@ import { mesh,disposeScene } from './render/common.js'
 import { loadPlayer, Golfer } from './render/golfer.js'
 import { walkIn, fourthWalk, eighthWalk, handoff, Caddie } from './render/opening.js'
 import { swingPose } from './render/swing.js'
-import { turnPose, watchPutt, fistPump } from './render/turn.js'
+import { turnPose, watchPutt, fistPump, salute } from './render/turn.js'
 import { eagleWalk } from './render/highlight.js'
 import { Tracer } from './render/guide.js'
 import { SandSpray } from './render/sand.js'
@@ -105,7 +105,7 @@ window.addEventListener('resize',resize)
 resize()
 build()
 const firstView=broadcastAt(round.replay?.frame)
-if(firstView?.name&&!firstView.course)insert=new Broadcast(firstView.name,fans,rocks)
+if(firstView?.name&&!firstView.course)insert=new Broadcast(firstView.name,fans,rocks,trunk)
 
 function draw(){
   game.dissolve?.update(game.replay,renderView)
@@ -119,7 +119,7 @@ function renderView(showOverlay){
     insert=null
   }
   if(cue?.name&&!cue.course){
-    insert??=new Broadcast(cue.name,fans,rocks)
+    insert??=new Broadcast(cue.name,fans,rocks,trunk)
     insert.update(camera,cue)
     if(showOverlay)hud.update(round,camera,cue)
     renderer.render(insert.scene,camera)
@@ -139,7 +139,9 @@ function renderView(showOverlay){
   caddie?.update(r,frame)
   const exchange=frame>=17209&&frame<17365
   let pose
-  if(frame>=22374&&frame<22521)pose=fistPump(r,frame-22374)
+  if(frame>=28625&&frame<28899)pose=salute(r,frame-28625)
+  else if(frame>=28048&&frame<28199)pose=fistPump(r,frame-28048)
+  else if(frame>=22374&&frame<22521)pose=fistPump(r,frame-22374)
   else if(frame>=20635&&frame<20832)pose=turnPose(r,frame)
   else if(frame>=19992&&frame<20065)pose=watchPutt(r,frame)
   else if(exchange)pose=handoff(r,frame)
@@ -164,6 +166,11 @@ function renderView(showOverlay){
     light.position.copy(direction).multiplyScalar(72).add(camera.position)
     light.target.position.copy(camera.position)
   }
+  if(frame>=28625&&frame<28899||frame>=28048&&frame<28199){
+    const direction=light.userData.direction.set(.33,.31,-.84).normalize()
+    light.position.copy(direction).multiplyScalar(72).add(light.target.position)
+    light.intensity=5.23
+  }
   if(frame>=20635&&frame<20832){
     const direction=light.userData.direction.set(.36,.34,.87).normalize()
     light.position.copy(direction).multiplyScalar(72).add(light.target.position)
@@ -179,7 +186,7 @@ function renderView(showOverlay){
   ball.visible=!exchange&&r.ball?.phase!=='holed'
   if(pose?.retrieved){
     ball.visible=true
-    const hand=golfer.bones.handR
+    const hand=golfer.bones[pose.ballHand??'handR']
     hand.localToWorld(ball.position.set(0,pose.relaxed?-.025:.036,.026))
   }
   ball.scale.setScalar(clamp(camera.position.distanceTo(ball.position)*.086,1,4))

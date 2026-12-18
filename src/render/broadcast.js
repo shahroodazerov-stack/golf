@@ -3,12 +3,14 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { Course, random } from '../game/course.js'
 import { smooth } from '../game/physics.js'
 import { mesh, box, disposeScene } from './common.js'
-import { lighting, treeBatches, ocean } from './landscape.js'
+import { lighting, treeBatches, ocean, forest } from './landscape.js'
 import { terrain, shadeMap } from './terrain.js'
 import { cypress } from './cypress.js'
 import { PinFlag } from './flag.js'
-import { people, signage, emblem, peninsula, grandstand } from './gallery.js'
+import { people, signage, emblem, peninsula, grandstand, gallery } from './gallery.js'
 
+import { bluffCamera } from './director.js'
+import { foreground } from './vegetation.js'
 import { coast } from './coast.js'
 
 const V=(x,y,z)=>new T.Vector3(x,y,z)
@@ -292,11 +294,27 @@ function grove(models){
 }
 
 export class Broadcast {
-  constructor(name,models,rocks){
+  constructor(name,models,rocks,trunk){
     if(name==='grove'){Object.assign(this,grove(models));return}
     const lodge=name==='lodge'||name==='clubhouse'
     const scene=this.scene=new T.Scene()
     const objects=new T.Group(),trees=[],fans=[]
+    if(name==='fifth'){
+      const c=new Course(5)
+      this.name=name
+      this.pose=(camera,age)=>bluffCamera(camera,c,10378+age)
+      const sun=lighting(scene,c)
+      sun.target.position.copy(c.pin)
+      sun.position.add(c.pin)
+      this.shade=shadeMap(c)
+      forest(scene,c,this.shade)
+      foreground(scene,c,trunk)
+      gallery(scene,c,models,this.shade)
+      this.time=ocean(scene,c,sun.userData.direction)
+      coast(scene,c,rocks)
+      terrain(scene,c,this.shade)
+      return
+    }
     if(name==='peninsula'){
       const c=new Course(17)
       this.name=name

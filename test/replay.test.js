@@ -608,3 +608,54 @@ test('the twelfth replay uses the scoring trajectory under a zoom lens without a
   assert.equal(replay.highlight.scene,'wipe')
   assert.equal(replay.view,r)
 })
+
+test('the thirteenth threads the drive between bunkers and two putts save par',()=>{
+  const r=new Round(),replay=new Replay(r)
+  for(const [frame,readings,tolerance] of [
+    [27135,[33,68,98,125,149,170,190,207,224,239,254,267,280,293,298,302,306,309,312,315,318,320,322,323,324,324,325,325,325],2.35],
+    [27780,[12,24,35,45,53,61,68,76,83,90,98,106,108,110,110,110,110],1.02],
+    [28335,[3,5,7,8,10,10,11,11,11,11],.91],
+    [28590,[1,2,2],.46]
+  ]){
+    for(const [i,value] of readings.entries()){
+      replay.seek(frame+15*i)
+      const d=r.ball.distance/(r.putt?.3048:.9144)
+      assert.ok(Math.abs(d-value)<tolerance,'frame '+replay.frame+' distance '+d)
+    }
+  }
+  for(const [frame,lie,range] of [[27585,'Fairway',115],[28260,'Green',13],[28545,'Green',2]]){
+    replay.seek(frame)
+    assert.equal(r.lie,lie)
+    assert.equal(Math.round(r.target),range)
+  }
+  replay.seek(28622)
+  assert.equal(r.ball.phase,'holed')
+  assert.equal(r.resultName,'Par')
+  assert.equal(r.history.length,48)
+  assert.equal(r.score,-3)
+})
+
+test('thirteenth landing cameras track the roll and pick up the flag before the player reacts',async()=>{
+  const {cameraPose,toScreen}=await import('../src/render/director.js')
+  const {salute}=await import('../src/render/turn.js')
+  const {PerspectiveCamera,Vector3}=await import('three')
+  const r=new Round(),replay=new Replay(r),camera=new PerspectiveCamera(36,16/9,.04,3000)
+  for(const [frame,x,y] of [[27330,319,197],[27390,273,205],[27465,251,238],[27525,298,271],
+    [27915,320,232],[27945,320,209],[27960,319,182],[27975,316,240],[28020,319,278]]){
+    replay.seek(frame)
+    assert.equal(cameraPose(camera,r),false)
+    const ball=toScreen(r.current,camera)
+    assert.ok(Math.hypot(ball.x*6.4-x,ball.y*3.6-y)<5)
+  }
+  for(const [frame,waving] of [[28755,true],[28797,false],[28830,true],[28875,false]]){
+    replay.seek(frame)
+    assert.ok(cameraPose(camera,r))
+    const pose=salute(r,frame-28625),left=new Vector3(),right=new Vector3()
+    pose.palm(1,left)
+    pose.palm(-1,right)
+    assert.equal(left.y>1.5,waving)
+    assert.equal(pose.ballHand,'handL')
+    assert.ok(pose.retrieved)
+    assert.ok(right.equals(pose.grip))
+  }
+})

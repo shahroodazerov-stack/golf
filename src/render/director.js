@@ -1,6 +1,6 @@
 import { Vector3 } from 'three'
 import { GREEN_TURN } from '../game/course.js'
-import { turnCamera, pumpCamera } from './turn.js'
+import { turnCamera, pumpCamera, saluteCamera } from './turn.js'
 import { highlightCamera } from './highlight.js'
 import { openingCamera, fourthCamera } from './opening.js'
 import { clamp, smooth } from '../game/physics.js'
@@ -302,6 +302,30 @@ function bunkerCamera(camera,r){
   camera.fov=2*Math.atan(180/focal)*180/Math.PI
 }
 
+// High view between the bunkers, then a low push alongside the rolling
+// ball. The drift to camera left reverses before the end of the shot.
+const thirteenthDrive=[
+  [27283,.047,-.544,44.3,320,225],[27285,.047,-.559,43.1,320,223],
+  [27300,.045,-.66,36.2,319,216],[27315,.046,-.78,32.9,319,205],
+  [27330,.047,-.917,26.6,319,197],[27345,.047,-.856,17.9,318,170],
+  [27360,.05,-.493,14.5,328,181],[27375,.03,-.279,12.8,294,192],
+  [27390,.016,-.21,12,273,205],[27405,.008,-.176,11.3,259,221],
+  [27420,.009,-.173,10.7,254,226],[27435,.006,-.17,10.2,248,229],
+  [27450,.002,-.167,9.95,248,233],[27465,.002,-.165,9.72,251,238],
+  [27480,.002,-.164,9.41,259,246],[27495,.002,-.161,9.12,271,257],
+  [27510,.002,-.16,8.96,283,266],[27525,.002,-.16,8.64,298,271],
+  [27540,.002,-.16,8.47,312,276],[27555,.002,-.16,8.41,318,278],
+  [27572,.002,-.16,8.41,320,278]
+]
+const thirteenthWedge=[
+  [27905,.197,-.579,31.83,296,222],[27915,.203,-.646,31.44,295,186],
+  [27930,.2,-.73,29.33,297,136],[27945,.203,-.793,24.64,295,92],
+  [27960,.196,-.6,16.78,286,94],[27975,.176,-.342,13.03,280,155],
+  [27990,.163,-.225,12.03,280,187],[28005,.158,-.239,11.33,280,194],
+  [28020,.16,-.239,11.14,281,200],[28035,.165,-.244,11.10,281,201],
+  [28060,.165,-.244,11.10,281,201]
+]
+
 function trackingCamera(camera,r,path,position,focal){
   const [,yaw,pitch]=samplePath(path,clamp(r.replay.frame,path[0][0],path.at(-1)[0]))
   camera.fov=2*Math.atan(180/focal)*180/Math.PI
@@ -343,8 +367,8 @@ const tenthWedge=[
 function landingCamera(camera,r,path){
   const frame=clamp(r.replay.frame,path[0][0],path.at(-1)[0])
   const [,yaw,pitch,depth,x,y]=samplePath(path,frame)
-  const approach=path===eleventhWedge||path===tenthWedge||path===thirdWedge||path===fourthPitch||path===fifthIron||path===sixthIron
-  camera.fov=path===eleventhWedge?2*Math.atan(180/520)*180/Math.PI:path===sixthIron?50.13:path===fourthPitch?39.598:path===tenthWedge?43.16:approach?36:43.16
+  const approach=path===thirteenthWedge||path===eleventhWedge||path===tenthWedge||path===thirdWedge||path===fourthPitch||path===fifthIron||path===sixthIron
+  camera.fov=path===thirteenthWedge?2*Math.atan(180/502)*180/Math.PI:path===eleventhWedge?2*Math.atan(180/520)*180/Math.PI:path===sixthIron?50.13:path===fourthPitch?39.598:path===tenthWedge?43.16:approach?36:43.16
   camera.rotation.set(pitch,-yaw-(approach?0:r.aim),0)
   const focal=180/Math.tan(camera.fov*Math.PI/360)
   const ray=v((x-320)/focal,(180-y)/focal,-1).applyQuaternion(camera.quaternion)
@@ -365,6 +389,8 @@ function chase(camera,r,elapsed){
   if(shot===19)return landingCamera(camera,r,sixthDrive)
   if(shot===20)return landingCamera(camera,r,sixthIron)
   if(shot===22)return seventhWedge(camera,r)
+  if(shot===44)return landingCamera(camera,r,thirteenthDrive)
+  if(shot===45)return landingCamera(camera,r,thirteenthWedge)
   if(shot===41)return trackingCamera(camera,r,twelfthIron,v(-5.534,2.992,-8.613),520)
   if(shot===37)return trackingCamera(camera,r,eleventhDrive,v(-22.6123,-1.499,86.759),541.4933)
   if(shot===38)return landingCamera(camera,r,eleventhWedge)
@@ -414,7 +440,7 @@ function fourthGreen(camera,c,frame){
   camera.position.copy(c.pin).addScaledVector(ray,-depth)
 }
 
-function bluffCamera(camera,c,frame){
+export function bluffCamera(camera,c,frame){
   const t=(frame-10485)/180
   const yaw=.54+.084*t
   const focal=810,depth=40-4.2*t
@@ -436,7 +462,7 @@ function seventhTee(camera,frame){
 
 export function cameraPose(camera,round) {
   const r=round,c=r.course,aim=r.aim,p=r.origin
-  const axis=aim+(r.replay?.index===7?.19:r.replay?.index===18?-.053:r.replay?.index===24?-.141:r.replay?.index===23?.032:r.replay?.index===22?-.021:0)
+  const axis=aim+(r.replay?.index===45?-.031:r.replay?.index===7?.19:r.replay?.index===18?-.053:r.replay?.index===24?-.141:r.replay?.index===23?.032:r.replay?.index===22?-.021:0)
   const forward=v(Math.sin(axis),0,-Math.cos(axis)),right=v(-forward.z,0,forward.x)
   const t=r.ball?.time??0
   const elapsed=t+(r.state==='result'?r.elapsed:0)
@@ -459,6 +485,12 @@ export function cameraPose(camera,round) {
   camera.rotation.order='YXZ'
   const pan=(wedge?.055:.012)*smooth(.1,1.1,t)
   camera.rotation.set(pitch+(c.number===7?.028:c.number===8&&!r.putt?.007:0),-axis-.02165+pan,0)
+  if(r.replay?.index===46||r.replay?.index===47){
+    const shift=r.replay.index===46?.062:-.1
+    camera.rotation.y-=shift
+    camera.position.sub(p).applyAxisAngle(v(0,1,0),-shift).add(p)
+    camera.rotation.x+=.009
+  }
   if(r.replay?.index===41){
     camera.position.addScaledVector(forward,-.19)
     camera.rotation.x+=.009
@@ -491,6 +523,10 @@ export function cameraPose(camera,round) {
   if(r.replay?.highlight && r.replay.highlight.scene!=='wipe'){
     if(splash)bunkerCamera(camera,r)
     else highlightCamera(camera,r,r.replay.highlight)
+  }else if(r.replay?.frame>=28625&&r.replay.frame<28899){
+    saluteCamera(camera,r,r.replay.frame-28625)
+  }else if(r.replay?.frame>=28048&&r.replay.frame<28199){
+    pumpCamera(camera,r,22374+(r.replay.frame-28048))
   }else if(r.replay?.frame>=22729&&r.replay.frame<23029){
     eleventhGreen(camera,r,r.replay.frame)
     showPlayer=false
@@ -533,7 +569,11 @@ export function cameraPose(camera,round) {
     const age=r.replay ? r.replay.frame-r.replay.shot.scout[0] : 0
     const progress=r.replay ? smooth(0,chip?73:66,age) : 1
     const tilt=dolly ? smooth(33,68,age) : progress
-    if(r.replay?.index===41){
+    if(r.replay?.index===44){
+      framing(at(center,-56.2,.35,31),at(center,5.47,1.2,0),38.5)
+    }else if(r.replay?.index===45){
+      framing(at(c.pin,-30.4,.17,16.1),at(c.pin,1.46,0,0),39.5)
+    }else if(r.replay?.index===41){
       framing(at(c.pin,-41.76,-5.4,25.4),at(c.pin,1.03,-1.15,0),39.3)
     }else if(r.replay?.index===42){
       framing(at(c.pin,-11.18,-1.18,5.41),at(c.pin,4.21,.27,0),39.3)
