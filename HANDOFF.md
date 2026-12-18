@@ -1,4 +1,6 @@
-# Golf recreation · engineering handoff
+# Golf recreation · historical engineering handoff
+
+This document records the earlier 85930a9 baseline. For the current replay see the [README](README.md). The [frame study](tools/offline/README.md#continue-the-reference-study) now includes the full recording.
 
 **Checkpoint** · [816b8ce](https://github.com/shahroodazerov-stack/golf/commit/816b8ce49388b82db1e835b67be97c74fe1617c5) is the last gameplay change on `main`. The handoff adds documentation, captures, offline scripts and partial measurements. Development stopped at the user's request. No long-running extraction or rendering job needs to be monitored.
 
@@ -85,8 +87,8 @@ The test loop calls the round API directly. It does not exercise the DOM, render
 The original `golf.mp4` runs about 23 minutes 18 seconds at 30 fps, 640 × 360, with 41,936 frames numbered 0–41,935. Use the original attachment if it is available in the next session. Otherwise obtain a copy from the owner before resuming visual comparison. The public repo contains generated game captures and numeric analysis only. It does not contain the recording, extracted frames or soundtrack.
 
 * A two-second overview yielded 699 samples across the recording, with 78 selected full-resolution frames for closer inspection. This supports the approximate timeline below.
-* Dense analysis reached **frame 20,999 at 699.9667 s**. The [compressed measurements](docs/baseline/frame-metrics.csv.gz) contain exactly 21,000 contiguous rows, derived from 128 × 72 frames. These are automated color and motion measurements. They do not establish full-resolution pose accuracy.
-* **Resume at frame 21,000, 11:40.000, near the start of hole 10.** There are 20,936 frames remaining in the dense pass. See [analysis instructions](tools/offline/README.md#continue-the-reference-study) for the CSV schema, previous-frame handling and how to avoid overwriting the partial data. The overview and keyframe samples extend beyond this point.
+* Dense analysis reached **frame 20,999 at 699.9667 s**. At this checkpoint the compressed measurements contained 21,000 contiguous rows, derived from 128 × 72 frames. These are automated color and motion measurements. They do not establish full-resolution pose accuracy.
+* The second pass resumed at frame 21,000, near the start of hole 10, and covered the remaining 20,936 frames. See [analysis instructions](tools/offline/README.md#continue-the-reference-study) for the CSV schema, previous-frame handling and how to avoid overwriting the partial data. The overview and keyframe samples extend beyond this point.
 * In the original cloud workspace only, scratch directories under `/workspace/work/` may still contain `frames/`, `overview/`, `key/`, `measurements.csv`, `models/` and the browser capture helpers. A fresh clone should rely on this handoff and the committed outputs. Earlier scratch notes described jobs in progress and are superseded by this document.
 
 ### Approximate source navigation
