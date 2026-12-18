@@ -23,7 +23,7 @@ export class Tracer {
     // The pre-shot guide is flatter than the launched ball's path.
     // Keep the endpoints on the predicted line. The live tracer always
     // follows samples straight from the flight integrator.
-    if(!live&&r.hole===9&&r.replay&&!r.putt&&!r.scout){
+    if(!live&&(r.hole===9||r.hole===10&&r.lie==='Tee Box')&&r.replay&&!r.putt&&!r.scout){
       const tee=r.lie==='Tee Box'
       const carry=r.predicted.carry||r.distance
       points=points.map(point=>{

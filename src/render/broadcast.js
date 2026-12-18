@@ -294,7 +294,7 @@ function grove(models){
 export class Broadcast {
   constructor(name,models,rocks){
     if(name==='grove'){Object.assign(this,grove(models));return}
-    const lodge=name==='lodge'
+    const lodge=name==='lodge'||name==='clubhouse'
     const scene=this.scene=new T.Scene()
     const objects=new T.Group(),trees=[],fans=[]
     if(name==='peninsula'){

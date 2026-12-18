@@ -106,3 +106,6 @@ dd{color:#a9c7e1;font-weight:400}
 #speed b{background:#e0df16}
 #speed span{font-size:1.15em}
 #scorePanel{position:absolute;left:50%;bottom:7.48%;width:45em;height:auto;transform:translateX(-50%)}
+#bonus.awarded:after{content:"Completed ✓";position:absolute;top:100%;right:0;width:23em;text-align:right;padding:.47em 1.9em;background:linear-gradient(106deg,#11121daa,#102a28dc);color:#3ff9a5;font-size:.87em}
+#meter.over .arc{background:#dc303d}
+#meter.over+#feedback div:nth-child(2) strong{color:#dc303d}

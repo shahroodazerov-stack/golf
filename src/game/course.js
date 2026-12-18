@@ -15,7 +15,7 @@ const holes = [
   [3,112,   0,-13, 10,14,  105,12,2],
   [4,413,  76, -4, 10,13, -130,1,1],
   [4,488,  21,-19.8, 11,14, -169,0,1],
-  [4,437, -27, -7, 10,16,  -96,0,1],
+  [4,437, -27,-10.7, 10,16,  -96,0,1],
   [4,384,  20, 11, 10,14,   29,0,0],
   [3,205,   0, -4, 15,11,   -9,5,0],
   [4,439,  32,  5, 10,16,    3,0,0],
@@ -36,7 +36,7 @@ const drives = [
   [],
   [],
   [[281,-19,8,5],[297,-17,7,6],[304,-20,6,4]],
-  [[171,-24,8,9],[195,-18,9,8],[220,-24,6,5]],
+  [[263,-22,5,11],[268,-19,4,6],[278,-19,5,6]],
   [[138,18,6,13],[184,20,7,11],[226,22,5,8],[261,-22,10,7]],
   [],
   [[222,22,6,6],[252,20,6,7],[278,20,6,6],[242,-23,6,21]],
@@ -56,7 +56,7 @@ const traps = [
   [],
   [[-15,-6,6,8],[15,-4,5,8],[9,14,6,5],[-9,14,6,4]],
   [[-9,-36,5,7]],
-  [[-14,3,5,11],[-7,-15,7,4],[14,6,5,7]],
+  [[-13,-4,4,8],[-9,11,7,3],[.8,11,6,3],[8,8,4,5],[10,3,3,5]],
   [[15,-9,7,14],[-16,-3,5,10],[13,11,6,6]],
   [[-4,-16,15,6],[9,13,7,4],[18,4,4,8]],
   [[-16,-6,8,12],[14,-6,5,8],[-6,19,6,5]],
@@ -194,10 +194,15 @@ export class Course {
       this.wind.set(-.07,0,-.97)
       this.sun.set(.19,.148,.975).normalize()
     }
+    if (number===10){
+      this.wind.set(-.09,0,-1.71)
+      this.sun.set(.63,.196,.756).normalize()
+    }
     if (number===17) this.wind.set(0,0,-2.6)
   }
 
   center(d) {
+    if(this.number===10)return -30.4*smooth(65,288,d)+3.4*smooth(328,this.length,d)
     if(this.number===9)return 12*smooth(106,271,d)+1.5*smooth(270,298,d)+7.5*smooth(333,this.length,d)
     if(this.number===8)return this.turn*smooth(222,this.length,d)
     const bend = this.number===1 ? .64 : this.number===6 ? .16 : this.number===8 ? .50 : this.number===14 ? .39 : .47
@@ -210,6 +215,7 @@ export class Course {
       const land=smooth(56,146,d)
       return 6.41+(13.3+1.54*Math.sin(.079*d))*land-11*smooth(221,291,d)
     }
+    if(this.number===10)return 6.1+14.1*smooth(63,193,d)-3.23*smooth(241,321,d)-9*smooth(319,337,d)
     if(this.number===9)return 6+13.6*smooth(44,138,d)-6.9*smooth(305,323,d)-7*smooth(341,423,d)
     const landing = smooth(48,132,d)
     const approach = smooth(this.length-75,this.length-8,d)
@@ -261,7 +267,10 @@ export class Course {
       const rim=35.63+41*smooth(303,73,d)-4*smooth(371,439,d)-9*smooth(440,472,d)+46*smooth(468,548,d)
       return rim-x+.52*ripple
     }
-    if (this.number===10) edge = 30+14*smooth(.66,.15,t)
+    if (this.number===10){
+      edge=18.8+24.2*smooth(.64,.39,t)-7.13*smooth(318,352,d)+2.27*smooth(365,393,d)
+      return edge-offset+.41*ripple
+    }
     if (this.number===5) {
       const v=d-this.length
       edge=11.53+34*smooth(-40,-154,v)+27*smooth(19,69,v)
@@ -272,6 +281,10 @@ export class Course {
 
   green(x,d) {
     let u=(x-this.turn)/this.rx, v=(d-this.length)/this.rz
+    if(this.number===10){
+      const X=x-this.turn,D=d-this.length
+      return (Math.hypot((X+1.8+.14*D)/8.55,(D+1.23)/9.65)+.042*Math.sin(.41*X+.64*D)-1)*8.5
+    }
     if(this.number===9){
       const X=x-this.turn,D=d-this.length
       const width=9.15-3.2*smooth(-11,2,D)
@@ -526,8 +539,22 @@ export class Course {
       const apron=smooth(44,19,Math.hypot(u,v))
       surround+=(this.rise+.15+.21*grain-surround)*apron
     }
+    if(this.number===10){
+      const bench=smooth(187,246,d)*smooth(371,338,d)*smooth(37,20,Math.abs(x+23))
+      const ramp=(at,w)=>((d-at)+Math.hypot(d-at,w))*.5
+      const grade=-4.8-.041*(d-275)-.136*ramp(281,2.8)+.116*ramp(298,3)+.035*ramp(315,2)-.022*(x+16)
+      surround+=(grade-surround)*bench
+      const ridge=smooth(111,186,d)*smooth(269,205,d)
+      const shoulder=8.15-.136*(x+43)+1.44*grain
+      surround+=(shoulder-surround)*ridge
+      const grounds=smooth(35,17,Math.hypot(u,v))
+      surround+=(this.rise+.04+.26*grain-surround)*grounds
+    }
     let putting = this.rise + .063*Math.sin(u*.21+this.number)*Math.cos(v*.29)
       + u*.004*Math.cos(this.number) + v*(.004+.006*Math.sin(this.number*2))
+    if(this.number===10 && g<1){
+      putting=this.rise+.009*v-.014*u
+    }
     if(this.number===9 && g<1){
       const bank=(x,w)=>.5*(x+Math.hypot(x,w))
       putting=this.rise+.045*v-.001*u+.034*bank(v-3.45,.11)-.018*bank(-v-1.5,.98)
@@ -564,7 +591,7 @@ export class Course {
     const grass = tee*(putting*(1-g)+g*surround) - .76*smooth(1.9,-1.7,bunker) + .10*smooth(1.6,.25,Math.abs(bunker))
     const edge=this.shore(x,d)
     if(edge>2)return grass
-    if(this.number===4||this.number===5||this.number===9){
+    if(this.number===4||this.number===5||this.number===9||this.number===10){
       const face=smooth(1.4,-4.8,edge)
       const beach=this.sea+1.22+(this.number===9?.057*Math.sin(.29*x+.161*d):.11*Math.sin(1.11*x+.27*d))-(this.number===9?.075:.176)*(-edge-4.8)
       const texture=Math.sin(1.61*d+Math.sin(x))*.68+.28*Math.sin(5.6*d+3*x)

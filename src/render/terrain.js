@@ -61,6 +61,7 @@ uniform float thirdHole;
 uniform float fourthHole;
 uniform float fifthHole;
 uniform float ninthHole;
+uniform float tenthHole;
 uniform float sixthHole;
 uniform float seventhHole;
 uniform float eighthHole;
@@ -225,7 +226,7 @@ const terrainColor = `
     float nextTee=smoothstep(28.,29.,-rel.y)*(1.-smoothstep(38.,39.,-rel.y))*(1.-smoothstep(5.,5.5,abs(rel.x+9.)));
     base=mix(base,vec3(.167,.196,.047),nextTee);
   }
-  if(fourthHole+fifthHole+ninthHole>.5){
+  if(fourthHole+fifthHole+ninthHole+tenthHole>.5){
     float bank=smoothstep(-.64,1.9,vShore.x)*(1.-smoothstep(3.2,6.8,vShore.x+13.*broad));
     base=mix(base,vec3(.24,.212,.045)*(1.+1.4*noise),bank*.8);
     float cliff=1.-smoothstep(-1.45,1.44,vShore.x);
@@ -235,6 +236,12 @@ const terrainColor = `
     base=mix(base,vec3(.611,.555,.411)*(1.+.55*grain),beachSand);
     base*=1.-.51*(1.-smoothstep(-11.2,-8.,vShore.x+mottling*2.));
     base*=1.13+.19*putting+.41*(1.-band(trap,0.));
+  }
+  if(tenthHole>.5){
+    base*=1.-.25*putting;
+    vec2 crossing=vec2(q.x+1.4,dTee-112.);
+    float road=1.-smoothstep(1.35,1.62,abs(crossing.y+.12*crossing.x+2.*sin(.084*q.x)));
+    base=mix(base,vec3(.184,.162,.118)*(1.+.29*grain),road*smoothstep(3.,6.,vShore.x));
   }
   if(ninthHole>.5){
     float verge=smoothstep(23.,30.,q.x+noise*3.)*smoothstep(267.,302.,dTee)*(1.-smoothstep(355.,381.,dTee));
@@ -333,7 +340,7 @@ export function terrain(scene,c,shade) {
     turf:{value:texture('turf.webp',false)},sand:{value:texture('sand.webp',false)},
     rocks:{value:texture('rock.webp',false)},shade:{value:shade.map},
     shadeSize:{value:shade.size},shadeOffset:{value:shade.offset},
-    fourthHole:{value:Number(c.number===4)},fifthHole:{value:Number(c.number===5)},ninthHole:{value:Number(c.number===9)},
+    fourthHole:{value:Number(c.number===4)},fifthHole:{value:Number(c.number===5)},ninthHole:{value:Number(c.number===9)},tenthHole:{value:Number(c.number===10)},
     sixthHole:{value:Number(c.number===6)},seventhHole:{value:Number(c.number===7)},eighthHole:{value:Number(c.number===8)},peninsula:{value:Number(c.number===17)},
     thirdHole:{value:Number(c.number===3)},
     firstHole:{value:Number(c.number===1)},secondHole:{value:Number(c.number===2)},lightDir:{value:c.sun.clone()},

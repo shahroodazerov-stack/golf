@@ -453,3 +453,55 @@ test('the ninth chase, downhill push and gallery salute are seekable',async()=>{
     assert.equal(actor.origin.y,r.course.height(actor.origin.x,actor.origin.z))
   }
 })
+
+test('tenth drive stops in the fairway, 60 degree approach hops and leaves a birdie putt',()=>{
+  const r=new Round(),replay=new Replay(r)
+  for(const [frame,readings,tolerance] of [
+    [21375,[18,56,88,116,141,164,184,203,220,237,252,266,280,293,303,307,311,315,319,322,326,329,331,334,336,338,340,342,343,344,345,345,345,346,346,346,346],1.12],
+    [22125,[4,16,26,35,43,51,59,67,75,83,89,90,91,91,91,91,91,91],.57],
+    [22680,[.42,2,3,3],.35]
+  ]){
+    for(const [j,d] of readings.entries()){
+      replay.seek(frame+j*15)
+      const distance=r.ball.distance/(r.putt?.3048:.9144)
+      assert.ok(Math.abs(distance-d)<tolerance,'frame '+replay.frame+' distance '+distance)
+    }
+  }
+  replay.seek(21942)
+  assert.equal(r.lie,'Fairway')
+  assert.equal(Math.round(r.target),91)
+  assert.equal(r.club.index,12)
+  replay.seek(22290)
+  assert.equal(r.ball.bounces,1)
+  assert.ok(r.ball.position.y-r.course.pin.y>.53)
+  replay.seek(22620)
+  assert.equal(Math.round(r.target),3)
+  replay.seek(22727)
+  assert.equal(r.ball.phase,'holed')
+  assert.equal(r.score,-3)
+  assert.equal(r.history.length,37)
+})
+
+test('the tenth camera pans with the drive and the wedge then frames the post-shot reaction',async()=>{
+  const {PerspectiveCamera,Vector3}=await import('three')
+  const {cameraPose,toScreen}=await import('../src/render/director.js')
+  const {fistPump}=await import('../src/render/turn.js')
+  const r=new Round(),replay=new Replay(r),camera=new PerspectiveCamera(36,16/9,.04,3000)
+  for(const [frame,x,y] of [[21780,301,253],[21885,319,256],[22245,324,198],[22290,322,182],[22335,320,277]]){
+    replay.seek(frame)
+    assert.equal(cameraPose(camera,r),false)
+    const p=toScreen(r.current,camera)
+    assert.ok(Math.hypot(p.x*6.4-x,p.y*3.6-y)<6.5)
+  }
+  for(const frame of [22410,22485,22410]){
+    replay.seek(frame)
+    assert.equal(cameraPose(camera,r),true)
+    const pose=fistPump(r,frame-22374)
+    const right=new Vector3(),left=new Vector3()
+    pose.palm(-1,right)
+    pose.palm(1,left)
+    assert.equal(right.y>1.4,frame===22410)
+    assert.ok(left.equals(pose.grip))
+    assert.equal(r.history.length,36)
+  }
+})

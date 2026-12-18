@@ -1,3 +1,4 @@
+import { smooth } from '../game/physics.js'
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { random, secondPoint, GREEN_TURN } from '../game/course.js'
@@ -166,7 +167,7 @@ function signTexture(c,marker=false) {
       g.fillText(c.number,192,298)
       g.font='bold 36px Arial'
       g.fillText('PAR '+c.par,192,473)
-      g.fillText(c.yards+' YARDS',192,520)
+      g.fillText((c.number===10?495:c.yards)+' YARDS',192,520)
       g.fillStyle='#f5eee1'
       g.fillRect(0,589,w,251)
       g.fillStyle='#279dc2'
@@ -201,6 +202,7 @@ export function gallery(scene,c,models,shade){
   const time={value:0},cheer={value:0}
   const far=[],near=[]
   function fan(x,d,yaw){
+    if(c.number===10&&d>c.length-74&&x>c.turn-23)return
     if(c.number===9&&(d<41&&x>0||d>226&&d<379&&x>-24))return
     if(c.number===7||c.number===8&&(x>0&&d<124||d>241&&d<335&&x>-39))return
     const y=c.height(x,-d)
@@ -369,6 +371,22 @@ export function gallery(scene,c,models,shade){
     }
     for(let i=0;i<105;i++)fan(-32+1.16*i,c.length+16+rng()*1.18,.37)
   }
+  if(c.number===10){
+    for(let j=0;j<112;j++){
+      const x=-37-j*.67,d=193+Math.cos(j*.07)*4+rng()*.69
+      if(x<c.center(d)-c.width(d)-1)fan(x,d,2.24)
+    }
+    for(let j=0;j<2;j++){
+      for(let i=0;i<101;i++){
+        const d=9+i*.61,x=7.73+7*smooth(10,76,d)+.73*j+rng()*.47
+        fan(x,d,-1.44)
+      }
+      for(let i=0;i<88;i++){
+        const x=c.turn-23-.76*j-rng()*.61,d=c.length-63+i*.74
+        fan(x,d,1.3)
+      }
+    }
+  }
   if(c.number===17)peninsula(scene,c,far,rng)
   people(scene,near,models[1],rng,time,cheer)
   people(scene,far,models[0],rng,time,cheer)
@@ -376,6 +394,17 @@ export function gallery(scene,c,models,shade){
   for(const x of [-1.72,1.665]){
     const marker=box(scene,cube,x,.094,0,.188,.188,.188)
     marker.rotation.y=x<0?.53:-.47
+  }
+  if(c.number===10){
+    scoringTower(scene,c,c.turn-16.22,c.length+19.81,.16,10)
+    scoringTower(scene,c,12.87,76,.12,0,1.1)
+    for(const d of [9.66,21.66])for(const x of [-1.51,1.52]){
+      box(scene,cube,x,c.height(x,-d)+.09,-d,.18,.18,.18)
+    }
+    const panel=mesh(scene,new T.PlaneGeometry(.83,1.73),sign,2.94,.95,-1.91)
+    panel.rotation.y=-.72
+    for(let j=0;j<2;j++)hospitality(scene,c,c.turn-12+j*8,c.length+34+j*9,8.1)
+    return {time,cheer}
   }
   if(c.number===9){
     scoringTower(scene,c,c.turn-5.87,c.length+10.41,.11,9)

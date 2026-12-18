@@ -52,6 +52,8 @@ export const surfaces = {
 // the default ball model takes over. The wood and spinning wedge also have
 // distinct spin transfer on contact with the turf.
 const flights={
+  powerDrive:{center:45,width:30,drag:[.252821,-.074776],lift:[.078513,-.015643,.203123],rpm:2396,max:1.5},
+  lowLob:{center:28,width:14,drag:[.46129,.16],lift:[.5,-.5,.3],rpm:9755,max:1.5},
   longDrive:{center:45,width:30,drag:[.281552,-.074587],lift:[.064577,-.012521,.135097],rpm:2290,max:1.5},
   pitchingWedge:{center:34,width:21,drag:[.373552,-.051484],lift:[.357336,.247089,.235404],rpm:7735,max:1.5},
   raisedWood:{center:45,width:30,drag:[.314171,-.058052],lift:[.23005,-.49051,.29678],rpm:3044,max:1.5},
@@ -66,21 +68,35 @@ const flights={
   wedge:{center:28,width:14,drag:[.30538,.16],lift:[.37137,-.38273,.01387],rpm:9994,max:1.5}
 }
 
+// Adjacent launch profiles for the same club share the same velocity
+// normalization. Blend coefficients once, before entering the integrator.
+function blendFlight(a,b,t){
+  const mix=(x,y)=>x+t*(y-x)
+  const blend=key=>a.curve[key].map((v,i)=>mix(v,b.curve[key][i]))
+  const curve={...a.curve,lift:blend('lift'),drag:blend('drag'),
+    rpm:mix(a.curve.rpm,b.curve.rpm),max:mix(a.curve.max,b.curve.max)}
+  return {curve,mix:1,velocity:mix(a.velocity,b.velocity),fairway:mix(a.fairway,b.fairway)}
+}
+
 function calibratedFlight(index,loft){
   if(!loft)return null
   if(index===1 && loft>0)return {curve:flights.raisedWood,mix:smooth(0,1.32,loft),velocity:1.545823,fairway:.019576054}
   if(index===6 && loft>0)return {curve:flights.sevenIron,mix:smooth(0,11.5,loft),velocity:4.589,green:.011493014}
+  if(index===12 && loft<0)return {curve:flights.lowLob,mix:smooth(0,-1.8,loft),velocity:-1.224164,green:.028586437560365836,rebound:1.6207627594254619}
   if(index===12 && loft>0)return {curve:flights.lobWedge,mix:smooth(0,1,loft),velocity:-1.748,green:.027679343}
   if(index===9 && loft<0)return {curve:flights.pitchingWedge,mix:smooth(0,-6.5,loft),velocity:7.88,green:-.017060778374914393}
-  if(index===0 && loft>1){
-    const t=smooth(1,2.3,loft),a=flights.highDrive,b=flights.longDrive
-    const blend=(key)=>a[key].map((v,i)=>v+t*(b[key][i]-v))
-    return {curve:{...a,lift:blend('lift'),drag:blend('drag'),rpm:a.rpm+t*(b.rpm-a.rpm)},mix:1,
-      velocity:6.95251513+t*(7.553-6.95251513),fairway:.077372392+t*(-.028300686594442695-.077372392)}
+  if(index===0 && loft>0){
+    const high={curve:flights.highDrive,mix:smooth(0,.58,loft),velocity:6.95251513,fairway:.077372392}
+    if(loft<=1)return high
+    return blendFlight(high,{curve:flights.longDrive,velocity:7.553,fairway:-.028300686594442695},smooth(1,2.3,loft))
   }
-  if(index===0 && loft>0)return {curve:flights.highDrive,mix:smooth(0,.58,loft),velocity:6.95251513,fairway:.077372392}
   if(index===4 && loft>0)return {curve:flights.fiveIron,mix:smooth(0,1.24,loft),velocity:-.973,green:-.00115983768,rebound:1.87}
-  if(index===0 && loft<0)return {curve:flights.driver,mix:smooth(0,-5.8,loft),velocity:-1.757,fairway:-.015}
+  if(index===0 && loft<0){
+    const low={curve:flights.driver,mix:1,velocity:-1.757,fairway:-.015}
+    if(loft<=-5.8)return low
+    const power={curve:flights.powerDrive,mix:smooth(0,-1.26,loft),velocity:.55889,fairway:-.013110532899086827}
+    return loft>=-1.92?power:blendFlight(power,low,smooth(-1.92,-5.8,loft))
+  }
   if(index===5 && loft<0)return {curve:flights.lowIron,mix:smooth(0,-1.28,loft),velocity:2.39,green:-.001036847}
   if(index===5 && loft>0)return {curve:flights.sixIron,mix:smooth(0,8.5,loft),velocity:1.225,green:-.0218125}
   if(index===2 && loft>0)return {curve:flights.threeIron,mix:smooth(0,7.29,loft),velocity:13.384,fairway:-.0208648928}

@@ -1,6 +1,6 @@
 import { Vector3 } from 'three'
 import { GREEN_TURN } from '../game/course.js'
-import { turnCamera } from './turn.js'
+import { turnCamera, pumpCamera } from './turn.js'
 import { highlightCamera } from './highlight.js'
 import { openingCamera, fourthCamera } from './opening.js'
 import { clamp, smooth } from '../game/physics.js'
@@ -248,11 +248,38 @@ const ninthWedge=[
   [19530,0.1134,-0.163,5.84,320,289],[19590,0.1074,-0.164,5.93,320,286]
 ]
 
+// The operator looks back up the tenth. Pan and pitch come from the
+// motion of the trees and shoreline, which stay visible through the turn.
+const tenthDrive=[
+  [21529,2.795,.354],[21540,2.806,.346],[21555,2.857,.3],
+  [21570,2.92,.222],[21580,2.972,.121],[21585,2.993,.108],
+  [21600,3.016,.105],[21615,3.036,.108],[21630,3.057,.108],
+  [21645,3.062,.108],[21660,3.059,.103],[21675,3.047,.1],
+  [21690,3.024,.095],[21705,2.983,.09],[21720,2.923,.08],
+  [21735,2.839,.073],[21750,2.73,.057],[21765,2.569,.042],
+  [21780,2.384,.025],[21795,2.189,.012],[21810,2.017,.002],
+  [21825,1.878,-.006],[21840,1.787,-.013],[21855,1.726,-.018],
+  [21870,1.693,-.021],[21885,1.681,-.021]
+]
+function tenthTracking(camera,r){
+  const [,yaw,pitch]=samplePath(tenthDrive,clamp(r.replay.frame,21529,21885))
+  camera.fov=2*Math.atan(180/395.39)*180/Math.PI
+  camera.position.copy(r.course.pin).add(v(5.707,2.868,82))
+  camera.rotation.set(pitch,-yaw,0)
+}
+const tenthWedge=[
+  [22235,-.178,-.67,37.21,348,147],[22245,-.193,-.783,27.48,351,149],
+  [22260,-.198,-.86,21.7,350,153],[22270,-.19,-.787,16.8,352,155],
+  [22275,-.176,-.675,14.74,356,152],[22290,-.17,-.312,9.63,373,200],
+  [22305,-.156,-.193,7.19,387,252],[22320,-.151,-.162,6.37,394,279],
+  [22335,-.15,-.156,5.86,398,288],[22365,-.15,-.156,5.84,398,288]
+]
+
 function landingCamera(camera,r,path){
   const frame=clamp(r.replay.frame,path[0][0],path.at(-1)[0])
   const [,yaw,pitch,depth,x,y]=samplePath(path,frame)
-  const approach=path===thirdWedge||path===fourthPitch||path===fifthIron||path===sixthIron
-  camera.fov=path===sixthIron?50.13:path===fourthPitch?39.598:approach?36:43.16
+  const approach=path===tenthWedge||path===thirdWedge||path===fourthPitch||path===fifthIron||path===sixthIron
+  camera.fov=path===sixthIron?50.13:path===fourthPitch?39.598:path===tenthWedge?43.16:approach?36:43.16
   camera.rotation.set(pitch,-yaw-(approach?0:r.aim),0)
   const focal=180/Math.tan(camera.fov*Math.PI/360)
   const ray=v((x-320)/focal,(180-y)/focal,-1).applyQuaternion(camera.quaternion)
@@ -273,6 +300,8 @@ function chase(camera,r,elapsed){
   if(shot===19)return landingCamera(camera,r,sixthDrive)
   if(shot===20)return landingCamera(camera,r,sixthIron)
   if(shot===22)return seventhWedge(camera,r)
+  if(shot===34)return tenthTracking(camera,r)
+  if(shot===35)return landingCamera(camera,r,tenthWedge)
   if(shot===29)return landingCamera(camera,r,ninthDrive)
   if(shot===30)return landingCamera(camera,r,ninthWedge)
   if(shot===25)return landingCamera(camera,r,eighthDrive)
@@ -374,6 +403,8 @@ export function cameraPose(camera,round) {
   let showPlayer=true
   if(r.replay?.highlight && r.replay.highlight.scene!=='wipe'){
     highlightCamera(camera,r,r.replay.highlight)
+  }else if(r.replay?.frame>=22374&&r.replay.frame<22521){
+    pumpCamera(camera,r,r.replay.frame)
   }else if(r.replay?.frame>=20635&&r.replay.frame<20832){
     turnCamera(camera,r,r.replay.frame)
   }else if(r.replay?.frame<292){
@@ -409,7 +440,11 @@ export function cameraPose(camera,round) {
     const age=r.replay ? r.replay.frame-r.replay.shot.scout[0] : 0
     const progress=r.replay ? smooth(0,chip?73:66,age) : 1
     const tilt=dolly ? smooth(33,68,age) : progress
-    if(r.replay?.index===29){
+    if(r.replay?.index===34){
+      framing(at(center,-48,2,24.62),at(center,11,.17,0),41.7)
+    }else if(r.replay?.index===35){
+      framing(at(c.pin,-25.69,1.62,14.73),at(c.pin,-1,-.31,0),39.3)
+    }else if(r.replay?.index===29){
       framing(at(center,-47,-2.49,29.6),at(center,10,1.28,0),40)
     }else if(r.replay?.index===30){
       framing(at(c.pin,-28,-1.62,16.14),at(c.pin,-1.2,0,0),38.6)

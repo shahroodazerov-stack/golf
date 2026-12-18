@@ -90,7 +90,7 @@ export class HUD {
     u.strokes.innerHTML='<b>'+hole+'</b>'+Array.from({length:Math.max(stroke,r.course.par)},(_,i)=>'<i class="'+(stroke===i+1?'now':'')+'">'+(i+1)+'</i>').join('')
     const marker=toScreen(r.course.pin,camera),target=toScreen(r.targetPoint,camera)
     u.pin.hidden=!aim
-    const offset=r.replay?.index===29&&!r.scout?12.6:r.replay?.index===1&&!r.scout ? 1.8+2.9*smooth(1050,1130,frame) :
+    const offset=r.replay?.index===34&&!r.scout?8:r.replay?.index===29&&!r.scout?12.6:r.replay?.index===1&&!r.scout ? 1.8+2.9*smooth(1050,1130,frame) :
       filmedChip&&!r.scout ? -1.75+4.9*smooth(1740,1811,frame) : 0
     u.pin.style.left=clamp(marker.x+offset,10,86)+'%'
     const top=r.scout ? marker.y-7 : r.putt?20:chip?22+8*smooth(.89,.98,filmedPower):
@@ -101,7 +101,7 @@ export class HUD {
     u.target.style.left=clamp(r.scout?target.x:50,6,89)+'%'
     const seven=hole===7&&r.replay
     const nine=hole===9&&r.replay
-    const placement=nine?(r.putt?(r.target<3?77:r.target>13?63:72):r.strokes?47:49):r.tapIn?78:r.replay?.index===26&&!r.scout?51:seven?(r.putt?(r.target>8?59:78):68):r.putt?69:r.distance<30?58:44
+    const placement=hole===10&&r.replay?(r.putt?78:49):nine?(r.putt?(r.target<3?77:r.target>13?63:72):r.strokes?47:49):r.tapIn?78:r.replay?.index===26&&!r.scout?51:seven?(r.putt?(r.target>8?59:78):68):r.putt?69:r.distance<30?58:44
     u.target.style.top=(r.scout?60:placement)+'%'
     const planned=filmedTee ? (244-6*smooth(416,450,frame))*YARD : filmedChip ? (7+5*smooth(1742,1811,frame))*YARD :
       shot?.target?(prior?shot.target+(adjustment[2]-shot.target)*prior:shot.target)*yards:r.replay?.index===1?(102-smooth(1050,1130,frame))*YARD:
@@ -123,6 +123,7 @@ export class HUD {
     circle.style.setProperty('--fill',360*(r.state==='charge'?r.charge:swing?clamp(r.elapsed/.55)*power:ball?clamp(meterPower/100):0)+'deg')
     circle.style.setProperty('--error',(report?.face??r.face)+'deg')
     circle.classList.toggle('hit',!!ball)
+    circle.classList.toggle('over',!!ball&&meterPower>100)
     u.feedback.hidden=!ball||ball.time<.36||u.meter.hidden
     if(!u.feedback.hidden){
       const fields=u.feedback.querySelectorAll('strong')
@@ -159,11 +160,13 @@ export class HUD {
         u.quest.querySelector('small').textContent=daily?'':'New Season'
         u.quest.querySelector('div').innerHTML=daily?'Record 5 birdie(s) or better <strong>3/5 ◯</strong>':'Record 20 par saves <strong>10/20 ◯</strong>'
       }
+      const regulation=frame>=21175&&frame<21278||frame>=21934&&frame<22056
       const challenge=frame>=14308 && frame<14431
-      u.bonus.hidden=!challenge&&(frame<2959||frame>=3070)
+      u.bonus.hidden=!regulation&&!challenge&&(frame<2959||frame>=3070)
       if(!u.bonus.hidden){
-        u.bonus.querySelector('span').innerHTML=challenge?'Score Par or better on Hole 7 with 1 putt or<br>fewer.':'Score Par or better on Hole 2 without<br>hitting any hazards.'
-        u.bonus.querySelector('b').textContent=challenge?'45 XP':'20 XP'
+        u.bonus.classList.toggle('awarded',regulation&&frame>=21954)
+        u.bonus.querySelector('span').innerHTML=regulation?'Hit the Fairway in Regulation on Hole 10.':challenge?'Score Par or better on Hole 7 with 1 putt or<br>fewer.':'Score Par or better on Hole 2 without<br>hitting any hazards.'
+        u.bonus.querySelector('b').textContent=regulation?'10 XP':challenge?'45 XP':'20 XP'
       }
       u.help.hidden=frame<292||walk||!!cue?.name
       const identity=walk&&frame<8634?smooth(8353,8385,frame):cue?.player??1
@@ -186,7 +189,11 @@ export class HUD {
         u.feedback.hidden=u.distance.hidden=u.meter.hidden=u.help.hidden=true
       }
       if(r.hole===9&&r.scores[8])u.result.hidden=true
-      const fade=turn?Math.sqrt(clamp((20824-frame)/23)):exchange?Math.sqrt(clamp((17356-frame)/24)):frame>=17365&&frame<17390?
+      const reaction=frame>=22374&&frame<22521
+      if(reaction)u.feedback.hidden=u.help.hidden=u.distance.hidden=u.meter.hidden=true
+      if(r.hole===10&&r.scores[9])u.result.hidden=true
+      const fade=reaction?Math.sqrt(clamp((22510-frame)/24)):frame>=22521&&frame<22545?
+        Math.sqrt(clamp((frame-22520)/22)):turn?Math.sqrt(clamp((20824-frame)/23)):exchange?Math.sqrt(clamp((17356-frame)/24)):frame>=17365&&frame<17390?
         Math.sqrt(clamp((frame-17365)/24)):cue?.brightness??smooth(8,21,frame)
       document.getElementById('game').style.filter=fade<1?'brightness('+fade+')':''
     }

@@ -20,7 +20,7 @@ export function lighting(scene,c) {
   sun.userData.direction=direction
   const sky=new T.ShaderMaterial({
     side:T.BackSide,depthWrite:false,
-    uniforms:{seventh:{value:Number(c.number===7)},eighth:{value:Number(c.number===8)},establishing:{value:Number(c.number>100)},env:{value:texture('sky.webp')},sun:{value:direction},cloudiness:{value:c.number===2?.18:c.number===9?.28:c.number===4?.39:1}},
+    uniforms:{seventh:{value:Number(c.number===7)},eighth:{value:Number(c.number===8)},establishing:{value:Number(c.number>100)},env:{value:texture('sky.webp')},sun:{value:direction},cloudiness:{value:c.number===2?.18:c.number===9||c.number===10?.28:c.number===4?.39:1}},
     vertexShader:`
       varying vec3 ray;
       void main(){
@@ -106,6 +106,11 @@ export function lighting(scene,c) {
 
 export function updateLight(light,c,origin){
   const direction=light.userData.direction.copy(c.sun)
+  if(c.number===10){
+    const green=smooth(46,12,origin.distanceTo(c.pin))
+    direction.set(.63+.19*green,.196,.756-.37*green).normalize()
+    light.intensity=7.93
+  }
   if(c.number===9){
     const back=smooth(49,15,origin.distanceTo(c.pin))
     direction.set(.81-.64*back,.24-.048*back,.56+.415*back).normalize()
@@ -142,11 +147,11 @@ export function updateLight(light,c,origin){
   light.position.copy(direction).multiplyScalar(72).add(origin)
 }
 
-export function ocean(scene,c) {
+export function ocean(scene,c,sun=c.sun) {
   if(!c.coast)return
   const time={value:0}
   const mat=new T.ShaderMaterial({
-    uniforms:{sun:{value:c.sun},time,reef:{value:new T.Vector2(c.turn-34,-c.length-36)},noise:{value:texture('turf.webp',false)}},
+    uniforms:{sun:{value:sun},time,reef:{value:new T.Vector2(c.turn-34,-c.length-36)},noise:{value:texture('turf.webp',false)}},
     vertexShader:`
       varying vec3 oceanPos;
       void main(){
@@ -181,6 +186,8 @@ export function ocean(scene,c) {
         vec3 depth=vec3(.014,.024,.037)*(1.+3.9*slope+2.3*coarse);
         float path=dot(normalize(eye.xz+vec2(.001)),normalize(-sun.xz));
         float skyLight=smoothstep(.66,1.,path+.24*slope);
+        float glitter=pow(max(path,0.),125.)*smoothstep(.008,.074,eye.y);
+        sea+=vec3(.71,.61,.41)*glitter*clamp(1.+slope*2.7,0.,2.);
         depth+=vec3(.084,.077,.053)*skyLight*max(0.,1.-1.2*eye.y+1.21*slope);
         vec2 local=(p-reef)*vec2(.73,1.);
         float ledge=1.-smoothstep(14.,22.,length(local)+8.*coarse);
@@ -206,6 +213,10 @@ export function forest(scene,c,shade) {
       if(d<40||d>210&&d<357&&x>c.center(d)-88)return
       if(d>c.length+16 && d<c.length+44&&x>c.turn-25)return
       if(d>c.length+12 && d<c.length+50){h*=.65;w*=.7}
+    }
+    if(c.number===10){
+      if(d<71&&x>0||d>96&&x>c.center(d)+2&&d<c.length+14)return
+      if(d>c.length&&d<c.length+25&&x>c.turn-21)return
     }
     if(c.number===9){
       if(x>0 && d<264||d>216 && x>-26 && d<c.length+64)return
@@ -283,6 +294,20 @@ export function forest(scene,c,shade) {
       const x=c.center(Math.min(c.length,d))+side*(margin+Math.pow(rng(),1.4)*85)
       const h=8+rng()*13
       plant(x,d,h,h*(.78+.68*rng()),Math.floor(rng()*3))
+    }
+  }
+  if(c.number===10){
+    for(let i=0;i<149;i++){
+      const x=-111+rng()*118,d=128+45*rng(),h=9+10*rng()
+      if(c.shore(x,d)>6&&Math.abs(x-c.center(d))>12)plant(x,d,h,h*.95,i%3)
+    }
+    for(let i=0;i<68;i++){
+      const x=c.turn-41+43*rng(),d=c.length+27+31*rng(),h=7+10*rng()
+      plant(x,d,h,h*.77,i%3)
+    }
+    for(let i=0;i<73;i++){
+      const x=c.turn-29-26*rng(),d=c.length-86+119*rng(),h=8+10*rng()
+      plant(x,d,h,h*.79,i%3)
     }
   }
   if(c.number===8){

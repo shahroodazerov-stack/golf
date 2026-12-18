@@ -96,10 +96,20 @@ export const shots=[
   {start:20162,contact:20391.5,power:.20139948026,offset:.0101508183,target:18,addressPower:55,adjust:[20179,20243,28,64],
     meter:{face:-7.36,path:-5.70,power:64,transition:'OVERSWING'}},
   {start:20546,contact:20584.5,power:.017703956,offset:.024925906,target:4,addressPower:36,
-    meter:{face:3.35,path:0,power:38,transition:'OVERSWING'}}
+    meter:{face:3.35,path:0,power:38,transition:'OVERSWING'}},
+
+  // Tenth. The downhill tee shot stays inside the first cut. From
+  // there a 60° wedge checks just left of the pin for a short birdie.
+  {start:20832,scout:[21217,21320],contact:21368.5,cut:21529,power:1.07,aim:-.06304696103,loft:-1.4949012621,club:0,
+    target:302,addressPower:100,meter:{face:-4.17,path:0,power:107,transition:'OVERSWING'}},
+  {start:21918,scout:[21938,22081],contact:22120.5,cut:22235,power:.86,offset:-.01744279981,loft:-1.980111036,club:12,
+    target:89,addressPower:86,adjust:[22013,22050,91,88],
+    meter:{face:-6.93,path:0,power:86,transition:'PERFECT'}},
+  {start:22521,contact:22676.5,power:.02795056894,offset:-.02947589113,target:3,addressPower:32,
+    meter:{face:0,path:10.43,power:39,transition:'OVERSWING'}}
 ]
 export const FPS=30
-export const lastFrame=20831
+export const lastFrame=22728
 
 // Presentation time and scoring time diverge during a broadcast replay.
 // Preserve the original result and resimulate from the same launch inputs
