@@ -62,7 +62,24 @@ export const shots=[
     meter:{face:-4.81,path:-3.99,power:74,transition:'UNDERSWING'}}
 ]
 export const FPS=30
-export const lastFrame=13362
+export const lastFrame=13973
+
+// Presentation time and scoring time diverge during a broadcast replay.
+// Preserve the original result and resimulate from the same launch inputs
+// into an isolated round. Repeated seeks must never add another stroke.
+export function highlightAt(frame){
+  if(!(frame>=13362 && frame<13974))return
+  if(frame<13478)return {scene:'walk',age:frame-13362}
+  if(frame<13608)return {scene:'wipe',age:frame-13478,duration:130}
+  if(frame<13751)return {scene:'retake',age:frame-13608,offset:(frame-13660.5)*.922}
+  if(frame<13866)return {scene:'walk',age:frame-13751,reverse:true}
+  return {scene:'wipe',age:frame-13866,duration:108}
+}
+
+function restore(round,saved){
+  Object.assign(round,saved,{scores:[...saved.scores],history:[...saved.history],events:[]})
+  return round
+}
 
 function setShot(r,shot){
   if(shot.club!==undefined)r.club=clubs[shot.club]
@@ -91,6 +108,7 @@ export class Replay {
     this.index=-1
     this.frame=-1
     this.paused=false
+    this.speed=1
     const simulation=new RecordedRound()
     for(const shot of shots){
       setShot(simulation,shot)
@@ -103,7 +121,7 @@ export class Replay {
 
   tick(dt){
     if(this.paused)return
-    this.seek(this.frame+dt*FPS)
+    this.seek(this.frame+dt*FPS*this.speed)
     if(this.frame===lastFrame)this.paused=true
   }
 
@@ -112,8 +130,7 @@ export class Replay {
     const i=shots.findLastIndex(shot=>frame>=shot.start)
     const shot=shots[i],r=this.round
     if(i!==this.index || frame<this.frame){
-      const saved=this.checkpoints[i]
-      Object.assign(r,saved,{scores:[...saved.scores],history:[...saved.history],events:[]})
+      restore(r,this.checkpoints[i])
       this.index=i
       this.frame=shot.start
     }
@@ -128,5 +145,22 @@ export class Replay {
     r.time=frame/FPS
     r.scout=!!shot.scout && frame>=shot.scout[0] && frame<shot.scout[1]
     r.replay=this
+    this.highlight=highlightAt(frame)
+    if(!this.highlight||this.highlight.scene==='wipe'){
+      this.speed=1
+      this.alternate=false
+    }
+    this.view=r
+    if(this.highlight?.scene==='retake'){
+      const echo=restore(Object.create(RecordedRound.prototype),this.checkpoints[i])
+      const age=this.highlight.offset+CONTACT-473
+      if(age>=0){
+        echo.fire()
+        echo.tick(age/FPS)
+      }
+      echo.time=(shot.contact+this.highlight.offset)/FPS
+      echo.replay=this
+      this.view=echo
+    }
   }
 }

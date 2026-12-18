@@ -13,11 +13,33 @@ export function controls(game) {
       game.syncSound()
     }
     const exit=()=>{location.href=location.pathname}
+    const actions={
+      saveClip(){
+        const clip={hole:r.hole,stroke:r.strokes,shot:replay.shot,frames:[13608,13865],
+          link:new URL('?frame=13608',location.href).href}
+        const file=new Blob([JSON.stringify(clip,null,2)],{type:'application/json'})
+        const anchor=document.createElement('a')
+        anchor.href=URL.createObjectURL(file)
+        anchor.download='hole-'+r.hole+'-replay.json'
+        anchor.click()
+        setTimeout(()=>URL.revokeObjectURL(anchor.href),1000)
+      },
+      angle(){
+        replay.alternate=!replay.alternate
+        game.seek(13608)
+      },
+      skip(){game.seek(Math.min(lastFrame,13974))},
+      speed(){replay.speed=replay.speed===2?1:2;game.draw()}
+    }
+    const shortcuts={KeyX:'saveClip',KeyC:'angle',KeyA:'skip',KeyY:'speed'}
+    for(const [id,action] of Object.entries(actions))document.getElementById(id).addEventListener('click',action)
     window.addEventListener('keydown',e=>{
       if(e.metaKey||e.ctrlKey||e.altKey)return
       if(e.code==='Escape'&&!game.help){exit();return}
       if(['Escape','KeyH','Slash'].includes(e.code)){game.toggleHelp();return}
       if(game.help)return
+      const action=shortcuts[e.code]
+      if(action&&!game.hud.ui.transport.hidden&&!e.repeat)actions[action]()
       if(e.code==='ArrowLeft'||e.code==='ArrowRight'){
         e.preventDefault()
         replay.paused=true

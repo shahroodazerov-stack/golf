@@ -331,6 +331,13 @@ export function gallery(scene,c,models,shade){
     }
     for(let j=0;j<17;j++)far.push({x:6.6+rng()*1.5,y:3.43,z:-1+.68*j,yaw:-1.33})
   }
+  if(c.number===6){
+    for(let i=0;i<21;i++){
+      const x=c.turn+(i<16?-12.5+.49*i:.52+.47*(i-16))
+      const d=c.length+15.2+1.14*rng()
+      near.push({x,z:-d,y:c.height(x,-d),yaw:.12-.23*rng()})
+    }
+  }
   if(c.number===17)peninsula(scene,c,far,rng)
   people(scene,near,models[1],rng,time,cheer)
   people(scene,far,models[0],rng,time,cheer)
@@ -770,9 +777,9 @@ function sixthGallery(scene,c,cube){
   }
   // Terrace and access ramp beyond the green, behind the flag.
   const z=-c.length-18.38
-  const base=c.rise+.47
-  for(const [x,w] of [[-6.45,3.55],[5.15,15.7]]){
-    const wall=box(pieces,frost,c.turn+x,base+.9,z,w,4.16,3.1)
+  const base=c.rise+.066
+  for(const [x,w] of [[-1.19,2.79],[8.21,10.9]]){
+    const wall=box(pieces,0x969ea6,c.turn+x,base+.92,z,w,4.16,3.1)
     wall.rotation.y=.21
     for(let j=0;j<w;j++){
       box(pieces,rail,c.turn+x-w*.5+j,base+3.51,z+.83,.038,1.11,.038)
@@ -780,13 +787,13 @@ function sixthGallery(scene,c,cube){
     box(pieces,rail,c.turn+x,base+4.04,z+.83,w,.052,.055)
   }
   for(let j=0;j<18;j++){
-    const y=base+j*.093,d=z+5.91-j*.312
-    box(pieces,rail,c.turn-3.46,y,d,1.55,.103,.32)
-    for(const side of [-1,1])box(pieces,frost,c.turn-3.46+side*.75,y+.52,d,.03,1.04,.03)
+    const y=base+j*.052,d=z+5.91-j*.312
+    box(pieces,rail,c.turn-3.46,(y+c.rise-.7)*.5,d,1.55,y-c.rise+.71,.32)
+    for(const side of [-1,1])box(pieces,frost,c.turn-3.46+side*.75,y+.393,d,.03,.786,.03)
   }
   for(const side of [-1,1]){
-    const bar=box(pieces,frost,c.turn-3.46+side*.75,base+1.84,z+3.27,.048,.048,5.82)
-    bar.rotation.x=.289
+    const bar=box(pieces,frost,c.turn-3.46+side*.75,base+1.226,z+3.27,.048,.048,5.82)
+    bar.rotation.x=.165
   }
   mergeStructures(scene,pieces)
   hospitality(scene,c,c.turn-22,c.length+18.25,12,2)

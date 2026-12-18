@@ -1,3 +1,4 @@
+import { highlightOverlay } from './highlight.js'
 import { scorecard } from '../game/course.js'
 import { formatScore } from '../game/round.js'
 import { FOOT,YARD,clamp,smooth } from '../game/physics.js'
@@ -36,6 +37,13 @@ export class HUD {
     <div id="distance">Distance<span></span></div>
     <button id="help"><b>☰</b> HELP</button>
     <div id="result"></div>
+    <canvas id="wipe" width="1280" height="720" hidden></canvas>
+    <section id="transport" hidden>
+      <button id="saveClip"><b>X</b> SAVE REPLAY</button>
+      <button id="angle"><b>C</b> CUSTOM REPLAY</button>
+      <button id="skip"><b>A</b> EXIT REPLAY</button>
+      <button id="speed"><b>Y</b> <span>❯❯</span></button>
+    </section>
     <section id="roundEnd"></section>
     <section id="instructions" hidden>
       <div>
@@ -151,6 +159,7 @@ export class HUD {
       const fade=cue?.brightness??smooth(8,21,frame)
       document.getElementById('game').style.filter=fade<1?'brightness('+fade+')':''
     }
+    highlightOverlay(u,r.replay?.highlight,r.replay)
     u.roundEnd.hidden=r.state!=='complete'
     if(!u.roundEnd.hidden&&!u.roundEnd.childElementCount) {
       u.roundEnd.innerHTML='<div><h2>Round results</h2><p>Pebble Beach Golf Links</p><strong>'+formatScore(r.score)+'</strong>'+

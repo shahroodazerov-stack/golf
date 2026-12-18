@@ -2,6 +2,7 @@ import * as T from 'three'
 import { smooth } from '../game/physics.js'
 import { swingPose } from './swing.js'
 import { mesh,box } from './common.js'
+import { eagleWalk, bagPosition } from './highlight.js'
 import { Golfer } from './golfer.js'
 
 const V=(...args)=>new T.Vector3(...args)
@@ -103,7 +104,9 @@ function bib(torso){
   ctx.fillText('2K',153,335)
   ctx.fillStyle='#103154'
   ctx.fillText('25',233,335)
-  const map=new T.CanvasTexture(canvas)
+  const back=canvas.cloneNode()
+  back.getContext('2d').drawImage(canvas,0,0)
+  const map=new T.CanvasTexture(back)
   map.colorSpace=T.SRGBColorSpace
   const fabric=new T.MeshStandardMaterial({map,side:T.DoubleSide})
   const geo=new T.PlaneGeometry(.475,.59,20,15)
@@ -116,6 +119,19 @@ function bib(torso){
   geo.computeVertexNormals()
   const body=mesh(torso,geo,fabric,0,.286,-.139)
   body.rotation.y=Math.PI
+  ctx.fillStyle='#e0e6e7'
+  ctx.fillRect(0,0,384,448)
+  ctx.fillStyle='#283956'
+  ctx.font='bold italic 94px Arial'
+  ctx.fillText('25',257,231)
+  ctx.fillStyle='#b33229'
+  ctx.fillText('2K',132,231)
+  ctx.strokeStyle='#162c3d'
+  ctx.strokeRect(3,4,378,440)
+  const frontMap=new T.CanvasTexture(canvas)
+  frontMap.colorSpace=T.SRGBColorSpace
+  const front=mesh(torso,geo,new T.MeshStandardMaterial({map:frontMap,side:T.DoubleSide}),0,.286,.186)
+  front.rotation.x=-.053
 }
 
 function golfBag(parent){
@@ -151,12 +167,19 @@ export class Caddie {
   }
   update(r,frame){
     const fourth=frame>=8312&&frame<8634
-    const show=frame!=null && (frame<292||fourth)
+    const clip=r.replay?.highlight
+    const walk=clip?.scene==='walk'
+    const show=frame!=null && (frame<292||fourth||walk)
     this.actor.root.visible=this.bag.visible=show
     if(!show)return
-    const p=fourth?fourthWalk(r,frame,true):walkIn(r,frame,true)
+    const p=walk?eagleWalk(r,clip.age,true):fourth?fourthWalk(r,frame,true):walkIn(r,frame,true)
     this.actor.update(r.origin,r.aim,r.club,r.type,-1,r.power,0,p)
     this.actor.club.visible=false
+    if(walk){
+      this.bag.position.copy(bagPosition(r.course))
+      this.bag.rotation.z=-.052
+      return
+    }
     if(fourth)frame=(frame-8320)*.84
     const t=smooth(24,66,frame),carry=smooth(21,48,frame)*(1-smooth(53,73,frame))
     this.bag.position.copy(p.origin)

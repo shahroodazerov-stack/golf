@@ -126,3 +126,43 @@ export function foreground(scene,c,model){
   leaves.castShadow=true
   scene.add(leaves)
 }
+
+// The telephoto lens behind the cup resolves individual blades at the edge
+// of the first cut. Anchor each patch to the same surface the player walks on.
+export function greenRough(scene,course){
+  const rng=random(6118)
+  const positions=[],colors=[],indices=[]
+  for(let i=0;i<8500;i++){
+    const x=course.pin.x-4.2+7.8*rng(),z=course.pin.z-4.54-9.32*rng()
+    const h=course.height(x,z)
+    const nx=(course.height(x+.04,z)-h)*25,nz=(course.height(x,z+.04)-h)*25
+    const green=course.green(x,-z)
+    if(green<1.25||course.sand(x,-z)<.1)continue
+    const length=Math.min(1,(green-1.25)/1.1)*(.067+.031*rng())
+    const azimuth=rng()*6.283
+    for(let j=0;j<15;j++){
+      const a=rng()*6.283,r=Math.sqrt(rng())*.103
+      const u=r*Math.cos(a),v=r*Math.sin(a)
+      const y=h+u*nx+v*nz-.013
+      const blade=length*(.54+.46*rng())
+      const lean=blade*(.12+.38*rng()),w=.0035+.0047*rng()
+      const dx=w*Math.cos(3*a),dz=w*Math.sin(3*a)
+      const tipX=x+u+lean*Math.cos(azimuth+a*.26),tipZ=z+v+lean*Math.sin(azimuth+a*.26)
+      const index=positions.length/3
+      positions.push(x+u-dx,y,z+v-dz,x+u+dx,y,z+v+dz,tipX,y+blade,tipZ)
+      const sun=.74+rng()*.75,tint=.68+rng()*.48
+      for(const k of [.26,.46,1.39])colors.push(.085*sun*tint*k,.143*sun*k,.019*sun*k)
+      indices.push(index,index+1,index+2)
+    }
+  }
+  const geometry=new T.BufferGeometry()
+  geometry.setAttribute('position',new T.Float32BufferAttribute(positions,3))
+  geometry.setAttribute('color',new T.Float32BufferAttribute(colors,3))
+  geometry.setIndex(indices)
+  const normals=new Float32Array(positions.length)
+  for(let j=1;j<normals.length;j+=3)normals[j]=1
+  geometry.setAttribute('normal',new T.BufferAttribute(normals,3))
+  const grass=new T.Mesh(geometry,new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}))
+  grass.receiveShadow=true
+  scene.add(grass)
+}

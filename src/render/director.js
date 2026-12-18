@@ -1,5 +1,6 @@
 import { Vector3 } from 'three'
 import { GREEN_TURN } from '../game/course.js'
+import { highlightCamera } from './highlight.js'
 import { openingCamera, fourthCamera } from './opening.js'
 import { clamp, smooth } from '../game/physics.js'
 
@@ -281,7 +282,9 @@ export function cameraPose(camera,round) {
   camera.rotation.set(pitch,-axis-.02165+pan,0)
   camera.fov=fov
   let showPlayer=true
-  if(r.replay?.frame<292){
+  if(r.replay?.highlight && r.replay.highlight.scene!=='wipe'){
+    highlightCamera(camera,r,r.replay.highlight)
+  }else if(r.replay?.frame<292){
     openingCamera(camera,r.replay.frame)
   }else if(r.replay?.frame>=8010&&r.replay.frame<8312){
     fourthGreen(camera,c,r.replay.frame)

@@ -97,3 +97,11 @@ dd{color:#a9c7e1;font-weight:400}
 #bonus{right:0;top:11.3%;width:26.5em;display:flex;align-items:center;justify-content:space-between;background:linear-gradient(108deg,#11121dee 85%,#14446aee);padding:.43em 1.55em}
 #bonus span{font-size:.9em;font-weight:400}
 #bonus b{font-style:italic;font-size:1.28em}
+#wipe{position:absolute;inset:0;width:100%;height:100%}
+#transport{left:6.2%;bottom:13.4%;display:grid;gap:.87em;text-shadow:0 1px 2px #0015}
+#transport button{font:500 .84em Arial;display:flex;align-items:center;gap:1.35em;text-align:left}
+#transport b{display:inline-grid;place-items:center;border-radius:50%;width:1.76em;height:1.76em;background:#37a8db;color:#072734}
+#angle b{background:#71939b}
+#skip b{background:#90ce35}
+#speed b{background:#e0df16}
+#speed span{font-size:1.15em}

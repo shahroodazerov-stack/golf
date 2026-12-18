@@ -262,3 +262,55 @@ test('sixth-hole landing cameras cut on the drive and the uphill 5 iron',async()
     assert.ok(Math.hypot(p.x*6.4-x,p.y*3.6-y)<2)
   }
 })
+
+test('the eagle highlight uses a separate ball without replaying a scoring event',()=>{
+  const r=new Round(),replay=new Replay(r)
+  replay.seek(13361)
+  const score=r.scores.slice(),history=r.history.slice(),result=r.ball.position.clone()
+  r.events.length=0
+  for(const frame of [13399,13533,13609,13660,13661,13694,13750,13782,13910]){
+    replay.seek(frame)
+    assert.deepEqual(r.scores,score)
+    assert.deepEqual(r.history,history)
+    assert.ok(r.current.equals(result))
+    assert.equal(r.events.length,0)
+    if(frame>=13608&&frame<13751){
+      const view=replay.view
+      assert.notEqual(view,r)
+      assert.equal(view.course,r.course)
+      assert.notEqual(view.history,r.history)
+      if(frame===13660)assert.equal(view.state,'swing')
+      if(frame===13661)assert.equal(view.ball.phase,'flight')
+      if(frame===13750)assert.equal(view.ball.phase,'holed')
+    }else assert.equal(replay.view,r)
+  }
+  for(const frame of [13683,13734,13669]){
+    replay.seek(frame)
+    const view=replay.view,original=replay.shot.contact+replay.highlight.offset
+    replay.seek(original)
+    assert.ok(view.current.distanceTo(r.current)<1e-7)
+  }
+})
+
+test('the eagle zoom and both views of the walk track the reference framing',async()=>{
+  const {PerspectiveCamera}=await import('three')
+  const {cameraPose,toScreen}=await import('../src/render/director.js')
+  const {eagleWalk}=await import('../src/render/highlight.js')
+  const r=new Round(),replay=new Replay(r),camera=new PerspectiveCamera(36,16/9,.04,3000)
+  for(const [frame,x,y] of [[13620,429,270],[13695,333,245],[13740,298,234]]){
+    replay.seek(frame)
+    const echo=replay.view
+    assert.ok(cameraPose(camera,echo))
+    const ball=toScreen(echo.current,camera)
+    assert.ok(Math.hypot(ball.x*6.4-x,ball.y*3.6-y)<6)
+  }
+  for(const frame of [13380,13410,13440,13785,13830]){
+    replay.seek(frame)
+    assert.ok(cameraPose(camera,r))
+    const actor=eagleWalk(r,replay.highlight.age)
+    const {x,y}=toScreen(actor.origin,camera)
+    assert.ok(Math.abs(x*6.4-350)<19)
+    assert.ok(y*3.6>300 && y*3.6<345)
+    assert.equal(actor.origin.y,r.course.height(actor.origin.x,actor.origin.z))
+  }
+})
