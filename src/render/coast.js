@@ -4,7 +4,7 @@ import { mesh, texture } from './common.js'
 
 export function coast(scene,c,model){
   if(!c.coast)return
-  if(c.number===4){cove(scene,c);verge(scene,c)}
+  if(c.number===4||c.number===5){cove(scene,c);verge(scene,c)}
   const rng=random(332*c.number)
   const mat=texture('outcrop.webp')
   mat.flipY=false
@@ -47,7 +47,7 @@ export function coast(scene,c,model){
   }
   land.computeVertexNormals()
   const headland=mesh(scene,land,new T.MeshLambertMaterial({color:0x314329}),0,c.sea,-c.length-800,false)
-  headland.rotation.y=c.coast===2?.12:-.24*c.coast
+  headland.rotation.y=c.number===5?.23:c.coast===2?.12:-.24*c.coast
 }
 
 // Across the fourth green, the skyline and the near bluff move at different
@@ -70,7 +70,7 @@ function cove(scene,c){
   const tint=[],type=[],pine=new T.Color(.011,.058,.035)
   for(let row=0;row<=rows;row++){
     for(let i=0;i<=cols;i++){
-      const a=-.22+2.18*i/cols
+      const a=-.22+(c.number===5?.945:2.18)*i/cols
       const radius=flank(a)
       const angle=a+.002*(rng()-.5)
       const bench=row<16
@@ -86,6 +86,11 @@ function cove(scene,c){
         color.setRGB(.09,.122,.025).lerp(pine,ridge).multiplyScalar(.85+.3*rng())
       }else{
         color.setRGB(.43,.353,.251).multiplyScalar(.46+.58*rng())
+      }
+      if(c.number===5){
+        const t=Math.max(0,1-((cols-i)/34))
+        y-=t*t*(12+Math.max(0,(row-16)*.84))
+        r+=t*t*21
       }
       y+=base.y
       point.set(base.x+Math.sin(angle)*r,y,base.z-Math.cos(angle)*r)
@@ -123,7 +128,7 @@ function cove(scene,c){
     `)
   }
   mesh(scene,geometry,mat,0,0,0,false)
-  for(const [a,width] of [[.84,7],[1.337,7],[1.388,6],[.241,9]]){
+  for(const [a,width] of c.number===5?[[.57,6],[.18,9]]:[[.84,7],[1.337,7],[1.388,6],[.241,9]]){
     const r=flank(a)+7
     const x=base.x+Math.sin(a)*r,z=base.z-Math.cos(a)*r
     const y=base.y+top(a)
@@ -158,13 +163,14 @@ function verge(scene,c){
     }
   }
   for(let j=0;j<430;j++){
-    const d=257+j*.173,x=c.center(d)
+    const d=(c.number===5?c.length-44:257)+j*.173,x=c.center(d)
     let edge=x
     while(c.shore(edge,d)>2.7&&edge<x+65)edge+=.55
     if(c.shore(edge,d)>4.5)continue
-    clump(edge-rng()*1.65,d,.62,.31+rng()*.64)
+    if(c.number===5 && c.sand(edge,d)<1.58)continue
+    clump(edge-rng()*(c.number===5?.74:1.65),d,.62,.31+rng()*.64)
   }
-  for(let j=0;j<198;j++)clump(9+j*.152,327.1+rng()*1.61,.59,.22+rng()*.36)
+  if(c.number===4)for(let j=0;j<198;j++)clump(9+j*.152,327.1+rng()*1.61,.59,.22+rng()*.36)
   const geometry=new T.BufferGeometry()
   geometry.setAttribute('position',new T.Float32BufferAttribute(xyz,3))
   geometry.setAttribute('color',new T.Float32BufferAttribute(color,3))

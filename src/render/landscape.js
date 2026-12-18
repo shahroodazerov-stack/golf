@@ -154,6 +154,11 @@ export function forest(scene,c,shade) {
   const forest=[]
   function plant(x,d,h,w,type) {
     if(c.shore(x,d)<3 || c.green(x,d)<6 || Math.abs(x-c.path(d))<2)return
+    if(c.number===5 && x>0 && d<140)return
+    if(c.number===5 && x<0 && d>c.length-54){
+      if(x>-54)return
+      h*=.62
+    }
     let shadeFactor=1
     if(c.number===3){
       const u=x-c.turn,v=d-c.length

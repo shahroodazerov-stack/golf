@@ -44,10 +44,16 @@ export const shots=[
   {start:9723,contact:9989.5,power:.14048806,offset:.03776226,target:22,addressPower:60,
     meter:{face:-7.57,path:0,power:61,transition:'OVERSWING'}},
   {start:10151,contact:10328.625,power:.08324564,offset:.02483601,target:5,addressPower:40,
-    meter:{face:-5.45,path:-8.48,power:52,transition:'OVERSWING'}}
+    meter:{face:-5.45,path:-8.48,power:52,transition:'OVERSWING'}},
+
+  // Fifth hole. The lower 6 iron runs out on the narrow shelf above the beach.
+  {start:10376,scout:[10725,10845],contact:10886.5,cut:11048,power:.98,aim:.0085793304,loft:-1.285502,club:5,target:197,addressPower:100,
+    meter:{face:54.64,path:0,power:98,transition:'UNDERSWING'}},
+  {start:11320,contact:11461.625,power:.062062163,offset:.07018648,target:7,addressPower:44,
+    meter:{face:-21.59,path:0,power:49,transition:'OVERSWING'}}
 ]
 export const FPS=30
-export const lastFrame=10379
+export const lastFrame=11535
 
 function setShot(r,shot){
   if(shot.club!==undefined)r.club=clubs[shot.club]

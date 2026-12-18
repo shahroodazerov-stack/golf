@@ -53,6 +53,7 @@ export const surfaces = {
 // distinct spin transfer on contact with the turf.
 const flights={
   driver:{center:45,width:30,drag:[.27681,-.13136],lift:[.21095,-.09268,.06721],rpm:2290,max:1.12},
+  lowIron:{center:34,width:20,drag:[.32566,-.03155],lift:[.25671,-.19329,.30],rpm:5525,max:1.5},
   sixIron:{center:32,width:20,drag:[.34092,-.15],lift:[.38378,-.11634,-.31],rpm:5525,max:1.12},
   threeIron:{center:40,width:22,drag:[.26291,.02160],lift:[.06005,-.13329,.30],rpm:3749,max:1.5},
   wedge:{center:28,width:14,drag:[.30538,.16],lift:[.37137,-.38273,.01387],rpm:9994,max:1.5}
@@ -61,6 +62,7 @@ const flights={
 function calibratedFlight(index,loft){
   if(!loft)return null
   if(index===0 && loft<0)return {curve:flights.driver,mix:smooth(0,-5.8,loft),velocity:-1.757,fairway:-.015}
+  if(index===5 && loft<0)return {curve:flights.lowIron,mix:smooth(0,-1.28,loft),velocity:2.39,green:-.001036847}
   if(index===5 && loft>0)return {curve:flights.sixIron,mix:smooth(0,8.5,loft),velocity:1.225,green:-.0218125}
   if(index===2 && loft>0)return {curve:flights.threeIron,mix:smooth(0,7.29,loft),velocity:13.384,fairway:-.0208648928}
   if(index===11 && loft>0 && loft<9.8){

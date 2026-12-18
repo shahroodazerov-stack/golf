@@ -10,7 +10,7 @@ const holes = [
   [5,508, -34, -8, 12,17, -141,0,0],
   [4,385,-101,  4, 11,13,   96,2,0],
   [4,345,  25, -3, 10,14, -150,0,1],
-  [3,203,   0, -7,  9,15,   64,5,1],
+  [3,203,   0, -7,  9,15,  148,5,1],
   [5,527,  53, 16, 13,15,  115,0,1],
   [3,112,   0,-13, 10,14,  105,12,2],
   [4,443, 145, -4, 10,13,  133,1,1],
@@ -51,7 +51,7 @@ const traps = [
   [],
   [[-15,-8,6,10],[15,6,5,9],[-5,17,10,4]],
   [],
-  [[-13,4,4,7],[11,9,3,5],[12,-10,5,8]],
+  [],
   [[-16,-6,6,9],[17,2,5,12],[-2,19,10,5]],
   [[-15,-3,5,10],[-12,-13,4,4],[-8,15,5,3],[-1,18,4,3],[9,14,6,3],[14,4,3,5]],
   [[-15,-6,6,8],[15,-4,5,8],[9,14,6,5],[-9,14,6,4]],
@@ -101,6 +101,13 @@ const fourthTraps=sections([
   [[18.6,324.7,1.47],[23.5,324.4,2.25],[31.4,322.2,1.63],[37.3,321,1.94]]
 ])
 
+const fifthTraps=sections([
+  [[-14.5,5.1,1.76],[-11.3,4.66,2.12],[-11.7,2.43,1.69],[-10.2,1.4,2.19],[-8.75,.73,1.61]],
+  [[4.25,-4.14,1.16],[5.73,-3.02,1.49]],
+  [[7.53,2.97,1.33],[7.71,4.73,1.42],[8.57,6.8,1.29]],
+  [[3.57,20.86,2.58],[2.47,23.33,2.1],[1.72,25.8,3.1],[3.21,27.53,2.14]]
+])
+
 // Local green coordinates are measured from the downhill putt and the
 // tower. Register that survey to the course using the 6 iron's approach.
 export const GREEN_TURN=1
@@ -144,6 +151,7 @@ export class Course {
     this.wind = new Vector3(.58*Math.cos(number*4),0,1.3*Math.sin(number*2))
     if (number===1) this.wind.set(.1,0,-.09)
     if (number===4) this.wind.set(-.55,0,.42)
+    if (number===5) this.wind.z=.71
     if (number===17) this.wind.set(0,0,-2.6)
   }
 
@@ -181,7 +189,11 @@ export class Course {
     if (this.number===8) edge = 37 - 86*smooth(.57,.73,t)*smooth(.91,.75,t)
     if (this.number===18) edge = 28+9*Math.sin(t*6)+14*smooth(.85,1,t)
     if (this.number===9 || this.number===10) edge = 30+14*smooth(.66,.15,t)
-    if (this.number===5) edge = 17+30*smooth(.95,.35,t)
+    if (this.number===5) {
+      const v=d-this.length
+      edge=11.53+34*smooth(-40,-154,v)+27*smooth(19,69,v)
+      return edge-x+.38*ripple
+    }
     return edge - offset*this.coast + ripple
   }
 
@@ -213,6 +225,12 @@ export class Course {
       const across=.957*X-.29*D,along=.29*X+.957*D
       return 8*(Math.hypot((across-.57)/8.54,(along+6.1)/12.93)+.038*Math.sin(.39*along)-1)
     }
+    if(this.number===5){
+      const X=x-this.turn,D=d-this.length
+      const across=.939*X-.344*D,along=.344*X+.939*D
+      const width=5.3+2.12*smooth(-15,-7,along)
+      return (Math.hypot((across-.51-.78*Math.sin(.35*along))/width,(along+10.63)/14.9)-1)*7.7
+    }
     if(this.number===17) {
       const X=x-this.turn,D=d-this.length
       u=(X*.83-D*.56)/18
@@ -234,6 +252,9 @@ export class Course {
     }
     if(this.number===4 && d>229 && d<336 && x>-23 && x<46){
       best=contourSand(fourthTraps,x,d)
+    }
+    if(this.number===5 && d>this.length-34 && d<this.length+10 && x>-21 && x<15){
+      best=contourSand(fifthTraps,x,this.length-d)
     }
     for(const [cx,cd,rx,rd] of this.bunkers) {
       if(this.number===1 && cd===230){
@@ -338,8 +359,18 @@ export class Course {
       surround+=(approach-surround)*low
       surround+=(-2.56-surround)*cuts
     }
+    if(this.number===5){
+      const hollow=smooth(5.7,18,d)*smooth(148,102,d)
+      surround-=hollow*(2.9+1.3*Math.cos(.035*d))
+      const edge=smooth(68,29,Math.hypot(u,v))
+      const ledge=-6.73+.26*Math.cos(.21*u+.42*v)+.004*v+.44*smooth(7,15,Math.abs(u))
+      surround+=(ledge-surround)*edge
+    }
     let putting = this.rise + .063*Math.sin(u*.21+this.number)*Math.cos(v*.29)
       + u*.004*Math.cos(this.number) + v*(.004+.006*Math.sin(this.number*2))
+    if(this.number===5 && g<1){
+      putting=this.rise+.017*v+.002*u+.00045*u*u
+    }
     if(this.number===4 && g<1){
       // The pin is on the raised back section. Putts from the approach
       // cross the upslope and turn slightly toward the water.
@@ -360,7 +391,7 @@ export class Course {
     const grass = tee*(putting*(1-g)+g*surround) - .76*smooth(1.9,-1.7,bunker) + .10*smooth(1.6,.25,Math.abs(bunker))
     const edge=this.shore(x,d)
     if(edge>2)return grass
-    if(this.number===4){
+    if(this.number===4||this.number===5){
       const face=smooth(1.4,-4.8,edge)
       const beach=this.sea+1.22+.11*Math.sin(1.11*x+.27*d)-.176*(-edge-4.8)
       const texture=Math.sin(1.61*d+Math.sin(x))*.68+.28*Math.sin(5.6*d+3*x)

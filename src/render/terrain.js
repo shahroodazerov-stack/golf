@@ -59,6 +59,7 @@ uniform float firstHole;
 uniform float secondHole;
 uniform float thirdHole;
 uniform float fourthHole;
+uniform float fifthHole;
 uniform vec3 lightDir;
 uniform vec3 cup;
 uniform vec2 shadeSize;
@@ -218,6 +219,8 @@ const terrainColor = `
     base=mix(base,vec3(.213,.192,.056)*(1.+mottling),track*.71);
     float nextTee=smoothstep(28.,29.,-rel.y)*(1.-smoothstep(38.,39.,-rel.y))*(1.-smoothstep(5.,5.5,abs(rel.x+9.)));
     base=mix(base,vec3(.167,.196,.047),nextTee);
+  }
+  if(fourthHole+fifthHole>.5){
     float bank=smoothstep(-.64,1.9,vShore.x)*(1.-smoothstep(3.2,6.8,vShore.x+13.*broad));
     base=mix(base,vec3(.24,.212,.045)*(1.+1.4*noise),bank*.8);
     float cliff=1.-smoothstep(-1.45,1.44,vShore.x);
@@ -227,6 +230,14 @@ const terrainColor = `
     base=mix(base,vec3(.611,.555,.411)*(1.+.55*grain),beachSand);
     base*=1.-.51*(1.-smoothstep(-11.2,-8.,vShore.x+mottling*2.));
     base*=1.13+.19*putting+.41*(1.-band(trap,0.));
+  }
+  if(fifthHole>.5){
+    float standShadow=smoothstep(2.4,3.2,-rel.y+.63*rel.x+.62*noise);
+    float outline=1.-smoothstep(4.4,6.,abs(rel.x+.4));
+    float onBank=smoothstep(5.,9.,-rel.y+.21*rel.x);
+    canopy*=1.-.72*standShadow*outline*onBank;
+    base*=mix(vec3(.85,1.,.91),vec3(.53,.65,.5),putting+.39*apron);
+    base*=1.-.31*(1.-smoothstep(7.,15.,dTee));
   }
   float grazing=smoothstep(.14,.39,normalize(cameraPosition-vTerrain).y);
   base*=1.-tee*.12*grazing;
@@ -266,7 +277,7 @@ export function terrain(scene,c,shade) {
     turf:{value:texture('turf.webp',false)},sand:{value:texture('sand.webp',false)},
     rocks:{value:texture('rock.webp',false)},shade:{value:shade.map},
     shadeSize:{value:shade.size},shadeOffset:{value:shade.offset},
-    fourthHole:{value:Number(c.number===4)},
+    fourthHole:{value:Number(c.number===4)},fifthHole:{value:Number(c.number===5)},
     thirdHole:{value:Number(c.number===3)},
     firstHole:{value:Number(c.number===1)},secondHole:{value:Number(c.number===2)},lightDir:{value:c.sun.clone()},
     cup:{value:c.pin},ball:{value:c.tee.clone()},showGrid:{value:0},clock:{value:0}

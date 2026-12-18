@@ -142,10 +142,23 @@ const fourthPitch=[
   [9645,-.149,-.197,19.92,380,186],[9660,-.177,-.187,19.26,385,189]
 ]
 
+// In the fifth-hole crane move the camera overtakes the descending ball
+// and drops almost to head height. Track the flag throughout the move.
+const fifthIron=[
+  [11048,-.134,-.533,79.28,348,193],[11055,-.118,-.578,69.23,341,174],
+  [11070,-.094,-.641,55.60,325,143],[11085,-.11,-.66,47.01,316,127],
+  [11100,-.184,-.686,35.27,311,99],[11115,-.212,-.373,25.68,305,101],
+  [11130,-.253,-.307,17.48,294,149],[11145,-.281,-.229,14.36,280,184],
+  [11160,-.31,-.236,12.88,266,202],[11175,-.337,-.238,11.69,250,216],
+  [11190,-.35,-.235,10.68,231,229],[11205,-.346,-.23,9.71,210,243],
+  [11220,-.324,-.221,8.79,187,257],[11235,-.296,-.216,7.95,164,270],
+  [11250,-.234,-.21,7.21,143,281],[11265,-.179,-.205,6.72,127,291],
+  [11280,-.154,-.2,6.47,117,296],[11295,-.143,-.2,6.42,113,299]
+]
 function landingCamera(camera,r,path){
   const frame=clamp(r.replay.frame,path[0][0],path.at(-1)[0])
   const [,yaw,pitch,depth,x,y]=samplePath(path,frame)
-  const approach=path===thirdWedge||path===fourthPitch
+  const approach=path===thirdWedge||path===fourthPitch||path===fifthIron
   camera.fov=path===fourthPitch?39.598:approach?36:43.16
   camera.rotation.set(pitch,-yaw-(approach?0:r.aim),0)
   const focal=180/Math.tan(camera.fov*Math.PI/360)
@@ -163,6 +176,7 @@ function chase(camera,r,elapsed){
   if(shot===11)return landingCamera(camera,r,thirdWedge)
   if(shot===13)return landingCamera(camera,r,fourthDrive)
   if(shot===14)return landingCamera(camera,r,fourthPitch)
+  if(shot===17)return landingCamera(camera,r,fifthIron)
   const wedge=r.ball.high>.5
   const path=wedge?approach:follow
   const bounce=r.ball.firstBounce??r.predicted.firstBounce??r.predicted.time
@@ -203,9 +217,20 @@ function fourthGreen(camera,c,frame){
   camera.position.copy(c.pin).addScaledVector(ray,-depth)
 }
 
+function bluffCamera(camera,c,frame){
+  const t=(frame-10485)/180
+  const yaw=.54+.084*t
+  const focal=810,depth=40-4.2*t
+  const anchor=c.pin.clone().add(v(-5.6,.28,-9.6))
+  camera.fov=2*Math.atan(180/focal)*180/Math.PI
+  camera.rotation.set(.026,-yaw,0,'YXZ')
+  const ray=v((-153-53*t)/focal,-71/focal,-1).applyQuaternion(camera.quaternion)
+  camera.position.copy(anchor).addScaledVector(ray,-depth)
+}
+
 export function cameraPose(camera,round) {
   const r=round,c=r.course,aim=r.aim,p=r.origin
-  const axis=aim+(r.replay?.index===7?.19:0)
+  const axis=aim+(r.replay?.index===7?.19:r.replay?.index===18?-.053:0)
   const forward=v(Math.sin(axis),0,-Math.cos(axis)),right=v(-forward.z,0,forward.x)
   const t=r.ball?.time??0
   const elapsed=t+(r.state==='result'?r.elapsed:0)
@@ -237,6 +262,9 @@ export function cameraPose(camera,round) {
     showPlayer=false
   }else if(r.replay?.frame>=8312&&r.replay.frame<8634){
     fourthCamera(camera,r.replay.frame)
+  }else if(r.replay?.frame>=10376&&r.replay.frame<10679){
+    bluffCamera(camera,c,r.replay.frame)
+    showPlayer=false
   }else if(r.scout && r.address){
     const center=r.targetPoint
     const span=clamp(r.distance*.27,4,32)
@@ -251,6 +279,11 @@ export function cameraPose(camera,round) {
       const front=chip?9.6:pitchShot?15.25:23
       const dest=at(center,-front,0,chip?5.25:pitchShot?10:15)
       framing(dest,at(center,chip?1:pitchShot?2.9:5.1,0,0),chip?40:42)
+    }else if(r.replay?.index===17){
+      camera.fov=39.16
+      camera.rotation.set(-.446,.061,0)
+      const ray=v(12/506,-5/506,-1).applyQuaternion(camera.quaternion)
+      camera.position.copy(c.pin).addScaledVector(ray,-52)
     }else if(r.replay?.index===13){
       framing(at(center,-42,0,25),at(center,6,.18,0),40)
     }else if(r.replay?.index===5){

@@ -135,7 +135,8 @@ function renderView(showOverlay){
     golfer.setExposure(c.number===3?.115:shade?.072:1)
   }
   const onGreen=r.replay?.index===5 && (r.replay.frame>=4010||r.scout)
-  updateLight(light,c,onGreen||cue?.name?c.pin:r.origin)
+  const aboveBluff=r.hole===5&&(r.scout||r.ball?.distance>134)
+  updateLight(light,c,onGreen||aboveBluff||cue?.name?c.pin:r.origin)
   ground.lightDir.value.copy(light.userData.direction)
   ball.position.copy(r.current)
   ball.visible=r.ball?.phase!=='holed'
@@ -143,7 +144,7 @@ function renderView(showOverlay){
   ground.ball.value.copy(ball.position)
   ground.showGrid.value=r.address&&(r.scout&&r.distance<225||r.distance<28)?1:0
   ground.clock.value=r.time
-  flag.update(r.time,!r.putt)
+  flag.update(r.time,!r.putt&&cue?.name!=='bluff')
   if(waves)waves.value=r.time
   crowd.time.value=r.time
   crowd.cheer.value=r.ball&&r.ball.time<3?1:0

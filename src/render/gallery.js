@@ -203,6 +203,7 @@ export function gallery(scene,c,models,shade){
   function fan(x,d,yaw){
     const y=c.height(x,-d)
     if(c.shore(x,d)<1.2||c.sand(x,d)<.45||c.green(x,d)<2.1)return
+    if(c.number===5 && (x>0 || d<33 || d>c.length-36 && x>-19 && d<c.length+5))return
     if(c.number===4 && (x>0&&d<135||d>c.length-10||d>170&&x>c.center(d)-28))return
     if(c.number===2 && d<121 && x>0)return
     if(c.number===3 && (d<115 && x<0 || d>115 && d<285 && x>-60))return
@@ -274,6 +275,17 @@ export function gallery(scene,c,models,shade){
         fan(x,d,.13)
       }
     }
+  }else if(c.number===5){
+    for(let row=0;row<3;row++){
+      for(let j=0;j<26;j++){
+        const x=-10.4-.58*j
+        fan(x,c.length+6.1+.65*row+rng()*.43,.68)
+      }
+      for(let j=0;j<48;j++){
+        const d=c.length-7-j*.64
+        fan(-25-.62*row-rng()*.46,d,1.82)
+      }
+    }
   }else if(c.number!==7 && c.number!==17 && c.number!==4){
     for(let j=0;j<2;j++){
       for(let a=-1.9;a<1.88;a+=.029+rng()*.012){
@@ -303,7 +315,7 @@ export function gallery(scene,c,models,shade){
   if(c.number===17)grandstand(scene,c,far,rng)
   people(scene,near,models[1],rng,time,cheer)
   people(scene,far,models[0],rng,time,cheer)
-  const sign=c.number===3?null:signTexture(c),cube=signTexture(c,true)
+  const sign=c.number===3||c.number===5?null:signTexture(c),cube=signTexture(c,true)
   for(const x of [-1.72,1.665]){
     const marker=box(scene,cube,x,.094,0,.188,.188,.188)
     marker.rotation.y=x<0?.53:-.47
@@ -314,6 +326,10 @@ export function gallery(scene,c,models,shade){
   }
   if(c.number===4){
     fourthGallery(scene,c,cube,sign)
+    return {time,cheer}
+  }
+  if(c.number===5){
+    fifthGallery(scene,c)
     return {time,cheer}
   }
   const sx=c.number===2?2.32:4.84,sd=c.number===2?3.46:5.77
@@ -372,50 +388,42 @@ function grandstand(scene,c,far,rng){
   box(scene,gray,x+6.58,y+6.12,-d,.061,.061,44)
 }
 
-// The striped ball, scoring tower and fence are visible from both sides of
-// the second green. Position them in course space so they parallax on the cut.
-function secondGreen(parent,course){
-  const scene=new T.Group()
-  parent.add(scene)
-  scene.position.set(course.turn,0,-course.length)
-  scene.rotation.y=-GREEN_TURN
-  const c={turn:0,length:0,height(x,z){
-    const [dx,dd]=secondPoint(x,-z)
-    return course.height(course.turn+dx,-course.length-dd)
-  }}
+function scoringTower(scene,c,x,d,angle,number,scale=1){
   const tower=new T.Group()
-  const x=c.turn-24.2,d=c.length+15.4
-  tower.rotation.y=1.06
+  tower.rotation.y=angle
+  tower.scale.y=scale
   tower.position.set(x,c.height(x,-d)-.08,-d)
   scene.add(tower)
   const offWhite=0xdad6cc,rail=0x414347
   box(tower,offWhite,0,2.96,0,2.75,5.99,2.75)
-  const board=signage(384,768,(g,w,h)=>{
-    g.fillStyle='#fffef7'
-    g.fillRect(0,0,w,h)
-    g.font='bold 150px Arial'
-    g.fillStyle='#59a5b0'
-    g.fillText('2',290,143)
-    g.beginPath()
-    g.arc(192,395,117,0,Math.PI*2)
-    g.clip()
-    g.fillStyle='#64bdd9'
-    g.fillRect(0,0,w,h)
-    g.fillStyle='#ece1a9'
-    g.beginPath()
-    g.ellipse(205,509,125,45,-.21,0,2*Math.PI)
-    g.fill()
-    g.fillStyle='#234038'
-    g.fillRect(179,386,13,86)
-    for(const [x,y,r] of [[141,389,50],[211,391,72],[192,370,50],[162,373,39]]){
+  if(number){
+    const board=signage(384,768,(g,w,h)=>{
+      g.fillStyle='#fffef7'
+      g.fillRect(0,0,w,h)
+      g.font='bold 150px Arial'
+      g.fillStyle='#59a5b0'
+      g.fillText(String(number),290,143)
       g.beginPath()
-      g.ellipse(x,y,r,22,.11,0,Math.PI*2)
+      g.arc(192,395,117,0,Math.PI*2)
+      g.clip()
+      g.fillStyle='#64bdd9'
+      g.fillRect(0,0,w,h)
+      g.fillStyle='#ece1a9'
+      g.beginPath()
+      g.ellipse(205,509,125,45,-.21,0,2*Math.PI)
       g.fill()
-    }
-  })
-  board.color.setScalar(.53)
-  const face=mesh(tower,new T.PlaneGeometry(2.76,5.64),board,0,3.07,1.381)
-  face.castShadow=false
+      g.fillStyle='#234038'
+      g.fillRect(179,386,13,86)
+      for(const [x,y,r] of [[141,389,50],[211,391,72],[192,370,50],[162,373,39]]){
+        g.beginPath()
+        g.ellipse(x,y,r,22,.11,0,Math.PI*2)
+        g.fill()
+      }
+    })
+    board.color.setScalar(.53)
+    const face=mesh(tower,new T.PlaneGeometry(2.76,5.64),board,0,3.07,1.381)
+    face.castShadow=false
+  }
   box(tower,rail,0,5.99,0,2.91,.11,2.83)
   box(tower,offWhite,0,7.42,0,3.14,.12,3.14)
   const roof=mesh(tower,new T.ConeGeometry(2.21,.36,4),offWhite,0,7.65,0)
@@ -425,6 +433,9 @@ function secondGreen(parent,course){
   }
   for(const h of [6.31,6.73])box(tower,rail,0,h,1.32,2.66,.041,.041)
   box(tower,rail,1.47,7.1,1.47,.03,2.54,.03)
+}
+
+function sponsorSign(){
   const logo=signage(1024,300,g=>{
     g.fillStyle='#fffcf4'
     for(let i=-3;i<=3;i++){
@@ -438,6 +449,22 @@ function secondGreen(parent,course){
   })
   logo.alphaTest=.56
   logo.color.setScalar(.47)
+  return logo
+}
+
+// The striped ball, scoring tower and fence are visible from both sides of
+// the second green. Position them in course space so they parallax on the cut.
+function secondGreen(parent,course){
+  const scene=new T.Group()
+  parent.add(scene)
+  scene.position.set(course.turn,0,-course.length)
+  scene.rotation.y=-GREEN_TURN
+  const c={turn:0,length:0,height(x,z){
+    const [dx,dd]=secondPoint(x,-z)
+    return course.height(course.turn+dx,-course.length-dd)
+  }}
+  scoringTower(scene,c,c.turn-24.2,c.length+15.4,1.06,2)
+  const logo=sponsorSign()
   const bx=c.turn-26.1,bd=c.length-1.52
   const letters=mesh(scene,new T.PlaneGeometry(10.68,3.12),logo,bx,c.height(bx,-bd)+1.98,-bd)
   letters.rotation.y=1.61
@@ -603,4 +630,56 @@ function fourthGallery(scene,c,cube,sign){
   for(const [x,d,h,w] of [[33,356,8.17,5.9],[36,361,6.74,6.3],[3,345,5.42,4.59]]){
     cypress(scene,x,c.height(x,-d),-d,h,w,d,.082)
   }
+}
+
+
+function fifthGallery(scene,c){
+  const banner=tournamentBanner()
+  const board=mesh(scene,new T.PlaneGeometry(3.86,1.04),banner,-3.18,.477,-3.15)
+  board.rotation.set(-.22,1.03,0,'YXZ')
+  banner.color.setScalar(.47)
+  scoringTower(scene,c,-6.93,c.length+9.59,.13,5)
+  scoringTower(scene,c,-4.04,c.length+9.95,.13,0,.8)
+  for(const [x,v,h,w] of [[2.2,12.4,17.4,15.7],[4.18,15.2,13.8,5.5],[6.4,17.7,14.1,5.83]]){
+    const z=-c.length-v
+    cypress(scene,x,c.height(x,z),z,h,w,7283+Math.floor(x*140),-.039)
+  }
+  const logo=sponsorSign()
+  logo.emissiveMap=logo.map
+  logo.emissive.setHex(0xeeeef4)
+  const x=-25.62,d=c.length-5.9
+  const sign=mesh(scene,new T.PlaneGeometry(9.23,3.16),logo,x,c.height(x,-d)+2.05,-d)
+  sign.rotation.y=1.55
+  // Wind-stripped snag between the booth and the three live trees.
+  const limbs=[]
+  const up=new T.Vector3(0,1,0),rng=random(74292)
+  const fork=(base,angle,length,radius,level)=>{
+    const dir=new T.Vector3(Math.sin(angle),Math.cos(angle),rng()*.66-.33).normalize()
+    const piece=new T.CylinderGeometry(radius*.66,radius,length+radius*.91,6)
+    piece.applyQuaternion(new T.Quaternion().setFromUnitVectors(up,dir))
+    piece.translate(...base.clone().addScaledVector(dir,length*.5).toArray())
+    limbs.push(piece)
+    if(!level)return
+    const next=base.clone().addScaledVector(dir,length)
+    fork(next,.65*angle+.75*rng()-.39,length*.8,radius*.68,level-1)
+    if(level>1)fork(next,angle*.6+(rng()>.5?1:-1)*.8,length*.63,radius*.55,level-2)
+  }
+  const base=new T.Vector3(-1.83,c.height(-1.83,-c.length-10)-.13,-c.length-10)
+  fork(base,-1.06,1.24,.124,6)
+  fork(base,.65,1.01,.102,6)
+  mesh(scene,mergeGeometries(limbs),0xb8bcb3)
+  for(const limb of limbs)limb.dispose()
+  const pieces=new T.Group()
+  for(let j=-4;j<=4;j++)box(pieces,0x4e564a,x-.18,c.height(x,-d)+1.64,-d+j,.06,3.32,.06)
+  for(const [x,d] of [[-48,c.length+9],[-47,c.length-22],[-51,c.length+24]]){
+    const y=c.rise-1.2
+    box(pieces,0xded7c3,x,y+1.45,-d,7.8,3.26,14.1)
+    for(const side of [-1,1]){
+      const roof=box(pieces,0xab624c,x+side*2.3,y+3.58,-d,4.89,.31,15)
+      roof.rotation.z=-.24*side
+    }
+    box(pieces,0xd8cfbd,x+2.57,y+3.42,-d+5.1,.82,2.14,.74)
+    for(let j=-2;j<=2;j++)box(pieces,0x253637,x+3.96,y+1.66,-d+j*2.6,.08,1.62,1.9)
+  }
+  mergeStructures(scene,pieces)
 }

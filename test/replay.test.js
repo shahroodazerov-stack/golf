@@ -165,7 +165,7 @@ test('fourth-hole physics reproduce the coastal pitch and two putts',()=>{
       assert.ok(Math.abs(dist-d)<tolerance,'frame '+replay.frame+' distance '+dist+' vs '+d)
     }
   }
-  replay.seek(10377)
+  replay.seek(10375)
   assert.deepEqual(r.scores,[4,6,3,4])
   assert.equal(r.resultName,'Par')
   assert.equal(r.score,0)
@@ -183,6 +183,41 @@ test('fourth green orbit and pitch use the flag as a fixed reference',async()=>{
     if(u){
       const b=toScreen(r.current,camera)
       assert.ok(Math.hypot(b.x*6.4-u,b.y*3.6-v)<3,'ball at '+frame)
+    }
+  }
+})
+
+test('the fifth-hole 6 iron and birdie putt follow the half-second distance readings',()=>{
+  const r=new Round(),replay=new Replay(r)
+  for(const [first,samples,tolerance] of [
+    [10890,[7,31,51,69,85,99,112,124,135,145,156,166,176,186,
+      194,196,198,199,200,201,202,203,203,203,204,204,204,204,204],.85],
+    [11475,[2,4,6,7,8],.45]
+  ]){
+    for(const [j,d] of samples.entries()){
+      replay.seek(first+j*15)
+      const dist=r.ball.distance/(r.putt?.3048:.9144)
+      assert.ok(Math.abs(dist-d)<tolerance,'frame '+replay.frame+' distance '+dist+' vs '+d)
+    }
+  }
+  assert.equal(r.ball.phase,'holed')
+  assert.equal(r.score,-1)
+  assert.deepEqual(r.scores,[4,6,3,4,2])
+})
+
+test('the descending camera follows the fifth green from scout to rollout',async()=>{
+  const {PerspectiveCamera}=await import('three')
+  const {cameraPose,toScreen}=await import('../src/render/director.js')
+  const r=new Round(),replay=new Replay(r),camera=new PerspectiveCamera(36,16/9,.04,3000)
+  for(const [frame,x,y,u,v] of [[10830,332,185],[11055,341,174,329,211],[11085,316,127,322,201],
+    [11130,294,149,329,212],[11190,231,229,333,257],[11295,113,299,320,278]]){
+    replay.seek(frame)
+    assert.equal(cameraPose(camera,r),false)
+    const pin=toScreen(r.course.pin,camera)
+    assert.ok(Math.hypot(pin.x*6.4-x,pin.y*3.6-y)<2)
+    if(u){
+      const b=toScreen(r.current,camera)
+      assert.ok(Math.hypot(b.x*6.4-u,b.y*3.6-v)<4,'ball at '+frame)
     }
   }
 })
