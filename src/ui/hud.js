@@ -45,6 +45,7 @@ export class HUD {
           <dt>Space during flight</dt><dd>Speed up</dd>
           <dt>M</dt><dd>Toggle sound</dd>
         </dl>
+        <button id="sound">Sound on</button>
         <button id="resume">Return to play</button>
       </div>
     </section>`

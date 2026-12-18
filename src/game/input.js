@@ -2,6 +2,7 @@ import { lastFrame } from './replay.js'
 import {clamp} from './physics.js'
 export function controls(game) {
   const r=game.round
+  document.getElementById('sound').addEventListener('click',()=>game.toggleSound())
   if(game.replay){
     const replay=game.replay
     const toggle=()=>{
@@ -9,6 +10,7 @@ export function controls(game) {
       game.sound?.resume()
       if(replay.paused && replay.frame===lastFrame)game.seek(0)
       replay.paused=!replay.paused
+      game.syncSound()
     }
     const exit=()=>{location.href=location.pathname}
     window.addEventListener('keydown',e=>{
@@ -22,7 +24,7 @@ export function controls(game) {
         game.seek(replay.frame+(e.code==='ArrowLeft'?-1:1)*(e.shiftKey?30:1))
       }
       if(e.code==='Space'&&!e.repeat){e.preventDefault();toggle()}
-      if(e.code==='KeyM')game.sound?.toggle()
+      if(e.code==='KeyM'&&!e.repeat)game.toggleSound()
     })
     for(const id of ['course','meter'])document.getElementById(id).addEventListener('click',toggle)
     for(const id of ['help','resume'])document.getElementById(id).addEventListener('click',()=>game.toggleHelp())
@@ -30,6 +32,7 @@ export function controls(game) {
       <dt>Tap or press Space</dt><dd>Pause or resume</dd>
       <dt>Left / right</dt><dd>Step one frame</dd>
       <dt>Shift + left / right</dt><dd>Step one second</dd>
+      <dt>M</dt><dd>Toggle sound</dd>
       <dt>Escape</dt><dd>Return to live play</dd>`
     document.querySelector('#instructions p').textContent='Replay · Holes 1–3'
     document.getElementById('resume').textContent='Return to replay'
@@ -59,7 +62,7 @@ export function controls(game) {
         case 'KeyE':r.changeClub(1);break
         case 'KeyC':r.changeType();break
         case 'KeyV':case 'KeyZ':if(r.address)r.scout=!r.scout;break
-        case 'KeyM':game.sound?.toggle();break
+        case 'KeyM':game.toggleSound();break
       }
     }
   })

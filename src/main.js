@@ -16,6 +16,7 @@ import { coast } from './render/coast.js'
 import { foreground } from './render/vegetation.js'
 import { gallery,loadFans } from './render/gallery.js'
 import { Dissolve } from './render/dissolve.js'
+import { Sound } from './audio/sound.js'
 import { HUD } from './ui/hud.js'
 
 const params=new URLSearchParams(location.search)
@@ -25,10 +26,19 @@ renderer.shadowMap.type=T.PCFShadowMap
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(36,16/9,.04,3000)
 const round=new Round(clamp(Math.round(+params.get('hole'))||1,1,18))
 const hud=new HUD()
-const game={round,scene,camera,renderer,hud,help:false,draw,
+const sound=new Sound()
+const game={round,scene,camera,renderer,hud,sound,help:false,draw,
+  syncSound(){
+    sound.pause(this.help||!!this.replay?.paused)
+  },
+  toggleSound(){
+    sound.toggle()
+    hud.ui.sound.textContent=sound.enabled?'Sound on':'Sound off'
+  },
   toggleHelp(){
     this.help=!this.help
     hud.ui.instructions.hidden=!this.help
+    this.syncSound()
     if(this.help && round.state==='charge')round.setState('aim')
   }
 }
@@ -39,8 +49,11 @@ if(playback){
   game.replay.seek(params.has('frame') ? Number(params.get('frame'))||0 : 0)
   game.seek=frame=>{
     if(!Number.isFinite(frame))return
+    sound.clear()
     game.replay.seek(frame)
     draw()
+    round.events.length=0
+    game.syncSound()
   }
 }
 const input=controls(game)
@@ -130,6 +143,8 @@ function animate(now) {
   input(dt)
   if(game.replay)game.replay.tick(dt)
   else round.tick(dt)
+  game.syncSound()
+  sound.tick(round)
   draw()
 }
 function ready(){
@@ -141,6 +156,7 @@ function ready(){
   }
   if(params.has('scout'))round.scout=true
   draw()
+  round.events.length=0
   window.golf=game
   if(!params.has('still'))renderer.setAnimationLoop(animate)
 }

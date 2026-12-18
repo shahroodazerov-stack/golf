@@ -71,6 +71,7 @@ p{font-weight:400;color:#a0cada}
 dl{display:grid;grid-template-columns:1fr 1fr;gap:1px 0;margin:1.4em 0}
 dt,dd{background:#ffffff09;margin:0;padding:.53em}
 dd{color:#a9c7e1;font-weight:400}
+#sound{width:100%;margin-bottom:.6em;padding:.72em 1.5em;background:#1c4067;font-weight:700;color:white}
 #resume{background:#f5f8fa;color:#103159;font-weight:700;padding:.8em 1.5em;width:100%}
 #roundEnd table{width:100%;border-collapse:collapse;margin:1em 0}
 #roundEnd td,#roundEnd th{background:#ffffff11;text-align:center;padding:.54em .22em;border:1px solid #ffffff19}
