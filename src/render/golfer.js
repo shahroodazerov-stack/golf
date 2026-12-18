@@ -169,10 +169,31 @@ export class Golfer {
     this.root.add(this.club)
   }
 
+  setExposure(value){
+    if(this.exposure===value)return
+    this.exposure=value
+    this.root.traverse(child=>{
+      if(!child.material?.color)return
+      child.castShadow=value>.26
+      const m=child.material
+      if(!m.userData.sunlight){
+        m.userData.sunlight={value}
+        m.onBeforeCompile=shader=>{
+          shader.uniforms.sunlight=m.userData.sunlight
+          shader.fragmentShader='uniform float sunlight;\n'+shader.fragmentShader.replace(
+            '#include <opaque_fragment>',
+            'outgoingLight*=sunlight;\n#include <opaque_fragment>')
+        }
+      }
+      m.userData.sunlight.value=value
+    })
+  }
+
   update(origin,aim,club,type,time,power,groundY) {
     if(this.index!==club.index) {
       addEquipment(this.club,club)
       this.index=club.index
+      this.exposure=null
     }
     const pose=swingPose(time,club,type,power,origin.y-groundY)
     const {pelvis,hipQ,torsoQ,neckQ,headQ,grip,shaft,shaftLength,reach,stance,heel,release}=pose

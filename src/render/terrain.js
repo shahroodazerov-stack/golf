@@ -114,6 +114,7 @@ const terrainColor = `
   vec3 stone=texture2D(rocks,q*.117+vTerrain.y*vec2(.061,.12)).rgb;
   base=mix(base,stone*stone*1.9,beach);
   vec2 shadeUv=(q-shadeOffset)/shadeSize;
+  vec2 local=vec2(dot(rel,vec2(.844,.537)),dot(rel,vec2(.537,-.844)));
   float canopy=texture2D(shade,vec2(shadeUv.x,1.-shadeUv.y)).r;
 
   // Break up projected shade at the grass scale. Keep the first tee
@@ -142,6 +143,34 @@ const terrainColor = `
     float openingLight=smoothstep(168.,198.,dTee)*(1.-smoothstep(214.,226.,dTee));
     canopy=max(canopy,openingLight*.83*(1.-grove));
     canopy*=1.-.87*fairwayShade*breakInTrees;
+    // Long cast of the grove off the front right of the green. A
+    // ragged penumbra crosses the fringe and leaves the flag in sun.
+    float nearGreen=1.-smoothstep(21.,34.,length(local));
+    float penumbra=local.y-.61*local.x+2.4+broad*5.+mottling*2.9;
+    float shadeEdge=smoothstep(-2.1,1.6,penumbra);
+    float gap=smoothstep(4.2,9.5,abs(local.x-.15*local.y)+broad*6.);
+    float sandLight=1.-band(trap,0.);
+    float sunlight=max(gap,shadeEdge);
+    sunlight=mix(sunlight,.18+.82*sunlight,sandLight);
+    sunlight*=1.-.73*smoothstep(8.,18.,-local.x+local.y*.63)*smoothstep(-9.,2.,local.y);
+    sunlight=max(sunlight,.29*max(0.,.5+sin(1.2*local.x+.4*local.y)+broad*9.)*smoothstep(-22.,-15.,local.y)*(1.-smoothstep(-15.,-9.,local.y)));
+    canopy=mix(canopy,.015+.985*sunlight,nearGreen);
+    base*=1.+nearGreen*(.15+.89*sunlight)*(1.-.86*sandLight);
+    base*=mix(vec3(1.),vec3(.72,1.12,.96),nearGreen*(1.-sunlight));
+    // Adjacent strip seen beyond the back of the green.
+    float strip=abs(local.x-19.-8.5*sin(local.y*.054));
+    float adjacent=smoothstep(32.,42.,local.y)*(1.-smoothstep(18.,18.4,strip+broad*3.));
+    base=mix(base,fairway*1.92,adjacent);
+    canopy=mix(canopy,1.,adjacent);
+    float farBunker=length((local-vec2(7.,62.))*vec2(.6,1.1))+broad*4.;
+    farBunker=min(farBunker,length((local-vec2(15.,72.))*vec2(.6,.7))+broad*6.);
+    farBunker=min(farBunker,length((local-vec2(52.,42.))*vec2(.4,.82))+broad*4.);
+    base=mix(base,vec3(.92,.86,.74),1.-smoothstep(3.9,4.3,farBunker));
+    float bank=1.-smoothstep(-19.,-9.,local.x);
+    float bankShade=smoothstep(-12.,7.,local.y+.5*local.x+broad*19.);
+    canopy*=1.-.79*bank*bankShade;
+    float speckle=sin(local.x*2.1-local.y*.6+3.*sin(local.y*.35+local.x*.17));
+    canopy*=1.-.22*nearGreen*max(.0,speckle+broad*7.)*(1.-sunlight);
   }
   float grazing=smoothstep(.14,.39,normalize(cameraPosition-vTerrain).y);
   base*=1.-tee*.12*grazing;
@@ -161,12 +190,12 @@ const terrainColor = `
   base=mix(base,vec3(.007),1.-smoothstep(.044,.057,d));
   base*=1.-.68*exp(-pow(length(q-ball.xz)/.042,2.))*(1.-smoothstep(.03,.25,abs(vTerrain.y-ball.y)));
   if(showGrid>.001 && green<1.5) {
-    vec2 line=rel/.9144;
-    vec2 slope=normalize(vNormal).xz;
-    vec3 ink=mix(vec3(.62,.75,.42),vec3(.89,.25,.04),smoothstep(.02,.09,length(slope)));
+    vec2 line=mix(rel,local,firstHole)/.9144;
+    vec2 slope=normalize((vec4(vNormal,0.)*viewMatrix).xyz).xz;
+    vec3 ink=mix(vec3(.62,.75,.42),vec3(.89,.25,.04),smoothstep(.008,.035,length(slope)));
     float lines=gridLine(line,.006);
     float dots=gridLine(line-clock*slope*3.,.036)*gridLine(line,.014);
-    base=mix(base,ink,showGrid*(1.-smoothstep(0.,1.5,green))*(lines*.46+dots*.39));
+    base=mix(base,ink,showGrid*(1.-smoothstep(0.,1.5,green))*(lines*.26+dots*.23));
   }
   diffuseColor.rgb=base;
 `

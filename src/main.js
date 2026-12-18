@@ -5,7 +5,7 @@ import { Replay } from './game/replay.js'
 import { RADIUS,clamp } from './game/physics.js'
 import { controls } from './game/input.js'
 import { terrain, shadeMap } from './render/terrain.js'
-import { lighting, forest, ocean } from './render/landscape.js'
+import { lighting, updateLight, forest, ocean } from './render/landscape.js'
 import { mesh,box,disposeScene } from './render/common.js'
 import { loadPlayer, Golfer } from './render/golfer.js'
 import { Tracer } from './render/guide.js'
@@ -88,8 +88,13 @@ function draw(){
   const height=c.height(r.origin.x,r.origin.z)
   golfer.root.visible=player
   if(player)golfer.update(r.origin,r.aim,r.club,r.type,r.swingTime,r.power,height)
-  light.target.position.copy(r.origin)
-  light.position.copy(c.sun).multiplyScalar(72).add(r.origin)
+  if(player){
+    const u=r.origin.x-c.pin.x,v=c.pin.z-r.origin.z
+    const edge=.537*u+.844*v-.54*(.844*u-.537*v)+2.4
+    const shade=c.number===1&&r.distance<22&&edge<0
+    golfer.setExposure(shade?.072:1)
+  }
+  updateLight(light,c,r.origin)
   ball.position.copy(r.current)
   ball.visible=r.ball?.phase!=='holed'
   ball.scale.setScalar(clamp(camera.position.distanceTo(ball.position)*.086,1,4))

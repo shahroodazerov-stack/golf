@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { mesh, texture } from './common.js'
 import { random } from '../game/course.js'
+import { smooth } from '../game/physics.js'
 
 export function lighting(scene,c) {
   scene.fog=new T.FogExp2(0xb6cbd3,.00168)
@@ -15,9 +16,11 @@ export function lighting(scene,c) {
   sun.shadow.bias=-.00006
   sun.shadow.normalBias=.008
   sun.shadow.radius=1.45
+  const direction=c.sun.clone()
+  sun.userData.direction=direction
   const sky=new T.ShaderMaterial({
     side:T.BackSide,depthWrite:false,
-    uniforms:{env:{value:texture('sky.webp')},sun:{value:c.sun}},
+    uniforms:{env:{value:texture('sky.webp')},sun:{value:direction}},
     vertexShader:`
       varying vec3 ray;
       void main(){
@@ -38,7 +41,10 @@ export function lighting(scene,c) {
         float cloud=smoothstep(.13,.8,clouds.r-clouds.b*.4);
         vec3 col=mix(sky,vec3(.83,.852,.84)*(.62+.45*clouds.r),cloud*.22);
         float r=distance(dir,sun);
-        col+=vec3(1.,.82,.5)*(.021/(.055+r)+exp(-r*15.)*.31+smoothstep(.011,.006,r)*1.3);
+        float glow=1.-smoothstep(.68,1.58,r);
+        col=mix(col,vec3(.76,.815,.85),glow*(.38+.11*cloud));
+        col+=.18*glow*cloud;
+        col+=vec3(1.,.82,.5)*(.012/(.088+r)+exp(-r*29.)*.055+(1.-smoothstep(.006,.011,r))*1.3);
         gl_FragColor=vec4(col,1.);
         #include <colorspace_fragment>
       }`
@@ -46,7 +52,50 @@ export function lighting(scene,c) {
   const dome=mesh(scene,new T.SphereGeometry(25,40,20),sky,0,0,0,false)
   dome.frustumCulled=false
   dome.renderOrder=-10
+  // Veiling glare on shots facing the low sun. The halo is angular,
+  // so it moves with camera pan and respects the current field of view.
+  const glow=new T.ShaderMaterial({
+    transparent:true,depthTest:false,depthWrite:false,blending:T.AdditiveBlending,
+    uniforms:{sun:{value:direction}},
+    vertexShader:`
+      uniform vec3 sun;
+      varying vec2 ray;
+      varying vec3 viewSun;
+      void main(){
+        viewSun=mat3(viewMatrix)*sun;
+        ray=position.xy/vec2(projectionMatrix[0][0],projectionMatrix[1][1]);
+        gl_Position=vec4(position.xy,0.,1.);
+      }`,
+    fragmentShader:`
+      varying vec2 ray;
+      varying vec3 viewSun;
+      void main(){
+        vec2 src=viewSun.xy/max(.01,-viewSun.z);
+        float d=distance(ray,src);
+        float scatter=exp(-7.6*d)*.129+exp(-18.*d)*.18;
+        float ghost=1.-smoothstep(.008,.011,length(ray+.20*src));
+        ghost+=.4*(1.-smoothstep(.021,.024,length(ray+.64*src)));
+        float strength=smoothstep(.68,.95,-viewSun.z);
+        gl_FragColor=vec4(vec3(1.,.74,.34),strength*(scatter+.105*ghost));
+      }`
+  })
+  const flare=mesh(scene,new T.PlaneGeometry(2,2),glow,0,0,0,false)
+  flare.frustumCulled=false
+  flare.renderOrder=99
   return sun
+}
+
+export function updateLight(light,c,origin){
+  const direction=light.userData.direction.copy(c.sun)
+  if(c.number===1){
+    // The local hole plan straightens the terrain beyond the dogleg.
+    // Turn the lighting basis with it, matching the long shadows on the green.
+    const blend=smooth(65,28,origin.distanceTo(c.pin))
+    direction.lerp(new T.Vector3(-.54,.17,.83),blend).normalize()
+    light.intensity=6.7+1.55*blend
+  }
+  light.target.position.copy(origin)
+  light.position.copy(direction).multiplyScalar(72).add(origin)
 }
 
 export function ocean(scene,c) {
@@ -95,6 +144,18 @@ export function forest(scene,c,shade) {
       h*=.73
       w*=.79
     }
+    if(c.number===1){
+      const across=.844*(x-c.turn)-.537*(d-c.length)
+      const along=.537*(x-c.turn)+.844*(d-c.length)
+      if(along>-35 && along<105 && across>-43 && across<74){
+        rng()
+        return
+      }
+      if(along>58 || along>-32 && Math.abs(across)<86){
+        h*=.62
+        w*=.82
+      }
+    }
     forest.push({x,d,y:c.height(x,-d),h,w,type,light:.74+rng()*.55})
     shade.shadow(x,-d,h,w*.44)
   }
@@ -136,6 +197,14 @@ export function forest(scene,c,shade) {
       plant(9.6,35,9,10,0)
       plant(12.5,46,8.2,10,1)
       plant(-10.4,118,10.4,13,0)
+    }
+  }
+  if(c.number===1){
+    // Open sightline through the trees to the adjoining fairway.
+    for(let i=0;i<95;i++){
+      const across=-93+rng()*166,along=106+rng()*24
+      const h=7.2+rng()*7
+      plant(c.turn+across*.844+along*.537,c.length-across*.537+along*.844,h,h*1.5,i%3)
     }
   }
   const names=['tree_small_02','island_tree_01','jacaranda_tree']

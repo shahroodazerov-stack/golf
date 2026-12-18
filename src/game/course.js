@@ -47,7 +47,7 @@ const drives = [
   [[213,24,5,12],[270,24,11,8],[340,-22,4,26],[386,-20,5,25],[371,19,9,10]]
 ]
 const traps = [
-  [[-17,-2,5,13],[-20,-11,5,8],[9,-13,6,6],[16,-4,5,7]],
+  [],
   [[-18,-5,7,16],[17,-12,7,5],[17,2,6,8]],
   [[-15,-8,6,10],[15,6,5,9],[-5,17,10,4]],
   [[-14,-6,6,9],[14,0,5,9],[1,18,9,4]],
@@ -66,6 +66,29 @@ const traps = [
   [[-8,-16,12,6],[-21,-8,5,10],[12,13,9,4],[-13,12,7,4],[22,2,4,6],[19,-9,6,5]],
   [[-17,-1,5,17],[17,0,6,11],[-2,20,10,4]]
 ]
+
+// Local metres across and along the first approach, with the pin at zero.
+// Each pair of stations defines a tapered section of the sand trap.
+const firstTraps=[
+  [[-14.7,-19,2.5],[-14.6,-15.1,3.35],[-14.9,-11,3.13],[-15.1,-7.2,1.65],
+   [-14.,-3.7,2.6],[-11.4,-1.9,1.61],[-10.1,1.7,2.78],[-9.4,4.4,2.1],[-7.1,8.6,1.3]],
+  [[8.2,-2,1.55],[9.6,-4.4,2.8],[9.55,-7.3,2.8],[11.3,-10,1.7]],
+  [[5.93,-12.46,1.83],[7.63,-15.3,3.4],[9.9,-18.35,2.69]]
+].flatMap(points=>points.slice(1).map(([x,z,r],i)=>{
+  const [a,b,r0]=points[i]
+  return [a,b,r0,x-a,z-b,r-r0,1/((x-a)**2+(z-b)**2)]
+}))
+
+function firstSand(x,z){
+  let best=50
+  for(const [a,b,r,dx,dz,dr,inv] of firstTraps){
+    const t=clamp(((x-a)*dx+(z-b)*dz)*inv)
+    const dist=Math.hypot(x-a-t*dx,z-b-t*dz)-r-t*dr
+    const blend=Math.max(.72-Math.abs(dist-best),0)
+    best=Math.min(dist,best)-blend*blend/2.88
+  }
+  return best+.16*Math.sin(x*1.62)*Math.cos(z*1.1)
+}
 
 export const scorecard = holes.map(([par,yards],i)=>({number:i+1,par,yards}))
 
@@ -134,8 +157,16 @@ export class Course {
     if(this.number===1){
       const X=x-this.turn,D=d-this.length
       // The long axis faces the approach. Pin is beyond the waist.
-      u=(X*.844-D*.537+2)/10.3
-      v=(X*.537+D*.844+.65)/13.26
+      const across=X*.844-D*.537,along=X*.537+D*.844
+      u=(across+2)/10.3
+      v=(along+.65)/13.26
+      const front=(Math.hypot(u+.17*v,v)+.065*Math.sin(4*u+1)*Math.sin(4*v)-1)*11
+      const width=6.42+1.45*smooth(-2,-7,along)
+      const bend=2.36*smooth(1,-8,along)
+      const body=(Math.hypot((across+bend)/width,(along+2.55)/11.22)-1)*7.5
+      const edge=smooth(1.3,4.1,Math.abs(across))
+      const blend=Math.max(edge,smooth(-8,-3,along))
+      return front+(body-front)*blend
     }
     if(this.number===17) {
       const X=x-this.turn,D=d-this.length
@@ -147,6 +178,11 @@ export class Course {
 
   sand(x,d) {
     let best=50
+    if(this.number===1 && d>this.length-37 && Math.abs(x-this.turn)<34){
+      const X=x-this.turn,D=d-this.length
+      const across=.844*X-.537*D,along=.537*X+.844*D
+      if(along<14 && along>-26 && Math.abs(across)<24)best=firstSand(across,along)
+    }
     for(const [cx,cd,rx,rd] of this.bunkers) {
       if(this.number===1 && cd===230){
         // Two lobes joined at the front with a narrow grass tongue behind.
@@ -208,7 +244,13 @@ export class Course {
     if(this.number===8)rise=9*smooth(.02,.45,t)-13*smooth(.52,.92,t)
     const detail = .14+.86*smooth(50,140,d)
     const fairwayDip=this.number===1 ? .32*smooth(4,9,d)*smooth(45,14,d) : 0
-    const surround=rise-fairwayDip+grain*(.59*detail+rough*1.4)+rough*2.4 + Math.sin(d*.032)*1.4*detail-.34*smooth(5,14,d)*smooth(105,56,d)
+    let surround=rise-fairwayDip+grain*(.59*detail+rough*1.4)+rough*2.4 + Math.sin(d*.032)*1.4*detail-.34*smooth(5,14,d)*smooth(105,56,d)
+    if(this.number===1){
+      const across=.844*u-.537*v,along=.537*u+.844*v
+      const behind=smooth(7,15,along)*smooth(86,49,Math.abs(across))
+      const slope=-3.78-.048*(along-25)+1.12*Math.sin(.093*across+.07*along)-1.28*smooth(-5,6,across)
+      surround+=(slope-surround)*behind
+    }
     const putting = this.rise + .063*Math.sin(u*.21+this.number)*Math.cos(v*.29)
       + u*.004*Math.cos(this.number) + v*(.004+.006*Math.sin(this.number*2))
     const bunker = this.sand(x,d)

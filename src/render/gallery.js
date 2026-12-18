@@ -220,6 +220,7 @@ export function gallery(scene,c,models,shade){
   }
   for(let d=126;d<c.length-10;d+=.71+rng()*.37){
     if(rng()<.27)continue
+    if(c.number===1 && d>c.length-30)break
     const side=c.coast===1 || c.number===13?-1:1
     const x=c.center(d)+side*(c.width(d)+(c.number===1?8:4.9)+rng()*1.8)
     fan(x,d,-side*1.73)
@@ -228,7 +229,21 @@ export function gallery(scene,c,models,shade){
       if(rng()>.42)fan(x+1.27,d+.13,-1.18)
     }
   }
-  if(c.number!==7 && c.number!==17){
+  if(c.number===1){
+    // Leave the open left bank clear. The gallery follows the ridge
+    // behind the flag in small groups, then wraps down the right side.
+    for(let row=0;row<4;row++){
+      let a=-.61+rng()*.34
+      while(a<2.27){
+        const width=17+row*.87+rng()*.52
+        const depth=14.6+row*.82+rng()*.81
+        const across=width*Math.sin(a),along=depth*Math.cos(a)-2.3
+        const x=c.turn+across*.844+along*.537,d=c.length-across*.537+along*.844
+        if(rng()>.08+row*.105)fan(x,d,-a-.565)
+        a+=.036+rng()*.018+(rng()<.026?.132:0)
+      }
+    }
+  }else if(c.number!==7 && c.number!==17){
     for(let j=0;j<2;j++){
       for(let a=-1.9;a<1.88;a+=.029+rng()*.012){
         const x=c.turn+(c.rx+11+j*.72+rng()*.4)*Math.sin(a)
