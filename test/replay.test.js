@@ -953,3 +953,66 @@ test('the grandstand cut replays the ace without changing the score or the origi
   assert.equal(replay.speed,1)
   assert.equal(replay.view,r)
 })
+
+test('the last drive and six iron match the distance counters down the coast',()=>{
+  const r=new Round(),replay=new Replay(r)
+  for(const [frame,club,bounce,readings] of [
+    [39060,'Driver',39256,[10,48,81,110,136,158,179,198,215,231,246,260,273,286,293,297,301,305,308,312,315,318,320,322,324,325,325]],
+    [39720,'6 Iron',39907,[14,36,56,74,90,104,117,130,141,153,164,175,186,192,195,197,198,199,200,200,200,201,201]]
+  ]){
+    for(const [i,d] of readings.entries()){
+      replay.seek(frame+15*i)
+      assert.ok(Math.abs(r.ball.distance/.9144-d)<.97,'yards at '+replay.frame)
+    }
+    assert.equal(r.club.name,club)
+    assert.ok(Math.abs(replay.shot.contact+30*r.ball.firstBounce-bounce)<1)
+  }
+  replay.seek(39506)
+  assert.equal(r.ball.lie,'Fairway')
+  assert.equal(Math.round(r.ball.distance/.9144),325)
+  replay.seek(40125)
+  assert.equal(r.ball.lie,'Green')
+  assert.equal(Math.round(r.ball.distance/.9144),201)
+})
+
+test('the eagle attempt rolls through, the return leaves ten inches and the par closes a 67',()=>{
+  const r=new Round(),replay=new Replay(r)
+  for(const [frame,feet,readings] of [
+    [40245,22,[2,5,9,12,15,18,21,23,26,28,30,31,32,34,34,35,36,36,36]],
+    [40695,15,[.75,4,7,9,11,13,14,15,15,15]]
+  ]){
+    for(const [i,d] of readings.entries()){
+      replay.seek(frame+15*i)
+      assert.equal(Math.round(r.target),feet)
+      assert.ok(Math.abs(r.ball.distance/.3048-d)<.62,'feet at '+replay.frame)
+    }
+    replay.seek(frame===40245?40530:40845)
+    assert.equal(r.ball.phase,'rest')
+    assert.ok(r.ball.position.clone().sub(r.course.pin).dot(r.origin.clone().sub(r.course.pin))<0)
+  }
+  replay.seek(40875)
+  assert.ok(r.tapIn)
+  assert.equal(Math.round(12*r.target),10)
+  replay.seek(40912)
+  assert.equal(r.ball.phase,'holed')
+  assert.equal(r.history.length,67)
+  assert.equal(r.score,-5)
+  assert.deepEqual(r.scores,[4,6,3,4,2,3,3,4,5,3,4,3,4,5,4,4,1,5])
+})
+
+test('the final cameras follow the drive, six iron and eagle putt from three positions',async()=>{
+  const {PerspectiveCamera}=await import('three')
+  const {cameraPose,toScreen}=await import('../src/render/director.js')
+  const r=new Round(),replay=new Replay(r),camera=new PerspectiveCamera(36,16/9,.04,3000)
+  for(const [frame,x,y] of [
+    [39315,318,198],[39390,316,231],[39465,320,256],
+    [39915,313,201],[39945,324,226],[39990,323,246],[40050,321,252],
+    [40365,315,233],[40440,317,244],[40515,320,246]
+  ]){
+    replay.seek(frame)
+    assert.equal(cameraPose(camera,r),false)
+    camera.updateMatrixWorld()
+    const point=toScreen(r.current,camera)
+    assert.ok(Math.hypot(6.4*point.x-x,3.6*point.y-y)<7,'screen error at '+frame)
+  }
+})

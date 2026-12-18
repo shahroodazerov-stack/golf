@@ -72,6 +72,7 @@ const downhill=[
   [5305,-3.33,-1.57,2.29,320,302]
 ]
 function puttingCamera(camera,r){
+  if(r.replay.index===64)return trackingCamera(camera,r,eighteenthPutt,v(10.08502,2.21275,3.42732),520)
   const [,yaw,pitch,depth,x,y]=samplePath(downhill,Math.min(5305,r.replay.frame))
   camera.rotation.set(pitch,-yaw-GREEN_TURN,0)
   const focal=180/Math.tan(camera.fov*Math.PI/360)
@@ -496,7 +497,33 @@ const seventeenthIron=[
   [37665,3.82823,-.01526],[37680,3.86198,-.01633],[37694,3.86571,-.01633]
 ]
 
+// Reverse angles on eighteen. Use a separate tripod on the fairway,
+// behind the cup and on the inland side for the downhill putt.
+const eighteenthDrive=[
+  [39213,2.951735,0.208061],[39225,2.932654,0.186012],[39240,2.899493,0.142668],
+  [39255,2.858695,0.048051],[39259,2.849667,0.021896],[39261,2.845889,0.004493],
+  [39264,2.839232,-0.010703],[39270,2.828473,-0.013100],[39285,2.801955,-0.015999],
+  [39300,2.774429,-0.021987],[39315,2.747944,-0.027560],[39345,2.678906,-0.037392],
+  [39375,2.600135,-0.035600],[39405,2.511137,-0.022954],[39435,2.445927,-0.009073],
+  [39465,2.421812,-0.006695],[39506,2.421812,-0.006695]
+]
+const eighteenthIron=[
+  [39863,2.774345,0.376956],[39870,2.797667,0.353554],[39885,2.868457,0.267205],
+  [39900,3.004971,0.087665],[39906,3.080069,-0.038866],[39909,3.102492,-0.068291],
+  [39912,3.123611,-0.092963],[39915,3.141428,-0.105853],[39930,3.199305,-0.112377],
+  [39945,3.249202,-0.116009],[39960,3.294410,-0.114876],[39975,3.339457,-0.114498],
+  [39990,3.379731,-0.114728],[40005,3.420805,-0.115534],[40020,3.452264,-0.117721],
+  [40050,3.495057,-0.120015],[40080,3.503416,-0.120556],[40120,3.503416,-0.120556]
+]
+const eighteenthPutt=[
+  [40360,-1.296989,-0.121604],[40365,-1.313061,-0.123526],[40380,-1.360877,-0.129203],
+  [40410,-1.452723,-0.138637],[40440,-1.535075,-0.144310],[40470,-1.592396,-0.149312],
+  [40515,-1.627382,-0.152850],[40542,-1.627385,-0.152851]
+]
+
 function chase(camera,r,elapsed){
+  if(r.replay?.index===62)return trackingCamera(camera,r,eighteenthDrive,v(85.93706,1.04708,133.35836),511)
+  if(r.replay?.index===63)return trackingCamera(camera,r,eighteenthIron,v(1.38007,3.44798,-17.55801),520)
   if(r.replay?.index===61)return trackingCamera(camera,r,seventeenthIron,v(6.73461,1.54341,-7.48696),520)
   const shot=r.replay?.index
   if(shot===4)return landingCamera(camera,r,secondDrive)
@@ -615,6 +642,15 @@ export function cameraPose(camera,round) {
   const pan=(wedge?.055:.012)*smooth(.1,1.1,t)
   const ironPan=c.number===17?.086*smooth(.33,1.38,t)-.049*smooth(1.6,3.81,t):0
   camera.rotation.set(pitch+ironPan+(c.number===7?.028:c.number===8&&!r.putt?.007:0),-axis-.02165+pan,0)
+  if(c.number===18&&r.replay){
+    const shift=r.tapIn?.27:r.replay.index===65?-.032:r.replay.index===63?.014:.007
+    camera.rotation.y-=shift
+    camera.position.sub(p).applyAxisAngle(v(0,1,0),-shift).add(p)
+    const tilt=r.putt?.036:r.lie!=='Tee Box'?.056:.048
+    camera.rotation.x+=tilt-.041*smooth(.11,1.1,t)
+    camera.position.y-=tilt*4.24
+    tee.copy(camera.position)
+  }
   if(c.number===15&&r.replay){
     const shift=r.putt?-.08:chip?.067:pitchShot?-.046:0
     camera.rotation.y-=shift
@@ -678,6 +714,15 @@ export function cameraPose(camera,round) {
     if(r.hole===17)grandstandCamera(camera,r)
     else if(splash)bunkerCamera(camera,r)
     else highlightCamera(camera,r,r.replay.highlight)
+  }else if(r.replay?.frame>=38541&&r.replay.frame<38854){
+    const u=(r.replay.frame-38550)/240
+    const x=223+123*u+23*u*u,y=190+16*u
+    camera.fov=2*Math.atan(180/526)*180/Math.PI
+    camera.rotation.set(-.087-.026*u,.151-.021*u,0)
+    const ray=v((x-320)/526,(180-y)/526,-1).applyQuaternion(camera.quaternion)
+    camera.position.set(c.pin.x+22.3,c.height(c.pin.x+22.3,c.pin.z-2.2),c.pin.z-2.2)
+    camera.position.addScaledVector(ray,-40.4+8.5*u)
+    showPlayer=false
   }else if(r.replay?.frame>=37694&&r.replay.frame<37922){
     aceCamera(camera,r,r.replay.frame)
   }else if(r.replay?.frame>=36959&&r.replay.frame<37222){
@@ -736,11 +781,15 @@ export function cameraPose(camera,round) {
     const pos=at(center,-span*1.3,0,span*.81)
     pos.y=Math.max(pos.y,c.height(pos.x,pos.z)+3)
     const initial=camera.quaternion.clone()
-    const dolly=[0,48,49,53,57,61].includes(r.replay?.index)
+    const dolly=[0,48,49,53,57,61,62,63].includes(r.replay?.index)
     const age=r.replay ? r.replay.frame-r.replay.shot.scout[0] : 0
     const progress=r.replay ? smooth(0,chip?73:66,age) : 1
     const tilt=dolly ? smooth(33,68,age) : progress
-    if(r.replay?.index===61){
+    if(r.replay?.index===62){
+      framing(at(center,-47.9,1.61,26.7),at(center,5.26,.46,0),39.54)
+    }else if(r.replay?.index===63){
+      framing(at(c.pin,-35.84,1.68,22.13),at(c.pin,2.16,.75,0),39.43)
+    }else if(r.replay?.index===61){
       framing(at(c.pin,-33.5,1.22,19.13),at(c.pin,-2.21,-1.54,0),39.4)
     }else if(r.replay?.index===57){
       framing(at(center,-53.1,-2.11,27.53),at(center,12.8,1.31,0),39.6)

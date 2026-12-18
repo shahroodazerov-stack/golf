@@ -73,6 +73,8 @@ const flights={
   lobWedge:{center:28,width:14,drag:[.392116,.16],lift:[.223878,-.378682,.30],rpm:9900,max:1.5},
   highDrive:{center:45,width:30,drag:[.26036,-.008495],lift:[.23306,-.49992,-.08357],rpm:2166,max:1.5},
   fiveIron:{center:34,width:21,drag:[.218633,-.07129],lift:[.379872,.142505,-.5],rpm:4899,max:1.5},
+  coastDrive:{center:45,width:30,drag:[.2689755,-.104665],lift:[.060027,-.099658,.269526],rpm:2290,max:1.5},
+  softSix:{center:32,width:20,drag:[.35784,-.006137],lift:[.14974,-.42429,.30],rpm:5520,max:1.5},
   driver:{center:45,width:30,drag:[.27681,-.13136],lift:[.21095,-.09268,.06721],rpm:2290,max:1.12},
   lowIron:{center:34,width:20,drag:[.32566,-.03155],lift:[.25671,-.19329,.30],rpm:5525,max:1.5},
   loftedSix:{center:32,width:20,drag:[.314595,-.0212214],lift:[.202596,-.212623,.299993],rpm:5333,max:1.5},
@@ -117,9 +119,11 @@ function calibratedFlight(index,loft){
   if(index===9 && loft<0)return {curve:flights.pitchingWedge,mix:smooth(0,-6.5,loft),velocity:7.88,green:-.017060778374914393}
   if(index===0 && loft>0){
     const high={curve:flights.highDrive,mix:smooth(0,.58,loft),velocity:6.95251513,fairway:.077372392}
-    if(loft<=1)return high
+    if(loft<=.78)return high
+    const coast={curve:flights.coastDrive,velocity:3.1102841794153,fairway:-0.02065729547079}
+    if(loft<=1)return blendFlight(high,coast,smooth(.78,.959,loft))
     const long={curve:flights.longDrive,velocity:7.553,fairway:-.028300686594442695}
-    if(loft<=2.5)return blendFlight(high,long,smooth(1,2.3,loft))
+    if(loft<=2.5)return blendFlight(coast,long,smooth(1,2.3,loft))
     return blendFlight(long,{curve:flights.climbingDrive,velocity:7.10018,fairway:-.039195913619672146},smooth(2.5,10.7,loft))
   }
   if(index===4 && loft>0)return {curve:flights.fiveIron,mix:smooth(0,1.24,loft),velocity:-.973,green:-.00115983768,rebound:1.87}
@@ -140,6 +144,12 @@ function calibratedFlight(index,loft){
     const high={curve:flights.sixIron,velocity:1.225,green:-.0218125}
     const middle={curve:flights.loftedSix,mix:smooth(0,5.16,loft),velocity:5.115886573,green:0}
     if(loft<=6.03)return middle
+    if(loft>8.5){
+      const soft={curve:flights.softSix,velocity:7.8428927346808,green:0.0045190559305,rebound:1.3378170311235}
+      const t=smooth(8.5,13.4,loft)
+      return {...blendFlight(high,soft,t),green:high.green+t*(soft.green-high.green),
+        rebound:1+t*(soft.rebound-1)}
+    }
     const t=smooth(6.03,8.5,loft)
     return {...blendFlight(middle,high,t),green:t*high.green}
   }
@@ -365,7 +375,7 @@ export class BallFlight {
     const n=this.course.normal(p.x,p.z,this.normal)
     v.addScaledVector(n, -v.dot(n))
     const slope = this.tmp.set(0,-GRAVITY,0).addScaledVector(n, GRAVITY*n.y)
-    const friction=surfaces[this.lie][1]
+    const friction=this.lie==='Green' ? this.course.greenResistance??surfaces.Green[1] : surfaces[this.lie][1]
     v.addScaledVector(slope, DT*5/7)
     if(this.rim){
       this.grip(n,surfaces[this.lie][2]*.44*GRAVITY*DT)

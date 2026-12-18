@@ -30,6 +30,10 @@ export function coast(scene,c,model){
     for(let d=0;d<c.length+10;d+=23+rng()*17){
       let x=c.center(d)
       for(let k=0;k<130&&c.shore(x,d)>-9;k++)x+=side
+      if(c.number===18){
+        if(d<200)reef(x-1,d,.24,.39,rng())
+        continue
+      }
       reef(x+side*rng()*6,d,.32+rng()*.27,.5+rng()*.83,1.55+rng()*.41)
     }
   }
@@ -58,6 +62,29 @@ export function coast(scene,c,model){
   }
   if(c.number===7)return carmelBay(scene,c,rng)
   if(c.number===17)return
+  if(c.number===18){
+    // Looking back toward the tee, the far shore is a low, dark ridge.
+    const land=new T.PlaneGeometry(1590,281,245,14)
+    land.rotateX(-Math.PI/2)
+    const attr=land.attributes.position
+    for(let i=0;i<attr.count;i++){
+      const x=attr.getX(i),z=attr.getZ(i)
+      const profile=7+28*Math.exp(-((x+151)**2)/34101)+3*Math.cos(.036*x)+1.57*rng()
+      attr.setY(i,yHill(z,profile))
+    }
+    function yHill(z,height){
+      return -3+Math.max(0,1-Math.abs(z)/118)*height
+    }
+    land.computeVertexNormals()
+    mesh(scene,land,new T.MeshLambertMaterial({color:0x273923}),-101,c.sea,164,false)
+    const bluff=new T.SphereGeometry(1,64,18)
+    const point=mesh(scene,bluff,0x2e3721,-237,-10.33,-535,false)
+    point.scale.set(119,10.5,72)
+    const spit=mesh(scene,bluff,0x263222,-318,-11.7,-449,false)
+    spit.rotation.y=-.19
+    spit.scale.set(148,12.64,35)
+    return
+  }
   // Far headland around Monterey Bay. Fade to the atmospheric horizon.
   const land=new T.PlaneGeometry(3100,360,260,18)
   land.rotateX(-Math.PI/2)

@@ -170,11 +170,25 @@ function renderView(showOverlay){
     const edge=.537*u+.844*v-.54*(.844*u-.537*v)+2.4
     const shade=c.number===1&&r.distance<22&&edge<0
     const backlit=c.number===15&&r.type!=='Chip'&&!(frame>=33444&&frame<33656)
-    golfer.setExposure(ace?.94:c.number===17?.57:finish?.94:c.number===16?(r.type==='Chip'?.96:r.lie==='Tee Box'?.49:.26):backlit?.203:c.number===15?(r.type==='Chip'?1.14:.73):c.number===14?(r.lie==='Tee Box'?.23:.52):c.number===11&&!r.putt?.49:c.number===6&&r.lie==='Tee Box'?.069:c.number===3?.115:shade?.072:1)
+    const finalExposure=r.tapIn?1.21:r.putt?(v>0?.23:.186):r.lie==='Tee Box'?.146:.321
+    golfer.setExposure(c.number===18?finalExposure:ace?.94:c.number===17?.57:finish?.94:c.number===16?(r.type==='Chip'?.96:r.lie==='Tee Box'?.49:.26):backlit?.203:c.number===15?(r.type==='Chip'?1.14:.73):c.number===14?(r.lie==='Tee Box'?.23:.52):c.number===11&&!r.putt?.49:c.number===6&&r.lie==='Tee Box'?.069:c.number===3?.115:shade?.072:1)
   }
   const onGreen=r.hole===17&&(r.scout||frame>=37570&&frame<37694)||r.hole===16&&(r.scout||frame>=35474)||r.hole===15&&(r.scout||frame>=33030&&frame<33444)||r.replay?.index===5 && (r.replay.frame>=4010||r.scout)
   const aboveBluff=r.hole===5&&(r.scout||r.ball?.distance>134)
   updateLight(light,c,onGreen||aboveBluff||cue?.name?c.pin:r.origin)
+  if(c.number===18){
+    const span=cue?.name==='lastGreen'?31:11
+    const lens=light.shadow.camera
+    if(lens.top!==span){
+      Object.assign(lens,{top:span,left:-span,bottom:-span,right:span})
+      lens.updateProjectionMatrix()
+    }
+  }
+  if(cue?.name==='lastGreen'){
+    const direction=light.userData.direction.set(-.46+.04*cue.age/240,.197-.039*cue.age/240,-.868).normalize()
+    light.target.position.set(c.turn+22.3,c.rise,c.pin.z-2.2)
+    light.position.copy(direction).multiplyScalar(72).add(light.target.position)
+  }
   if(r.hole===10&&frame>=21529&&frame<21918){
     const direction=light.userData.direction.set(.924,.29,.306).normalize()
     light.position.copy(direction).multiplyScalar(72).add(camera.position)
@@ -217,7 +231,7 @@ function renderView(showOverlay){
   ground.ball.value.copy(ball.position)
   ground.showGrid.value=!(frame>=24143&&frame<24422||frame>=31018&&frame<31296)&&!clip&&r.address&&(r.scout&&r.distance<225||r.distance<28)?1:0
   ground.clock.value=r.time
-  flag.update(r.time,!exchange&&!r.putt&&cue?.name!=='bluff'&&(clip?.scene!=='walk'||clip.reverse))
+  flag.update(r.time,!exchange&&!r.putt&&cue?.name!=='bluff'&&cue?.name!=='lastGreen'&&(clip?.scene!=='walk'||clip.reverse))
   if(waves)waves.value=r.time
   crowd.time.value=r.time
   crowd.cheer.value=ace||clip?.scene==='walk'||r.ball&&r.ball.time<3?1:0

@@ -341,6 +341,7 @@ export function gallery(scene,c,models,shade){
   const time={value:0},cheer={value:0}
   const far=[],near=[]
   function fan(x,d,yaw){
+    if(c.number===18&&(d>325||x<c.center(d)+4||d<19))return
     if(c.number===17&&(d>93||x<0))return
     if(c.number===16&&(d>289||d>90&&d<208||d>206&&x<c.center(d)+1))return
     if(c.number===15&&(d>92||x>0))return
@@ -610,6 +611,7 @@ export function gallery(scene,c,models,shade){
       }
     }
   }
+  if(c.number===18)finalGallery(scene,c,far,rng)
   if(c.number===16)sixteenthGallery(scene,c,far,rng)
   if(c.number===15)fifteenthGallery(scene,c,models,rng,far,time,cheer)
   let teeStand,greenStand
@@ -639,6 +641,13 @@ export function gallery(scene,c,models,shade){
   for(const x of [-1.72,1.665]){
     const marker=box(scene,cube,x,.094,0,.188,.188,.188)
     marker.rotation.y=x<0?.53:-.47
+  }
+  if(c.number===18){
+    for(const d of [7.42,21.5])for(const side of [-1,1]){
+      const x=side*1.64+1.88+.08*d
+      box(scene,cube,x,c.height(x,-d)+.084,-d,.185,.175,.18)
+    }
+    return {time,cheer}
   }
   if(c.number===16){
     scoringTower(scene,c,8.16,32.18,-.13,16,.87)
@@ -1511,4 +1520,136 @@ function seatDetail(scene,c,rng){
   group.visible=false
   scene.add(group)
   return group
+}
+
+// Local +Z points back down the fairway. The two storeys of seating,
+// timing tower and recording booth wrap around the landward side.
+function finalGallery(scene,c,far,rng){
+  const root=new T.Group(),pieces=new T.Group(),crowd=[]
+  const white=0xf3f1e9,steel=0x434c52,slate=0x313e46
+  for(const [x,d,h,w] of [[10.09,236.2,12.7,12.54],[c.turn+22.3,c.length+2.2,11.97,10.08]]){
+    cypress(scene,x,c.height(x,-d),-d,h,w,18)
+  }
+  root.rotation.y=.587
+  root.position.copy(c.pin)
+  scene.add(root)
+  const base={height:()=>0}
+  const board=standBoard()
+  for(const [x,z,angle,width] of [[11.4,-18.61,-.14,15.66],[25.41,-14.35,-.49,15.2],[36.44,-5.86,-.82,13.2]]){
+    grandstand(root,crowd,rng,x,0,z,angle,width,6,board)
+    const back=new T.Group()
+    back.position.set(x,4,z)
+    back.rotation.y=angle
+    pieces.add(back)
+    box(back,white,0,3.39,-10.9,width,7.21,1.5)
+    box(back,slate,0,5.07,-10.07,width-.58,2.73,.15)
+    for(let a=-width/2;a<=width/2;a+=2.31){
+      box(back,white,a,5.17,-5.88,.115,3.6,.114)
+      box(back,steel,a,7.37,-8.36,.07,.061,8.44).rotation.x=-.18
+    }
+    box(back,white,0,7.33,-8.36,width+.22,.12,8.54).rotation.x=-.18
+    grandstand(root,crowd,rng,x-5.33*Math.sin(angle),3.96,z-5.33*Math.cos(angle),angle,width,5,board)
+  }
+  for(let row=0;row<2;row++){
+    for(let j=0;j<62;j++){
+      const x=32.8+row*.66+.21*rng(),z=-4.46+.67*j
+      const world=new T.Vector3(x,0,z).applyQuaternion(root.quaternion).add(root.position)
+      if(rng()>.21)crowd.push({x,y:c.height(world.x,world.z)-c.rise,z,yaw:-1.37})
+    }
+  }
+  for(const fan of crowd){
+    const pos=new T.Vector3(fan.x,fan.y,fan.z).applyQuaternion(root.quaternion).add(root.position)
+    far.push({...pos,yaw:fan.yaw+root.rotation.y})
+  }
+  scoringTower(root,base,2.8,18.75,.01,18,.99)
+  box(pieces,white,-1.76,2.74,-20.3,6.84,6.36,5.77)
+  box(pieces,slate,-1.56,4.4,-17.388,4.35,.57,.13)
+  box(pieces,white,-1.56,4.81,-17.31,5.12,.15,.52)
+  box(pieces,0x6c7570,-1.72,6,-20.31,7.11,.2,6.1)
+  const screen=new T.Group()
+  screen.position.set(-7.58,0,-18.52)
+  screen.rotation.y=.743
+  screen.scale.set(.91,.819,1)
+  root.add(screen)
+  box(screen,white,0,3.84,-1.72,11.31,8.39,3.2)
+  box(screen,slate,0,4.41,-.06,11.41,9.18,.11)
+  for(const side of [-1,1]){
+    box(screen,steel,5.64*side,6.27,-1.31,.106,5.41,.115)
+    for(let j=0;j<6;j++)box(screen,steel,5.64*side,3.35+.96*j,-.61,.09,.082,1.28)
+  }
+  const logo=signage(1024,820,(g,w,h)=>{
+    g.fillStyle='#fffdf4'
+    g.fillRect(0,0,w,h)
+    g.fillStyle='#123e72'
+    g.fillRect(0,548,w,272)
+    g.save()
+    g.beginPath()
+    g.arc(512,274,233,0,Math.PI*2)
+    g.clip()
+    g.fillStyle='#25669c'
+    g.fillRect(0,0,w,531)
+    g.fillStyle='#8ac8f1'
+    g.fillRect(0,254,w,255)
+    g.fillStyle='#174c70'
+    g.fillRect(0,355,w,204)
+    g.fillStyle='#315b25'
+    g.beginPath()
+    g.ellipse(432,490,175,58,.16,0,Math.PI*2)
+    g.fill()
+    g.fillStyle='#21372c'
+    g.fillRect(499,300,23,167)
+    for(const [x,y,rx,ry] of [[458,324,70,26],[549,292,81,29],[487,291,57,22]]){
+      g.beginPath()
+      g.ellipse(x,y,rx,ry,-.13,0,Math.PI*2)
+      g.fill()
+    }
+    g.fillStyle='white'
+    g.font='bold 39px Arial'
+    g.fillText('AT&T',512,116)
+    g.fillText('PEBBLE BEACH',512,162)
+    g.fillText('PRO-AM',512,207)
+    g.restore()
+    emblem(g,374,677,88)
+    g.fillStyle='white'
+    g.font='bold 39px Arial'
+    g.textAlign='left'
+    for(const [i,s] of ['AT&T','PEBBLE BEACH','PRO-AM'].entries())g.fillText(s,490,628+i*46)
+  })
+  mesh(screen,new T.PlaneGeometry(11.33,9.02),logo,0,4.45,.01)
+  for(let i=0;i<6;i++)hospitality(pieces,base,-16+11.93*i,38.8,11.7,3)
+  for(let j=0;j<3;j++){
+    for(let i=0;i<105;i++){
+      const d=333+i*.89,x=c.center(d)+28.21+.73*j+.7*Math.sin(d*.16)
+      if(rng()>.13)far.push({x,y:c.height(x,-d),z:-d,yaw:-1.16+.32*rng()})
+    }
+  }
+  for(let j=0;j<6;j++){
+    const wing=new T.Group()
+    wing.position.set(48,0,9+j*11.71)
+    wing.rotation.y=-1.44
+    pieces.add(wing)
+    hospitality(wing,base,0,0,11.5,2)
+  }
+  mergeStructures(root,pieces)
+  // The baked stand shadow also covers distant terrain outside
+  // the small dynamic map used for the player and pine.
+  root.traverse(part=>{part.castShadow=false})
+  const villas=new T.Group()
+  for(const d of [169,203,229,261,283,345,389]){
+    const wing=new T.Group()
+    const x=c.center(d)+42.62
+    wing.position.set(x,c.height(x,-d)-.62,-d)
+    wing.rotation.y=-1.23+.42*rng()
+    villas.add(wing)
+    hospitality(wing,base,0,0,21.43,1)
+  }
+  hospitality(villas,base,3,-17,33.82,2)
+  hospitality(villas,base,28,-21,18.18,2)
+  mergeStructures(scene,villas)
+  box(scene,white,10.76,1.64,-7.1,5.7,4.68,11.2)
+  for(let j=0;j<4;j++){
+    const x=18.7+.85*j,d=25.8+j*6.6
+    box(scene,white,x,1.08,-d,6,3.62,6.2)
+    mesh(scene,new T.ConeGeometry(4.46,1.83,4),white,x,3.8,-d).rotation.y=Math.PI/4
+  }
 }

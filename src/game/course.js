@@ -23,7 +23,7 @@ const holes = [
   [4,398.54, -10, -6, 11,15,   -6,0,0],
   [4,393,  42, -14.47, 10,14,   71,1,0],
   [3,172,   0, -3, 20,11,  102,8,2],
-  [5,502,-114,  3, 12,16,   -7,0,-1],
+  [5,502,-114, .51, 12,16, -12,0,-1],
 ]
 
 const drives = [
@@ -44,7 +44,7 @@ const drives = [
   [[252,-21,4.6,8],[264,-21,4.16,5.2],[268,-12,3.7,8.1],[276,-21,4.2,4.1],[285,-19,4.6,5.22],[292,-19,3.8,4.8],[324,12,5,5.5]],
   [[240,24,4.5,4.4],[247,16.2,5.9,6.2],[248,26.3,3.5,5.7],[251,27,3,4.2]],
   [],
-  [[213,24,5,12],[270,24,11,8],[340,-22,4,26],[386,-20,5,25],[371,19,9,10]]
+  [[222,21,6,9],[265,23,7,6],[334,-21,4,19],[352,-23,5,21],[370,-23,4,21],[396,-22,5,18]]
 ]
 const traps = [
   [],
@@ -64,7 +64,7 @@ const traps = [
   [],
   [],
   [],
-  [[-17,-1,5,17],[17,0,6,11],[-2,20,10,4]]
+  []
 ]
 
 // Local metres across and along the first approach, with the pin at zero.
@@ -86,6 +86,15 @@ const eleventhTraps=sections([
 const fifteenthTraps=sections([
   [[-11.2,-20,3.25],[-11.56,-17.52,4.1],[-10.3,-13.6,3.4],[-12.24,-10.8,3.1],[-13.65,-7.3,2.1]],
   [[11.8,-4.9,2.61],[10.65,-3.42,2.98],[9.48,-.47,2.67],[7.9,.64,2.31],[6.76,.83,1.55]]
+])
+
+// The finishing hole bends left around the bay. Survey the last
+// four bunkers in the approach direction, as seen from the six iron.
+const eighteenthTraps=sections([
+  [[-11.5,9,2.57],[-13.12,5.5,2.92],[-13.1,.8,3.1],[-12,-2.7,3.76],[-13.67,-7.65,2.61]],
+  [[-12.4,-12.14,2.8],[-12.4,-17.99,3.05],[-13.6,-22.35,3.41]],
+  [[10.1,9.33,2.41],[13.21,7.22,2.17],[16.1,7.7,2.69],[13.99,3.3,3.25],[14.45,.34,2.41]],
+  [[14.17,-7.68,2.76],[14.31,-12.45,2.47],[15.07,-15.1,1.98]]
 ])
 
 const sixteenthTraps=sections([
@@ -264,10 +273,19 @@ export class Course {
       this.wind.set(.047,0,-.37)
       this.sun.set(.048,.145,-1).normalize()
     }
+    if (number===18){
+      this.greenResistance=.383
+      this.wind.set(-.39,0,-1.29)
+      this.sun.set(-.205,.208,-.98).normalize()
+    }
     if (number===17) this.wind.set(0,0,-2.6)
   }
 
   center(d) {
+    if(this.number===18){
+      const turn=d-274
+      return -.011*d-.641*(turn+Math.sqrt(turn*turn+400))*.5 + .58*smooth(398,this.length,d)
+    }
     if(this.number===16)return -.019*d+8*smooth(189,269,d)+40.8*smooth(244,381,d)+5*smooth(328,360,d)
     if(this.number===15)return -.031*d+1.3*smooth(279,this.length,d)
     if(this.number===14){
@@ -286,6 +304,7 @@ export class Course {
   }
 
   width(d) {
+    if(this.number===18)return 6+14.7*smooth(53,169,d)-2.21*smooth(294,375,d)-8.44*smooth(394,437,d)
     if(this.number===16)return 6.3+13.6*smooth(52,144,d)-4*smooth(204,243,d)-8.04*smooth(259,308,d)-3*smooth(313,351,d)
     if(this.number===15)return 6.5+13*smooth(60,176,d)-4*smooth(241,283,d)-8*smooth(305,354,d)
     if(this.number===14)return 6.2+12.6*smooth(90,166,d)+9.5*smooth(213,265,d)-15.1*smooth(363,438,d)-5.4*smooth(441,462,d)
@@ -342,7 +361,14 @@ export class Course {
       const fingers=52*smooth(346,400,d)
       return Math.min(coast+fingers,behind)
     }
-    if (this.number===18) edge = 28+9*Math.sin(t*6)+14*smooth(.85,1,t)
+    if(this.number===18){
+      // A projecting tee and a diagonal breakwater leave open water
+      // directly below the first half of the drive.
+      const rocks=10-14*smooth(6,22,d)+38*smooth(23,177,d)-11*smooth(226,327,d)-5*smooth(397,440,d)
+      const beach=offset+rocks+.37*ripple
+      const corner=.833*(x-this.turn)+.554*(d-this.length)+16.75+.168*ripple
+      return beach+smooth(380,426,d)*(corner-beach)
+    }
     if (this.number===9){
       const rim=35.63+41*smooth(303,73,d)-4*smooth(371,439,d)-9*smooth(440,472,d)+46*smooth(468,548,d)
       return rim-x+.52*ripple
@@ -361,6 +387,11 @@ export class Course {
 
   green(x,d) {
     let u=(x-this.turn)/this.rx, v=(d-this.length)/this.rz
+    if(this.number===18){
+      const X=x-this.turn,D=d-this.length
+      const across=.833*X+.554*D,along=-.554*X+.833*D
+      return 9.2*(Math.hypot((across-1.76+.04*along)/(10.13-.57*Math.sin(.54*along)),(along+.84)/12.42)-1)
+    }
     if(this.number===16){
       const X=x-this.turn,D=d-this.length
       const side=.84*X-.543*D,along=.543*X+.84*D
@@ -457,6 +488,10 @@ export class Course {
 
   sand(x,d) {
     let best=50
+    if(this.number===18 && Math.abs(d-this.length)<36 && Math.abs(x-this.turn)<34){
+      const X=x-this.turn,D=d-this.length
+      best=contourSand(eighteenthTraps,.833*X+.554*D,-.554*X+.833*D)
+    }
     if(this.number===16&&Math.abs(d-this.length)<32&&Math.abs(x-this.turn)<32){
       const X=x-this.turn,D=d-this.length
       best=contourSand(sixteenthTraps,.84*X-.543*D,.543*X+.84*D)
@@ -765,8 +800,29 @@ export class Course {
       surround+=(this.rise-.035+.003*u+.006*(v+12)-surround)*flat
       surround-=.52*smooth(3,9,d)*smooth(43,20,d)
     }
+    if(this.number===18){
+      // The fairway drops past the drive landing then levels out
+      // before the approach. Blend the grade at each change of slope.
+      const ramp=x=>.5*(x+Math.hypot(x,2))
+      const bench=.1+.0027*(d-264)+.001*(x+15)
+        -.109291958397*(ramp(d-270.19272622)-ramp(d-286.99950404))
+        +.0746637138145*(ramp(d-292.52624926)-ramp(d-297))
+      const grade=bench+.22*grain*smooth(16,28,Math.abs(x-this.center(d)))
+      surround+=(grade-surround)*smooth(172,235,d)*smooth(400,325,d)
+      const side=x-this.center(d)
+      const pitch=-1.62+.009*(d-323)+.047*side+.063*grain
+      surround+=(pitch-surround)*smooth(299,318,d)*smooth(433,390,d)
+      surround-=1.32*smooth(-3,-19,side)*smooth(296,303,d)*smooth(422,399,d)
+      const green=this.rise+.012*v+.17*grain+.027*Math.max(0,u-14)
+      surround+=(green-surround)*smooth(83,27,Math.hypot(u,v))
+      surround-=.72*smooth(4,21,d)*smooth(139,52,d)
+    }
     let putting = this.rise + .063*Math.sin(u*.21+this.number)*Math.cos(v*.29)
       + u*.004*Math.cos(this.number) + v*(.004+.006*Math.sin(this.number*2))
+    if(this.number===18&&g<1){
+      const across=.833*u+.554*v,along=-.554*u+.833*v
+      putting=this.rise+.019*along+.0042*across
+    }
     if(this.number===16&&g<1)putting=this.rise+.019*v+.023*u
     if(this.number===15&&g<1){
       const fall=.022*(v-1)*smooth(1.8,.5,u)*smooth(1.4,.66,v)*smooth(-5,-2,v)
