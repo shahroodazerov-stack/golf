@@ -97,7 +97,7 @@ const nine=[
   [146,649,.238,.859,-.038,-.441,-.398,-.804]
 ]
 
-function interpolate(f,keys=opening) {
+export function interpolate(f,keys=opening) {
   const i=Math.max(1,keys.findIndex(k=>k[0]>=clamp(f,keys[0][0],keys.at(-1)[0])))
   const a=keys[Math.max(i-2,0)], b=keys[i-1], c=keys[i], d=keys[Math.min(i+1,keys.length-1)]
   const dt=c[0]-b[0],t=clamp((f-b[0])/dt)

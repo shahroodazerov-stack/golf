@@ -192,10 +192,10 @@ export class Golfer {
     this.root.updateMatrixWorld(true)
     const skeleton=new T.Skeleton(bones)
     this.skeleton=skeleton
-    const red=mat(caddie?0x7ba3bc:0x891010), slacks=mat(caddie?0xe2e1d9:0x29292a), capMat=mat(caddie?0xefefe9:0x232426)
+    const red=mat(caddie?0x7ba3bc:0x891010), slacks=mat(caddie?0xc2c6c8:0x29292a), capMat=mat(caddie?0xefefe9:0x232426)
     const leather=mat(0x202124,.31),trim=mat(0x555459,.44),glove=mat(0xefefed)
     const skin=mat(0xfff4e7,.62)
-    if(caddie)skin.color.set(0xb08c70)
+    if(caddie)skin.color.set(0x9e8879)
     else skin.map=texture('complexion.webp')
     this.materials={polo:red,pants:slacks,skin}
     for(const [name,g] of Object.entries(geometry)){
@@ -206,7 +206,7 @@ export class Golfer {
             '#include <begin_vertex>','#include <begin_vertex>\nhem=position.y;')
           shader.fragmentShader='varying float hem;\n'+shader.fragmentShader.replace(
             '#include <map_fragment>',
-            'if(hem<.59)diffuseColor.rgb=vec3(.46,.29,.182);')
+            'if(hem<.59)diffuseColor.rgb=vec3(.365,.286,.234);')
         }
       }
       material.side=T.DoubleSide
@@ -218,11 +218,18 @@ export class Golfer {
     }
     const {head,torso,pelvis}=this.bones
     cap(head,capMat,glove)
+    if(caddie){
+      // The gap above the adjustable strap reveals a patch of dark hair.
+      ellipse(head,leather,0,.079,-.102,.038,.026,.013)
+      ellipse(head,capMat,0,.057,-.11,.057,.009,.005)
+      ellipse(head,leather,0,.012,-.071,.064,.042,.027)
+    }
     for(let side of [-1,1]) {
       const tag=side===1?'L':'R'
       const eye=ellipse(head,glove,.031*side,.044,.083,.015,.014,.015)
       ellipse(head,leather,eye.position.x,.043,.097,.006,.006,.002)
-      shoes(this.bones['foot'+tag],side,leather,trim)
+      shoes(this.bones['foot'+tag],side,leather,caddie?glove:trim)
+      if(caddie)mesh(this.bones['foot'+tag],new T.CylinderGeometry(.047,.043,.066,16),glove,0,.047,.008)
       const hand=this.bones['hand'+tag]
       const handMat=caddie?skin:side===1?glove:mat(0x78412d)
       this['wrist'+tag]=taper(this.root,handMat,V(),up.clone(),.032,.039)

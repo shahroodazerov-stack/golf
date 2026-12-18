@@ -344,6 +344,14 @@ function sixteenthGallery(scene,c,far,rng){
   hospitality(scene,c,c.turn+58.63,c.length-1.39,13.7)
 }
 
+export function teeSign(c){
+  const x=c.number===2?2.32:c.number===1?4.528:4.84
+  const z=c.number===2?-3.46:c.number===1?-4.612:-5.77
+  const y=c.number===2?1.02:c.height(x,z)+(c.number===1?.915:.784)
+  const height=1.58*(c.number===2?1.29:c.number===1?1.106:1)
+  return {x,y,z,height}
+}
+
 export function gallery(scene,c,models,shade){
   const rng=random(c.number*19223)
   const time={value:0},cheer={value:0}
@@ -907,18 +915,16 @@ export function gallery(scene,c,models,shade){
     fifthGallery(scene,c)
     return {time,cheer}
   }
-  const sx=c.number===2?2.32:c.number===1?4.43:4.84,sd=c.number===2?3.46:c.number===1?4.67:5.77
-  const panel=mesh(scene,new T.PlaneGeometry(.81,1.58),sign,sx,c.height(sx,-sd)+(c.number===1?.915:.784),-sd)
+  const at=teeSign(c)
+  const panel=mesh(scene,new T.PlaneGeometry(.81,at.height),sign,at.x,at.y,at.z)
   panel.rotation.y=-.34
   if(c.number===1){
-    panel.scale.set(.92,1.106,1)
+    panel.scale.x=.92
     sign.color.setRGB(.81,.8,.69)
     sign.emissive.setRGB(.27,.164,.196)
     panel.castShadow=false
   }
   if(c.number===2){
-    panel.scale.set(1,1.29,1)
-    panel.position.y=1.02
     sign.color.setScalar(.65)
   }
   for(let i=0;i<3;i++)for(let side of [-1,1]){

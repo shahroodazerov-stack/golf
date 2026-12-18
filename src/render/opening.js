@@ -4,6 +4,7 @@ import { swingPose } from './swing.js'
 import { mesh,box } from './common.js'
 import { finishWalk } from './turn.js'
 import { eagleWalk, bagPosition } from './highlight.js'
+import { firstCaddie,firstPlayer } from './arrival.js'
 import { Golfer } from './golfer.js'
 
 const V=(...args)=>new T.Vector3(...args)
@@ -26,6 +27,7 @@ export function openingCamera(camera,f){
 // other leg bears weight. Left and right hands have independent targets
 // until they join on the club. All poses are functions of absolute time.
 export function walkIn(r,f,caddie=false){
+  if(r.course.number===1)return caddie?firstCaddie(r,f):firstPlayer(r,f)
   const p=swingPose(-1,r.club,r.type,r.power,r.origin.y)
   const ready=caddie?0:smooth(108,149,f)
   const turn=caddie?0:smooth(106,133,f)
@@ -89,36 +91,40 @@ function bib(torso){
   canvas.width=384
   canvas.height=448
   const ctx=canvas.getContext('2d')
-  ctx.fillStyle='#eceee7'
+  ctx.fillStyle='#b0bfc2'
   ctx.fillRect(0,0,384,448)
   ctx.strokeStyle='#243842'
-  ctx.lineWidth=8
+  ctx.lineWidth=16
   ctx.strokeRect(4,4,376,440)
-  ctx.lineWidth=4
-  ctx.strokeRect(36,92,312,83)
+  ctx.lineWidth=7
+  ctx.strokeRect(36,84,312,77)
   ctx.textAlign='center'
-  ctx.font='600 50px Arial'
+  ctx.font='700 53px Arial'
   ctx.fillStyle='#25343c'
-  ctx.fillText('WOODS',192,151)
-  ctx.font='italic 900 59px Arial'
-  ctx.fillStyle='#a02e26'
-  ctx.fillText('2K',153,335)
+  ctx.fillText('WOODS',192,141)
+  ctx.font='italic 900 83px Arial'
+  ctx.fillStyle='#95251f'
+  ctx.fillText('2K',147,305)
   ctx.fillStyle='#103154'
-  ctx.fillText('25',233,335)
+  ctx.fillText('25',237,305)
   const back=canvas.cloneNode()
   back.getContext('2d').drawImage(canvas,0,0)
   const map=new T.CanvasTexture(back)
   map.colorSpace=T.SRGBColorSpace
-  const fabric=new T.MeshStandardMaterial({map,side:T.DoubleSide})
-  const geo=new T.PlaneGeometry(.475,.59,20,15)
+  const fabric=new T.MeshStandardMaterial({map,side:T.DoubleSide,roughness:.94})
+  map.anisotropy=4
+  const geo=new T.PlaneGeometry(.505,.606,32,28)
   const pos=geo.attributes.position
   for(let i=0;i<pos.count;i++){
     const x=pos.getX(i),y=pos.getY(i)
-    pos.setX(i,x*(.92+y*.48))
-    pos.setZ(i,.005*Math.cos(33*x)+.024-.99*x*x+.009*Math.sin(13*y))
+    const u=x+.046*y
+    const fold=.008*Math.sin(35*u+.77*Math.cos(9*y))+.004*Math.cos(57*u-1.27*y)
+    pos.setX(i,x*(.844+y*.451+.055*smooth(.11,.28,y))*(1.-.105*smooth(.255,.303,Math.abs(y))))
+    pos.setY(i,y-.023*smooth(.194,.304,y)*(1-smooth(.0,.232,Math.abs(x))))
+    pos.setZ(i,.054-.73*x*x+.008*Math.sin(13*y)+fold*(1.-smooth(.15,.307,y)))
   }
   geo.computeVertexNormals()
-  const body=mesh(torso,geo,fabric,0,.286,-.139)
+  const body=mesh(torso,geo,fabric,0,.288,-.103)
   body.rotation.y=Math.PI
   ctx.fillStyle='#e0e6e7'
   ctx.fillRect(0,0,384,448)
@@ -150,6 +156,15 @@ function golfBag(parent){
     const pocket=mesh(group,new T.SphereGeometry(1,16,12),leather,side*.113,.387,0)
     pocket.scale.set(.066,.262,.093)
   }
+  const piping=new T.MeshStandardMaterial({color:0x6f7072,roughness:.69})
+  const outer=mesh(group,new T.SphereGeometry(1,18,14),vinyl,0,.291,.096)
+  outer.scale.set(.116,.251,.093)
+  const strip=box(group,leather,0,.38,.177,.077,.164,.017)
+  strip.rotation.x=-.18
+  for(const side of [-1,1]){
+    const curve=new T.CatmullRomCurve3([V(side*.081,.125,.134),V(side*.102,.26,.147),V(side*.073,.44,.144),V(side*.061,.49,.117)])
+    mesh(group,new T.TubeGeometry(curve,12,.004,5),piping)
+  }
   for(let i=0;i<12;i++){
     const a=i*2.4,d=.031*Math.sqrt(i+1)
     const height=1.03+i*.013,x=d*Math.cos(a),z=d*Math.sin(a)
@@ -180,6 +195,11 @@ export class Caddie {
     const p=ace?seventeenthWalk(r,frame,true):finish?finishWalk(r,frame,true):exchange?handoff(r,frame,true):eighth?eighthWalk(r,frame,true):walk?eagleWalk(r,clip.age,true):fourth?fourthWalk(r,frame,true):walkIn(r,frame,true)
     this.actor.update(r.origin,r.aim,r.club,r.type,-1,r.power,0,p)
     this.actor.club.visible=false
+    if(p.bag){
+      this.bag.position.copy(p.bag)
+      this.bag.rotation.z=p.bagTilt
+      return
+    }
     if(ace){
       this.bag.position.copy(p.origin).add(V(.15,0,-.37))
       this.bag.rotation.z=-.084
