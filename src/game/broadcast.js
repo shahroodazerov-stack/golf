@@ -11,7 +11,8 @@ const views=[
   {name:'seventh',through:6,start:13974,end:14292,in:13983,out:14250,black:14276,tee:14291,card:14005,clear:14216,player:14320,aim:14302},
   {name:'grove',through:7,start:15435,end:15739,in:15448,out:15695,black:15722,tee:15738,card:15449,clear:15661,player:15763,aim:16054},
   {name:'valley',through:8,start:17752,end:18057,in:17764,out:18014,black:18038,tee:18056,card:17764,clear:17980,player:18082,aim:18066},
-  {name:'clubhouse',through:9,start:20832,end:21165,in:20855,out:21123,black:21147,tee:21164,card:20882,clear:21074,player:21198,aim:21179}
+  {name:'clubhouse',through:9,start:20832,end:21165,in:20855,out:21123,black:21147,tee:21164,card:20882,clear:21074,player:21198,aim:21179},
+  {name:'villa',through:10,start:22729,end:23029,in:22741,out:22986,black:23011,tee:23028,card:22742,clear:22953,player:23052,aim:23037}
 ]
 
 export function broadcastAt(frame){
@@ -26,9 +27,9 @@ export function broadcastAt(frame){
   const brightness=before ? (dissolve?1:ramp(start-7,start-28)) :
     after?ramp(cue.tee,cue.tee+24):(dissolve?1:ramp(start,cue.in))*ramp(cue.black,cue.out)
   return {
-    name:before||after?null:name,course:name==='coast'||name==='bluff'||name==='seventh',through,age:frame-start,brightness,
+    name:before||after?null:name,course:name==='villa'||name==='coast'||name==='bluff'||name==='seventh',through,age:frame-start,brightness,
     panel:smooth(card,card+16,frame)*(1-smooth(clear,clear+19,frame)),
-    quest:name==='fairway'?1-smooth(2795,2813,frame):name==='seventh'&&!before?1-smooth(14163,14189,frame):0,
+    quest:name==='villa'?smooth(22786,22806,frame)*(1-smooth(22911,22928,frame)):name==='fairway'?1-smooth(2795,2813,frame):name==='seventh'&&!before?1-smooth(14163,14189,frame):0,
     player:before?1:smooth(player,player+34,frame),
     aim:before?1:smooth(aim,aim+13,frame)
   }

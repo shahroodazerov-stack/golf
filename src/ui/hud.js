@@ -101,7 +101,7 @@ export class HUD {
     u.target.style.left=clamp(r.scout?target.x:50,6,89)+'%'
     const seven=hole===7&&r.replay
     const nine=hole===9&&r.replay
-    const placement=hole===10&&r.replay?(r.putt?78:49):nine?(r.putt?(r.target<3?77:r.target>13?63:72):r.strokes?47:49):r.tapIn?78:r.replay?.index===26&&!r.scout?51:seven?(r.putt?(r.target>8?59:78):68):r.putt?69:r.distance<30?58:44
+    const placement=hole===11&&r.replay?(r.putt?r.tapIn?78:68:r.strokes?42:40):hole===10&&r.replay?(r.putt?78:49):nine?(r.putt?(r.target<3?77:r.target>13?63:72):r.strokes?47:49):r.tapIn?78:r.replay?.index===26&&!r.scout?51:seven?(r.putt?(r.target>8?59:78):68):r.putt?69:r.distance<30?58:44
     u.target.style.top=(r.scout?60:placement)+'%'
     const planned=filmedTee ? (244-6*smooth(416,450,frame))*YARD : filmedChip ? (7+5*smooth(1742,1811,frame))*YARD :
       shot?.target?(prior?shot.target+(adjustment[2]-shot.target)*prior:shot.target)*yards:r.replay?.index===1?(102-smooth(1050,1130,frame))*YARD:
@@ -114,7 +114,7 @@ export class HUD {
     u.style.innerHTML='♟  '+(r.tapIn?'Tap In':r.type==='Full'?(r.strokes?'Approach':'Tee Shot'):r.type)
     u.distance.hidden=!ball||!!scored
     if(ball)u.distance.lastElementChild.innerHTML=range(ball.distance)
-    u.meter.hidden=r.state==='result'||r.state==='complete'||(ball&&ball.time>5.7)
+    u.meter.hidden=r.state==='result'||r.state==='complete'||(ball&&ball.time>(r.replay?.index===37?8.14:5.7))
     const circle=u.meter
     const power=r.state==='charge'?r.charge*r.power:filmedPower
     const swing=r.state==='swing'
@@ -155,10 +155,10 @@ export class HUD {
       u.quest.hidden=!cue?.quest
       if(!u.quest.hidden){
         u.quest.style.opacity=cue.quest
-        const daily=cue.through===6
+        const daily=cue.through===6||cue.through===10
         u.quest.querySelector('b').textContent=daily?'Daily Quest: Birdies':'Weekly Quest: Par Saves'
         u.quest.querySelector('small').textContent=daily?'':'New Season'
-        u.quest.querySelector('div').innerHTML=daily?'Record 5 birdie(s) or better <strong>3/5 ◯</strong>':'Record 20 par saves <strong>10/20 ◯</strong>'
+        u.quest.querySelector('div').innerHTML=daily?'Record 5 birdie(s) or better <strong>'+(cue.through===10?4:3)+'/5 ◯</strong>':'Record 20 par saves <strong>10/20 ◯</strong>'
       }
       const regulation=frame>=21175&&frame<21278||frame>=21934&&frame<22056
       const challenge=frame>=14308 && frame<14431
@@ -179,6 +179,7 @@ export class HUD {
       }
       if(r.tapIn&&ball)u.feedback.hidden=u.distance.hidden=u.result.hidden=true
       if(cue?.name)u.result.hidden=u.feedback.hidden=u.distance.hidden=true
+      if(frame>=24143&&frame<24422)u.help.hidden=u.meter.hidden=u.bag.hidden=u.pin.hidden=u.target.hidden=true
       const exchange=frame>=17209&&frame<17365
       if(exchange)u.player.hidden=u.feedback.hidden=u.help.hidden=u.meter.hidden=u.distance.hidden=true
       const turn=frame>=20635&&frame<20832

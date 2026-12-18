@@ -505,3 +505,50 @@ test('the tenth camera pans with the drive and the wedge then frames the post-sh
     assert.equal(r.history.length,36)
   }
 })
+
+test('eleventh plays uphill from the shaded fairway and leaves ten inches for par',()=>{
+  const r=new Round(),replay=new Replay(r)
+  for(const [frame,readings,tolerance] of [
+    [23220,[28,64,94,120,143,163,181,198,212,226,238,250,258,262,265,269,272,275,277,280,281,283,283,283,283,283],2.64],
+    [23820,[7,20,32,41,49,55,62,67,73,79,84,91,97,100,101,101,101,101,101,101,101],.87],
+    [24570,[3,5,7,9,10,11,12,12,12,12],.66]
+  ]){
+    for(const [i,value] of readings.entries()){
+      replay.seek(frame+15*i)
+      const d=r.ball.distance/(r.putt?.3048:.9144)
+      assert.ok(Math.abs(d-value)<tolerance,'frame '+replay.frame+' distance '+d)
+    }
+  }
+  replay.seek(23660)
+  assert.equal(r.lie,'Fairway')
+  assert.equal(r.club.name,'56° Wedge')
+  assert.equal(Math.round(r.target),104)
+  replay.seek(24480)
+  assert.equal(Math.round(r.target),11)
+  replay.seek(24750)
+  assert.ok(r.tapIn)
+  assert.equal(Math.round(r.target*12),10)
+  replay.seek(24792)
+  assert.equal(r.history.length,41)
+  assert.equal(r.score,-3)
+  assert.equal(r.resultName,'Par')
+})
+
+test('eleventh reverse views follow the ball and keep the cup in the overhead shot',async()=>{
+  const {cameraPose,toScreen}=await import('../src/render/director.js')
+  const {PerspectiveCamera}=await import('three')
+  const r=new Round(),replay=new Replay(r),camera=new PerspectiveCamera(36,16/9,.04,3000)
+  for(const [frame,x,y] of [[23400,318,201],[23535,326,252],[23595,320,255],
+    [24000,305,249],[24015,319,186],[24030,316,220],[24135,320,225]]){
+    replay.seek(frame)
+    assert.equal(cameraPose(camera,r),false)
+    const ball=toScreen(r.current,camera)
+    assert.ok(Math.hypot(ball.x*6.4-x,ball.y*3.6-y)<6)
+  }
+  for(const [frame,x,y] of [[22755,254,246],[24165,274,261],[24420,255,260]]){
+    replay.seek(frame)
+    assert.equal(cameraPose(camera,r),frame>=24143)
+    const pin=toScreen(r.course.pin,camera)
+    assert.ok(Math.hypot(pin.x*6.4-x,pin.y*3.6-y)<2)
+  }
+})

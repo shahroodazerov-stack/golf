@@ -2,6 +2,7 @@ import { smooth } from '../game/physics.js'
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { random, secondPoint, GREEN_TURN } from '../game/course.js'
+import { villa } from './villa.js'
 import { cypress } from './cypress.js'
 import { mesh, box } from './common.js'
 
@@ -202,6 +203,10 @@ export function gallery(scene,c,models,shade){
   const time={value:0},cheer={value:0}
   const far=[],near=[]
   function fan(x,d,yaw){
+    if(c.number===11){
+      if(x>c.center(d)-1 || d>104&&d<219&&x>-36)return
+      if(d>c.length-21 && d<c.length+3 && x>c.turn-33)return
+    }
     if(c.number===10&&d>c.length-74&&x>c.turn-23)return
     if(c.number===9&&(d<41&&x>0||d>226&&d<379&&x>-24))return
     if(c.number===7||c.number===8&&(x>0&&d<124||d>241&&d<335&&x>-39))return
@@ -309,6 +314,23 @@ export function gallery(scene,c,models,shade){
         fan(-25-.62*row-rng()*.46,d,1.82)
       }
     }
+  }else if(c.number===11){
+    for(let j=0;j<2;j++){
+      for(let d=8.75;d<72;d+=.65+.16*rng()){
+        const x=-4.6-j*.64-.12*d-rng()*.33
+        fan(x,d,1.56)
+      }
+      for(let i=0;i<38;i++){
+        const x=c.turn-18+i*.628
+        const d=c.length+10.7+3.98*Math.sin(i*.063)+j*.83+rng()*.64
+        fan(x,d,.21)
+      }
+      for(let d=91;d<c.length+10.4;d+=.64+.16*rng()){
+        const bend=smooth(c.length-24,c.length+11,d)
+        const x=c.center(d)-24.8-j*.76+16.3*bend-rng()*.47
+        if(rng()>.1)fan(x,d,1.46-.94*bend)
+      }
+    }
   }else if(c.number===9){
     for(let j=0;j<4;j++){
       for(let i=0;i<44;i++){
@@ -394,6 +416,34 @@ export function gallery(scene,c,models,shade){
   for(const x of [-1.72,1.665]){
     const marker=box(scene,cube,x,.094,0,.188,.188,.188)
     marker.rotation.y=x<0?.53:-.47
+  }
+  if(c.number===11){
+    scoringTower(scene,c,c.turn+10.18,c.length+20.84,-.54,11,.84)
+    const panel=mesh(scene,new T.PlaneGeometry(.84,1.84),sign,3.38,1.02,-3.19)
+    panel.rotation.y=-.83
+    const board=signage(512,145,g=>{
+      g.fillStyle='#eee8d4'
+      g.fillRect(0,0,512,145)
+      g.fillStyle='#228ab6'
+      g.fillRect(0,0,512,38)
+      g.beginPath()
+      g.arc(156,93,47,0,Math.PI*2)
+      g.fill()
+      g.fillStyle='#283018'
+      g.beginPath()
+      g.ellipse(157,84,43,14,-.18,0,Math.PI*2)
+      g.fill()
+      g.fillRect(154,94,9,42)
+      g.textAlign='left'
+      g.font='900 24px Arial'
+      for(const [i,line] of ['AT&T','PEBBLE BEACH','PRO-AM'].entries())g.fillText(line,222,67+24*i)
+    })
+    for(const s of [-1,1]){
+      const wall=mesh(scene,new T.PlaneGeometry(4.9,1.02),board,3.67*s,.51,-2.41)
+      wall.rotation.y=-s*1.48
+    }
+    villa(scene,c)
+    return {time,cheer}
   }
   if(c.number===10){
     scoringTower(scene,c,c.turn-16.22,c.length+19.81,.16,10)

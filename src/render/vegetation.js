@@ -68,7 +68,16 @@ export function foreground(scene,c,model){
       bush(x,c.height(x,-d)+.54,-d,.88,.78,104)
     }
   }
-  if(!c.coast||c.number===4){
+  if(c.number===11){
+    tree(c.turn+3.68,c.length-29,14.52,-.67)
+    tree(c.turn+24.73,c.length-21,9.65,1.71)
+    tree(c.turn+22.6,c.length+5.01,12.26,.41)
+    for(let i=0;i<31;i++){
+      const x=c.turn+1.3+randomize()*17,d=c.length-26+randomize()*3.5
+      bush(x,c.height(x,-d)+1.74,-d,2.56,1.63+randomize()*1.29,129)
+    }
+  }
+  if((!c.coast&&c.number!==11)||c.number===4){
     tree(10.9,11,13.5,-1.19)
     tree(14.1,19,14.7,-.4)
     tree(9.3,32,10.6,2.45)

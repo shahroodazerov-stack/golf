@@ -37,7 +37,7 @@ const drives = [
   [],
   [[281,-19,8,5],[297,-17,7,6],[304,-20,6,4]],
   [[263,-22,5,11],[268,-19,4,6],[278,-19,5,6]],
-  [[138,18,6,13],[184,20,7,11],[226,22,5,8],[261,-22,10,7]],
+  [],
   [],
   [[222,22,6,6],[252,20,6,7],[278,20,6,6],[242,-23,6,21]],
   [[205,18,11,12],[243,-20,10,14],[276,19,9,9],[332,20,7,11]],
@@ -57,7 +57,7 @@ const traps = [
   [[-15,-6,6,8],[15,-4,5,8],[9,14,6,5],[-9,14,6,4]],
   [[-9,-36,5,7]],
   [[-13,-4,4,8],[-9,11,7,3],[.8,11,6,3],[8,8,4,5],[10,3,3,5]],
-  [[15,-9,7,14],[-16,-3,5,10],[13,11,6,6]],
+  [],
   [[-4,-16,15,6],[9,13,7,4],[18,4,4,8]],
   [[-16,-6,8,12],[14,-6,5,8],[-6,19,6,5]],
   [[-8,-17,12,7],[17,-6,6,9],[-16,9,5,6]],
@@ -73,6 +73,15 @@ const sections=groups=>groups.flatMap(points=>points.slice(1).map(([x,z,r],i)=>{
   const [a,b,r0]=points[i]
   return [a,b,r0,x-a,z-b,r-r0,1/((x-a)**2+(z-b)**2)]
 }))
+
+// Survey the three eleventh greenside bunkers from the scout and
+// reverse views. Positive V runs uphill, past the cup.
+const eleventhTraps=sections([
+  [[-15.5,1.2,2.37],[-12.38,3.36,2.25],[-8.74,6.44,2.39],[-7.65,7.74,1.84]],
+  [[-.45,8.87,2.6],[1.9,8.13,2.53],[4.05,7.26,2.1]],
+  [[6.88,-3.85,2.33],[8.45,-6.75,2.83],[7.83,-10.02,3.1],[7.45,-12.21,3.47],
+   [4.92,-14.65,3.47],[1.32,-14.26,4.43],[-1.26,-13.82,3.88]]
+])
 
 const firstTraps=sections([
   [[-14.7,-19,2.5],[-14.6,-15.1,3.35],[-14.9,-11,3.13],[-15.1,-7.2,1.65],
@@ -198,10 +207,15 @@ export class Course {
       this.wind.set(-.09,0,-1.71)
       this.sun.set(.63,.196,.756).normalize()
     }
+    if (number===11){
+      this.wind.set(.07,0,1.37)
+      this.sun.set(-.92,.211,-.287).normalize()
+    }
     if (number===17) this.wind.set(0,0,-2.6)
   }
 
   center(d) {
+    if(this.number===11)return -2.8*smooth(90,220,d)+22.8*smooth(223,this.length,d)
     if(this.number===10)return -30.4*smooth(65,288,d)+3.4*smooth(328,this.length,d)
     if(this.number===9)return 12*smooth(106,271,d)+1.5*smooth(270,298,d)+7.5*smooth(333,this.length,d)
     if(this.number===8)return this.turn*smooth(222,this.length,d)
@@ -215,6 +229,7 @@ export class Course {
       const land=smooth(56,146,d)
       return 6.41+(13.3+1.54*Math.sin(.079*d))*land-11*smooth(221,291,d)
     }
+    if(this.number===11)return 6.5+14.4*smooth(54,163,d)-4*smooth(221,293,d)-11*smooth(294,343,d)
     if(this.number===10)return 6.1+14.1*smooth(63,193,d)-3.23*smooth(241,321,d)-9*smooth(319,337,d)
     if(this.number===9)return 6+13.6*smooth(44,138,d)-6.9*smooth(305,323,d)-7*smooth(341,423,d)
     const landing = smooth(48,132,d)
@@ -281,6 +296,12 @@ export class Course {
 
   green(x,d) {
     let u=(x-this.turn)/this.rx, v=(d-this.length)/this.rz
+    if(this.number===11){
+      const X=x-this.turn,D=d-this.length
+      const across=.88*X-.475*D,along=.475*X+.88*D
+      const width=7.72-1.83*smooth(-6,3,along)+.48*Math.cos(along*.57)
+      return (Math.hypot((across+3.75)/width,(along+5.73)/11.24)-1)*6.7
+    }
     if(this.number===10){
       const X=x-this.turn,D=d-this.length
       return (Math.hypot((X+1.8+.14*D)/8.55,(D+1.23)/9.65)+.042*Math.sin(.41*X+.64*D)-1)*8.5
@@ -346,6 +367,9 @@ export class Course {
 
   sand(x,d) {
     let best=50
+    if(this.number===11 && Math.abs(d-this.length)<26 && Math.abs(x-this.turn)<25){
+      best=contourSand(eleventhTraps,x-this.turn,d-this.length)
+    }
     if(this.number===1 && d>this.length-37 && Math.abs(x-this.turn)<34){
       const X=x-this.turn,D=d-this.length
       const across=.844*X-.537*D,along=.537*X+.844*D
@@ -399,6 +423,7 @@ export class Course {
   }
 
   path(d) {
+    if(this.number===11)return this.center(d)-7.7-19*smooth(9,99,d)
     if(this.number===9)return this.center(d)-6-39*smooth(15,123,d)
     if(this.number===8)return -12.4-31*smooth(0,14,-d)-15*smooth(7,89,d)+this.center(d)-46*smooth(205,284,d)*smooth(341,301,d)
     if(this.number===7)return -9.48-3*smooth(15,39,d)-12*smooth(35,74,d)
@@ -550,8 +575,24 @@ export class Course {
       const grounds=smooth(35,17,Math.hypot(u,v))
       surround+=(this.rise+.04+.26*grain-surround)*grounds
     }
+    if(this.number===11){
+      const bench=smooth(147,210,d)*smooth(331,294,d)*smooth(45,22,Math.abs(x))
+      const grade=7.63+.034*(d-234.2)+.004*x
+      surround+=(grade-surround)*bench
+      const grounds=smooth(66,23,Math.hypot(u,v))
+      const backstop=smooth(4,18,v)
+      const terrace=smooth(12,25,u)*smooth(28,15,Math.abs(v))
+      const shelf=this.rise+.07+.015*v+.37*grain+backstop*(.32+.007*v)+.38*smooth(2,11,u)
+      surround+=(shelf+(.31+this.rise-shelf)*terrace-surround)*grounds
+      const runway=smooth(4,13,d)*smooth(164,73,d)
+      surround+=runway*(.032*d+.5+.21*grain-surround)
+      surround-=smooth(-17,-80,d)*24
+    }
     let putting = this.rise + .063*Math.sin(u*.21+this.number)*Math.cos(v*.29)
       + u*.004*Math.cos(this.number) + v*(.004+.006*Math.sin(this.number*2))
+    if(this.number===11 && g<1){
+      putting=this.rise-.011*v-.005*u
+    }
     if(this.number===10 && g<1){
       putting=this.rise+.009*v-.014*u
     }
