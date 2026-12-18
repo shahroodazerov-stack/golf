@@ -556,12 +556,21 @@ export class Course {
   }
 
   teeEdge(x,d) {
+    if(this.number===1){
+      // Rounded corners of the closely mown platform in the opening move.
+      const u=Math.abs(x)-2.34,v=Math.abs(d-.48)-3.57
+      return Math.hypot(Math.max(0,u),Math.max(0,v))+Math.min(0,Math.max(u,v))-.85
+    }
     return Math.max(Math.abs(x)-3.9, Math.abs(d-1.15)-4.85)
   }
 
   cut(x,d) {
     return Math.min(this.teeEdge(x,d),Math.max(12-d,d-this.length,
       Math.abs(x-this.center(d))-this.width(d)))
+  }
+
+  pathRadius(d) {
+    return this.number===1?1.04+.46*smooth(27,42,d):1.5
   }
 
   path(d) {
@@ -577,7 +586,11 @@ export class Course {
     if(this.number===6)return this.center(d)-42-11*smooth(52,243,d)
     if(this.number===4)return this.center(d)-6.08-28*smooth(8,68,d)+1.4*Math.sin(.067*d)
     if(this.number===2)return this.center(d)-5.76-24*smooth(7,66,d)-.24*Math.sin(.17*d)
-    if(this.number===1)return this.center(d)+5.08+25*smooth(15,72,d)+.95*Math.sin(.132*d)
+    if(this.number===1){
+      const back=4.73+3.37*smooth(10,-.2,d)+.21*smooth(9,18,d)
+      const forward=this.center(d)+5.08+25*smooth(15,72,d)+.95*Math.sin(.132*d)
+      return back+(forward-back)*smooth(17,33,d)
+    }
     return this.center(d)+(this.coast===1 ? -1 : 1)*(6+23*smooth(2,68,d)+1.05*Math.sin(.108*d))
   }
 
@@ -589,7 +602,7 @@ export class Course {
     if (this.green(x,d)<0) return 'Green'
     if (this.green(x,d)<1.2) return 'Fringe'
     if (this.teeEdge(x,d)<0) return 'Tee Box'
-    if (Math.abs(x-this.path(d)) < 1.5 && d < this.length-28) return 'Path'
+    if (Math.abs(x-this.path(d)) < this.pathRadius(d) && d < this.length-28) return 'Path'
     if(this.number===15&&d>this.length&&this.green(x,d)<2.85)return 'Light Rough'
     if(this.number===6 && d>this.length && this.green(x,d)<2.38)return 'Light Rough'
     const cut=this.cut(x,d)
@@ -884,6 +897,17 @@ export class Course {
     }
     const grass = tee*(putting*(1-g)+g*surround) - .76*smooth(1.9,-1.7,bunker) + .10*smooth(1.6,.25,Math.abs(bunker))
     const edge=this.shore(x,d)
+    if(this.number===1&&d<52&&edge>2){
+      // The sign sits below the lip and the adjoining cart track dips
+      // around the platform. Retain a level stance between the two markers.
+      const shoulder=.392*smooth(3.12,4.55,x)*(1-smooth(5,15,d))
+      const swale=.16*smooth(3.23,4.85,-x)*(1-smooth(3,9,d))
+      const shelf=smooth(11,20,d)*(1-smooth(28,42,d))*(1-smooth(3,5,Math.abs(x)))
+      const bank=smooth(6,11,d)*(1-smooth(13,22,d))*smooth(1.6,3.75,-x)
+      const terraces=smooth(8,14,d)*(1-smooth(36,50,d))
+      const rails=smooth(4.32,7.3,-x)+smooth(4.49,6.74,x)*(1-smooth(12,20,x))
+      return grass-shoulder-swale+shelf*(-.025-grass)+.18*bank-.48*rails*terraces
+    }
     if(edge>2)return grass
     if(this.number===4||this.number===5||this.number===9||this.number===10){
       const face=smooth(1.4,-4.8,edge)

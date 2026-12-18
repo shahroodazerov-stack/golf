@@ -4,7 +4,7 @@ import { random, secondPoint, GREEN_TURN } from '../game/course.js'
 import { smooth } from '../game/physics.js'
 
 export function lighting(scene,c) {
-  scene.fog=new T.FogExp2(0xb6cbd3,.00168)
+  scene.fog=new T.FogExp2(0xb6cbd3,c.number===1?.00085:.00168)
   const ambient=new T.HemisphereLight(0xd6e5ff,0xb2ab73,1.12)
   const sun=new T.DirectionalLight(0xffebca,6.7)
   scene.add(ambient,sun,sun.target)
@@ -20,7 +20,7 @@ export function lighting(scene,c) {
   sun.userData.direction=direction
   const sky=new T.ShaderMaterial({
     side:T.BackSide,depthWrite:false,
-    uniforms:{peninsula:{value:Number(c.number===17)},seventh:{value:Number(c.number===7)},eighth:{value:Number(c.number===8||c.number===11)},establishing:{value:Number(c.number>100)},env:{value:texture('sky.webp')},sun:{value:direction},cloudiness:{value:c.number===18?.28:c.number===16?.37:c.number===15?.31:c.number===14?.57:c.number===13?.26:c.number===12?.074:c.number===2?.18:c.number===9||c.number===10?.28:c.number===4?.39:1}},
+    uniforms:{peninsula:{value:Number(c.number===17)},seventh:{value:Number(c.number===7)},eighth:{value:Number(c.number===8||c.number===11)},establishing:{value:Number(c.number>100)},env:{value:texture('sky.webp')},sun:{value:direction},cloudiness:{value:c.number===1?.18:c.number===18?.28:c.number===16?.37:c.number===15?.31:c.number===14?.57:c.number===13?.26:c.number===12?.074:c.number===2?.18:c.number===9||c.number===10?.28:c.number===4?.39:1}},
     vertexShader:`
       varying vec3 ray;
       void main(){
@@ -628,14 +628,21 @@ export function forest(scene,c,shade) {
         plant(c.turn+19+i*1.6,c.length+9+rng()*25,7+rng()*6,11,i%3)
       }
     }
-    plant(10.5,14,14,15,0)
-    plant(12.1,16,11,12,0)
+    if(c.number!==1){
+      plant(10.5,14,14,15,0)
+      plant(12.1,16,11,12,0)
+    }
     if(c.number!==1)plant(-16,21,9,12,1)
     else {
-      plant(-14,22,7.8,10.8,0)
-      plant(9.6,35,9,10,0)
-      plant(12.5,46,8.2,10,1)
+      plant(-16.6,21.6,6.05,8.03,0)
+      plant(-8.7,18.78,5.76,4.92,1)
       plant(-10.4,118,10.4,13,0)
+      for(const [x,d,h,w,type] of [
+        [-14.15,23,4.43,6.1,0],[-15.14,39.1,4.2,7.11,0],[-13.61,47,4.38,5.1,0],
+        [9.44,44.1,7.61,8.31,0],[9.97,55.69,6.11,8,0],[11.5,60,6.11,6.9,0],
+        [-8.26,109,8.47,12,0],[-12,107,9,14,0],[-1.16,112,8.1,11,1],[13.44,111.11,9.4,14,0],
+        [22,124,8.1,11,1],[9.2,114,8.9,11,0]
+      ])plant(x,d,h,w,type)
     }
   }
   if(c.number===1){

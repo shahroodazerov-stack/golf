@@ -382,11 +382,12 @@ export function gallery(scene,c,models,shade){
   for(const side of [-1,1]) {
     for(let j=0;j<2;j++){
       for(let d=11.7;d<111;d+=.63+rng()*.34){
-        if(c.number===1&&d<(side<0?14:37)||c.number===7&&d>33||c.number===17&&side===-1||side===1&&d<28||rng()<.23||d>58&&d<72)continue
-        const margin=c.number===1?(side<0?7.84:5.9):c.number===3?3.2:c.number===2?4.66:6.4
-        const row=c.number===3?d*.018:c.number===1?Math.min(1,d/91)*12:Math.min(1,d/81)*14.5
+        if(c.number===1&&d<(side<0?12:28)||c.number===7&&d>33||c.number===17&&side===-1||side===1&&d<28||rng()<.23||d>58&&d<72)continue
+        const margin=c.number===1?(side<0?7.07:4.47):c.number===3?3.2:c.number===2?4.66:6.4
+        const row=c.number===3?d*.018:c.number===1?d*.019+Math.max(0,d-51)*.41:Math.min(1,d/81)*14.5
         const x=side*(margin+row+j*.69+rng()*.28)
-        fan(x,d,-side*.86)
+        if(c.number===1&&(d>55||side>0&&x>c.path(d)-1.68))continue
+        fan(x,d,-side*(c.number===1?.41:.86))
       }
     }
   }
@@ -906,21 +907,57 @@ export function gallery(scene,c,models,shade){
     fifthGallery(scene,c)
     return {time,cheer}
   }
-  const sx=c.number===2?2.32:4.84,sd=c.number===2?3.46:5.77
-  const panel=mesh(scene,new T.PlaneGeometry(.81,1.58),sign,sx,c.height(sx,-sd)+(c.number===1?.573:.784),-sd)
+  const sx=c.number===2?2.32:c.number===1?4.43:4.84,sd=c.number===2?3.46:c.number===1?4.67:5.77
+  const panel=mesh(scene,new T.PlaneGeometry(.81,1.58),sign,sx,c.height(sx,-sd)+(c.number===1?.915:.784),-sd)
   panel.rotation.y=-.34
+  if(c.number===1){
+    panel.scale.set(.92,1.106,1)
+    sign.color.setRGB(.81,.8,.69)
+    sign.emissive.setRGB(.27,.164,.196)
+    panel.castShadow=false
+  }
   if(c.number===2){
     panel.scale.set(1,1.29,1)
     panel.position.y=1.02
     sign.color.setScalar(.65)
   }
   for(let i=0;i<3;i++)for(let side of [-1,1]){
-    const d=(c.number===1?26:c.number===2?33:14)+i*9,x=side*1.46
-    box(scene,cube,x,c.height(x,-d)+.09,-d,.18,.18,.18)
+    if(c.number===1){
+      const at=22+i*8,sideX=side*(2.53+i*.18)-1.32*i
+      box(scene,0x084a81,sideX,c.height(sideX,-at)+.072,-at,.154,.15,.154)
+    }else{
+      const d=(c.number===2?33:14)+i*9,x=side*1.46
+      box(scene,cube,x,c.height(x,-d)+.09,-d,.18,.18,.18)
+    }
   }
   if(c.number===1){
-    const wall=box(scene,0x62665e,-9.26,-.66,-14.4,.21,1.18,13)
-    wall.rotation.y=.137
+    const stool=0x281e13,y=c.height(-3.74,-10.6)+.05
+    box(scene,stool,-3.74,y+.251,-10.6,.43,.07,.24)
+    for(const s of [-1,1])box(scene,stool,-3.74+s*.186,y+.101,-10.6,.053,.24,.17)
+    const cup=signage(1024,182,(g,w,h)=>{
+      g.fillStyle='#fffefb'
+      g.font='italic 900 166px Arial'
+      g.fillText('#FEDEXCUP',w*.5,h*.51)
+    })
+    cup.alphaTest=.36
+    cup.emissive.setScalar(.096)
+    const board=mesh(scene,new T.PlaneGeometry(3.05,.54),cup,-5.3,.925,-77)
+    board.rotation.y=.22
+    const wall=box(scene,0x62665e,-6.74,-.92,-9.1,.19,2.08,5.08)
+    wall.rotation.y=.055
+    // Shaded terrace behind the gallery on the left of the opening tee.
+    const terrace=new T.Group()
+    const dark=0x22272f,awning=0x404148,trim=0x958f80
+    box(terrace,dark,-12.94,.58,-60,4.68,3.32,12.31)
+    box(terrace,awning,-12.53,2.1,-60,6.25,.25,12.54)
+    box(terrace,0xbcbcb6,-13.21,2.14,-55.71,1.87,1.85,3.54)
+    box(terrace,dark,-13.21,2.24,-53.92,1.58,.91,.09)
+    for(let i=0;i<=6;i++){
+      box(terrace,trim,-9.74,.96,-54.11-1.94*i,.087,2.1,.089)
+      box(terrace,trim,-11.46-i*.48,1.14,-53.71,.059,1.88,.067)
+    }
+    box(terrace,trim,-9.74,.93,-59.97,.098,.059,11.75)
+    mergeStructures(scene,terrace)
     hospitality(scene,c,-32,101,9)
     hospitality(scene,c,29,89,9)
   }

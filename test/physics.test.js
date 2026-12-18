@@ -53,3 +53,20 @@ test('a water impact ends a shot and produces a splash',()=>{
   assert.equal(b.phase,'penalty')
   assert.equal(b.events.at(-1).type,'splash')
 })
+
+test('first tee stays level between the markers and drops to the curved cart path',()=>{
+  const c=new Course(1)
+  for(const x of [-1.78,-.96,0,1.78]){
+    assert.equal(c.height(x,0),0)
+    assert.equal(c.surface(x,0),'Tee Box')
+  }
+  assert.equal(c.surface(3.12,-4.72),'Light Rough')
+  assert.ok(c.height(4.43,-4.67)<-.33)
+  for(const d of [3,7,14,23,29,48]){
+    const x=c.path(d),radius=c.pathRadius(d)
+    for(const side of [-1,1]){
+      assert.equal(c.surface(x+side*(radius-.01),-d),'Path')
+      assert.notEqual(c.surface(x+side*(radius+.01),-d),'Path')
+    }
+  }
+})

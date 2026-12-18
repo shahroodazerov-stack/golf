@@ -128,9 +128,10 @@ export function foreground(scene,c,model){
     tree(-13.7,c.length+19.8,5.21,-.47)
   }
   if((!c.coast&&c.number!==11&&c.number!==12&&c.number!==13&&c.number!==14&&c.number!==15&&c.number!==16)||c.number===4){
-    tree(10.9,11,13.5,-1.19)
+    if(c.number===1)tree(6.99,7.38,9.74,-1.36)
+    else tree(10.9,11,13.5,-1.19)
     tree(14.1,19,14.7,-.4)
-    tree(9.3,32,10.6,2.45)
+    if(c.number!==1)tree(9.3,32,10.6,2.45)
     if(c.number!==1)tree(-19.9,34,9.3,.86)
     if(c.number===3){
       tree(-6.7,12.8,8.67,1.49)
@@ -150,9 +151,11 @@ export function foreground(scene,c,model){
       }
     }
     if(c.number===1){
-      tree(8.5,24,9.8,.7)
-      tree(10,28.6,9.2,1.87)
-      tree(9.7,16.7,8.1,1.29)
+      tree(7.58,23.7,7.7,.04)
+      tree(10.32,29.7,7.3,1.87)
+      tree(7.32,20.2,7.34,2.89)
+      tree(7.14,32.98,6.46,-.4)
+      tree(9.47,27.17,6.3,1.11)
       tree(-19.8,222,10.7,-.4)
       tree(25.7,199,12.1,.9)
     }else tree(-18.3,43,10,.55)
@@ -162,7 +165,10 @@ export function foreground(scene,c,model){
     }
   }
   const wood=new T.InstancedMesh(geo,new T.MeshLambertMaterial({map:bark}),trunks.length)
-  trunks.forEach((m,i)=>wood.setMatrixAt(i,m))
+  trunks.forEach((m,i)=>{
+    wood.setMatrixAt(i,m)
+    if(c.number===1&&m.elements[14]>-55)wood.setColorAt(i,new T.Color().setRGB(2.49,2.79,2.41))
+  })
   wood.castShadow=wood.receiveShadow=true
   scene.add(wood)
   const leafMat=new T.MeshLambertMaterial({map:texture('oak.webp',true,false),side:T.DoubleSide,alphaTest:.37})
@@ -183,6 +189,9 @@ export function foreground(scene,c,model){
     if(c.number===17){
       const light=1.4-l*.46
       leaves.setColorAt(i,shade.setRGB(2.6*light,2.54*light,1.99*light))
+    }else if(c.number===1&&m.elements[14]>-55&&m.elements[13]>1.28){
+      const light=.045+.69*Math.max(.03,l)
+      leaves.setColorAt(i,shade.setRGB(.49*light,.57*light,.41*light))
     }else leaves.setColorAt(i,shade.setRGB(.54*l,.51*l,.38*l))
   })
   leaves.castShadow=true
