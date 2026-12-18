@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { mesh, box, texture, disposeScene } from './common.js'
+import { tailor } from './tailor.js'
 import { swingPose, jointBetween } from './swing.js'
 
 const V=(...a)=>new T.Vector3(...a)
@@ -81,6 +82,7 @@ function shoes(bone,side,black,trim) {
   const g=new T.Group()
   bone.add(g)
   g.rotation.y=side*.12
+  g.scale.set(.93,1,.961)
   const sole=ellipse(g,trim,0,-.061,.063,.064,.018,.157)
   const top=ellipse(g,black,0,-.031,.07,.06,.054,.147)
   const instep=ellipse(g,black,0,-.002,.018,.054,.064,.096)
@@ -167,6 +169,7 @@ export async function loadPlayer() {
         }
       }
     }
+    tailor(g,name)
     g.computeVertexNormals()
     geometry[name]=g
   }
@@ -226,8 +229,8 @@ export class Golfer {
     }
     for(let side of [-1,1]) {
       const tag=side===1?'L':'R'
-      const eye=ellipse(head,glove,.031*side,.044,.083,.015,.014,.015)
-      ellipse(head,leather,eye.position.x,.043,.097,.006,.006,.002)
+      const eye=ellipse(head,mat(0xa48f76),.031*side,.043,.082,.013,.005,.015)
+      ellipse(head,leather,eye.position.x,.043,.096,.006,.005,.002)
       shoes(this.bones['foot'+tag],side,leather,caddie?glove:trim)
       if(caddie)mesh(this.bones['foot'+tag],new T.CylinderGeometry(.047,.043,.066,16),glove,0,.047,.008)
       const hand=this.bones['hand'+tag]
@@ -242,17 +245,39 @@ export class Golfer {
       ellipse(grip,handMat,0,0,0,.038,.052,.036)
       for(let j=0;j<4;j++)ellipse(grip,handMat,-.018*side,-.03+j*.019,.014,.028,.012,.023)
       ellipse(grip,handMat,side*.019,.007,.023,.015,.041,.019).rotation.z=-side*.28
-      const collar=box(torso,red,side*.055,.558,.096,.057,.094,.011)
-      collar.rotation.set(-.55,0,.52*side)
+      // Fold each collar point down over the placket.
+      const tab=new T.BufferGeometry()
+      tab.setAttribute('position',new T.Float32BufferAttribute([
+        .011*side,.585,.102, .086*side,.593,.05,
+        .049*side,.516,.124, .102*side,.548,.089
+      ],3))
+      tab.setIndex(side>0?[0,2,1,1,2,3]:[0,1,2,1,3,2])
+      tab.computeVertexNormals()
+      mesh(torso,tab,red)
     }
     const band=mesh(torso,new T.CylinderGeometry(.082,.094,.054,36,1,true),red,0,.584,.022)
-    band.scale.z=1.05
+    band.scale.z=.991
     band.rotation.x=-.17
-    box(torso,red,0,.508,.125,.026,.094,.009)
-    for(let i=0;i<2;i++)ellipse(torso,0x65140f,0,.486+i*.028,.133,.004,.004,.003)
+    // Underlay closes the collar when the player lowers his chin.
+    ellipse(torso,red,0,.539,.069,.061,.057,.043)
+    if(!caddie){
+      // Small embroidered marks beneath the collar and on the chest.
+      const stitch=mat(0xcfccc3)
+      for(const [x,y,z,side] of [[0,.491,-.101,1],[.106,.451,.124,-1]]){
+        const patch=ellipse(torso,stitch,x,y,z,.029,.004,.0024)
+        patch.rotation.set(-.09,.19*(side-1),.11*side)
+        ellipse(torso,stitch,x-.013,y+.007,z,.011,.003,.0023)
+      }
+    }
+    box(torso,red,0,.508,.116,.026,.094,.009)
+    for(let i=0;i<2;i++)ellipse(torso,0x65140f,0,.486+i*.028,.123,.004,.004,.003)
     const belt=mesh(pelvis,new T.CylinderGeometry(1,1.03,.049,48),leather,0,.07,.025)
-    belt.scale.set(.185,1,.138)
-    box(pelvis,trim,0,.07,.164,.063,.043,.009)
+    belt.scale.set(.169,1,.118)
+    box(pelvis,trim,0,.07,.145,.063,.043,.009)
+    for(const a of [-2.35,-1.36,-.65,.65,1.36,2.35]){
+      const loop=box(pelvis,caddie?leather:slacks,.17*Math.sin(a),.07,.025+.12*Math.cos(a),.016,.061,.009)
+      loop.rotation.y=a
+    }
     this.club=new T.Group()
     this.root.add(this.club)
   }
