@@ -10,6 +10,14 @@ export class HUD {
   constructor(){
     const el=document.querySelector('#broadcast')
     el.innerHTML=`
+    <section id="leader" hidden>
+      <div><b>Stroke Play</b><small>at Pebble Beach Golf Links</small>
+      <p><span></span><span>TOTAL</span></p></div>
+      <footer>1 <i></i> ✓ &nbsp;Throneful<strong></strong></footer>
+    </section>
+    <section id="quest" hidden><b>Weekly Quest: Par Saves</b><small>New Season</small>
+      <div>Record 20 par saves <strong>10/20 ◯</strong></div></section>
+    <section id="bonus" hidden><span>Score Par or better on Hole 2 without<br>hitting any hazards.</span><b>20 XP</b></section>
     <section id="player">
       <div class="badge"><svg viewBox="0 0 36 36"><path d="M4 29L16 19L11 12L22 4L32 8L22 9L17 14L25 23L23 32L18 24L11 30Z"/><circle cx="12" cy="7" r="4"/></svg>OFFICIAL</div>
       <div class="name">Throneful</div><div id="score"></div>
@@ -52,7 +60,7 @@ export class HUD {
     this.ui=Object.fromEntries([...el.querySelectorAll('[id]')].map(x=>[x.id,x]))
   }
 
-  update(r,camera){
+  update(r,camera,cue){
     const u=this.ui,aim=r.address||r.state==='swing',ball=r.ball
     const frame=r.replay?.frame,shot=r.replay?.shot,report=shot?.meter
     const chip=r.type==='Chip'
@@ -119,12 +127,27 @@ export class HUD {
       u.meter.hidden=u.pin.hidden=u.target.hidden=u.bag.hidden=true
     }
     if(report){
-      u.help.hidden=frame<292
-      u.player.classList.toggle('intro',frame<20)
-      for(const field of [u.meter,u.pin,u.bag,u.target]){
-        field.style.opacity=smooth(292,305,frame)
+      u.leader.hidden=!cue?.panel
+      if(!u.leader.hidden){
+        u.leader.querySelector('span').textContent='THRU '+cue.through
+        u.leader.querySelector('strong').textContent=formatScore(r.score)
+        u.leader.style.opacity=cue.panel
+        u.leader.style.transform='translateX('+((cue.panel-1)*116)+'%)'
       }
-      const fade=smooth(8,21,frame)
+      u.quest.hidden=!cue?.quest
+      if(!u.quest.hidden)u.quest.style.opacity=cue.quest
+      u.bonus.hidden=frame<2959||frame>=3070
+      u.help.hidden=frame<292||!!cue?.name
+      const identity=cue?.player??1
+      u.player.hidden||=!!cue?.name
+      u.player.classList.toggle('intro',frame<20)
+      u.player.style.clipPath=identity<1?'inset(0 '+(100-identity*100)+'% 0 0)':''
+      for(const field of [u.meter,u.pin,u.bag,u.target]){
+        field.hidden||=!!cue?.name
+        field.style.opacity=cue?.aim??smooth(292,305,frame)
+      }
+      if(cue?.name)u.result.hidden=u.feedback.hidden=u.distance.hidden=true
+      const fade=cue?.brightness??smooth(8,21,frame)
       document.getElementById('game').style.filter=fade<1?'brightness('+fade+')':''
     }
     u.roundEnd.hidden=r.state!=='complete'

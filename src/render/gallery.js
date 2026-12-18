@@ -51,7 +51,7 @@ export async function loadFans(){
   return Promise.all([fetchPart('fan'),fetchPart('near')])
 }
 
-function people(scene,items,model,rng,time,cheer){
+export function people(scene,items,model,rng,time,cheer){
   if(!items.length)return
   const geo=fanGeometry(model)
   const material=new T.MeshLambertMaterial()
@@ -116,7 +116,7 @@ function people(scene,items,model,rng,time,cheer){
   scene.add(audience)
 }
 
-function signage(w,h,draw) {
+export function signage(w,h,draw) {
   const canvas=document.createElement('canvas')
   canvas.width=w
   canvas.height=h
@@ -130,7 +130,7 @@ function signage(w,h,draw) {
   return new T.MeshLambertMaterial({map,side:T.DoubleSide})
 }
 
-function emblem(g,x,y,r){
+export function emblem(g,x,y,r){
   g.save()
   g.translate(x,y)
   g.beginPath()

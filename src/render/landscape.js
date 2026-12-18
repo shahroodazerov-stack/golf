@@ -20,7 +20,7 @@ export function lighting(scene,c) {
   sun.userData.direction=direction
   const sky=new T.ShaderMaterial({
     side:T.BackSide,depthWrite:false,
-    uniforms:{env:{value:texture('sky.webp')},sun:{value:direction},cloudiness:{value:c.number===2?.18:1}},
+    uniforms:{establishing:{value:Number(c.number>100)},env:{value:texture('sky.webp')},sun:{value:direction},cloudiness:{value:c.number===2?.18:1}},
     vertexShader:`
       varying vec3 ray;
       void main(){
@@ -32,6 +32,7 @@ export function lighting(scene,c) {
       varying vec3 ray;
       uniform sampler2D env;
       uniform float cloudiness;
+      uniform float establishing;
       uniform vec3 sun;
       void main(){
         vec3 dir=normalize(ray);
@@ -43,6 +44,7 @@ export function lighting(scene,c) {
         vec3 sky=mix(vec3(.64,.789,.852),vec3(.06,.233,.416),pow(f,.39));
         float cloud=cloudiness*smoothstep(.13,.8,clouds.r-clouds.b*.4);
         vec3 col=mix(sky,vec3(.83,.852,.84)*(.62+.45*clouds.r),cloud*.22);
+        col=mix(col,vec3(.76,.826,.82)+.17*cloud,establishing*.61);
         float r=distance(dir,sun);
         float glow=1.-smoothstep(.68,1.58,r);
         col=mix(col,vec3(.76,.815,.85),glow*(.38+.11*cloud));
@@ -278,12 +280,24 @@ export function forest(scene,c,shade) {
       plant(c.turn+across*.844+along*.537,c.length-across*.537+along*.844,h,h*1.5,i%3)
     }
   }
-  const names=['tree_small_02','island_tree_01','jacaranda_tree']
+  return treeBatches(scene,forest,c.sun)
+}
+
+const names=['tree_small_02','island_tree_01','jacaranda_tree']
+function foliage(name,variant,light){
+  return texture(name+'_'+[0,135,245][variant]+'_'+light+'.webp',true,false)
+}
+
+export function preloadForest(){
+  for(const name of names)for(let v=0;v<3;v++)for(const angle of [-25,-105,-170])foliage(name,v,angle)
+}
+
+export function treeBatches(scene,forest,sun){
   const groups=[]
   for(let i=0;i<names.length;i++) for(let variant=0;variant<3;variant++){
     const items=forest.filter((t,j)=>t.type===i && Math.floor(j/5)%3===variant)
-    const light=c.sun.z<-.79?-170:c.sun.z>.7?-25:-105
-    const map=texture(names[i]+'_'+[0,135,245][variant]+'_'+light+'.webp',true,false)
+    const light=sun.z<-.79?-170:sun.z>.7?-25:-105
+    const map=foliage(names[i],variant,light)
     const mat=new T.MeshBasicMaterial({map,alphaTest:.33,side:T.DoubleSide})
     const geo=new T.PlaneGeometry(1,1)
     const trees=new T.InstancedMesh(geo,mat,items.length)

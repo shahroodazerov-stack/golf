@@ -1,11 +1,13 @@
 import * as T from 'three'
 import './style.css'
 import { Round } from './game/round.js'
+import { broadcastAt } from './game/broadcast.js'
+import { Broadcast } from './render/broadcast.js'
 import { Replay } from './game/replay.js'
 import { RADIUS,clamp } from './game/physics.js'
 import { controls } from './game/input.js'
 import { terrain, shadeMap } from './render/terrain.js'
-import { lighting, updateLight, forest, ocean } from './render/landscape.js'
+import { lighting, updateLight, forest, preloadForest, ocean } from './render/landscape.js'
 import { PinFlag } from './render/flag.js'
 import { mesh,disposeScene } from './render/common.js'
 import { loadPlayer, Golfer } from './render/golfer.js'
@@ -44,6 +46,7 @@ const game={round,scene,camera,renderer,hud,sound,help:false,draw,
 }
 const playback=params.has('replay') || (params.has('frame') && round.hole===1)
 if(playback){
+  preloadForest()
   game.replay=new Replay(round)
   game.dissolve=new Dissolve(renderer.domElement)
   game.replay.seek(params.has('frame') ? Number(params.get('frame'))||0 : 0)
@@ -59,7 +62,7 @@ if(playback){
 const input=controls(game)
 let golfer,ground,waves,light,ball,tracer,course,flag,shade
 const [asset,fans,trunk,rocks]=await Promise.all([loadPlayer(),loadFans(),fetch(import.meta.env.BASE_URL+'assets/trunk.json').then(r=>r.json()),fetch(import.meta.env.BASE_URL+'assets/outcrop.json').then(r=>r.json())])
-let crowd,caddie
+let crowd,caddie,insert
 
 function build(){
   if(course){
@@ -95,6 +98,8 @@ function resize(){
 window.addEventListener('resize',resize)
 resize()
 build()
+const firstView=broadcastAt(round.replay?.frame)
+if(firstView?.name)insert=new Broadcast(firstView.name,fans)
 
 function draw(){
   game.dissolve?.update(game.replay,renderView)
@@ -102,6 +107,18 @@ function draw(){
 }
 
 function renderView(showOverlay){
+  const cue=broadcastAt(round.replay?.frame)
+  if(insert && insert.name!==cue?.name){
+    insert.dispose()
+    insert=null
+  }
+  if(cue?.name){
+    insert??=new Broadcast(cue.name,fans)
+    insert.update(camera,cue)
+    if(showOverlay)hud.update(round,camera,cue)
+    renderer.render(insert.scene,camera)
+    return
+  }
   if(course!==round.course)build()
   const r=round,c=course
   const player=cameraPose(camera,r)
@@ -131,7 +148,7 @@ function renderView(showOverlay){
   crowd.time.value=r.time
   crowd.cheer.value=r.ball&&r.ball.time<3?1:0
   tracer.update(r,camera)
-  if(showOverlay)hud.update(r,camera)
+  if(showOverlay)hud.update(r,camera,cue)
   renderer.render(scene,camera)
 }
 
@@ -148,7 +165,7 @@ function animate(now) {
   draw()
 }
 function ready(){
-  T.DefaultLoadingManager.onLoad=undefined
+  T.DefaultLoadingManager.onLoad=()=>{if(params.has('still')||game.replay?.paused)draw()}
   document.querySelector('#loading').hidden=true
   if(!playback && params.has('frame')){
     round.fire()

@@ -79,3 +79,21 @@ dd{color:#a9c7e1;font-weight:400}
 @media(max-aspect-ratio:1/1){#broadcast{font-size:1.7vw}#player{width:24em}#meter{right:3%}#bag{bottom:5%}#help{bottom:5%}}
 #dissolve{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 #player.intro{width:4.45em;border-radius:0}
+
+#leader{left:4.15%;top:63.9%;width:30em;color:#fcfcff;font-weight:400}
+#leader>div,#quest{background:linear-gradient(110deg,#3c4657f7,#141926f7)}
+#leader>div{padding:.8em 1em .48em;border-bottom:.18em solid white}
+#leader b{display:block;font-size:1.68em;font-style:italic;line-height:1.26}
+#leader small{font-size:.81em}
+#leader p{display:flex;justify-content:space-between;margin:1.14em 1.84em 0 .12em;font-size:.83em}
+#leader footer{background:linear-gradient(#292d36c9,#2c2d3870);padding:.72em 1em;font-size:1.09em}
+#leader i{display:inline-block;width:1.26em;height:.87em;margin:0 .44em;background:linear-gradient(90deg,#1939ad 33%,#eee22e 33%,#eee22e 66%,#ef3333 66%)}
+#leader strong{float:right;margin-right:2.22em}
+#quest{right:0;top:25.6%;width:21.25em;height:7.85em;padding:.61em .89em;font-weight:400}
+#quest b{display:block;font-size:1.21em;font-style:italic}
+#quest small{display:block;font-size:.54em;color:#c7cbd1;padding:.35em 0 .86em;border-bottom:.19em solid #ffffff4f}
+#quest div{font-size:.92em;margin-top:1.76em}
+#quest strong{float:right;font-size:1.25em}
+#bonus{right:0;top:11.3%;width:26.5em;display:flex;align-items:center;justify-content:space-between;background:linear-gradient(108deg,#11121dee 85%,#14446aee);padding:.43em 1.55em}
+#bonus span{font-size:.9em;font-weight:400}
+#bonus b{font-style:italic;font-size:1.28em}
