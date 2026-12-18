@@ -17,7 +17,7 @@ python3 -m venv .venv
 python -m pip install numpy==2.3.5 scipy==1.17.0 fast-simplification==0.2.0
 ```
 
-Only the frame reader needs OpenCV. Install `opencv-python-headless` in an environment compatible with your Python and NumPy versions if you need to read PNGs. The original OpenCV runtime reported 5.1.0. Blender and ImageMagick are only needed for the optional canopy bake.
+The frame reader and the native-resolution analysis scripts need OpenCV. Install `opencv-python-headless` in an environment compatible with your Python and NumPy versions if you need to read PNGs. The original OpenCV runtime reported 5.1.0. Blender and ImageMagick are only needed for the optional canopy bake.
 
 ## Continue the reference study
 
@@ -65,3 +65,55 @@ Use the Poly Haven 1K glTF packages for `tree_small_02`, `island_tree_01`, `jaca
 * The skin, sky, ground and other material maps are already packaged in the repo. These scripts cover geometry and tree renders only. They do not rebuild every material texture.
 
 Before replacing any tracked asset, compare your scratch output against the repository files. At handoff, a fresh run against the original working inputs reproduced all six geometry files byte for byte. The canopy bake was completed during development and was not repeated during handoff.
+
+## Native-resolution comparisons
+
+The files in [docs/analysis](../../docs/analysis/) contain measurements only. All frame numbers are zero-based at 30 fps. Filename ranges are inclusive. Command end arguments are exclusive.
+
+| Archive | Coverage | Source |
+| --- | --- | --- |
+| `motion-00000-17751.csv.gz` | 17,752 rows | 640 × 360 recording |
+| `motion-17752-36540.csv.gz` | 18,789 rows | Same recording, continuous with the first file |
+| `errors-1d07572-00000-08515.csv.gz` | 8,516 rows | Earlier build 1d07572, holes 1–8 available |
+| `errors-b1e2bef-17752-19292.csv.gz` | 1,541 rows | Earlier build b1e2bef, starting at hole 9 |
+
+The two error archives are historical baselines. They cover different builds and leave gaps. Generate new comparisons in a fresh output folder after changing the game. The capture script skips JPEGs already present and the analysis scripts append to an existing valid CSV.
+
+### Resume the reference study
+
+Use Python 3 with NumPy and OpenCV. In the scratch directory from the setup above, put native frames under `key/` as unpadded PNG names. Use the user's original recording with Video Understanding if available. Preserve the 30 fps timebase and check frame 498 against the ball on the tee before mixing extraction methods. If the footage is unavailable, request the original `golf.mp4` before extending the study.
+
+The first 36,541 native motion rows were verified to form a contiguous sequence. To resume, supply `key/36540.png` for the previous grayscale image and frames 36541 through 41935 for the 5,395 remaining rows. Skip the reconstruction commands if you already have a more complete CSV.
+
+```sh
+gzip -dc "$repo/docs/analysis/motion-00000-17751.csv.gz" > native.csv
+gzip -dc "$repo/docs/analysis/motion-17752-36540.csv.gz" | tail -n +2 >> native.csv
+python "$repo/tools/offline/motion.py" key native.csv --stop 41936
+```
+
+`motion.py` tracks up to 160 background features using Lucas–Kanade optical flow and estimates an affine transform with RANSAC. The displacement at the image centre is in pixels, rotation in degrees and scale is a ratio. Red-shirt centroids, HUD color, luminance change, shadow and highlight counts are heuristics. Ignore low-inlier motion estimates and confirm cuts visually. Shirt detection also responds to red signage and spectators. Use `--wait` only while another process is generating the missing PNGs.
+
+### Capture and compare a short sequence
+
+Serve a fixed build to avoid hot reloads. In one terminal, run `npm run build` in the repository and then `python3 -m http.server 5173 --directory dist --bind 127.0.0.1`. In the scratch shell, install Playwright locally and use a Chromium executable. The tested path was `/usr/bin/chromium`. Set `CHROMIUM` to override it. The example requires the corresponding original PNGs in `key/`.
+
+```sh
+mkdir -p capture-tools
+cp "$repo/tools/offline/render.cjs" capture-tools/
+npm install --prefix capture-tools --no-save playwright
+URL=http://127.0.0.1:5173/ node capture-tools/render.cjs wedge 1319 1351
+python "$repo/tools/offline/align.py" key wedge wedge.csv 1319 1351
+```
+
+`render.cjs` uses the frame seek API, saves 640 × 360 JPEGs at quality 95 and records timing, score and draw counts in `timing.csv`. Software WebGL can take several seconds per frame. Start with a short contiguous range. `align.py` requires every frame in that range. Its `error` is the mean absolute difference across all channels in 8-bit units. `global_similarity` is a coarse brightness and contrast comparison. Neither is a percentage of fidelity. Inspect side-by-side images and the measured landmark motion before deciding whether to keep an edit.
+
+### Optional body pose study
+
+The scripts use MediaPipe Pose Landmarker Heavy in image mode. Install MediaPipe in an isolated environment and supply [the heavy model](https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_heavy/float16/1/pose_landmarker_heavy.task) as `pose_heavy.task` in the scratch directory. Its SHA-256 in this run was `64437af838a65d18e5ba7a0d39b465540069bc8aae8308de3e318aad31fcbc7b`. Keep the model and output files local.
+
+```sh
+python "$repo/tools/offline/pose.py" key pose.json
+python "$repo/tools/offline/poseall.py"
+```
+
+The first command isolates the golfer and caddie during the opening 677 frames. The second reads `native.csv`, uses red-shirt regions for subsequent frames and resumes `bodies.npy` if present. It stops at the CSV end unless given `--wait`. The array holds 33 landmarks per frame with image X, image Y, relative depth, visibility and presence. NaN means unprocessed and a zero row means skipped or no accepted detection. The previous scratch run processed through frame 36540 with 13,302 nonempty rows. These are estimates and should be checked against the images, especially when the golfer faces away or the club crosses the torso.
