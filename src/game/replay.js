@@ -1,5 +1,5 @@
 import { Round, CONTACT } from './round.js'
-import { clamp, clubs } from './physics.js'
+import { CHECK_LOFT, clamp, clubs } from './physics.js'
 
 // Absolute frame numbers from the 30 Hz reference. Meter readings describe
 // the filmed input device, not club-face angles in the launch solver. The
@@ -7,7 +7,7 @@ import { clamp, clubs } from './physics.js'
 export const shots=[
   {start:0,scout:[343,451],contact:CONTACT,cut:659,power:.97,
     meter:{face:8.15,path:-5.2,power:97,transition:'PERFECT'}},
-  {start:920,scout:[946,1273],contact:1319.25,cut:1469,power:1,offset:0,loft:9.82,
+  {start:920,scout:[946,1273],contact:1319.25,cut:1469,power:1,offset:0,loft:CHECK_LOFT,
     meter:{face:15.84,path:0,power:100,transition:'PERFECT'}},
   {start:1686,scout:[1713,1817],contact:1857.25,power:.97,offset:-.0422,
     meter:{face:15.24,path:0,power:97,transition:'UNDERSWING'}},

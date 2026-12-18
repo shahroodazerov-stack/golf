@@ -52,8 +52,14 @@ export const surfaces = {
 // In particular, lift falls rapidly as the ball crosses 60 m/s.
 const woodDrag=[.48991054,.40422739,.33414756,.30306858,.29827248,.30040173,.29455554,.27172932,.22757355]
 const woodLift=[.59983065,.58380212,.35950712,.24956903,.24054613,.23716592,.1975487,.09210444,.08045584]
-function coefficient(table,speed){
-  const u=clamp((speed-20)/6.25,0,table.length-1)
+// The low 56° fade has a shallow launch and high spin. Fitted from
+// the first approach using both distance and angular elevation. Samples
+// run from 10 to 45 m/s with a 5 m/s spacing.
+export const CHECK_LOFT=-6.92539971
+const checkDrag=[.4943438,.52696174,.57386351,.62817822,.6624412,.67454278,.67068141,.66086464]
+const checkLift=[.64693417,.69276914,.71049304,.71865121,.68952251,.57400481,.36682783,.13751859]
+function coefficient(table,speed,start=20,spacing=6.25){
+  const u=clamp((speed-start)/spacing,0,table.length-1)
   const i=Math.min(Math.floor(u),table.length-2)
   return table[i]+(u-i)*(table[i+1]-table[i])
 }
@@ -199,7 +205,10 @@ export function launch({ club, power = 1, aim = 0, face = 0, path = 0,
   // for a very weak strike. The two filmed swings read 68% and 81%.
   const sand=splash&&lie===.72
   const angle = RAD * (chip ? 30.41+loft : sand ? 52.1295422+loft : splash ? 47 : pitch ? 37+loft : club.angle + loft)
-  const heading = aim + RAD * (face * .8 + path * .2)
+  // The checking shot starts left of the landing line. Blend the
+  // launch and spin axis together as the player takes loft off.
+  const check=type==='Full'&&club.index===11?smooth(0,CHECK_LOFT,loft):0
+  const heading = aim + RAD * (face * .8 + path * .2)-.0614980452387083*check
   const wood = club.index === 1 && type === 'Full'
   // Opening the loft on a sand wedge produces a higher, spinning approach.
   // Keep the stock club calibration at neutral loft.
@@ -210,12 +219,13 @@ export function launch({ club, power = 1, aim = 0, face = 0, path = 0,
   const scale = Math.pow(clamp(power, 0, 1.1), wood ? .80 : .67) * Math.sqrt(lie)
   const speed = sand ? Math.sqrt(Math.max(5*power**2,367.23098632*power**2-158.05344743)) :
     putt ? Math.sqrt(surfaces.Green[1] * Math.expm1(2 * .013 * club.yards * YARD * power) / .013) :
-    (chip ? 11.182 : splash ? 17 : pitch ? 24+adjustment : club.speed + 4.94*high + adjustment) * scale
+    (chip ? 11.182 : splash ? 17 : pitch ? 24+adjustment : club.speed + 4.94*high + 4.54888386*check + adjustment) * scale
   const v = new Vector3(Math.sin(heading), 0, -Math.cos(heading))
   v.multiplyScalar(speed * Math.cos(angle))
   v.y = speed * Math.sin(angle)
-  const rpm = (chip ? 1500 : pitch || splash ? 4700 : club.rpm) * scale
-  return { v, wood, high, chip, flight, spin: rpm * Math.PI / 30, tilt: RAD * (shape + (face-path)*2.4), wind, putt }
+  const rpm = (chip ? 1500 : pitch || splash ? 4700 : club.rpm-262.58326684*check) * scale
+  const tilt=RAD*(shape+5.15091001*check+(face-path)*2.4)
+  return { v, wood, high, check, chip, flight, spin: rpm * Math.PI / 30, tilt, wind, putt }
 }
 
 // Each step is independent of render rate. Coordinates use Y up and -Z downrange.
@@ -229,6 +239,7 @@ export class BallFlight {
     this.wind = shot.wind.clone()
     this.wood = shot.wood
     this.high = shot.high || 0
+    this.check = shot.check || 0
     this.chip = shot.chip
     this.flight = shot.flight
     this.spin = shot.spin
@@ -268,9 +279,13 @@ export class BallFlight {
       if (f >= 1) this.phase = 'holed'
       return
     }
-    if (this.phase === 'flight') this.air()
+    // Approximate the filmed timing with slow motion in flight and
+    // real-time hops. Integrate position, velocity and spin on one
+    // physical clock. Events and the camera stay on the 240 Hz timeline.
+    const dt = this.bounces ? DT : DT*(1-.13078763*this.check)
+    if (this.phase === 'flight') this.air(dt)
     else this.roll()
-    p.addScaledVector(v, DT)
+    p.addScaledVector(v, dt)
     this.apex = Math.max(this.apex, p.y)
     const y = c.height(p.x, p.z) + RADIUS
     if (p.y <= y || this.phase === 'roll') {
@@ -287,7 +302,7 @@ export class BallFlight {
     if (this.time > 40 && !this.done) this.phase = 'rest'
   }
 
-  air() {
+  air(dt=DT) {
     const a = this.tmp.copy(this.velocity).sub(this.wind)
     const speed = a.length()
     const ratio = this.spin * RADIUS / Math.max(1, speed)
@@ -300,6 +315,11 @@ export class BallFlight {
       const spin=clamp(this.spin/(3200*Math.PI/30)*Math.exp(this.time/23))
       lift=coefficient(woodLift,speed)*Math.sqrt(spin/.98)
       drag=coefficient(woodDrag,speed)
+    }
+    if(this.check && !this.bounces){
+      const relative=this.spin*Math.exp(this.time*dt/(23*DT))/(9937.41673316*Math.PI/30)
+      lift+=this.check*(coefficient(checkLift,speed,10,5)*Math.sqrt(clamp(relative))-lift)
+      drag+=this.check*(coefficient(checkDrag,speed,10,5)-drag)
     }
     if(this.high && !this.bounces){
       // Fit to the 56° approach. At the apex, the high spin-to-speed
@@ -322,11 +342,11 @@ export class BallFlight {
     const dx = a.x / horizontal, dz = a.z / horizontal
     const up = Math.cos(this.tilt) * lift
     const curve = Math.sin(this.tilt) * lift * speed
-    const k = AERO * speed * DT
+    const k = AERO * speed * dt
     this.velocity.x += k * (-drag*a.x - up*a.y*dx - curve*dz)
-    this.velocity.y += k * (-drag*a.y + up*horizontal) - GRAVITY*DT
+    this.velocity.y += k * (-drag*a.y + up*horizontal) - GRAVITY*dt
     this.velocity.z += k * (-drag*a.z - up*a.y*dz + curve*dx)
-    this.spin *= Math.exp(-DT / 23)
+    this.spin *= Math.exp(-dt / 23)
   }
 
   bounce() {
@@ -341,20 +361,21 @@ export class BallFlight {
     this.bounces++
     if (impact > .6) this.event('bounce',impact)
     const [e,,mu]=surfaces[this.lie]
-    const spring = this.bounces===1 && this.lie==='Green' ? 1+((this.flight?.rebound??1)-1)*(this.flight?.mix??0) : 1
+    const firstGreen=this.bounces===1 && this.lie==='Green'
+    const spring = firstGreen ? 1+.02593855*this.check+((this.flight?.rebound??1)-1)*(this.flight?.mix??0) : 1
     const rebound = impact * e * spring / (1 + impact*.095)
     v.addScaledVector(n,impact)
-    if(this.high && this.bounces===1 && this.lie==='Green'){
+    if((this.high||this.check)&&firstGreen){
       // The pitch mark absorbs forward momentum. Keep a signed rim
       // velocity through the hop so grip can check and reverse the ball.
-      const bite=this.high*smooth(10,19,impact)*smooth(8,15,this.spin*RADIUS)
+      const bite=(this.high+this.check)*smooth(10,19,impact)*smooth(8,15,this.spin*RADIUS)
       if(bite>0){
         this.rim=v.clone().setLength(this.spin*RADIUS)
-        v.multiplyScalar(1-.629*bite)
+        v.multiplyScalar(1-(.629+.2051909038315166*this.check)*bite)
       }
     }
     if(this.rim){
-      this.grip(n,mu*.76*(impact+rebound))
+      this.grip(n,mu*(.76+.13479*this.check)*(impact+rebound))
     }else{
       const speed = v.length()
       const grip = Math.min((speed + RADIUS*this.spin)*2/7, mu*(impact+rebound))

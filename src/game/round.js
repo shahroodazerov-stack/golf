@@ -1,6 +1,6 @@
 import { Vector3 } from 'three'
 import { Course, scorecard } from './course.js'
-import { BallFlight, clubs, launch, simulate, clamp, FOOT, YARD, DT, RADIUS } from './physics.js'
+import { BallFlight, CHECK_LOFT, clubs, launch, simulate, clamp, FOOT, YARD, DT, RADIUS } from './physics.js'
 
 export const formatScore = n=>n>0?'+'+n:n<0?String(n):'E'
 export const scoreName = n=>['Albatross','Eagle','Birdie','Par','Bogey','Double Bogey','Triple Bogey'][n+3]??formatScore(n)
@@ -79,6 +79,7 @@ export class Round {
     // The opening three-wood starts left of its landing line and fades
     // through the apex. The spin-axis tilt is in degrees.
     if(this.hole===1&&!this.strokes)this.shape=2.12137901
+    if(this.hole===1&&this.strokes===1&&this.club.index===11)this.loft=CHECK_LOFT
     if(this.hole===8&&this.lie==='Tee Box')this.loft=1.43645
     this.setAim()
     this.suggest()

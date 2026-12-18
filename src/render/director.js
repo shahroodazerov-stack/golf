@@ -98,6 +98,27 @@ const firstDrive=[
   [161,.0025,.047,.208,.076]
 ]
 
+// First approach. The broadcast widens the field of view
+// through the rise and tightens again as the ball falls. Frame relative
+// to impact, optical pitch, yaw relative to aim and focal length.
+const checkingFade=[
+  [0,-.045,.02165,554],
+  [4.75,-0.033896,0.023166,550.21],
+  [9.75,0.000133,0.014752,544.98],
+  [13.75,0.036214,0.003143,536.52],
+  [19.75,0.082949,-0.011781,518.72],
+  [24.75,0.110185,-0.020798,501.85],
+  [30.75,0.135273,-0.027772,490.02],
+  [39.75,0.159926,-0.033036,484.38],
+  [54.75,0.184303,-0.034354,480.23],
+  [70.75,0.192307,-0.029891,482.38],
+  [82.75,0.191609,-0.023249,485.58],
+  [98.75,0.179580,-0.012892,490.94],
+  [116.75,0.157082,-0.004868,495.79],
+  [132.75,0.129926,-0.003638,500.17],
+  [148.75,0.085837,-0.009026,486.17],
+]
+
 // The first survey rises almost vertically before it accelerates over
 // the gallery. Time and attitude estimated from 571 feature tracks.
 // Frame, station, altitude, downward tilt, bearing, focal length and
@@ -633,7 +654,7 @@ function chase(camera,r,elapsed){
   if(shot===30)return landingCamera(camera,r,ninthWedge)
   if(shot===25)return landingCamera(camera,r,eighthDrive)
   if(shot===26)return eighthIron(camera,r)
-  const wedge=r.ball.high>.5
+  const wedge=r.ball.high>.5||r.ball.check>.5
   const path=wedge?approach:follow
   const bounce=r.ball.firstBounce??r.predicted.firstBounce??r.predicted.time
   const sec=clamp(elapsed-bounce,path[0][0],path.at(-1)[0])
@@ -803,6 +824,11 @@ export function cameraPose(camera,round) {
     tee.copy(camera.position)
   }
   camera.fov=fov
+  if(r.ball?.check>.5&&t<cutTime(r)){
+    const [,pitch,yaw,focal]=samplePath(checkingFade,Math.min(t*30,checkingFade.at(-1)[0]))
+    camera.rotation.set(pitch,-axis-yaw,0)
+    camera.fov=2*Math.atan(180/focal)*180/Math.PI
+  }
   let showPlayer=true
   if(r.replay?.highlight && r.replay.highlight.scene!=='wipe'){
     if(r.hole===17)grandstandCamera(camera,r)

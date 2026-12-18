@@ -79,3 +79,32 @@ test('the opening survey lifts above the ropes, tracks the sand and cuts back on
   assert.equal(c.surface(-13,-186),'Fairway')
   assert.equal(c.surface(c.path(113),-113),'Path')
 })
+
+test('the checking wedge keeps its tracer in shot and rolls back to the chip lie',()=>{
+  const r=new Round(),replay=new Replay(r),camera=new PerspectiveCamera(36,16/9,.04,3000)
+  replay.seek(1319)
+  const predicted=r.predicted.position.clone()
+  const tip=new Map([
+    [1321,[305,182]],[1323,[298,111]],[1330,[295,32]],[1350,[316,43]],
+    [1370,[321,50]],[1390,[324,56]],[1420,[321,74]],[1440,[321,93]],[1468,[321,119]]
+  ])
+  const yards=[16,28,38,46,53,59,65,71,77,82,88,94,101,101,101,101,100,100,99,99,98,98]
+  for(let f=1320;f<=1650;f++){
+    replay.tick(1/30)
+    if(tip.has(f)){
+      assert.equal(cameraPose(camera,r),true)
+      const p=r.current.clone().project(camera)
+      const [x,y]=tip.get(f)
+      assert.ok(Math.hypot(320*(1+p.x)-x,180*(1-p.y)-y)<9,'tracer at '+f)
+    }
+    const index=(f-1335)/15
+    if(index>=0&&Number.isInteger(index)){
+      assert.ok(Math.abs(r.ball.distance/.9144-yards[index])<.7,'distance at '+f)
+    }
+  }
+  assert.ok(Math.abs(1319.25+30*r.ball.firstBounce-1516.375)<.25)
+  assert.ok(r.ball.apex>26&&r.ball.apex<28)
+  assert.ok(r.ball.carry-r.ball.distance>2.5)
+  assert.ok(r.current.distanceTo(predicted)<1e-6)
+  assert.equal(r.course.surface(r.current.x,r.current.z),'Fairway')
+})
