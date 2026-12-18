@@ -43,9 +43,11 @@ export function coast(scene,c,model){
     for(let j=0;j<6;j++)reef(c.turn+60*rng()-30,c.length+35+rng()*15,.36+rng()*.24,.44+rng()*.65,rng()*2)
   }
   if(c.number===17){
+    if(c.aerial)tideline(scene,c,rng)
     for(let i=0;i<34;i++){
       const a=rng()*6.283,r=7+5*rng()
-      reef(-34+r*Math.sin(a),c.length+36+r*Math.cos(a),.27+rng()*.27,.32+rng()*.53,a)
+      if(c.aerial)reef(-34+r*Math.sin(a),c.length+48+.73*r*Math.cos(a),.19+rng()*.16,.57+rng()*.91,a)
+      else reef(-34+r*Math.sin(a),c.length+36+r*Math.cos(a),.27+rng()*.27,.32+rng()*.53,a)
     }
   }
   const outcrops=new T.InstancedMesh(geo,stones,transforms.length)
@@ -296,4 +298,38 @@ function carmelBay(scene,c,rng){
   land.setAttribute('color',new T.BufferAttribute(colors,3))
   const material=new T.MeshBasicMaterial({side:T.DoubleSide,vertexColors:true})
   mesh(scene,land,material,0,0,0,false)
+}
+
+// Scattered facets break up the line where the bluff meets the water.
+// Each rock samples the same signed distance field as the turf.
+function tideline(scene,c,rng){
+  const geometry=new T.IcosahedronGeometry(1,0)
+  const material=new T.MeshLambertMaterial({flatShading:true})
+  const stones=new T.InstancedMesh(geometry,material,7000)
+  const rock=new T.Object3D(),colour=new T.Color()
+  let count=0
+  function place(x,y,z,r,albedo){
+    rock.position.set(x,y,z)
+    rock.scale.set(r,(.32+.55*rng())*r,(.47+.82*rng())*r)
+    rock.rotation.set(.54*rng(),.82+.4*rng(),rng()-.5)
+    rock.updateMatrix()
+    stones.setMatrixAt(count,rock.matrix)
+    stones.setColorAt(count++,colour.setRGB(.32,.267,.201).multiplyScalar(albedo))
+  }
+  for(let i=0;i<2700;i++){
+    const a=rng()*2*Math.PI,t=.52+.61*rng(),r=.118+.77*rng()**2
+    const x=-34+18*t*Math.cos(a),z=c.pin.z-48+9*t*Math.sin(a)
+    place(x,c.sea+.01+.35*Math.sin(x*1.13+z)-.54*rng(),z,r,.18+rng()*.81)
+  }
+  for(let i=0;i<25000&&count<7000;i++){
+    const x=-43+91*rng(),z=c.pin.z-41+78*rng()
+    const edge=c.shore(x,-z)
+    if(edge>3.4||edge< -8)continue
+    const r=edge>0?.07+.21*rng():.13+.81*rng()
+    const y=Math.max(c.sea-.64,c.height(x,z)-.13)
+    place(x,y,z,r,(.38+.95*rng())*(y<c.sea+1?.53:1))
+  }
+  stones.count=count
+  stones.castShadow=stones.receiveShadow=true
+  scene.add(stones)
 }

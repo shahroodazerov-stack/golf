@@ -189,7 +189,7 @@ export function ocean(scene,c,sun=c.sun) {
   if(!c.coast&&c.number!==11&&c.number!==14)return
   const time={value:0}
   const mat=new T.ShaderMaterial({
-    uniforms:{bay:{value:Number(c.number===18)},sun:{value:sun},time,reef:{value:new T.Vector2(c.turn-34,-c.length-36)},noise:{value:texture('turf.webp',false)}},
+    uniforms:{aerial:{value:Number(!!c.aerial)},bay:{value:Number(c.number===18)},sun:{value:sun},time,reef:{value:new T.Vector2(c.turn-34,-c.length-(c.aerial?48:36))},noise:{value:texture('turf.webp',false)}},
     vertexShader:`
       varying vec3 oceanPos;
       void main(){
@@ -203,6 +203,7 @@ export function ocean(scene,c,sun=c.sun) {
       uniform sampler2D noise;
       uniform vec2 reef;
       uniform float bay;
+      uniform float aerial;
       void main(){
         vec2 p=oceanPos.xz;
         vec3 eye=normalize(cameraPosition-oceanPos);
@@ -232,6 +233,16 @@ export function ocean(scene,c,sun=c.sun) {
         float ledge=1.-smoothstep(14.,22.,length(local)+8.*coarse);
         float breaker=abs(length(local)+7.5*ripple.r+3.*slope-12.-1.4*sin(time*.67));
         depth+=vec3(.44,.46,.43)*ledge*smoothstep(.13,.27,slope+.83*coarse)/(1.+breaker*.43);
+        if(aerial>.5){
+          float sunward=smoothstep(0.,.18,-viewMatrix[0].z);
+          float farWater=1.-smoothstep(-28.,6.,p.y-reef.y);
+          float lightBand=smoothstep(-56.,-4.,p.x)*smoothstep(-58.,-15.,reef.y-p.y);
+          vec3 surface=vec3(.004,.008,.012)+vec3(.023,.032,.041)*farWater+vec3(.023,.018,.011)*lightBand;
+          float foam=ledge*smoothstep(.004,.083,slope+coarse);
+          surface+=sunward*vec3(.027,.035,.042);
+          depth=surface*clamp(1.+6.1*slope+3.6*coarse,.22,2.43);
+          depth+=vec3(.41,.43,.4)*foam/(1.+.76*breaker);
+        }
         if(bay>.5){
           float land=1.-smoothstep(.26,.54,eye.z);
           float reflection=clamp(.64-.34*land+coarse*1.6+2.21*slope,.08,1.);

@@ -73,6 +73,7 @@ uniform float sixthHole;
 uniform float seventhHole;
 uniform float eighthHole;
 uniform float peninsula;
+uniform float aerial;
 uniform vec3 lightDir;
 uniform vec3 cup;
 uniform vec2 shadeSize;
@@ -230,6 +231,8 @@ const terrainColor = `
     base=mix(base,vec3(.148,.187,.044)*(1.+broad),pad);
     float track=(1.-smoothstep(1.5,2.,abs(q.x-1.25*sin(dTee*.084))))*smoothstep(19.,25.,dTee)*(1.-smoothstep(62.,111.,dTee));
     base=mix(base,vec3(.213,.192,.056)*(1.+mottling),track*.71);
+    float tentShade=smoothstep(12.,13.2,rel.y+rel.x*.24+.4*noise)*smoothstep(-11.,-10.,rel.x-.29*rel.y);
+    canopy*=1.-tentShade*.91;
     float nextTee=smoothstep(28.,29.,-rel.y)*(1.-smoothstep(38.,39.,-rel.y))*(1.-smoothstep(5.,5.5,abs(rel.x+9.)));
     base=mix(base,vec3(.167,.196,.047),nextTee);
   }
@@ -400,7 +403,20 @@ const terrainColor = `
     float clearing=smoothstep(10.,15.,-rel.x+rel.y*.29+broad);
     canopy*=1.-.72*clearing*smoothstep(327.,357.,dTee);
   }
-  if(peninsula>.5){
+  if(aerial>.5){
+    float tentShade=smoothstep(12.,13.2,rel.y+rel.x*.24+.4*noise)*smoothstep(-11.,-10.,rel.x-.29*rel.y);
+    canopy*=1.-tentShade*.91;
+    float nextTee=1.-smoothstep(8.7,9.3,max(abs(rel.x+11.-.135*rel.y),abs(rel.y+25.)*1.3));
+    base=mix(base,vec3(.169,.223,.068),nextTee);
+    base*=mix(vec3(.68,.79,.56),vec3(1.09,1.12,1.25),putting);
+    base*=mix(vec3(1.),vec3(1.18,1.22,1.38),1.-band(trap,0.));
+    float broken=grain*3.+noise*2.+mottling*2.1;
+    float fringe=smoothstep(.6,3.9,vShore.x+1.86*broken);
+    float scree=1.-smoothstep(-2.,1.6,vShore.x+broken);
+    vec3 bank=vec3(.245,.23,.118)*max(.29,1.+broken*1.49);
+    vec3 cliff=vec3(.36,.318,.231)*max(.24,1.+4.2*(stone.r-.39)+2.8*grain);
+    base=mix(mix(bank,cliff,scree),base,fringe);
+  }else if(peninsula>.5){
     float standShade=smoothstep(-3.6,-2.3,rel.x-.76*rel.y+noise*1.7)*smoothstep(.8,3.1,rel.y);
     float teeShade=smoothstep(-3.3,.84,q.x+.085*dTee+noise*1.5);
     float bands=max(1.-smoothstep(1.02,1.3,abs(dTee-5.3)),1.-smoothstep(3.9,4.2,abs(dTee-17.)));
@@ -461,7 +477,7 @@ export function terrain(scene,c,shade) {
     rocks:{value:texture('rock.webp',false)},shade:{value:shade.map},
     shadeSize:{value:shade.size},shadeOffset:{value:shade.offset},
     fourthHole:{value:Number(c.number===4)},fifthHole:{value:Number(c.number===5)},ninthHole:{value:Number(c.number===9)},tenthHole:{value:Number(c.number===10)},
-    sixthHole:{value:Number(c.number===6)},seventhHole:{value:Number(c.number===7)},eighthHole:{value:Number(c.number===8)},peninsula:{value:Number(c.number===17)},
+    sixthHole:{value:Number(c.number===6)},seventhHole:{value:Number(c.number===7)},eighthHole:{value:Number(c.number===8)},peninsula:{value:Number(c.number===17)},aerial:{value:Number(!!c.aerial)},
     thirdHole:{value:Number(c.number===3)},eleventhHole:{value:Number(c.number===11)},twelfthHole:{value:Number(c.number===12)},thirteenthHole:{value:Number(c.number===13)},fourteenthHole:{value:Number(c.number===14)},
     fifteenthHole:{value:Number(c.number===15)},sixteenthHole:{value:Number(c.number===16)},eighteenthHole:{value:Number(c.number===18)},
     firstHole:{value:Number(c.number===1)},secondHole:{value:Number(c.number===2)},lightDir:{value:c.sun.clone()},

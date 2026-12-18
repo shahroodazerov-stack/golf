@@ -1,3 +1,4 @@
+import {postOverlay} from './postround.js'
 import { scorePanel } from './scorepanel.js'
 import { highlightOverlay } from './highlight.js'
 import { scorecard } from '../game/course.js'
@@ -46,6 +47,7 @@ export class HUD {
       <button id="skip"><b>A</b> EXIT REPLAY</button>
       <button id="speed"><b>Y</b> <span>❯❯</span></button>
     </section>
+    <canvas id="post" width="1280" height="720" hidden></canvas>
     <section id="roundEnd"></section>
     <section id="instructions" hidden>
       <div>
@@ -236,6 +238,7 @@ export class HUD {
         Math.sqrt(clamp((frame-17365)/24)):cue?.brightness??smooth(8,21,frame)
       document.getElementById('game').style.filter=fade<1?'brightness('+fade+')':''
     }
+    postOverlay(u.post,cue,frame)
     highlightOverlay(u,r.replay?.highlight,r.replay)
     u.roundEnd.hidden=r.state!=='complete'
     if(!u.roundEnd.hidden&&!u.roundEnd.childElementCount) {

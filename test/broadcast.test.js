@@ -77,3 +77,16 @@ test('the green between two stands gives way to the reverse view of the eighth t
   assert.equal(broadcastAt(15730).brightness,0)
   assert.equal(broadcastAt(15751).name,null)
 })
+
+test('the last putt dissolves into the aerial with three loading pulses and progression',()=>{
+  assert.equal(broadcastAt(40912),undefined)
+  for(const frame of [40913,40945,41021,41138,41228,41325,41519]){
+    const cue=broadcastAt(frame)
+    assert.equal(cue.name,'peninsula')
+    assert.equal(cue.age,frame-40913)
+    assert.equal(cue.through,18)
+    assert.equal(cue.progress,frame===41325)
+  }
+  for(const frame of [40946,41138,41227])assert.equal(broadcastAt(frame).load,1)
+  for(const frame of [40952,41154,41232])assert.equal(broadcastAt(frame).load,0)
+})

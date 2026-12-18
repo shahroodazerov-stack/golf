@@ -975,16 +975,17 @@ export function peninsula(scene,c,far,rng){
         g.font='bold 207px Arial'
         g.fillText('AT&T',631,145)
       })
-      sign.color.setScalar(.66)
+      sign.color.setScalar(c.aerial?.91:.66)
       const top=mesh(scene,new T.PlaneGeometry(length*.85,depth*.62),sign,
         x+depth*.5*Math.cos(a),y+height+3.23,z+v-depth*.5*Math.sin(a))
       top.rotation.set(-Math.PI*.5,a-Math.PI*.5,0,'YXZ')
     }
   }
-  bleachers(17.61,-1.06,.88,35,7,false)
+  bleachers(17.61,-1.06,.88,35,c.aerial?5:7,false)
   const board=mesh(scene,new T.PlaneGeometry(34.8,1.71),standBoard(),17.59,y+.63,z-1.04)
   board.rotation.y=.88-Math.PI*.5
-  bleachers(24.63,20.76,-.034,22,10,true)
+  if(c.aerial)bleachers(24.92,28.42,-.169,28.3,12,true)
+  else bleachers(24.63,20.76,-.034,22,10,true)
   // The narrow next tee sits on the point beyond the towers.
   for(const side of [-1,1]){
     const marker=box(structures,0x277baa,-11+side*1.8,c.rise+.42,z-24,.22,.21,.22)

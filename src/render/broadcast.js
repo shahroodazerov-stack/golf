@@ -317,14 +317,29 @@ export class Broadcast {
     }
     if(name==='peninsula'){
       const c=new Course(17)
+      c.aerial=true
+      // The tidal shelf widens below the finger bunker.
+      const shore=c.shore.bind(c)
+      c.shore=(x,d)=>{
+        const z=c.length-d
+        const shelf=5.5*smooth(-7,10,z)*smooth(28,15,z)*smooth(-23,-31,x)
+        return shore(x,d)+shelf
+      }
+      c.sun.set(.9,.243,-.365).normalize()
+      scene.background=new T.Color(0x1e292f)
       this.name=name
       this.pose=(camera,age)=>peninsulaCamera(camera,c,age)
       const light=lighting(scene,c)
       light.target.position.copy(c.pin)
       light.position.add(c.pin)
-      Object.assign(light.shadow.camera,{top:35,bottom:-35,left:-41,right:41})
+      Object.assign(light.shadow.camera,{top:47,bottom:-47,left:-52,right:52})
       light.shadow.camera.updateProjectionMatrix()
       this.shade=shadeMap(c)
+      light.intensity=9.07
+      light.shadow.radius=3.3
+      this.peninsulaLight=light
+      scene.fog.density=.00068
+      scene.children.find(o=>o.isHemisphereLight).intensity=1.09
       this.time=ocean(scene,c)
       coast(scene,c,rocks)
       peninsula(scene,c,fans,random(8192))
@@ -373,7 +388,14 @@ export class Broadcast {
     if(!lodge)this.flag=new PinFlag(scene,c)
   }
   update(camera,cue){
-    this.pose(camera,cue.age)
+    this.pose(camera,cue.post?cue.age*.89:cue.age)
+    if(this.peninsulaLight){
+      // The sunlit haze fades as the lens pans away from the bay.
+      const sunward=1-smooth(36,183,cue.age)
+      this.scene.fog.color.setRGB(.534,.682,.756)
+      this.scene.fog.density=.00028+.00141*sunward
+      this.peninsulaLight.intensity=7.48+3.62*sunward
+    }
     camera.updateProjectionMatrix()
     camera.updateMatrixWorld()
     this.time.value=cue.age/30

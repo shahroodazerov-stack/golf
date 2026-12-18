@@ -1,3 +1,4 @@
+import {postRound} from './postround.js'
 import { clamp, smooth } from './physics.js'
 
 // Establishing views are interstitials of other landmarks on the course.
@@ -24,6 +25,7 @@ const views=[
 
 export function broadcastAt(frame){
   if(!Number.isFinite(frame))return
+  if(frame>=40913)return postRound(frame)
   const cue=views.find(v=>frame>=v.start-28 && frame<v.player+35)
   if(!cue)return
   const {name,start,end,through,card,clear,aim,player}=cue
