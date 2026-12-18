@@ -1,3 +1,4 @@
+import {cullGrid} from './visibility.js'
 import * as T from 'three'
 import { random } from '../game/course.js'
 import { mesh, texture } from './common.js'
@@ -41,7 +42,7 @@ function surfaceMesh(course) {
   geom.setAttribute('bank',new T.BufferAttribute(coast,2))
   geom.setIndex(indices)
   geom.computeVertexNormals()
-  return geom
+  return {geom,cols:cols.length,rows:rows.length}
 }
 
 const varyings = `
@@ -489,7 +490,8 @@ export function terrain(scene,c,shade) {
       '#include <begin_vertex>','#include <begin_vertex>\nvAreas=zones;vTerrain=position;vShore=bank;')
     shader.fragmentShader=varyings+helpers+shader.fragmentShader.replace('#include <map_fragment>',terrainColor)
   }
-  mesh(scene,surfaceMesh(c),mat,0,0,0,false)
+  const {geom,cols,rows}=surfaceMesh(c)
+  cullGrid(mesh(scene,geom,mat,0,0,0,false),cols,rows)
   return state
 }
 

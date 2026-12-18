@@ -1,3 +1,4 @@
+import {cullInstances} from './visibility.js'
 import * as T from 'three'
 import { smooth } from '../game/physics.js'
 import { random } from '../game/course.js'
@@ -52,6 +53,7 @@ export function coast(scene,c,model){
   }
   const outcrops=new T.InstancedMesh(geo,stones,transforms.length)
   transforms.forEach((m,i)=>outcrops.setMatrixAt(i,m))
+  cullInstances(outcrops)
   scene.add(outcrops)
   if(c.number===8){
     const island=new T.Group()

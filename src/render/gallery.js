@@ -1,6 +1,7 @@
+import {cullInstances} from './visibility.js'
 import { smooth } from '../game/physics.js'
 import * as T from 'three'
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { mergeGeometries,mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
 import { random, secondPoint, GREEN_TURN } from '../game/course.js'
 import { villa } from './villa.js'
 import { cypress } from './cypress.js'
@@ -12,7 +13,9 @@ const skins=[0xebb597,0x9a654c,0xc08966,0xdd9f73,0x634030,0xecbf9c]
 const hair=[0x432e24,0x211e1b,0x78523a,0x31302c,0xa36a42,0xe9d1ad]
 const pick=(a,rng)=>a[Math.floor(rng()*a.length)]
 
+const fanTemplates=new WeakMap()
 function fanGeometry(data) {
+  if(fanTemplates.has(data))return fanTemplates.get(data).clone()
   const raw=new T.BufferGeometry()
   raw.setAttribute('position',new T.Float32BufferAttribute(data.v,3))
   raw.setIndex(data.f)
@@ -46,7 +49,11 @@ function fanGeometry(data) {
     regions.push(label,label,label)
   }
   geo.setAttribute('region',new T.Float32BufferAttribute(regions,1))
-  return geo
+  // Adjacent triangles can reuse a transformed vertex only when the
+  // surface normal and the clothing region agree as well as the position.
+  const indexed=mergeVertices(geo,1e-6)
+  fanTemplates.set(data,indexed)
+  return indexed.clone()
 }
 
 export async function loadFans(){
@@ -117,6 +124,7 @@ export function people(scene,items,model,rng,time,cheer,castShadow=false){
   audience.castShadow=castShadow
   audience.receiveShadow=true
   audience.frustumCulled=true
+  cullInstances(audience,.56)
   scene.add(audience)
 }
 
