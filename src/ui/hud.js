@@ -93,22 +93,22 @@ export class HUD {
     const offset=r.replay?.index===34&&!r.scout?8:r.replay?.index===29&&!r.scout?12.6:r.replay?.index===1&&!r.scout ? 1.8+2.9*smooth(1050,1130,frame) :
       filmedChip&&!r.scout ? -1.75+4.9*smooth(1740,1811,frame) : 0
     u.pin.style.left=clamp((hole===14||hole===15)&&r.putt&&r.replay?50:marker.x+offset,10,86)+'%'
-    const top=r.scout ? marker.y-7 : hole===15?(r.putt?18:chip?25:r.strokes?29:39):hole===14?(r.putt?18:r.type==='Pitch'?21:34): hole===13?(r.putt?19:r.strokes?26:39):hole===12?35:r.putt?20:chip?22+8*smooth(.89,.98,filmedPower):
+    const top=r.scout ? marker.y-7 : hole===16?(r.putt?17:chip?29:r.strokes?27:46): hole===15?(r.putt?18:chip?25:r.strokes?29:39):hole===14?(r.putt?18:r.type==='Pitch'?21:34): hole===13?(r.putt?19:r.strokes?26:39):hole===12?35:r.putt?20:chip?22+8*smooth(.89,.98,filmedPower):
       r.replay?.index===1?22+4*smooth(1050,1130,frame):marker.y-(r.strokes?19:6)
-    u.pin.style.top=clamp(top,11,39)+'%'
+    u.pin.style.top=clamp(top,11,hole===16?46:39)+'%'
     u.pin.lastElementChild.innerHTML=r.tapIn?Math.round(r.target*12)+' <small>IN</small>':range(r.distance)
     u.target.hidden=!aim
     u.target.style.left=clamp(r.scout?target.x:50,6,89)+'%'
     const seven=hole===7&&r.replay
     const nine=hole===9&&r.replay
-    const placement=hole===15&&r.replay?(r.putt?77:chip?66+6*prior:r.strokes?51:53):hole===14&&r.replay?(r.putt?r.target>5?59:77:r.type==='Pitch'?42:r.strokes?43:61):hole===13&&r.replay?(r.putt?r.target>5?66:80:r.strokes?45:49):hole===12&&r.replay?(r.strokes===2?58:53):hole===11&&r.replay?(r.putt?r.tapIn?78:68:r.strokes?42:40):hole===10&&r.replay?(r.putt?78:49):nine?(r.putt?(r.target<3?77:r.target>13?63:72):r.strokes?47:49):r.tapIn?78:r.replay?.index===26&&!r.scout?51:seven?(r.putt?(r.target>8?59:78):68):r.putt?69:r.distance<30?58:44
+    const placement=hole===16&&r.replay?(r.putt?71:chip?69:r.strokes?48:53):hole===15&&r.replay?(r.putt?77:chip?66+6*prior:r.strokes?51:53):hole===14&&r.replay?(r.putt?r.target>5?59:77:r.type==='Pitch'?42:r.strokes?43:61):hole===13&&r.replay?(r.putt?r.target>5?66:80:r.strokes?45:49):hole===12&&r.replay?(r.strokes===2?58:53):hole===11&&r.replay?(r.putt?r.tapIn?78:68:r.strokes?42:40):hole===10&&r.replay?(r.putt?78:49):nine?(r.putt?(r.target<3?77:r.target>13?63:72):r.strokes?47:49):r.tapIn?78:r.replay?.index===26&&!r.scout?51:seven?(r.putt?(r.target>8?59:78):68):r.putt?69:r.distance<30?58:44
     u.target.style.top=(r.scout?60:placement)+'%'
     const planned=filmedTee ? (244-6*smooth(416,450,frame))*YARD : filmedChip ? (7+5*smooth(1742,1811,frame))*YARD :
       shot?.target?(prior?shot.target+(adjustment[2]-shot.target)*prior:shot.target)*yards:r.replay?.index===1?(102-smooth(1050,1130,frame))*YARD:
       !r.strokes&&r.hole===1&&r.club.index===1?245.36*r.power*YARD:r.range*r.power*(r.type==="Full"&&r.strokes?.91:1)
     u.target.innerHTML='▼ '+range(planned)
     u.bag.hidden=!aim
-    u.lie.textContent=r.lie==='Rough'?'Heavy Rough':r.lie
+    u.lie.textContent=r.lie==='Rough'?'Heavy Rough':r.lie==='Fringe'?'Green Fringe':r.lie
     u.yards.innerHTML=range(shot?.range?shot.range*yards:r.type==='Pitch'?55*YARD:r.range)
     u.club.innerHTML=club+(r.club.name==='PW'?'Pitching Wedge':r.club.name)+' <i>⊕</i>'
     u.style.innerHTML='♟  '+(r.tapIn?'Tap In':r.type==='Full'?(r.strokes?'Approach':'Tee Shot'):r.type)
@@ -116,6 +116,7 @@ export class HUD {
     if(ball)u.distance.lastElementChild.innerHTML=r.type==='Splash'&&ball.distance<FOOT?
       Math.round(ball.distance*12/FOOT)+' <small>IN</small>':range(ball.distance)
     u.meter.hidden=r.state==='result'||r.state==='complete'||(ball&&ball.time>(r.replay?.index===37?8.14:5.7))
+    if(hole===16&&r.replay&&ball&&!r.putt)u.meter.hidden=ball.time>(chip?6.88:r.strokes===1?7.3:6.51)
     if(hole===15&&r.replay&&ball&&!r.putt)u.meter.hidden=ball.time>(chip?6.83:r.type==='Pitch'?7.17:7.25)
     if(hole===14&&r.replay&&ball&&!r.putt)u.meter.hidden=ball.time>(r.type==='Pitch'?2.99:7.37)
     if(r.replay?.index===42)u.meter.hidden=false
@@ -166,6 +167,14 @@ export class HUD {
         u.quest.querySelector('small').textContent=daily?'':'New Season'
         u.quest.querySelector('div').innerHTML=daily?'Record 5 birdie(s) or better <strong>'+(cue.through===10?4:3)+'/5 ◯</strong>':'Record 20 par saves <strong>10/20 ◯</strong>'
       }
+      const fringe=frame>=36189&&frame<36411
+      if(fringe){
+        u.quest.hidden=false
+        u.quest.style.opacity=smooth(36189,36210,frame)*(1-smooth(36394,36411,frame))
+        u.quest.querySelector('b').textContent='Daily Quest: Shots Off the Green'
+        u.quest.querySelector('small').textContent=''
+        u.quest.querySelector('div').innerHTML='<strong>8/15 ◯</strong>Record 15 shot(s) onto the<br>green. Land within 10 ft of<br>the pin'
+      }
       const under=frame>=29260&&frame<29374
       const regulation=frame>=21175&&frame<21278||frame>=21934&&frame<22056
       const challenge=frame>=14308 && frame<14431
@@ -190,11 +199,12 @@ export class HUD {
       const exchange=frame>=17209&&frame<17365
       if(exchange)u.player.hidden=u.feedback.hidden=u.help.hidden=u.meter.hidden=u.distance.hidden=true
       const salute=frame>=28625&&frame<28899
-      const turn=frame>=20635&&frame<20832||salute
+      const finish=frame>=36372&&frame<36605
+      const turn=frame>=20635&&frame<20832||salute||finish
       u.scorePanel.hidden=!turn
       if(turn){
         scorePanel(u.scorePanel,r)
-        u.scorePanel.style.opacity=salute?smooth(28642,28652,frame)*(1-smooth(28848,28864,frame)):smooth(20648,20658,frame)*(1-smooth(20801,20817,frame))
+        u.scorePanel.style.opacity=finish?smooth(36376,36395,frame)*(1-smooth(36571,36586,frame)):salute?smooth(28642,28652,frame)*(1-smooth(28848,28864,frame)):smooth(20648,20658,frame)*(1-smooth(20801,20817,frame))
         u.feedback.hidden=u.distance.hidden=u.meter.hidden=u.help.hidden=true
       }
       if(r.hole===9&&r.scores[8])u.result.hidden=true
@@ -202,8 +212,8 @@ export class HUD {
       const look=frame>=33444&&frame<33656
       const reaction=look||frame>=22374&&frame<22521||pump
       if(reaction)u.feedback.hidden=u.help.hidden=u.distance.hidden=u.meter.hidden=true
-      if([10,12,13,14,15].includes(r.hole)&&r.scores[r.hole-1])u.result.hidden=true
-      const fade=look?Math.sqrt(clamp((33654-frame)/24)):frame>=33656&&frame<33682?Math.sqrt(clamp((frame-33655)/24)):
+      if([10,12,13,14,15,16].includes(r.hole)&&r.scores[r.hole-1])u.result.hidden=true
+      const fade=finish?1:look?Math.sqrt(clamp((33654-frame)/24)):frame>=33656&&frame<33682?Math.sqrt(clamp((frame-33655)/24)):
         salute?Math.sqrt(clamp((28899-frame)/22)):pump?Math.sqrt(clamp((28188-frame)/24)):
         frame>=28199&&frame<28224?Math.sqrt(clamp((frame-28198)/22)):reaction?Math.sqrt(clamp((22510-frame)/24)):frame>=22521&&frame<22545?
         Math.sqrt(clamp((frame-22520)/22)):turn?Math.sqrt(clamp((20824-frame)/23)):exchange?Math.sqrt(clamp((17356-frame)/24)):frame>=17365&&frame<17390?

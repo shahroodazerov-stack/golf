@@ -161,10 +161,21 @@ export const shots=[
   {start:33656,contact:33773.5,cut:33879,power:0.19847166336708,offset:-0.0922409038760,loft:-8.5305813574767,club:12,
     target:4,addressPower:83,adjust:[33706,33746,2,77],meter:{face:12.2,path:0,power:76,transition:'UNDERSWING'}},
   {start:34053,contact:34157.5,power:0.05228903000583,offset:0.0427288424604,target:4,addressPower:38,
-    meter:{face:0,path:-8.66,power:42,transition:'OVERSWING'}}
+    meter:{face:0,path:-8.66,power:42,transition:'OVERSWING'}},
+
+  // Sixteenth. The wood runs down the bank into heavy rough. After the
+  // wedge reaches the back fringe the player chips past the flag.
+  {start:34227,scout:[34597,34716],contact:34756.5,cut:34921,power:.98,aim:0.01751909465809,loft:11.004894211504,club:1,
+    target:289,addressPower:99,meter:{face:-2.88,path:4.19,power:98,transition:'UNDERSWING'}},
+  {start:35201,scout:[35219,35350],contact:35386.5,cut:35474,power:0.78000000000000,offset:0.02563434368107,loft:4.36062888938392,club:12,
+    target:69,addressPower:78,adjust:[35294,35310,73,81],meter:{face:0,path:0,power:78,transition:'PERFECT'}},
+  {start:35693,contact:35888.5,cut:35935,power:0.29275337759567,offset:-0.06833938559082,loft:6.18643343523481,club:12,type:'Chip',
+    target:3,addressPower:80,adjust:[35734,35843,7,72],meter:{face:10.96,path:0,power:77,transition:'UNDERSWING'}},
+  {start:36128,contact:36285.5,power:0.07154292877268,offset:0.03962619916894,target:6,addressPower:42,
+    adjust:[36156,36179,7,46],meter:{face:-10.39,path:3.09,power:46,transition:'OVERSWING'}}
 ]
 export const FPS=30
-export const lastFrame=34226
+export const lastFrame=36604
 
 // Presentation time and scoring time diverge during a broadcast replay.
 // Preserve the original result and resimulate from the same launch inputs
@@ -195,6 +206,7 @@ function restore(round,saved){
 
 function setShot(r,shot){
   if(shot.club!==undefined)r.club=clubs[shot.club]
+  if(shot.type)r.type=shot.type
   if(shot.aim!==undefined)r.aim=shot.aim
   if(shot.offset!==undefined){
     const p=r.origin,q=r.course.pin

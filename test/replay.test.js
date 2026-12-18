@@ -787,3 +787,80 @@ test('the fifteenth tracks three landings, then holds the camera behind the putt
     assert.ok(Math.hypot(pos.x*6.4-x,pos.y*3.6-y)<3,'frame '+frame)
   }
 })
+
+test('sixteen runs down into heavy rough, then takes a wedge, fringe chip and putt for par',()=>{
+  const r=new Round(),replay=new Replay(r)
+  for(const [first,readings,tolerance] of [
+    [34770,[31,61,88,112,133,153,171,188,204,219,233,247,260,273,285,290,294,299,303,307,311,314,318,321,325,328,329],1.78],
+    [35400,[10,20,29,38,46,55,63,69,72,74,75,76,77,78,78,79,79,79,79],.91],
+    [35895,[1,3,4,5,5,6,7,7,8,8,8,8],.75],
+    [36300,[2,4,5,6,7],.97]
+  ]){
+    for(const [i,distance] of readings.entries()){
+      replay.seek(first+i*15)
+      const actual=r.ball.distance/(r.putt?.3048:.9144)
+      assert.ok(Math.abs(actual-distance)<tolerance,'frame '+replay.frame+' distance '+actual)
+    }
+  }
+  for(const [frame,lie,range,type] of [
+    [34716,'Tee Box',393,'Full'],[35350,'Rough',73,'Full'],
+    [35850,'Fringe',6,'Chip'],[36240,'Green',7,'Putt']
+  ]){
+    replay.seek(frame)
+    assert.equal(r.lie,lie)
+    assert.equal(Math.round(r.target),range)
+    assert.equal(r.type,type)
+  }
+  replay.seek(36435)
+  assert.equal(r.ball.phase,'holed')
+  assert.equal(r.score,-3)
+  assert.equal(r.resultName,'Par')
+  assert.equal(r.history.length,61)
+})
+
+test('sixteenth camera descends over the flag and turns to watch the chip',async()=>{
+  const {cameraPose,toScreen}=await import('../src/render/director.js')
+  const {PerspectiveCamera,Vector3}=await import('three')
+  const r=new Round(),replay=new Replay(r),camera=new PerspectiveCamera(36,16/9,.04,3000)
+  const sample=new Vector3()
+  for(const [from,to] of [[34921,35201],[35474,35693],[35935,36128],[36286,36358]]){
+    for(let f=from;f<to;f++){
+      replay.seek(f)
+      assert.equal(cameraPose(camera,r),f>=35935)
+      const pos=toScreen(r.current,camera)
+      assert.ok(pos.inFront&&pos.x>42&&pos.x<58&&pos.y>37&&pos.y<94,'framing at '+f)
+      if(r.ball.phase==='sink')continue
+      const steps=Math.ceil(camera.position.distanceTo(r.current)/.2)
+      for(let j=0;j<=steps;j++){
+        sample.lerpVectors(camera.position,r.current,j/steps)
+        assert.ok(sample.y>r.course.height(sample.x,sample.z),'terrain obscures the ball at '+f)
+      }
+    }
+  }
+  for(const [frame,x,y] of [[34260,441,130],[35505,276,53],[35535,263,101],[35565,268,111],[35610,340,165],[35955,320,124],[36075,256,106]]){
+    replay.seek(frame)
+    cameraPose(camera,r)
+    const tip=r.course.pin.clone()
+    tip.y+=2.31
+    const pos=toScreen(tip,camera)
+    assert.ok(Math.hypot(pos.x*6.4-x,pos.y*3.6-y)<9,'flag at '+frame)
+  }
+})
+
+test('the sixteenth pickup and caddie walk share one camera and stay seekable',async()=>{
+  const {cameraPose,toScreen}=await import('../src/render/director.js')
+  const {finishWalk}=await import('../src/render/turn.js')
+  const {PerspectiveCamera}=await import('three')
+  const r=new Round(),replay=new Replay(r),camera=new PerspectiveCamera(36,16/9,.04,3000)
+  for(const frame of [36600,36390,36435,36495,36510,36555,36600]){
+    replay.seek(frame)
+    assert.equal(cameraPose(camera,r),true)
+    const p=finishWalk(r,frame),partner=finishWalk(r,frame,true)
+    assert.equal(p.ballHand,'handL')
+    assert.ok(p.origin.distanceTo(partner.origin)>.59)
+    assert.ok(p.retrieved)
+    assert.equal(r.history.length,61)
+    const pos=toScreen(p.origin.clone().setY(p.origin.y+1.32),camera)
+    if(frame>36435)assert.ok(Math.abs(pos.x-50)<5)
+  }
+})

@@ -2,6 +2,7 @@ import * as T from 'three'
 import { smooth } from '../game/physics.js'
 import { swingPose } from './swing.js'
 import { mesh,box } from './common.js'
+import { finishWalk } from './turn.js'
 import { eagleWalk, bagPosition } from './highlight.js'
 import { Golfer } from './golfer.js'
 
@@ -171,12 +172,18 @@ export class Caddie {
     const walk=clip?.scene==='walk'
     const eighth=frame>=15739&&frame<16053
     const exchange=frame>=17209&&frame<17365
-    const show=frame!=null && (frame<292||fourth||walk||eighth||exchange)
+    const finish=frame>=36470&&frame<36605
+    const show=frame!=null && (finish||frame<292||fourth||walk||eighth||exchange)
     this.actor.root.visible=this.bag.visible=show
     if(!show)return
-    const p=exchange?handoff(r,frame,true):eighth?eighthWalk(r,frame,true):walk?eagleWalk(r,clip.age,true):fourth?fourthWalk(r,frame,true):walkIn(r,frame,true)
+    const p=finish?finishWalk(r,frame,true):exchange?handoff(r,frame,true):eighth?eighthWalk(r,frame,true):walk?eagleWalk(r,clip.age,true):fourth?fourthWalk(r,frame,true):walkIn(r,frame,true)
     this.actor.update(r.origin,r.aim,r.club,r.type,-1,r.power,0,p)
     this.actor.club.visible=false
+    if(finish){
+      this.bag.position.copy(p.origin).add(V(-.33,.078,-.136).applyAxisAngle(Y,p.yaw))
+      this.bag.rotation.z=.25
+      return
+    }
     if(exchange){
       this.bag.position.copy(p.origin).add(V(.321,0,.126).applyAxisAngle(Y,1.24))
       this.bag.rotation.z=-.054

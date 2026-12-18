@@ -169,7 +169,7 @@ function signTexture(c,marker=false) {
       g.fillText(c.number,192,298)
       g.font='bold 36px Arial'
       g.fillText('PAR '+c.par,192,473)
-      g.fillText((c.number===10?495:Math.round(c.yards))+' YARDS',192,520)
+      g.fillText((c.number===10?495:c.number===16?403:Math.round(c.yards))+' YARDS',192,520)
       g.fillStyle='#f5eee1'
       g.fillRect(0,589,w,251)
       g.fillStyle='#279dc2'
@@ -226,25 +226,7 @@ function fifteenthGallery(scene,c,models,rng,far,time,cheer){
   people(scene,crowd,models[1],rng,time,cheer,true)
   const structures=new T.Group()
   const white=0xf3f1ea,steel=0x9ba6ad,glass=0x424d57
-  const board=signage(2048,160,(g,w,h)=>{
-    g.fillStyle='#f3f7fa'
-    g.fillRect(0,0,w,h)
-    for(let x=158;x<w;x+=665){
-      emblem(g,x-83,80,36)
-      g.fillStyle='#14252c'
-      g.font='bold 55px Arial'
-      g.fillText('AT&T',x+17,83)
-      emblem(g,x+142,80,36)
-      g.font='bold 19px Arial'
-      g.fillText('AT&T',x+210,62)
-      g.fillText('PEBBLE BEACH',x+256,81)
-      g.fillText('PRO-AM',x+231,100)
-      g.font='bold 48px Arial'
-      g.fillText('FedEx',x+426,82)
-      g.fillRect(x+506,65,24,6)
-      g.fillRect(x+515,65,6,31)
-    }
-  })
+  const board=standBoard()
   function pavilion(x,d,length,base){
     const frame=new T.Group()
     frame.position.set(x,base,-d)
@@ -285,11 +267,81 @@ function fifteenthGallery(scene,c,models,rng,far,time,cheer){
   mergeStructures(scene,structures)
 }
 
+function standBoard(){
+  return signage(2048,160,(g,w,h)=>{
+    g.fillStyle='#f3f7fa'
+    g.fillRect(0,0,w,h)
+    for(let x=158;x<w;x+=665){
+      emblem(g,x-83,80,36)
+      g.fillStyle='#14252c'
+      g.font='bold 55px Arial'
+      g.fillText('AT&T',x+17,83)
+      emblem(g,x+142,80,36)
+      g.font='bold 19px Arial'
+      g.fillText('AT&T',x+210,62)
+      g.fillText('PEBBLE BEACH',x+256,81)
+      g.fillText('PRO-AM',x+231,100)
+      g.font='bold 48px Arial'
+      g.fillText('FedEx',x+426,82)
+      g.fillRect(x+506,65,24,6)
+      g.fillRect(x+515,65,6,31)
+    }
+  })
+}
+
+function sixteenthGallery(scene,c,far,rng){
+  const board=standBoard(),point=(u,v)=>[c.turn+.84*u+.543*v,c.length-.543*u+.84*v]
+  function fan(u,v){
+    const [x,d]=point(u,v)
+    if(c.sand(x,d)<.55)return
+    far.push({x,y:c.height(x,-d),z:-d,yaw:Math.atan2(-u,v)-.574})
+  }
+  for(let j=0;j<3;j++){
+    for(let i=0;i<67;i++){
+      const v=-28+i*.666
+      if(rng()<.12+j*.2)continue
+      fan(14.73+.008*v*v+j*.75+rng()*.34,v)
+    }
+    for(let i=0;i<27;i++){
+      if(rng()<.13+j*.21)continue
+      const u=-17+i*.682
+      fan(u,18.52+j*.79+.16*u+rng()*.35)
+    }
+  }
+  for(let i=0;i<84;i++){
+    const u=-23+i*.58
+    if(rng()>.26)fan(u,30+.304*u+rng()*.32)
+  }
+  const [x,d]=point(20.45,-9.3)
+  grandstand(scene,far,rng,x,c.rise-.53,-d,-2.139,33.45,7,board)
+  const [tx,td]=point(-5.68,24.47)
+  scoringTower(scene,c,tx,td,-.48,16,1.04)
+  const logo=sponsorSign()
+  const [lx,ld]=point(-10.81,-28.03)
+  const letters=mesh(scene,new T.PlaneGeometry(7.42,2.13),logo,lx,c.rise+.47,-ld)
+  letters.rotation.y=2.423
+  logo.side=T.FrontSide
+  const back=logo.clone()
+  back.side=T.BackSide
+  back.color.setScalar(.55)
+  mesh(scene,letters.geometry,back,lx,c.rise+.47,-ld).rotation.y=2.423
+  logo.emissive.setScalar(.78)
+  back.emissive.setScalar(.12)
+  for(let i=0;i<5;i++){
+    const post=box(scene,0xc6c6bb,lx-2.7+i*1.33,c.rise-1.43,-ld-2.17+i*1.16,.069,3.82,.08)
+    post.rotation.y=2.423
+  }
+  hospitality(scene,c,c.turn-24.6,c.length+47.3,13)
+  hospitality(scene,c,c.turn+57.7,c.length+6.1,17.1)
+  hospitality(scene,c,c.turn+58.63,c.length-1.39,13.7)
+}
+
 export function gallery(scene,c,models,shade){
   const rng=random(c.number*19223)
   const time={value:0},cheer={value:0}
   const far=[],near=[]
   function fan(x,d,yaw){
+    if(c.number===16&&(d>289||d>90&&d<208||d>206&&x<c.center(d)+1))return
     if(c.number===15&&(d>92||x>0))return
     if(c.number===13&&d>266&&d<293&&x<c.center(d))return
     if(c.number===14){
@@ -557,6 +609,7 @@ export function gallery(scene,c,models,shade){
       }
     }
   }
+  if(c.number===16)sixteenthGallery(scene,c,far,rng)
   if(c.number===15)fifteenthGallery(scene,c,models,rng,far,time,cheer)
   if(c.number===17)peninsula(scene,c,far,rng)
   people(scene,near,models[1],rng,time,cheer)
@@ -565,6 +618,20 @@ export function gallery(scene,c,models,shade){
   for(const x of [-1.72,1.665]){
     const marker=box(scene,cube,x,.094,0,.188,.188,.188)
     marker.rotation.y=x<0?.53:-.47
+  }
+  if(c.number===16){
+    scoringTower(scene,c,8.16,32.18,-.13,16,.87)
+    const placard=mesh(scene,new T.PlaneGeometry(.85,2),sign,3.04,1.02,-5.43)
+    placard.rotation.y=-.36
+    for(const side of [-1,1]){
+      const board=mesh(scene,new T.PlaneGeometry(4.24,.84),tournamentBanner(),3.38*side,.443,-.86)
+      board.rotation.y=-1.37*side
+      for(const d of [11.55,23.81,39.36]){
+        const x=side*1.61+.017*d
+        box(scene,cube,x,c.height(x,-d)+.084,-d,.18,.18,.18)
+      }
+    }
+    return {time,cheer}
   }
   if(c.number===15){
     scoringTower(scene,c,-7.65,45.2,.86,14,.735)
@@ -874,12 +941,12 @@ function scoringTower(scene,c,x,d,angle,number,scale=1){
       g.fillStyle='#fffef7'
       g.fillRect(0,0,w,h)
       g.font='bold 150px Arial'
-      g.fillStyle=number>=12&&number<=15?'#185ba2':'#59a5b0'
+      g.fillStyle=number>=12&&number<=16?'#185ba2':'#59a5b0'
       g.fillText(String(number),290,143)
       g.beginPath()
       g.arc(192,395,117,0,Math.PI*2)
       g.clip()
-      g.fillStyle=number>=12&&number<=15?'#1a76bb':'#64bdd9'
+      g.fillStyle=number>=12&&number<=16?'#1a76bb':'#64bdd9'
       g.fillRect(0,0,w,h)
       g.fillStyle='#ece1a9'
       g.beginPath()
@@ -906,7 +973,7 @@ function scoringTower(scene,c,x,d,angle,number,scale=1){
   }
   for(const h of [6.31,6.73])box(tower,rail,0,h,1.32,2.66,.041,.041)
   box(tower,rail,1.47,7.1,1.47,.03,2.54,.03)
-  if(c.number===12||c.number===13||c.number===14||c.number===15){
+  if(c.number===12||c.number===13||c.number===14||c.number===15||c.number===16){
     // The distant tower shadow is included in the baked turf shade.
     tower.traverse(piece=>{
       if(!piece.isMesh)return

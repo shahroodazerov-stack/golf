@@ -252,3 +252,73 @@ export function pitchReactionCamera(camera,r,age){
   const ray=V((342-14*t-320)/focal,0,-1).applyQuaternion(camera.quaternion)
   camera.position.copy(actor.origin).add(V(0,1.307,0)).addScaledVector(ray,-6.5)
 }
+
+// The sixteenth closes on the pickup. The putter braces the right
+// shoulder while the left hand rises past the knee with the ball.
+export function finishWalk(r,frame,caddie=false){
+  const age=frame-36372,c=r.course
+  const rise=smooth(14,49,age)
+  const turn=smooth(39,104,age)
+  const gaze=smooth(59,84,age)
+  const go=smooth(69,98,age)
+  const trail=smooth(132,187,age)
+  const cycle=(age-72+(caddie?8:0))*Math.PI/16.1
+  const pace=caddie?trail:go
+  const step=pace*Math.sin(cycle)
+  const bearing=-1.18+.27*smooth(80,230,age)
+  const p=swingPose(-1,r.club,r.type,r.power,0)
+  const along=caddie?3.16+.029*Math.max(0,age-138)*trail:.0425*Math.max(0,age-70)*go
+  const side=caddie?-.84:.056
+  const offset=V(-along,0,side).applyAxisAngle(up,1.157)
+  p.origin=c.pin.clone().add(offset)
+  p.origin.y=c.height(p.origin.x,p.origin.z)
+  p.bearing=bearing
+  p.yaw=caddie?1.31-1.97*trail:2.48-2.53*turn-.54*smooth(119,185,age)
+  p.scale=caddie?V(.86,.874,.881):V(.956,.918,.97)
+  p.pelvis.set(.025*step,.917+.068*rise-.023*step*step,-.158*(1-rise))
+  p.hipQ.copy(Q(.468*(1-rise),.147*step,0))
+  p.torsoQ.copy(Q(1.48-1.417*rise,-.047*(1-rise)-.134*step-.17*turn*(1-go),.208*(1-rise)))
+  p.neckQ.copy(Q(1.28-1.25*rise,-.28*(1-rise),0))
+  const look=smooth(166,185,age)*(1-smooth(209,226,age))
+  p.headQ.copy(Q(1.29-1.21*rise-.18*look+.085*(1-gaze),
+    caddie?-.52+.55*trail:-.146+.66*turn-.64*gaze+.61*look,.036*step-.062*(1-go)))
+  p.stance=.169-.06*pace
+  p.back=p.follow=p.heel=p.release=0
+  p.step=(sign,ankle,q)=>{
+    const lift=Math.max(0,sign*Math.cos(cycle))*pace
+    ankle.z+=sign*(.285*step+.15*(1-turn))
+    ankle.y+=.14*lift
+    q.multiply(Q(lift*(.3-.46*sign*step),0,0))
+  }
+  const scoop=smooth(2,18,age)
+  const left=V(.08,.092,.54).lerp(V(.16,.563,.095),scoop).lerp(V(.268,.831,.085+.225*step),rise)
+  const right=V(-.314,.948,.522).lerp(V(-.274,.857,.122-.19*step),rise)
+  if(caddie){
+    left.set(.342,1.04,.206+.054*step)
+    right.set(-.387,.944,.121-.173*step)
+  }
+  p.palm=(sign,hand)=>hand.copy(sign>0?left:right)
+  p.hand=(sign,q)=>{if(sign>0)q.copy(Q(.23,.28,.052))}
+  p.grip.copy(right)
+  p.shaft.set(-.11-.29*rise,-1+.41*rise,.04-1.02*rise).normalize()
+  p.shaftLength=.864
+  p.retrieved=!caddie
+  p.ballHand='handL'
+  return p
+}
+
+export function finishCamera(camera,r,frame){
+  const age=frame-36372
+  const p=finishWalk(r,frame)
+  const rise=smooth(11,50,age)
+  const pan=smooth(19,43,age)
+  const walk=smooth(80,211,age)
+  const x=43+216*pan+82*smooth(49,84,age)-14*walk
+  const y=.576+.728*rise+.031*walk
+  const depth=5.6+.51*rise+.55*walk
+  const focal=3390-105*rise-66*walk
+  camera.fov=2*Math.atan(180/focal)*180/Math.PI
+  camera.rotation.set(-.045+.08*rise+.003*walk,-p.bearing,0,'YXZ')
+  const ray=V((x-320)/focal,0,-1).applyQuaternion(camera.quaternion)
+  camera.position.copy(p.origin).add(V(0,y,0)).addScaledVector(ray,-depth)
+}

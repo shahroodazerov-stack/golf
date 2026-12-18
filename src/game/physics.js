@@ -52,6 +52,8 @@ export const surfaces = {
 // the default ball model takes over. The wood and spinning wedge also have
 // distinct spin transfer on contact with the turf.
 const flights={
+  highWood:{center:45,width:30,drag:[.218172,-.06168],lift:[.14626,.013416,-.060213],rpm:3040,max:1.5},
+  openLob:{center:26,width:14,drag:[.410302,.16],lift:[.288528,.30,-.5],rpm:7770,max:1.5},
   flatDrive:{center:45,width:30,drag:[.246569,-.0844454],lift:[.16151,.023857,.06551],rpm:2290,max:1.5},
   longPitch:{center:20,width:12,drag:[.376284,-.145262],lift:[.06,-.00245,-.49999],rpm:4600,max:1.5},
   toweringWood:{center:45,width:30,drag:[.283948,-.096386],lift:[.06,-.018418,.267576],rpm:3200,max:1.5},
@@ -96,11 +98,19 @@ function calibratedFlight(index,loft){
     const wood={curve:flights.fairwayWood,mix:1,velocity:1.07629525832,fairway:-.0346526745196}
     if(loft<=3.35)return blendFlight(raised,wood,smooth(1.5,3.35,loft))
     const high={curve:flights.toweringWood,velocity:5.5593167325,fairway:-.03700371165}
-    return blendFlight(wood,high,smooth(3.5,9.9,loft))
+    if(loft<=10)return blendFlight(wood,high,smooth(3.5,9.9,loft))
+    const floating={curve:flights.highWood,velocity:1.2717991681175,fairway:-0.0406390488525}
+    return blendFlight(high,floating,smooth(10,11,loft))
   }
   if(index===6 && loft>0)return {curve:flights.sevenIron,mix:smooth(0,11.5,loft),velocity:4.589,green:.011493014}
   if(index===12 && loft<0)return {curve:flights.lowLob,mix:smooth(0,-1.8,loft),velocity:-1.224164,green:.028586437560365836,rebound:1.6207627594254619}
-  if(index===12 && loft>0)return {curve:flights.lobWedge,mix:smooth(0,1,loft),velocity:-1.748,green:.027679343}
+  if(index===12 && loft>0){
+    const lob={curve:flights.lobWedge,mix:smooth(0,1,loft),velocity:-1.748,green:.027679343}
+    if(loft<=1.5)return lob
+    const open={curve:flights.openLob,velocity:3.2324781717264,green:-0.0236775048968,rebound:0.9938669564174}
+    const t=smooth(1.5,4.3,loft)
+    return {...blendFlight(lob,open,t),green:lob.green+t*(open.green-lob.green),rebound:1+t*(open.rebound-1)}
+  }
   if(index===9 && loft<0)return {curve:flights.pitchingWedge,mix:smooth(0,-6.5,loft),velocity:7.88,green:-.017060778374914393}
   if(index===0 && loft>0){
     const high={curve:flights.highDrive,mix:smooth(0,.58,loft),velocity:6.95251513,fairway:.077372392}

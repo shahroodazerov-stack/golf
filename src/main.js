@@ -13,7 +13,7 @@ import { mesh,disposeScene } from './render/common.js'
 import { loadPlayer, Golfer } from './render/golfer.js'
 import { walkIn, fourthWalk, eighthWalk, handoff, Caddie } from './render/opening.js'
 import { swingPose } from './render/swing.js'
-import { turnPose, watchPutt, fistPump, salute, pitchReaction } from './render/turn.js'
+import { finishWalk, turnPose, watchPutt, fistPump, salute, pitchReaction } from './render/turn.js'
 import { eagleWalk } from './render/highlight.js'
 import { Tracer } from './render/guide.js'
 import { SandSpray } from './render/sand.js'
@@ -78,11 +78,11 @@ function build(){
   const c=course=round.course
   light=lighting(scene,c)
   golfer=new Golfer(scene,asset)
-  caddie=game.replay && [1,4,6,8].includes(c.number) ? new Caddie(scene,asset) : null
+  caddie=game.replay && [1,4,6,8,16].includes(c.number) ? new Caddie(scene,asset) : null
   shade=shadeMap(c)
   forest(scene,c,shade)
   foreground(scene,c,trunk)
-  if(c.number===6||c.number===12)greenRough(scene,c)
+  if(c.number===6||c.number===12||c.number===16)greenRough(scene,c)
   crowd=gallery(scene,c,fans,shade)
   ground=terrain(scene,c,shade)
   waves=ocean(scene,c,light.userData.direction)
@@ -139,7 +139,9 @@ function renderView(showOverlay){
   caddie?.update(r,frame)
   const exchange=frame>=17209&&frame<17365
   let pose
-  if(frame>=33444&&frame<33656)pose=pitchReaction(r,frame-33444)
+  const finish=frame>=36372&&frame<36605
+  if(finish)pose=finishWalk(r,frame)
+  else if(frame>=33444&&frame<33656)pose=pitchReaction(r,frame-33444)
   else if(frame>=28625&&frame<28899)pose=salute(r,frame-28625)
   else if(frame>=28048&&frame<28199)pose=fistPump(r,frame-28048)
   else if(frame>=22374&&frame<22521)pose=fistPump(r,frame-22374)
@@ -158,9 +160,9 @@ function renderView(showOverlay){
     const edge=.537*u+.844*v-.54*(.844*u-.537*v)+2.4
     const shade=c.number===1&&r.distance<22&&edge<0
     const backlit=c.number===15&&r.type!=='Chip'&&!(frame>=33444&&frame<33656)
-    golfer.setExposure(backlit?.203:c.number===15?(r.type==='Chip'?1.14:.73):c.number===14?(r.lie==='Tee Box'?.23:.52):c.number===11&&!r.putt?.49:c.number===6&&r.lie==='Tee Box'?.069:c.number===3?.115:shade?.072:1)
+    golfer.setExposure(finish?.94:c.number===16?(r.type==='Chip'?.96:r.lie==='Tee Box'?.49:.26):backlit?.203:c.number===15?(r.type==='Chip'?1.14:.73):c.number===14?(r.lie==='Tee Box'?.23:.52):c.number===11&&!r.putt?.49:c.number===6&&r.lie==='Tee Box'?.069:c.number===3?.115:shade?.072:1)
   }
-  const onGreen=r.hole===15&&(r.scout||frame>=33030&&frame<33444)||r.replay?.index===5 && (r.replay.frame>=4010||r.scout)
+  const onGreen=r.hole===16&&(r.scout||frame>=35474)||r.hole===15&&(r.scout||frame>=33030&&frame<33444)||r.replay?.index===5 && (r.replay.frame>=4010||r.scout)
   const aboveBluff=r.hole===5&&(r.scout||r.ball?.distance>134)
   updateLight(light,c,onGreen||aboveBluff||cue?.name?c.pin:r.origin)
   if(r.hole===10&&frame>=21529&&frame<21918){
@@ -178,6 +180,11 @@ function renderView(showOverlay){
     light.position.copy(direction).multiplyScalar(72).add(light.target.position)
     light.intensity=6.41
   }
+  if(finish){
+    const direction=light.userData.direction.set(.84,.36,.63).normalize()
+    light.position.copy(direction).multiplyScalar(72).add(light.target.position)
+    light.intensity=6.7
+  }
   if(clip?.scene==='walk'){
     const direction=light.userData.direction.set(.85,.39,.54).normalize()
     light.position.copy(direction).multiplyScalar(72).add(light.target.position)
@@ -189,7 +196,7 @@ function renderView(showOverlay){
   if(pose?.retrieved){
     ball.visible=true
     const hand=golfer.bones[pose.ballHand??'handR']
-    hand.localToWorld(ball.position.set(0,pose.relaxed?-.025:.036,.026))
+    hand.localToWorld(finish?ball.position.set(-.032,.021,.041):ball.position.set(0,pose.relaxed?-.025:.036,.026))
   }
   ball.scale.setScalar(clamp(camera.position.distanceTo(ball.position)*.086,1,4))
   ground.ball.value.copy(ball.position)
