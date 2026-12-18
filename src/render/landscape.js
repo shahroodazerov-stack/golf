@@ -653,6 +653,28 @@ export function forest(scene,c,shade) {
       plant(c.turn+across*.844+along*.537,c.length-across*.537+along*.844,h,h*1.5,i%3)
     }
   }
+  if(c.number===1){
+    // Keep the terrace clear. The two oaks in front of the roofs have
+    // detailed branches in the foreground pass.
+    for(const tree of forest){
+      if(tree.d<235||tree.d>318||tree.x< -31||tree.x>21)continue
+      tree.x-=39
+      tree.y=c.height(tree.x,-tree.d)
+    }
+    for(const [x,d,h,w,type,light] of [
+      [-27,233,14,15,0,.42],[-21,241,13,14,0,.46],[-15.5,249,12,15,1,.42],
+      [-11,257,13,18,1,.35],[-7.4,263,13,19,2,.38],[-5.3,261.5,12,15,1,.38],
+      [-19,264,14,19,1,.33],[-3.5,285,11,14,0,.33],[3,297,10.2,14,2,.35],
+      [17.1,285,11.3,16,0,.48],[18,289,9,14,1,.55],[22.1,290,8.4,9,0,.47],
+      [19,209,13,10.6,2,.92],[22,209,13.1,10.2,0,1.06],[21,215,10.7,11,0,.84],
+      [24,203,12,10,0,.75]
+    ])forest.push({x,d,y:c.height(x,-d),h,w,type,light})
+    for(let k=0;k<64;k++){
+      const x=24+k*2.38,d=387+rng()*8.5
+      const h=11.4+rng()*3.76
+      forest.push({x,d,y:-4.18,h,w:h*1.22,type:k%3,light:.65+rng()*.26})
+    }
+  }
   return treeBatches(scene,forest,c.sun)
 }
 

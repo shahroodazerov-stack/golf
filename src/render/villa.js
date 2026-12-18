@@ -58,8 +58,26 @@ export function villa(scene,c){
     }
     build({block,roof,pane,shrubs})
     const building=mesh(scene,mergeGeometries(parts),new T.MeshLambertMaterial({vertexColors:true}),x,y,z)
+    if(c.number===1)building.material.color.setRGB(.26,.32,.36)
     building.rotation.y=yaw
     if(scale)building.scale.set(...scale)
+  }
+  if(c.number===1){
+    // Low, terracotta-roofed homes set into the bank left of the dogleg.
+    for(const [x,d,yaw,width] of [[-19,301,-.22,21],[-3,306,.31,15],[9,315,.42,16]]){
+      house(x,c.height(x,-d),-d,yaw,({block,pane,roof,shrubs})=>{
+        block(wall,0,1.1,0,width,5.2,7.44)
+        roof(0,3.86,0,width+1.42,8.86,1.19)
+        for(let k=1.74;k<width-1;k+=2.39)pane(k-width/2,1.84,3.74,1.2,2.18)
+        block(wall,width*.24,2.93,.65,1.37,5.71,1.51)
+        block(clay,width*.24,5.78,.65,1.55,.16,1.66)
+        block(wall,-width*.37,.76,3.01,4.92,4.18,5.42)
+        roof(-width*.37,2.93,3.01,5.82,6.25,1.01)
+        pane(-width*.37,1.46,5.76,2.23,1.94,3)
+        shrubs(.2,7.5,width*.7)
+      })
+    }
+    return
   }
   house(c.turn+38.15,c.rise+.35,-c.length+10.28,-1.58,({block,roof,pane,shrubs})=>{
     block(wall,0,2.35,0,30,7.7,8.3)

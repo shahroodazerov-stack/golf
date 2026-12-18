@@ -27,7 +27,7 @@ const holes = [
 ]
 
 const drives = [
-  [[186,-16,9,6],[230,-17,8.8,9],[273,-18,5.5,8]],
+  [[186,-16,9,6],[230,-18.47,8.8,9],[271,-21.81,3.73,6.04]],
   [[220,18,8,8],[246,19,6,7],[275,-21,9,7],[325,20,5,12]],
   [[160,21,6,9],[182,17,8,10],[202,20,5,11],[217,16,6,9]],
   [[164,-9,9,6],[185,18,5,14],[222,-17,9,7]],
@@ -539,11 +539,12 @@ export class Course {
         const X=x-cx,D=d-cd
         if(Math.abs(X)>18 || Math.abs(D)>18)continue
         const along=.84*X+.54*D,across=.84*D-.54*X
-        const left=Math.hypot((along+5.2)*1.14,across)-4.85
+        const left=Math.hypot((along+4)*1.38,across)-4.21
         const right=Math.hypot((along-5.5)*1.14,across)-4.65
-        const join=Math.hypot(along*.38,across+2.45)-2.75
-        const tongue=Math.hypot(along*1.6,across-2)-3.13
-        const edge=Math.max(-tongue,Math.min(left,right,join))
+        const join=Math.hypot((along-.83)*.448,across+2.19)-3.21
+        const tongue=Math.hypot((along+1.3)*1.64,across-1.52)-2.52
+        const scallop=Math.hypot(along-2.1,(across-3.38)*.51)-1.28
+        const edge=Math.max(-scallop,-tongue,Math.min(left,right,join))
         best=Math.min(best,edge+.21*Math.sin(.9*X)*Math.cos(1.08*D))
         continue
       }
@@ -565,6 +566,13 @@ export class Course {
   }
 
   cut(x,d) {
+    if(this.number===1&&d>147&&d<278){
+      // The mower turns on the right before the centre of the dogleg.
+      const margin=this.center(d)+this.width(d)
+      const neck=9.42+.18*(d-206)+.097*(d-215+Math.hypot(d-215,4))
+      const edge=margin+(neck-margin)*smooth(147,191,d)*smooth(278,251,d)
+      return Math.max(this.center(d)-this.width(d)-x,x-edge)
+    }
     return Math.min(this.teeEdge(x,d),Math.max(12-d,d-this.length,
       Math.abs(x-this.center(d))-this.width(d)))
   }
@@ -623,6 +631,19 @@ export class Course {
     const fairwayDip=this.number===1 ? .32*smooth(4,9,d)*smooth(45,14,d) : 0
     let surround=rise-fairwayDip+grain*(.59*detail+rough*1.4)+rough*2.4 + Math.sin(d*.032)*1.4*detail-.34*smooth(5,14,d)*smooth(105,56,d)
     if(this.number===1){
+      // A bank rises on the left of the landing zone. Its first
+      // shoulder surrounds the double trap and the second shelf lifts
+      // the distant sand above the intervening strip of fairway.
+      const shoulder=smooth(214,232,d)*smooth(252,237,d)*smooth(6.1,.4,x)*smooth(-13,-3,x)
+      surround+=1.83*shoulder
+      const bank=smooth(239,264,d)*smooth(309,280,d)*smooth(32,21,x)*smooth(-17,-2,x)
+      const shelf=.96-.067*(x-11)+.026*(d-265)
+      surround+=(shelf-surround)*bank
+      // Low approach to the far trap, then an upslope under the sand.
+      const trapFace=smooth(252,264,d)*smooth(291,281,d)*smooth(11,5,Math.abs(x-14))
+      surround+=(.12+.041*(d-264)-surround)*trapFace
+      const terrace=smooth(271,296,d)*smooth(344,321,d)*smooth(31,13,x)*smooth(-45,-13,x)
+      surround+=(3.48-.041*x+.55*Math.cos(x*.17)-surround)*terrace
       const across=.844*u-.537*v,along=.537*u+.844*v
       const behind=smooth(7,15,along)*smooth(86,49,Math.abs(across))
       const slope=-3.78-.048*(along-25)+1.12*Math.sin(.093*across+.07*along)-1.28*smooth(-5,6,across)
@@ -894,6 +915,11 @@ export class Course {
       const lip=.76*smooth(.36,-.91,bunker)-.042*smooth(1.2,.17,Math.abs(bunker))
       const floor=.274*smooth(-1.51,-2.17,u)*smooth(-8,-10,v)*smooth(-17,-14,v)*smooth(.03,-.82,bunker)
       return putting*(1-g)+g*surround-lip-floor
+    }
+    if(this.number===1&&d>251&&d<286&&x>5&&x<24){
+      const shelf=smooth(251,261,d)*smooth(286,281,d)*smooth(5,9,x)*smooth(24,20,x)
+      const depth=.76-.64*shelf
+      return surround-depth*smooth(1.9,-1.7,bunker)+(.10-.082*shelf)*smooth(1.6,.25,Math.abs(bunker))
     }
     const grass = tee*(putting*(1-g)+g*surround) - .76*smooth(1.9,-1.7,bunker) + .10*smooth(1.6,.25,Math.abs(bunker))
     const edge=this.shore(x,d)

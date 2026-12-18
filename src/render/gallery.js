@@ -411,6 +411,7 @@ export function gallery(scene,c,models,shade){
     }
   }
   if(c.number===1){
+    villa(scene,c)
     // Leave the open left bank clear. The gallery follows the ridge
     // behind the flag in small groups, then wraps down the right side.
     for(let row=0;row<4;row++){

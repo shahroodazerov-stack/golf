@@ -180,6 +180,36 @@ const terrainColor = `
     float openingLight=smoothstep(168.,198.,dTee)*(1.-smoothstep(214.,226.,dTee));
     canopy=max(canopy,openingLight*.83*(1.-grove));
     canopy*=1.-.87*fairwayShade*breakInTrees;
+    // The sun breaks through the left-hand grove across the double
+    // bunker. The next strip of shadow crosses the ball's line of play.
+    float landing=smoothstep(178.,197.,dTee)*(1.-smoothstep(275.,293.,dTee))*
+      (1.-smoothstep(27.,42.,abs(q.x-4.)));
+    float edgeNoise=broad*5.3+noise*.36+.66*sin(.38*q.x+.09*dTee);
+    float branch=q.x-.29*(dTee-216.)+.73*edgeNoise;
+    float stripLight=max(smoothstep(-5.8,3.6,branch),
+      smoothstep(213.,227.,dTee)*(1.-smoothstep(239.,247.,dTee))*smoothstep(-6.,2.4,q.x+edgeNoise));
+    float lineShade=smoothstep(240.6,243.47,dTee+.72*edgeNoise+.06*q.x);
+    float sunGap=smoothstep(252.,262.,dTee-.33*q.x+edgeNoise);
+    float shadeLine=.102+.89*stripLight*(1.-lineShade);
+    shadeLine=max(shadeLine,sunGap*(.06+.43*smoothstep(.0,.85,sin(.35*dTee-.22*q.x+edgeNoise*.36))));
+    float bankLight=smoothstep(242.,246.,dTee)*(1.-smoothstep(261.,264.,dTee));
+    bankLight*=1.-smoothstep(-4.,7.,q.x+edgeNoise);
+    shadeLine=max(shadeLine,bankLight*(.57+.32*sin(dTee*1.07+.36*q.x+edgeNoise*.43)));
+    float bunkerRim=1.-band(trap,0.);
+    float sandGap=smoothstep(-8.9,-6.2,q.x-.54*(dTee-230.)+edgeNoise*.35);
+    sandGap=max(sandGap,.93*smoothstep(225.,229.,dTee+edgeNoise*.31));
+    sandGap=mix(sandGap,.106+.177*smoothstep(267.,274.,dTee),smoothstep(247.,260.,dTee));
+    float light=mix(shadeLine,.11+.89*sandGap,bunkerRim);
+    canopy=mix(canopy,light,landing);
+    base*=mix(vec3(1.),mix(vec3(.68,.77,.66),mix(vec3(1.35,1.29,1.24),vec3(.69,.721,.65),smoothstep(249.,263.,dTee)),bunkerRim),landing);
+    // At low grazing angles the near swath is darker. The stripe
+    // behind it catches the sun just before the canopy shadow.
+    float rake=1.-smoothstep(.19,.61,normalize(cameraPosition-vTerrain).y);
+    float swath=smoothstep(210.,221.,dTee)*(1.-smoothstep(230.,241.,dTee));
+    float glint=smoothstep(230.,238.,dTee)*(1.-smoothstep(241.,245.,dTee));
+    float detail=1.+grain*.95+noise*.68-.33*mottling;
+    base*=mix(vec3(1.),detail*vec3(.94,.99,.92)*(1.-.38*rake*swath+.24*glint),
+      landing*(1.-bunkerRim));
     // Long cast of the grove off the front right of the green. A
     // ragged penumbra crosses the fringe and leaves the flag in sun.
     float nearGreen=1.-smoothstep(21.,34.,length(local));

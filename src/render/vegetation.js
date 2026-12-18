@@ -157,7 +157,14 @@ export function foreground(scene,c,model){
       tree(7.14,32.98,6.46,-.4)
       tree(9.47,27.17,6.3,1.11)
       tree(-19.8,222,10.7,-.4)
-      tree(25.7,199,12.1,.9)
+      tree(20.6,209.4,11.7,.9)
+      tree(-5.5,261.1,11.3,1.16)
+      tree(-12.7,247.2,10.85,.58)
+      tree(15.4,287.1,9.9,-1.2)
+      for(let i=0;i<28;i++){
+        const x=-4.3+randomize()*6,d=271.42+randomize()*2.7
+        bush(x,c.height(x,-d)+.61,-d,.52+randomize()*.85,.72+randomize()*.85,95)
+      }
     }else tree(-18.3,43,10,.55)
     if(c.number!==4)for(let d=6;d<=(c.number===1?37:24);d+=.62){
       const x=(c.number===2?5.4+.18*d:c.path(d)+2.15)+randomize()*.35

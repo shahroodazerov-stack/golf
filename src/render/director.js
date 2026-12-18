@@ -6,6 +6,40 @@ import { openingCamera, fourthCamera } from './opening.js'
 import { clamp, smooth } from '../game/physics.js'
 
 const v=(...args)=>new Vector3(...args)
+// Opening fairway. Match the two trap rims and the parallax of the oak
+// and roof as the camera drops behind the ball. Frames from first bounce,
+// downward tilt, pan from initial heading, and depth along the optical axis.
+const descent=[
+  [-45,0.38454,-0.00781,19.9032],
+  [-39,0.48346,-0.00712,20.6898],
+  [-30,0.55369,0.00293,21.8993],
+  [-21,0.57142,0.00625,22.1353],
+  [-12,0.59749,-0.00518,21.2487],
+  [-6,0.61594,-0.02305,20.3241],
+  [0,0.62874,-0.04131,19.2970],
+  [5,0.62231,-0.04268,17.2326],
+  [10,0.59465,-0.03254,15.7624],
+  [15,0.54972,-0.02379,15.2071],
+  [20,0.49238,-0.01157,14.7624],
+  [25,0.42582,0.00676,14.1767],
+  [30,0.35786,0.02573,13.5967],
+  [35,0.30612,0.03473,13.0604],
+  [40,0.27009,0.04420,12.5286],
+  [45,0.24700,0.05102,11.9526],
+  [51,0.23114,0.05690,11.2716],
+  [58,0.22139,0.06473,10.5603],
+  [66,0.21512,0.07429,9.8258],
+  [76,0.21140,0.08566,9.0601],
+  [91,0.20953,0.10314,8.1342],
+  [106,0.20549,0.11576,6.9145],
+  [121,0.20368,0.12586,6.1159],
+  [136,0.20209,0.13257,5.4748],
+  [151,0.19961,0.13620,4.8950],
+  [166,0.19933,0.13889,4.7397],
+  [181,0.19900,0.13909,4.6785],
+  [196,0.19895,0.13974,4.6694],
+]
+
 // Chase camera fitted to the first fairway landing. The coordinates describe
 // framing relative to the moving ball, in seconds from first ground contact.
 // Time, horizontal setback, elevation, screen X/Y in 640x360, pan relative to aim.
@@ -575,6 +609,17 @@ function chase(camera,r,elapsed){
   const bounce=r.ball.firstBounce??r.predicted.firstBounce??r.predicted.time
   const sec=clamp(elapsed-bounce,path[0][0],path.at(-1)[0])
   const [,back,height,x,y,pan]=samplePath(path,sec)
+  if(r.hole===1&&r.lie==='Tee Box'&&r.club.index===1&&!wedge){
+    const [,tilt,yaw,depth]=samplePath(descent,clamp(30*sec,-45,196))
+    const focal=534.49
+    camera.fov=2*Math.atan(180/focal)*180/Math.PI
+    camera.rotation.set(-tilt,-r.aim-yaw,0)
+    const ray=v((x-320)*Math.min(1,camera.aspect)/focal,(180-y)/focal,-1)
+    camera.position.copy(r.current).addScaledVector(ray.applyQuaternion(camera.quaternion),-depth)
+    const p=camera.position
+    p.y=Math.max(p.y,r.course.height(p.x,p.z)+.85)
+    return
+  }
   const scale=wedge?1:clamp(r.distance/180,.58,1)
   const ball=r.current
   camera.fov=34.4+1.6*smooth(-1.5,-.1,sec)
