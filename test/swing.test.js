@@ -70,3 +70,22 @@ test('opening broadcast cuts on frame 659 and follows the ball to rest',()=>{
     if(frame>658)assert.ok(Math.hypot(6.4*x-u,3.6*y-v)<5,'ball on frame '+frame)
   }
 })
+
+test('three-wood shaft clears the head and neck between follow-through frames',async()=>{
+  const {Line3}=await import('three')
+  const r=new Round()
+  r.fire()
+  const closest=new Vector3()
+  for(let f=473;f<659;f+=.125){
+    if(f>473)r.tick(1/240)
+    const p=swingPose(r.swingTime,r.club,r.type,r.power,r.origin.y)
+    const neck=new Vector3(0,.592246,.009027).applyQuaternion(p.torsoQ).add(p.pelvis)
+    const head=new Vector3(0,.102427,.038811).applyQuaternion(p.neckQ).add(neck)
+    const crown=new Vector3(0,.055,.009).applyQuaternion(p.headQ).add(head)
+    const shaft=new Line3(p.grip,p.grip.clone().addScaledVector(p.shaft,p.shaftLength))
+    for(const [point,radius] of [[neck,.093],[head,.124],[crown,.132]]){
+      shaft.closestPointToPoint(point,true,closest)
+      assert.ok(closest.distanceTo(point)>radius,'shaft clearance at '+f)
+    }
+  }
+})

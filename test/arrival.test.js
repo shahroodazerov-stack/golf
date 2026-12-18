@@ -60,3 +60,37 @@ test('clubhead rises for inspection and returns to address in the dolly view',()
   assert.ok(end.pelvis.distanceTo(neutral.pelvis)<1e-7)
   assert.ok(world(end,end.grip.clone().addScaledVector(end.shaft,end.shaftLength)).distanceTo(r.origin)<.002)
 })
+
+test('the first shot pans across the tee and then lifts above it',async()=>{
+  const {cameraPose}=await import('../src/render/director.js')
+  const r=new Round(),camera=new PerspectiveCamera(36,16/9,.04,3000)
+  r.fire()
+  cameraPose(camera,r)
+  // Tracked from frame 465. The path, bench and canopy have distinct
+  // parallax as the camera tilts back down and rises behind the player.
+  const points=[[428,222,13],[155,199,15],[155,133,71]]
+  const world=points.map(([x,y,d])=>{
+    const ray=new Vector3(x/320-1,1-y/180,.5).unproject(camera).sub(camera.position)
+    return camera.position.clone().addScaledVector(ray,-d/ray.z)
+  })
+  let prev=473
+  for(const [f,...offsets] of [
+    [507,[3,13],[3,12],[4,13]],
+    [519,[10,36],[9,35],[11,35]],
+    [540,[12,46],[10,45],[13,45]],
+    [570,[9,49],[8,48],[11,48]],
+    [590,[6,48],[5,48],[8,47]],
+    [620,[3,44],[2,43],[6,40]],
+    [650,[0,36],[0,35],[3,31]],
+    [658,[-1,33],[0,32],[2,28]]
+  ]){
+    r.tick((f-prev)/30)
+    prev=f
+    assert.equal(cameraPose(camera,r),true)
+    for(const [i,point] of world.entries()){
+      const v=point.clone().project(camera)
+      const dx=320*(v.x+1)-points[i][0],dy=180*(1-v.y)-points[i][1]
+      assert.ok(Math.hypot(dx-offsets[i][0],dy-offsets[i][1])<5.5,'tracking at '+f)
+    }
+  }
+})

@@ -50,6 +50,20 @@ function samplePath(path,sec){
   })
 }
 
+// The background peaks before the player lowers his hands. Parallax
+// against the tee markers and sign reveals the crane lift at the finish.
+// Frames after contact, pan, tilt, lift and distance along the aim line.
+const firstDrive=[
+  [0,0,0,0,0],[1.875,.0001,.0009,0,0],
+  [6.875,.003,.0135,.0018,-.0026],[11.875,.0088,.0357,.0036,-.006],
+  [16.875,.0139,.0535,.0036,-.008],[21.875,.0168,.0644,.004,-.0084],
+  [31.875,.0191,.0752,.004,-.013],[41.875,.0193,.0804,.003,-.016],
+  [61.875,.0175,.0851,.005,-.028],[71.875,.016,.0855,.016,-.031],
+  [81.875,.0142,.085,.034,-.026],[101.875,.0102,.0792,.084,-.01],
+  [121.875,.0073,.0709,.131,.0165],[141.875,.0047,.0598,.174,.0454],
+  [161,.0025,.047,.208,.076]
+]
+
 // Reverse angle from the far side of the second cup. During the long roll
 // the operator cranes down, then looks straight down and turns with the break.
 // Frame, yaw, pitch, optical depth (metres), ball X/Y (640 x 360).
@@ -642,6 +656,12 @@ export function cameraPose(camera,round) {
   const pan=(wedge?.055:.012)*smooth(.1,1.1,t)
   const ironPan=c.number===17?.086*smooth(.33,1.38,t)-.049*smooth(1.6,3.81,t):0
   camera.rotation.set(pitch+ironPan+(c.number===7?.028:c.number===8&&!r.putt?.007:0),-axis-.02165+pan,0)
+  if(c.number===1&&r.lie==='Tee Box'&&r.club.index===1&&t>0&&t<cutTime(r)){
+    const [,pan,tilt,lift,push]=samplePath(firstDrive,t*30)
+    camera.rotation.set(-.045+tilt,-axis-.02165+pan,0)
+    camera.position.addScaledVector(forward,push)
+    camera.position.y+=lift
+  }
   if(c.number===18&&r.replay){
     const shift=r.tapIn?.27:r.replay.index===65?-.032:r.replay.index===63?.014:.007
     camera.rotation.y-=shift
