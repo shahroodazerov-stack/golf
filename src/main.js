@@ -8,11 +8,13 @@ import { terrain, shadeMap } from './render/terrain.js'
 import { lighting, updateLight, forest, ocean } from './render/landscape.js'
 import { mesh,box,disposeScene } from './render/common.js'
 import { loadPlayer, Golfer } from './render/golfer.js'
+import { walkIn, Caddie } from './render/opening.js'
 import { Tracer } from './render/guide.js'
 import { cameraPose } from './render/director.js'
 import { coast } from './render/coast.js'
 import { foreground } from './render/vegetation.js'
 import { gallery,loadFans } from './render/gallery.js'
+import { Dissolve } from './render/dissolve.js'
 import { HUD } from './ui/hud.js'
 
 const params=new URLSearchParams(location.search)
@@ -32,7 +34,8 @@ const game={round,scene,camera,renderer,hud,help:false,draw,
 const playback=params.has('replay') || (params.has('frame') && round.hole===1)
 if(playback){
   game.replay=new Replay(round)
-  game.replay.seek(params.has('frame') ? Number(params.get('frame'))||0 : 450)
+  game.dissolve=new Dissolve(renderer.domElement)
+  game.replay.seek(params.has('frame') ? Number(params.get('frame'))||0 : 0)
   game.seek=frame=>{
     if(!Number.isFinite(frame))return
     game.replay.seek(frame)
@@ -42,17 +45,19 @@ if(playback){
 const input=controls(game)
 let golfer,ground,waves,light,ball,tracer,course,flag,shade
 const [asset,fans,trunk,rocks]=await Promise.all([loadPlayer(),loadFans(),fetch(import.meta.env.BASE_URL+'assets/trunk.json').then(r=>r.json()),fetch(import.meta.env.BASE_URL+'assets/outcrop.json').then(r=>r.json())])
-let crowd
+let crowd,caddie
 
 function build(){
   if(course){
     golfer.skeleton.dispose()
+    caddie?.actor.skeleton.dispose()
     shade.map.dispose()
     disposeScene(scene)
   }
   const c=course=round.course
   light=lighting(scene,c)
   golfer=new Golfer(scene,asset)
+  caddie=game.replay && c.number===1 ? new Caddie(scene,asset) : null
   shade=shadeMap(c)
   forest(scene,c,shade)
   foreground(scene,c,trunk)
@@ -82,12 +87,20 @@ resize()
 build()
 
 function draw(){
+  game.dissolve?.update(game.replay,renderView)
+  renderView(true)
+}
+
+function renderView(showOverlay){
   if(course!==round.course)build()
   const r=round,c=course
   const player=cameraPose(camera,r)
   const height=c.height(r.origin.x,r.origin.z)
   golfer.root.visible=player
-  if(player)golfer.update(r.origin,r.aim,r.club,r.type,r.swingTime,r.power,height)
+  const frame=r.replay?.frame
+  caddie?.update(r,frame)
+  const pose=frame<152 ? walkIn(r,frame) : undefined
+  if(player)golfer.update(r.origin,r.aim,r.club,r.type,r.swingTime,r.power,height,pose)
   if(player){
     const u=r.origin.x-c.pin.x,v=c.pin.z-r.origin.z
     const edge=.537*u+.844*v-.54*(.844*u-.537*v)+2.4
@@ -106,7 +119,7 @@ function draw(){
   crowd.time.value=r.time
   crowd.cheer.value=r.ball&&r.ball.time<3?1:0
   tracer.update(r,camera)
-  hud.update(r,camera)
+  if(showOverlay)hud.update(r,camera)
   renderer.render(scene,camera)
 }
 

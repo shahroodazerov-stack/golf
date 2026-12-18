@@ -109,7 +109,7 @@ export async function loadPlayer() {
 }
 
 export class Golfer {
-  constructor(scene,asset) {
+  constructor(scene,asset,caddie=false) {
     const {rig,geometry}=asset
     this.root=new T.Group()
     scene.add(this.root)
@@ -127,13 +127,23 @@ export class Golfer {
     this.root.updateMatrixWorld(true)
     const skeleton=new T.Skeleton(bones)
     this.skeleton=skeleton
-    const red=mat(0x891010), slacks=mat(0x29292a), capMat=mat(0x232426)
+    const red=mat(caddie?0x7ba3bc:0x891010), slacks=mat(caddie?0xe2e1d9:0x29292a), capMat=mat(caddie?0xefefe9:0x232426)
     const leather=mat(0x202124,.31),trim=mat(0x555459,.44),glove=mat(0xefefed)
     const skin=mat(0xfff4e7,.62)
-    skin.map=texture('complexion.webp')
+    if(caddie)skin.color.set(0xb08c70)
+    else skin.map=texture('complexion.webp')
     this.materials={polo:red,pants:slacks,skin}
     for(const [name,g] of Object.entries(geometry)){
       const material=this.materials[name]
+      if(caddie && name==='pants'){
+        material.onBeforeCompile=shader=>{
+          shader.vertexShader='varying float hem;\n'+shader.vertexShader.replace(
+            '#include <begin_vertex>','#include <begin_vertex>\nhem=position.y;')
+          shader.fragmentShader='varying float hem;\n'+shader.fragmentShader.replace(
+            '#include <map_fragment>',
+            'if(hem<.59)diffuseColor.rgb=vec3(.46,.29,.182);')
+        }
+      }
       material.side=T.DoubleSide
       const m=new T.SkinnedMesh(g,material)
       m.bind(skeleton,new T.Matrix4())
@@ -149,7 +159,7 @@ export class Golfer {
       ellipse(head,leather,eye.position.x,.043,.097,.006,.006,.002)
       shoes(this.bones['foot'+tag],side,leather,trim)
       const hand=this.bones['hand'+tag]
-      const handMat=side===1?glove:mat(0x78412d)
+      const handMat=caddie?skin:side===1?glove:mat(0x78412d)
       this['wrist'+tag]=taper(this.root,handMat,V(),up.clone(),.032,.039)
       ellipse(hand,handMat,0,0,0,.038,.052,.036)
       for(let j=0;j<4;j++)ellipse(hand,handMat,-.018*side,-.03+j*.019,.014,.028,.012,.023)
@@ -189,18 +199,20 @@ export class Golfer {
     })
   }
 
-  update(origin,aim,club,type,time,power,groundY) {
+  update(origin,aim,club,type,time,power,groundY,customPose) {
     if(this.index!==club.index) {
       addEquipment(this.club,club)
       this.index=club.index
       this.exposure=null
     }
-    const pose=swingPose(time,club,type,power,origin.y-groundY)
+    const pose=customPose??swingPose(time,club,type,power,origin.y-groundY)
     const {pelvis,hipQ,torsoQ,neckQ,headQ,grip,shaft,shaftLength,reach,stance,heel,release}=pose
-    this.root.rotation.y=Math.PI/2-aim
-    this.root.scale.set(1,.906,1)
+    this.root.rotation.y=pose.yaw??Math.PI/2-aim
+    if(pose.scale)this.root.scale.copy(pose.scale)
+    else this.root.scale.set(1,.906,1)
     this.root.position.copy(origin).setY(groundY)
-    this.root.position.addScaledVector(forward.clone().applyQuaternion(this.root.quaternion),-reach)
+    if(pose.origin)this.root.position.copy(pose.origin)
+    else this.root.position.addScaledVector(forward.clone().applyQuaternion(this.root.quaternion),-reach)
     const b=this.bones,p=this.bind
     function place(name,position,q) {
       b[name].position.copy(position)
@@ -232,6 +244,7 @@ export class Golfer {
       const toe=V(0,-.075,.207)
       const ankle=V(sign*stance,.078,.03).add(toe.clone().applyAxisAngle(up,yaw))
         .sub(toe.applyQuaternion(footQ))
+      pose.step?.(sign,ankle,footQ)
       const knee=jointBetween(hip,ankle,V(sign*.12+heel*2.9,0,1-heel*.87),.439,.464)
       place(foot,ankle,footQ)
       segment(thigh,shin,hip,knee)
@@ -240,6 +253,7 @@ export class Golfer {
       const palm=grip.clone().addScaledVector(shaft,-sign*.043)
       palm.x+=sign*.012
       if(!left)palm.lerp(shoulder.clone().add(V(-.019,-.621,.046)),release)
+      pose.palm?.(sign,palm)
       const wrist=palm.clone().lerp(shoulder,.139)
       const pole=V(sign*.38,-.68,-.6).applyQuaternion(torsoQ)
       if(!left)pole.lerp(V(-.2,-1,-.28),pose.back).lerp(V(.8,-.9,.41),pose.follow)

@@ -56,3 +56,21 @@ test('the approach cuts at 1469 and the two short shots keep the golfer in view'
     }
   }
 })
+
+test('opening dolly keeps the ball in place and frames the caddie and tee sign',async()=>{
+  const {Vector3,PerspectiveCamera}=await import('three')
+  const {cameraPose,toScreen}=await import('../src/render/director.js')
+  const {walkIn}=await import('../src/render/opening.js')
+  const r=new Round(),replay=new Replay(r),camera=new PerspectiveCamera(36,16/9,.04,3000)
+  for(const [frame,x,y] of [[15,561,188],[65,570,185],[150,606,168],[240,658,150]]){
+    replay.seek(frame)
+    cameraPose(camera,r)
+    const ball=toScreen(r.current,camera)
+    const sign=toScreen(new Vector3(4.84,1.36,-5.77),camera)
+    assert.ok(Math.abs(ball.x*6.4-315)<3 && Math.abs(ball.y*3.6-295)<1)
+    assert.ok(Math.hypot(sign.x*6.4-x,sign.y*3.6-y)<14)
+    assert.ok(walkIn(r,frame,true).origin.x>0)
+    assert.ok(walkIn(r,frame,false).origin.x<0)
+  }
+  assert.ok(walkIn(r,150).origin.distanceTo(walkIn(r,151).origin)<.001)
+})

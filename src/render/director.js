@@ -1,4 +1,5 @@
 import { Vector3 } from 'three'
+import { openingCamera } from './opening.js'
 import { clamp, smooth } from '../game/physics.js'
 
 const v=(...args)=>new Vector3(...args)
@@ -96,20 +97,27 @@ export function cameraPose(camera,round) {
   camera.rotation.set(pitch,-aim-.02165+pan,0)
   camera.fov=fov
   let showPlayer=true
-  if(r.scout && r.address){
+  if(r.replay?.frame<292){
+    openingCamera(camera,r.replay.frame)
+  }else if(r.scout && r.address){
     const center=r.targetPoint
     const span=clamp(r.distance*.27,4,32)
     const pos=at(center,-span*1.3,0,span*.81)
     pos.y=Math.max(pos.y,c.height(pos.x,pos.z)+3)
     const initial=camera.quaternion.clone()
-    const progress=r.replay ? smooth(0,chip?73:66,r.replay.frame-r.replay.shot.scout[0]) : 1
+    const dolly=r.replay?.index===0
+    const age=r.replay ? r.replay.frame-r.replay.shot.scout[0] : 0
+    const progress=r.replay ? smooth(0,chip?73:66,age) : 1
+    const tilt=dolly ? smooth(33,68,age) : progress
     if(chip || wedge){
       const front=chip?9.6:23
       const dest=at(center,-front,0,chip?5.25:15)
       framing(dest,at(center,chip?1:5.1,0,0),chip?40:42)
     }else framing(pos,at(center,span*.32,0,0),43)
-    camera.position.lerp(tee,1-progress)
-    camera.quaternion.slerp(initial,1-progress)
+    const elevation=tee.y+(camera.position.y-tee.y)*progress
+    camera.position.lerp(tee,1-(dolly?progress*progress:progress))
+    camera.position.y=elevation
+    camera.quaternion.slerp(initial,1-tilt)
     camera.fov=fov+(camera.fov-fov)*progress
     showPlayer=progress<(chip?.72:.05)
   }else if(r.ball){

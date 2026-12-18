@@ -1,0 +1,33 @@
+import {smooth} from '../game/physics.js'
+
+// Each overlap uses a still from the outgoing 3D scene. Capture it once,
+// even when entering by seek. No external images or media are involved.
+const cuts=[[292,305],[920,930],[1686,1695]]
+export class Dissolve {
+  constructor(source){
+    this.source=source
+    this.layer=document.createElement('canvas')
+    this.layer.id='dissolve'
+    this.layer.hidden=true
+    source.after(this.layer)
+    this.ctx=this.layer.getContext('2d',{alpha:false})
+  }
+  update(replay,render){
+    const frame=replay.frame
+    const overlap=cuts.find(([start,end])=>frame>=start&&frame<end)
+    const canvas=this.layer,source=this.source
+    canvas.hidden=!overlap
+    if(!overlap)return
+    const [start,end]=overlap
+    if(this.key!==start||source.width!==canvas.width||source.height!==canvas.height){
+      canvas.width=source.width
+      canvas.height=source.height
+      replay.seek(start-1)
+      render(false)
+      this.ctx.drawImage(source,0,0)
+      replay.seek(frame)
+      this.key=start
+    }
+    canvas.style.opacity=1-smooth(start,end,frame)
+  }
+}

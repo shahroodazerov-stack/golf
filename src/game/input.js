@@ -7,7 +7,7 @@ export function controls(game) {
     const toggle=()=>{
       if(game.help)return
       game.sound?.resume()
-      if(replay.paused && replay.frame===lastFrame)game.seek(450)
+      if(replay.paused && replay.frame===lastFrame)game.seek(0)
       replay.paused=!replay.paused
     }
     const exit=()=>{location.href=location.pathname}

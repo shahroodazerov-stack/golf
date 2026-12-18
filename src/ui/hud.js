@@ -55,8 +55,8 @@ export class HUD {
     const u=this.ui,aim=r.address||r.state==='swing',ball=r.ball
     const frame=r.replay?.frame,report=r.replay?.shot.meter
     const chip=r.type==='Chip'
-    const filmedChip=report && chip
-    const filmedPower=filmedChip ? .89+.09*smooth(1742,1811,frame) : report&&r.putt?.48:r.power
+    const filmedTee=r.replay?.index===0,filmedChip=report && chip
+    const filmedPower=filmedTee ? 1-.03*smooth(416,450,frame) : filmedChip ? .89+.09*smooth(1742,1811,frame) : report&&r.putt?.48:r.power
     const yards=r.putt?FOOT:YARD, unit=r.putt?'FT':'YDS'
     const range=d=>Math.round(d/yards)+' <small>'+unit+'</small>'
     const hole=r.hole,stroke=r.strokes+(aim?1:0),scored=r.scores[hole-1]
@@ -77,7 +77,7 @@ export class HUD {
     u.target.hidden=!aim
     u.target.style.left=clamp(r.scout?target.x:50,6,89)+'%'
     u.target.style.top=(r.scout?60:r.putt?69:r.distance<30?58:44)+'%'
-    const planned=filmedChip ? (7+5*smooth(1742,1811,frame))*YARD :
+    const planned=filmedTee ? (244-6*smooth(416,450,frame))*YARD : filmedChip ? (7+5*smooth(1742,1811,frame))*YARD :
       report&&r.putt?10*FOOT:report&&r.strokes===1?(102-smooth(1050,1130,frame))*YARD:
       !r.strokes&&r.hole===1&&r.club.index===1?245.36*r.power*YARD:r.range*r.power*(r.type==="Full"&&r.strokes?.91:1)
     u.target.innerHTML='▼ '+range(planned)
@@ -113,6 +113,18 @@ export class HUD {
     }
     u.result.hidden=r.state!=='result'||(!scored&&ball?.phase!=='penalty')
     if(!u.result.hidden)u.result.textContent=scored?r.resultName:'Penalty · Stroke and distance'
+    if(frame<292){
+      u.meter.hidden=u.pin.hidden=u.target.hidden=u.bag.hidden=true
+    }
+    if(report){
+      u.help.hidden=frame<292
+      u.player.classList.toggle('intro',frame<20)
+      for(const field of [u.meter,u.pin,u.bag,u.target]){
+        field.style.opacity=smooth(292,305,frame)
+      }
+      const fade=smooth(8,21,frame)
+      document.getElementById('game').style.filter=fade<1?'brightness('+fade+')':''
+    }
     u.roundEnd.hidden=r.state!=='complete'
     if(!u.roundEnd.hidden&&!u.roundEnd.childElementCount) {
       u.roundEnd.innerHTML='<div><h2>Round results</h2><p>Pebble Beach Golf Links</p><strong>'+formatScore(r.score)+'</strong>'+
