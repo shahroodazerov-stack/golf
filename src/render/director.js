@@ -180,6 +180,22 @@ const sixthIron=[
   [13095,-2.06,-.097,13.55,189,227]
 ]
 
+// The camera beside the back bunker stays on its tripod. Pan with
+// the wedge, then ease to a stop with the flag on the right.
+const seventhPan=[
+  [14711,-3.028,.435],[14715,-3.018,.413],[14730,-2.99,.356],
+  [14745,-2.951,.233],[14750,-2.923,.158],[14754,-2.891,.068],
+  [14757,-2.872,-.018],[14760,-2.858,-.056],[14766,-2.852,-.069],
+  [14775,-2.839,-.070],[14790,-2.828,-.070],[14835,-2.828,-.070]
+]
+
+function seventhWedge(camera,r){
+  const [,yaw,pitch]=samplePath(seventhPan,clamp(r.replay.frame,14711,14835))
+  camera.fov=2*Math.atan(180/520)*180/Math.PI
+  camera.position.copy(r.course.pin).add(v(4.91,2.06,-6.47))
+  camera.rotation.set(pitch,-yaw,0)
+}
+
 function landingCamera(camera,r,path){
   const frame=clamp(r.replay.frame,path[0][0],path.at(-1)[0])
   const [,yaw,pitch,depth,x,y]=samplePath(path,frame)
@@ -204,6 +220,7 @@ function chase(camera,r,elapsed){
   if(shot===17)return landingCamera(camera,r,fifthIron)
   if(shot===19)return landingCamera(camera,r,sixthDrive)
   if(shot===20)return landingCamera(camera,r,sixthIron)
+  if(shot===22)return seventhWedge(camera,r)
   const wedge=r.ball.high>.5
   const path=wedge?approach:follow
   const bounce=r.ball.firstBounce??r.predicted.firstBounce??r.predicted.time
@@ -255,15 +272,24 @@ function bluffCamera(camera,c,frame){
   camera.position.copy(anchor).addScaledVector(ray,-depth)
 }
 
+function seventhTee(camera,frame){
+  // Rise above the split rail behind the tee to reveal the bunkers.
+  const t=clamp((frame-13974)/279)
+  const move=t*(.58+.42*t)
+  camera.fov=2*Math.atan(180/696)*180/Math.PI
+  camera.position.set(-3.02+7.37*move,2.65+4.62*t,19.47-.87*t)
+  camera.rotation.set(-.031-.185*t,.242*t-.081,0,'YXZ')
+}
+
 export function cameraPose(camera,round) {
   const r=round,c=r.course,aim=r.aim,p=r.origin
-  const axis=aim+(r.replay?.index===7?.19:r.replay?.index===18?-.053:0)
+  const axis=aim+(r.replay?.index===7?.19:r.replay?.index===18?-.053:r.replay?.index===24?-.141:r.replay?.index===23?.032:r.replay?.index===22?-.021:0)
   const forward=v(Math.sin(axis),0,-Math.cos(axis)),right=v(-forward.z,0,forward.x)
   const t=r.ball?.time??0
   const elapsed=t+(r.state==='result'?r.elapsed:0)
   const portrait=Math.max(1,1.47/camera.aspect)
   const pitchShot=r.type==='Pitch'
-  const chip=r.type==='Chip',wedge=r.club.index===11
+  const chip=r.type==='Chip',wedge=r.club.index===11||r.type==='Full'&&r.club.index===12
   const distance=r.putt?4.5:chip||wedge?4.55:4.34
   const fov=36
   const pitch=-.045+smooth(0,1.04,t)*(r.putt?.017:wedge||pitchShot?.161:chip?.056:.071)+.008*smooth(1,4,t)
@@ -275,11 +301,11 @@ export function cameraPose(camera,round) {
     camera.fov=angle
   }
   const tee=at(p,-distance*portrait,-.094,0)
-  tee.y=height+1.34
+  tee.y=height+(c.number===7?1.22:1.34)
   camera.position.copy(tee)
   camera.rotation.order='YXZ'
   const pan=(wedge?.055:.012)*smooth(.1,1.1,t)
-  camera.rotation.set(pitch,-axis-.02165+pan,0)
+  camera.rotation.set(pitch+(c.number===7?.028:0),-axis-.02165+pan,0)
   camera.fov=fov
   let showPlayer=true
   if(r.replay?.highlight && r.replay.highlight.scene!=='wipe'){
@@ -294,6 +320,9 @@ export function cameraPose(camera,round) {
   }else if(r.replay?.frame>=10376&&r.replay.frame<10679){
     bluffCamera(camera,c,r.replay.frame)
     showPlayer=false
+  }else if(r.replay?.frame>=13974&&r.replay.frame<14292){
+    seventhTee(camera,r.replay.frame)
+    showPlayer=false
   }else if(r.scout && r.address){
     const center=r.targetPoint
     const span=clamp(r.distance*.27,4,32)
@@ -304,7 +333,12 @@ export function cameraPose(camera,round) {
     const age=r.replay ? r.replay.frame-r.replay.shot.scout[0] : 0
     const progress=r.replay ? smooth(0,chip?73:66,age) : 1
     const tilt=dolly ? smooth(33,68,age) : progress
-    if(chip || wedge || pitchShot){
+    if(r.replay?.index===22){
+      camera.fov=39.16
+      camera.rotation.set(-.468,.024,0)
+      const ray=v(17/506,-10/506,-1).applyQuaternion(camera.quaternion)
+      camera.position.copy(c.pin).addScaledVector(ray,-32.4)
+    }else if(chip || wedge || pitchShot){
       const front=chip?9.6:pitchShot?15.25:23
       const dest=at(center,-front,0,chip?5.25:pitchShot?10:15)
       framing(dest,at(center,chip?1:pitchShot?2.9:5.1,0,0),chip?40:42)

@@ -59,10 +59,20 @@ export const shots=[
   {start:12569,scout:[12603,12749],contact:12787.5,cut:12929,power:.97,offset:-.0052158421,loft:1.24756139,club:4,target:184,addressPower:97,
     meter:{face:5.28,path:0,power:97,transition:'PERFECT'}},
   {start:13111,contact:13271.5,power:.298468496,offset:.01233296,target:3,addressPower:79,
-    meter:{face:-4.81,path:-3.99,power:74,transition:'UNDERSWING'}}
+    meter:{face:-4.81,path:-3.99,power:74,transition:'UNDERSWING'}},
+
+  // The seventh falls thirteen metres to the rocks. A high lob wedge
+  // lands on the front half. The first putt finishes left of the cup.
+  {start:13974,scout:[14374,14537],contact:14583.125,cut:14711,power:.88,aim:-.0002397,loft:1.06741387,club:12,
+    target:110,addressPower:95,adjust:[14432,14499,112,98],
+    meter:{face:0,path:0,power:88,transition:'UNDERSWING'}},
+  {start:14848,contact:15020.5,power:.1599006,offset:-.08395866,target:25,addressPower:62,adjust:[14878,14961,32,66],
+    meter:{face:-7.36,path:0,power:66,transition:'OVERSWING'}},
+  {start:15238,contact:15376.625,power:.03185011,offset:.15340261,target:3,addressPower:35,
+    meter:{face:-5.31,path:4.40,power:38,transition:'OVERSWING'}}
 ]
 export const FPS=30
-export const lastFrame=13973
+export const lastFrame=15434
 
 // Presentation time and scoring time diverge during a broadcast replay.
 // Preserve the original result and resimulate from the same launch inputs

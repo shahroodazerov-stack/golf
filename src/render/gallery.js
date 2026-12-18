@@ -201,6 +201,7 @@ export function gallery(scene,c,models,shade){
   const time={value:0},cheer={value:0}
   const far=[],near=[]
   function fan(x,d,yaw){
+    if(c.number===7)return
     const y=c.height(x,-d)
     if(c.shore(x,d)<1.2||c.sand(x,d)<.45||c.green(x,d)<2.1)return
     if(c.number===6 && (x>0&&d<120||d>180&&d<405&&x>c.center(d)-24||d>c.length-47))return
@@ -338,6 +339,17 @@ export function gallery(scene,c,models,shade){
       near.push({x,z:-d,y:c.height(x,-d),yaw:.12-.23*rng()})
     }
   }
+  if(c.number===7){
+    for(let j=0;j<2;j++)for(let d=21;d<71;d+=.65+.21*rng()){
+      const x=c.path(d)-1.79-j*.61-rng()*.2
+      const row=d>31?far:near
+      row.push({x,y:c.height(x,-d),z:-d,yaw:1.48+rng()*.76})
+      shade.shadow(x,-d,1.71,.38)
+    }
+    for(let j=0;j<4;j++)for(let d=11;d<27;d+=.62+.11*rng()){
+      near.push({x:-14.8-j*.76,y:2.87+j*.39,z:-d,yaw:1.61+rng()*.66})
+    }
+  }
   if(c.number===17)peninsula(scene,c,far,rng)
   people(scene,near,models[1],rng,time,cheer)
   people(scene,far,models[0],rng,time,cheer)
@@ -345,6 +357,10 @@ export function gallery(scene,c,models,shade){
   for(const x of [-1.72,1.665]){
     const marker=box(scene,cube,x,.094,0,.188,.188,.188)
     marker.rotation.y=x<0?.53:-.47
+  }
+  if(c.number===7){
+    seventhGallery(scene,c,cube,sign)
+    return {time,cheer}
   }
   if(c.number===6){
     sixthGallery(scene,c,cube)
@@ -797,4 +813,64 @@ function sixthGallery(scene,c,cube){
   }
   mergeStructures(scene,pieces)
   hospitality(scene,c,c.turn-22,c.length+18.25,12,2)
+}
+
+// Back rail, tee banners, first gallery and the pavilion on the cart path.
+// A single structure is visible in the crane, address and reverse views.
+function seventhGallery(scene,c,cube,sign){
+  const wood=0x776346,pieces=new T.Group(),cream=0xe4e3d9
+  const panel=mesh(scene,new T.PlaneGeometry(.73,1.95),sign,3.95,.94,5.6)
+  panel.rotation.y=-.32
+  const banner=tournamentBanner()
+  const board=mesh(scene,new T.PlaneGeometry(3.81,1.02),banner,0,.46,5.51)
+  board.rotation.x=-.24
+  banner.map.repeat.x=-1
+  banner.map.offset.x=1
+  for(const d of [7.9,13.5,18.7])for(const x of [-1.68,1.68]){
+    box(scene,cube,x,c.height(x,-d)+.087,-d,.182,.174,.182)
+  }
+  const rail=(x,z,dx,dz,n)=>{
+    const length=Math.hypot(dx,dz)
+    for(let j=0;j<=n;j++){
+      const a=x+dx*j,b=z+dz*j,y=c.height(a,b)
+      box(pieces,wood,a,y+.43,b,.083,1.02,.091)
+      if(j===n)continue
+      const rise=c.height(a+dx,b+dz)-y
+      for(const h of [.31,.81]){
+        const bar=box(pieces,wood,a+.5*dx,y+.5*rise+h,b+.5*dz,length+.09,.071,.057)
+        bar.rotation.set(0,-Math.atan2(dz,dx),Math.atan2(rise,length),'YXZ')
+      }
+    }
+  }
+  rail(-5.14,6.37,1.92,0,5)
+  rail(4.46,6.37,0,-2.24,13)
+  box(pieces,cream,-17.79,1.01,-19,7,3.68,17.2)
+  const steel=0x7b8182
+  for(let j=0;j<4;j++)box(pieces,cream,-14.96-j*.76,2.74+j*.39,-19,.81,.27,16.93)
+  for(let j=0;j<44;j++){
+    box(pieces,steel,-14.29,3.23,-10.53-j*.393,.044,1.03,.049)
+  }
+  for(let j=0;j<3;j++)box(pieces,steel,-14.29,3.02+j*.35,-19,.067,.05,17.14)
+  const roof=(x,d,y,w,l)=>{
+    const dark=0x252727
+    box(pieces,dark,x,y-2,-d,w,4,l)
+    box(pieces,steel,x,y,-d,w+.16,.21,l+.16)
+    for(let j=0;j<=4;j++){
+      const a=x-w/2+j*w/4
+      for(const side of [-1,1])box(pieces,cream,a,y+1.64,-d+side*l/2,.1,3.28,.1)
+    }
+    for(let j=0;j<=5;j++)for(const side of [-1,1]){
+      box(pieces,cream,x+side*w/2,y+1.64,-d-l/2+j*l/5,.11,3.28,.11)
+    }
+    for(const side of [-1,1]){
+      box(pieces,cream,x+side*w*.25,y+3.67,-d,w*.527,.13,l+.5).rotation.z=-side*.24
+      box(pieces,steel,x,y+.82,-d+side*l/2,w,.081,.07)
+    }
+  }
+  roof(-18.1,32.6,1.3,8.3,10)
+  const floor=c.height(-29,-58)+3.42
+  box(pieces,0x252727,-29,floor-4.21,-58,10.83,6.93,11.2)
+  roof(-29,58,floor,10.83,11.2)
+  scoringTower(scene,c,-16.9,41.67,.22,0,.87)
+  mergeStructures(scene,pieces)
 }

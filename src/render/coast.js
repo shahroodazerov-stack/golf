@@ -5,6 +5,7 @@ import { mesh, texture } from './common.js'
 export function coast(scene,c,model){
   if(!c.coast)return
   if(c.number===4||c.number===5){cove(scene,c);verge(scene,c)}
+  if(c.number===7)verge(scene,c)
   const rng=random(332*c.number)
   const mat=texture('outcrop.webp')
   mat.flipY=false
@@ -14,7 +15,7 @@ export function coast(scene,c,model){
   geo.setIndex(model.f)
   geo.computeVertexNormals()
   const stones=new T.MeshStandardMaterial({map:mat,roughness:.78})
-  if(c.number===17)stones.color.setScalar(.47)
+  if(c.number===17||c.number===7)stones.color.setScalar(.47)
   const transforms=[]
   const obj=new T.Object3D()
   const reef=(x,d,w,h,angle)=>{
@@ -31,7 +32,9 @@ export function coast(scene,c,model){
       reef(x+side*rng()*6,d,.32+rng()*.27,.5+rng()*.83,1.55+rng()*.41)
     }
   }
-  if(c.coast===2&&c.number!==17){
+  if(c.number===7){
+    for(let j=0;j<18;j++)reef(18+9*rng(),c.length+9+31*rng(),.12+.2*rng(),.31+.84*rng(),6.28*rng())
+  }else if(c.coast===2&&c.number!==17){
     for(let j=0;j<6;j++)reef(c.turn+60*rng()-30,c.length+35+rng()*15,.36+rng()*.24,.44+rng()*.65,rng()*2)
   }
   if(c.number===17){
@@ -43,6 +46,7 @@ export function coast(scene,c,model){
   const outcrops=new T.InstancedMesh(geo,stones,transforms.length)
   transforms.forEach((m,i)=>outcrops.setMatrixAt(i,m))
   scene.add(outcrops)
+  if(c.number===7)return carmelBay(scene,c,rng)
   if(c.number===17)return
   // Far headland around Monterey Bay. Fade to the atmospheric horizon.
   const land=new T.PlaneGeometry(3100,360,260,18)
@@ -170,12 +174,19 @@ function verge(scene,c){
       indices.push(idx,idx+1,idx+2)
     }
   }
+  if(c.number===7){
+    for(let j=0;j<2260;j++){
+      const d=2.5+70*rng(),x=-4.57+rng()*(c.path(d)+6.42)
+      clump(x,d,.56,.24+.59*rng())
+    }
+  }
   for(let j=0;j<430;j++){
-    const d=(c.number===5?c.length-44:257)+j*.173,x=c.center(d)
+    const d=(c.number===7?4:c.number===5?c.length-44:257)+j*(c.number===7?.219:.173),x=c.center(d)
     let edge=x
     while(c.shore(edge,d)>2.7&&edge<x+65)edge+=.55
     if(c.shore(edge,d)>4.5)continue
-    if(c.number===5 && c.sand(edge,d)<1.58)continue
+    if((c.number===5||c.number===7) && c.sand(edge,d)<1.58)continue
+    if(c.number===7 && d>69)continue
     clump(edge-rng()*(c.number===5?.74:1.65),d,.62,.31+rng()*.64)
   }
   if(c.number===4)for(let j=0;j<198;j++)clump(9+j*.152,327.1+rng()*1.61,.59,.22+rng()*.36)
@@ -184,4 +195,35 @@ function verge(scene,c){
   geometry.setAttribute('color',new T.Float32BufferAttribute(color,3))
   geometry.setIndex(indices)
   mesh(scene,geometry,new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide}),0,0,0,false)
+}
+
+// Low, forested ridge across the water and the narrow line of beach.
+// The curved shoreline lets the two layers separate on the crane move.
+function carmelBay(scene,c,rng){
+  const columns=520,rows=45
+  const land=new T.PlaneGeometry(1,1,columns,rows)
+  const xyz=land.attributes.position
+  const colors=new Float32Array(xyz.count*3),color=new T.Color(),cliff=new T.Color(.33,.28,.196)
+  for(let i=0;i<=columns;i++){
+    const a=i/columns*1.67-1.27
+    const front=263+33*Math.sin(4*a)+22*Math.cos(11*a)+8*Math.sin(26*a)
+    const profile=17*Math.exp(-(((a+.31)/.36)**2))+10*Math.exp(-(((a+.81)/.16)**2))
+    const point=3*Math.exp(-(((a-.14)/.047)**2))
+    const edge=Math.min(1,Math.max(0,(.313-a)*19))
+    for(let j=0;j<=rows;j++){
+      const depth=j<5?j*1.5:7.5+(j-5)*3.3
+      const radius=front+depth+rng()*.72
+      const shelf=Math.exp(-(((depth-75)/35)**2))
+      const trees=j>4
+      const crown=shelf*(profile+2*Math.sin(15*a)+.82*Math.cos(51*a))
+      const h=j===0?-2:edge*(.26*depth/(1+depth*.12)+point+crown+(trees?rng()*1.13:.12*rng()))-.15-13*Math.max(0,a-.285)
+      xyz.setXYZ(j*(columns+1)+i,radius*Math.sin(a),h+c.sea,c.pin.z-radius*Math.cos(a))
+      if(trees)color.setRGB(.013,.032,.012).multiplyScalar(.51+1.2*rng())
+      else color.copy(cliff).multiplyScalar(.69+rng()*.32)
+      color.toArray(colors,3*(j*(columns+1)+i))
+    }
+  }
+  land.setAttribute('color',new T.BufferAttribute(colors,3))
+  const material=new T.MeshBasicMaterial({side:T.DoubleSide,vertexColors:true})
+  mesh(scene,land,material,0,0,0,false)
 }

@@ -73,7 +73,10 @@ export class HUD {
     const frame=r.replay?.frame,shot=r.replay?.shot,report=shot?.meter
     const chip=r.type==='Chip'
     const filmedTee=r.replay?.index===0,filmedChip=r.replay?.index===2
-    const filmedPower=filmedTee ? 1-.03*smooth(416,450,frame) : filmedChip ? .89+.09*smooth(1742,1811,frame) : (shot?.addressPower??100*r.power)/100
+    const adjustment=shot?.adjust
+    const prior=adjustment?1-smooth(adjustment[0],adjustment[1],frame):0
+    const addressPower=prior?shot.addressPower+(adjustment[3]-shot.addressPower)*prior:shot?.addressPower
+    const filmedPower=filmedTee ? 1-.03*smooth(416,450,frame) : filmedChip ? .89+.09*smooth(1742,1811,frame) : (addressPower??100*r.power)/100
     const yards=r.putt?FOOT:YARD, unit=r.putt?'FT':'YDS'
     const range=d=>Math.round(d/yards)+' <small>'+unit+'</small>'
     const hole=r.hole,stroke=r.strokes+(aim?1:0),scored=r.scores[hole-1]
@@ -94,9 +97,11 @@ export class HUD {
     u.pin.lastElementChild.innerHTML=range(r.distance)
     u.target.hidden=!aim
     u.target.style.left=clamp(r.scout?target.x:50,6,89)+'%'
-    u.target.style.top=(r.scout?60:r.putt?69:r.distance<30?58:44)+'%'
+    const seven=hole===7&&r.replay
+    const placement=seven?(r.putt?(r.target>8?59:78):68):r.putt?69:r.distance<30?58:44
+    u.target.style.top=(r.scout?60:placement)+'%'
     const planned=filmedTee ? (244-6*smooth(416,450,frame))*YARD : filmedChip ? (7+5*smooth(1742,1811,frame))*YARD :
-      shot?.target?shot.target*yards:r.replay?.index===1?(102-smooth(1050,1130,frame))*YARD:
+      shot?.target?(prior?shot.target+(adjustment[2]-shot.target)*prior:shot.target)*yards:r.replay?.index===1?(102-smooth(1050,1130,frame))*YARD:
       !r.strokes&&r.hole===1&&r.club.index===1?245.36*r.power*YARD:r.range*r.power*(r.type==="Full"&&r.strokes?.91:1)
     u.target.innerHTML='▼ '+range(planned)
     u.bag.hidden=!aim
@@ -144,8 +149,19 @@ export class HUD {
         u.leader.style.transform='translateX('+((cue.panel-1)*116)+'%)'
       }
       u.quest.hidden=!cue?.quest
-      if(!u.quest.hidden)u.quest.style.opacity=cue.quest
-      u.bonus.hidden=frame<2959||frame>=3070
+      if(!u.quest.hidden){
+        u.quest.style.opacity=cue.quest
+        const daily=cue.through===6
+        u.quest.querySelector('b').textContent=daily?'Daily Quest: Birdies':'Weekly Quest: Par Saves'
+        u.quest.querySelector('small').textContent=daily?'':'New Season'
+        u.quest.querySelector('div').innerHTML=daily?'Record 5 birdie(s) or better <strong>3/5 ◯</strong>':'Record 20 par saves <strong>10/20 ◯</strong>'
+      }
+      const challenge=frame>=14308 && frame<14431
+      u.bonus.hidden=!challenge&&(frame<2959||frame>=3070)
+      if(!u.bonus.hidden){
+        u.bonus.querySelector('span').innerHTML=challenge?'Score Par or better on Hole 7 with 1 putt or<br>fewer.':'Score Par or better on Hole 2 without<br>hitting any hazards.'
+        u.bonus.querySelector('b').textContent=challenge?'45 XP':'20 XP'
+      }
       u.help.hidden=frame<292||walk||!!cue?.name
       const identity=walk?smooth(8353,8385,frame):cue?.player??1
       u.player.hidden||=!!cue?.name

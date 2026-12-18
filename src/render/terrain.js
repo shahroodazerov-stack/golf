@@ -61,6 +61,7 @@ uniform float thirdHole;
 uniform float fourthHole;
 uniform float fifthHole;
 uniform float sixthHole;
+uniform float seventhHole;
 uniform float peninsula;
 uniform vec3 lightDir;
 uniform vec3 cup;
@@ -256,6 +257,17 @@ const terrainColor = `
     float ledge=clamp(1.+4.35*(granite.g-.375)+1.8*noise+3.1*broad,.12,1.78);
     base=mix(base,vec3(.54,.477,.372)*ledge,face);
   }
+  if(seventhHole>.5){
+    float wild=smoothstep(3.7,5.4,-q.x+broad*3.)*smoothstep(2.,9.,dTee)*(1.-smoothstep(64.,87.,dTee));
+    float bank=wild*smoothstep(.0,.64,path)*smoothstep(1.,3.,trap);
+    float grainy=clamp(1.+2.4*broad+2.2*noise+1.4*grain+3.2*mottling,.2,2.);
+    base=mix(base,vec3(.321,.276,.078)*grainy,bank);
+    base*=1.-.23*putting-.51*apron-.24*tee;
+    float shore=1.-smoothstep(1.,4.6,vShore.x+4.*noise);
+    base=mix(base,stone*stone*2.54,shore);
+    float galleryShadow=smoothstep(51.,69.,dTee)*(1.-smoothstep(77.,85.,dTee+q.x*.17));
+    canopy*=1.-galleryShadow*.68;
+  }
   if(peninsula>.5){
     base*=.92-.31*putting;
     float shore=1.-smoothstep(.18,4.6,vShore.x+9.*noise);
@@ -300,7 +312,7 @@ export function terrain(scene,c,shade) {
     rocks:{value:texture('rock.webp',false)},shade:{value:shade.map},
     shadeSize:{value:shade.size},shadeOffset:{value:shade.offset},
     fourthHole:{value:Number(c.number===4)},fifthHole:{value:Number(c.number===5)},
-    sixthHole:{value:Number(c.number===6)},peninsula:{value:Number(c.number===17)},
+    sixthHole:{value:Number(c.number===6)},seventhHole:{value:Number(c.number===7)},peninsula:{value:Number(c.number===17)},
     thirdHole:{value:Number(c.number===3)},
     firstHole:{value:Number(c.number===1)},secondHole:{value:Number(c.number===2)},lightDir:{value:c.sun.clone()},
     cup:{value:c.pin},ball:{value:c.tee.clone()},showGrid:{value:0},clock:{value:0}

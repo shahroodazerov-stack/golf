@@ -20,7 +20,7 @@ export function lighting(scene,c) {
   sun.userData.direction=direction
   const sky=new T.ShaderMaterial({
     side:T.BackSide,depthWrite:false,
-    uniforms:{establishing:{value:Number(c.number>100)},env:{value:texture('sky.webp')},sun:{value:direction},cloudiness:{value:c.number===2?.18:c.number===4?.39:1}},
+    uniforms:{seventh:{value:Number(c.number===7)},establishing:{value:Number(c.number>100)},env:{value:texture('sky.webp')},sun:{value:direction},cloudiness:{value:c.number===2?.18:c.number===4?.39:1}},
     vertexShader:`
       varying vec3 ray;
       void main(){
@@ -33,6 +33,7 @@ export function lighting(scene,c) {
       uniform sampler2D env;
       uniform float cloudiness;
       uniform float establishing;
+      uniform float seventh;
       uniform vec3 sun;
       void main(){
         vec3 dir=normalize(ray);
@@ -45,6 +46,13 @@ export function lighting(scene,c) {
         float cloud=cloudiness*smoothstep(.13,.8,clouds.r-clouds.b*.4);
         vec3 col=mix(sky,vec3(.83,.852,.84)*(.62+.45*clouds.r),cloud*.22);
         col=mix(col,vec3(.76,.826,.82)+.17*cloud,establishing*.61);
+        if(seventh>.5){
+          vec2 coastUV=vec2(.785+.14*atan(dir.x,-dir.z),.535+.37*asin(dir.y));
+          vec3 bank=texture2D(env,coastUV).rgb;
+          float density=smoothstep(.27,.52,bank.r-.19*bank.b)*smoothstep(.002,.079,dir.y);
+          col=mix(sky,vec3(.44,.43,.414)*(.56+.74*bank.r),density*.81);
+          col*=vec3(.94,.95,.91);
+        }
         float r=distance(dir,sun);
         float glow=1.-smoothstep(.68,1.58,r);
         col=mix(col,vec3(.76,.815,.85),glow*(.38+.11*cloud));
@@ -92,6 +100,7 @@ export function lighting(scene,c) {
 
 export function updateLight(light,c,origin){
   const direction=light.userData.direction.copy(c.sun)
+  if(c.number===7)light.intensity=8.37
   if(c.number===6){
     const tee=smooth(110,40,-origin.z)
     light.intensity=6.7-3.16*tee

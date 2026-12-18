@@ -314,3 +314,42 @@ test('the eagle zoom and both views of the walk track the reference framing',asy
     assert.equal(actor.origin.y,r.course.height(actor.origin.x,actor.origin.z))
   }
 })
+
+test('seventh wedge checks on the front, first putt breaks left and second saves par',()=>{
+  const r=new Round(),replay=new Replay(r)
+  for(const [first,samples,unit] of [
+    [14595,[10,21,31,39,47,55,63,70,78,86,95,101,102,103,103,103],.9144],
+    [15030,[3,7,10,13,16,18,20,22,24,25,26,27,27,27],.3048],
+    [15390,[1,3,3],.3048]
+  ]){
+    for(const [j,d] of samples.entries()){
+      replay.seek(first+j*15)
+      const distance=r.ball.distance/unit
+      assert.ok(Math.abs(distance-d)<1,'frame '+replay.frame+' distance '+distance+' vs '+d)
+    }
+    if(first===14595)assert.ok(Math.abs(replay.shot.contact+r.ball.firstBounce*30-14757)<.5)
+  }
+  for(const [frame,feet] of [[14865,28],[15255,4]]){
+    replay.seek(frame)
+    assert.equal(r.lie,'Green')
+    assert.ok(Math.abs(r.target-feet)<.05)
+  }
+  replay.seek(15434)
+  assert.equal(r.ball.phase,'holed')
+  assert.equal(r.resultName,'Par')
+  assert.equal(r.score,-3)
+  assert.deepEqual(r.scores,[4,6,3,4,2,3,3])
+})
+
+test('seventh reverse angle holds both the pin and the wedge landing',async()=>{
+  const {PerspectiveCamera}=await import('three')
+  const {cameraPose,toScreen}=await import('../src/render/director.js')
+  const r=new Round(),replay=new Replay(r),camera=new PerspectiveCamera(36,16/9,.04,3000)
+  for(const [frame,x,y,bx,by] of [[14757,526,312,326,231],[14760,517,290,323,203],[14835,499,281,320,210]]){
+    replay.seek(frame)
+    assert.equal(cameraPose(camera,r),false)
+    const pin=toScreen(r.course.pin,camera),ball=toScreen(r.current,camera)
+    assert.ok(Math.hypot(pin.x*6.4-x,pin.y*3.6-y)<2)
+    assert.ok(Math.hypot(ball.x*6.4-bx,ball.y*3.6-by)<6)
+  }
+})
