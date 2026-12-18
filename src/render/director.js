@@ -1,5 +1,6 @@
 import { Vector3 } from 'three'
 import { GREEN_TURN } from '../game/course.js'
+import { turnCamera } from './turn.js'
 import { highlightCamera } from './highlight.js'
 import { openingCamera, fourthCamera } from './opening.js'
 import { clamp, smooth } from '../game/physics.js'
@@ -219,6 +220,34 @@ function eighthIron(camera,r){
   camera.rotation.set(pitch,-yaw,0)
 }
 
+// The ball runs away to camera right on the ninth, then disappears into
+// the long grass. The wedge chase passes close behind the flagstick.
+const ninthDrive=[
+  [18448,-.044,-.525,48,321,216],[18450,-.041,-.551,46,322,219],
+  [18465,-.032,-.697,34.4,321,195],[18480,-.025,-.823,24.9,321,199],
+  [18495,-.028,-.909,17.5,321,199],[18510,-.034,-.832,14.4,322,161],
+  [18525,-.039,-.49,12.6,327,119],[18540,-.044,-.301,11.3,333,186],
+  [18555,-.042,-.237,10.64,353,186],[18570,-.04,-.197,10.2,365,202],
+  [18585,-.037,-.191,10.1,373,220],[18600,-.033,-.19,9.97,382,229],
+  [18615,-.029,-.188,9.79,392,226],[18630,-.022,-.186,9.4,402,235],
+  [18660,-.013,-.184,9.3,422,241],[18690,-.002,-.181,9.21,437,238],
+  [18720,.011,-.179,8.99,447,240],[18735,.019,-.178,8.63,445,241],
+  [18750,.027,-.177,8.36,433,247],[18765,.034,-.173,8.25,422,250],
+  [18780,.039,-.171,8.18,414,253],[18810,.044,-.171,8.1,409,254]
+]
+const ninthWedge=[
+  [19193,.019,-.52,37.41,320,207],[19200,.021,-.55,32,320,202],
+  [19215,.019,-.677,23.42,320,202],[19228,.014,-.823,17.45,321,205],
+  [19235,.006,-.791,15.1,322,183],[19245,-.004,-.585,11.91,322,152],
+  [19260,.048,-.284,8.67,322,205],[19275,.079,-.217,6.98,323,233],
+  [19290,0.098,-0.199,7.12,322,239],[19305,0.098,-0.213,6.73,321,245],
+  [19320,0.094,-0.219,6.46,320,254],[19335,0.083,-0.236,6.25,320,262],
+  [19350,0.062,-0.247,6.14,320,268],[19365,0.049,-0.268,5.87,320,275],
+  [19395,0.041,-0.283,5.52,320,280],[19410,0.042,-0.275,5.58,320,282],
+  [19440,0.059,-0.21,5.93,320,286],[19485,0.1031,-0.169,5.7,320,291],
+  [19530,0.1134,-0.163,5.84,320,289],[19590,0.1074,-0.164,5.93,320,286]
+]
+
 function landingCamera(camera,r,path){
   const frame=clamp(r.replay.frame,path[0][0],path.at(-1)[0])
   const [,yaw,pitch,depth,x,y]=samplePath(path,frame)
@@ -244,6 +273,8 @@ function chase(camera,r,elapsed){
   if(shot===19)return landingCamera(camera,r,sixthDrive)
   if(shot===20)return landingCamera(camera,r,sixthIron)
   if(shot===22)return seventhWedge(camera,r)
+  if(shot===29)return landingCamera(camera,r,ninthDrive)
+  if(shot===30)return landingCamera(camera,r,ninthWedge)
   if(shot===25)return landingCamera(camera,r,eighthDrive)
   if(shot===26)return eighthIron(camera,r)
   const wedge=r.ball.high>.5
@@ -331,10 +362,20 @@ export function cameraPose(camera,round) {
   camera.rotation.order='YXZ'
   const pan=(wedge?.055:.012)*smooth(.1,1.1,t)
   camera.rotation.set(pitch+(c.number===7?.028:c.number===8&&!r.putt?.007:0),-axis-.02165+pan,0)
+  if(r.replay?.index===31){
+    camera.rotation.x+=.049
+    camera.position.y-=.208
+  }
+  if(c.number===9&&!r.putt){
+    camera.position.y-=r.strokes&&r.lie!=='Tee Box'?.12:.02
+    if(r.lie==='Rough')camera.position.addScaledVector(forward,-.34)
+  }
   camera.fov=fov
   let showPlayer=true
   if(r.replay?.highlight && r.replay.highlight.scene!=='wipe'){
     highlightCamera(camera,r,r.replay.highlight)
+  }else if(r.replay?.frame>=20635&&r.replay.frame<20832){
+    turnCamera(camera,r,r.replay.frame)
   }else if(r.replay?.frame<292){
     openingCamera(camera,r.replay.frame)
   }else if(r.replay?.frame>=8010&&r.replay.frame<8312){
@@ -368,7 +409,11 @@ export function cameraPose(camera,round) {
     const age=r.replay ? r.replay.frame-r.replay.shot.scout[0] : 0
     const progress=r.replay ? smooth(0,chip?73:66,age) : 1
     const tilt=dolly ? smooth(33,68,age) : progress
-    if(r.replay?.index===25){
+    if(r.replay?.index===29){
+      framing(at(center,-47,-2.49,29.6),at(center,10,1.28,0),40)
+    }else if(r.replay?.index===30){
+      framing(at(c.pin,-28,-1.62,16.14),at(c.pin,-1.2,0,0),38.6)
+    }else if(r.replay?.index===25){
       framing(at(center,-36,-4.81,19.86),at(center,11,2.76,0),39.38)
     }else if(r.replay?.index===26){
       framing(at(c.pin,-29,-2.66,17.6),at(c.pin,1.8,-.5,0),39.15)
@@ -404,7 +449,13 @@ export function cameraPose(camera,round) {
     showPlayer=progress<(chip?.72:.05)
   }else if(r.ball){
     const ball=r.ball.position
-    if(chip && r.replay?.index===2){
+    if(r.replay?.index===31){
+      const push=smooth(19983,20087,r.replay.frame)
+      camera.position.addScaledVector(forward,6.28*push)
+      camera.position.y-=.19*push
+      camera.rotation.x-=.014*push
+      showPlayer=r.replay.frame<20065
+    }else if(chip && r.replay?.index===2){
       const push=smooth(.36,2.89,t)
       camera.position.addScaledVector(forward,3.12*push)
       camera.position.y+=.032*push

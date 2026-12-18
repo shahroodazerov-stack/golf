@@ -19,7 +19,25 @@ export class Tracer {
   }
   update(r,camera) {
     const live=!!r.ball
-    const points=live?r.trail:r.line
+    let points=live?r.trail:r.line
+    // The pre-shot guide is flatter than the launched ball's path.
+    // Keep the endpoints on the predicted line. The live tracer always
+    // follows samples straight from the flight integrator.
+    if(!live&&r.hole===9&&r.replay&&!r.putt&&!r.scout){
+      const tee=r.lie==='Tee Box'
+      const carry=r.predicted.carry||r.distance
+      points=points.map(point=>{
+        const p=point.clone()
+        const d=Math.hypot(p.x-r.origin.x,p.z-r.origin.z)
+        const t=Math.min(1,d/carry)
+        const chord=r.origin.y+t*(r.targetPoint.y-r.origin.y)
+        const bend=(tee?-.037:-.071)*d*Math.sin(Math.PI*Math.sqrt(t))
+        p.y-=(tee?.36:.27)*Math.max(0,p.y-chord)
+        p.x+=bend*Math.cos(r.aim)
+        p.z+=bend*Math.sin(r.aim)
+        return p
+      })
+    }
     const count=Math.min(4095,points.length)
     this.mesh.visible=!(r.type==="Chip" && live && r.ball.bounces) && r.state!=='result' && !r.scout && !r.putt && count>1
     if(r.replay?.frame<292||r.replay?.frame>=8312&&r.replay.frame<8634)this.mesh.visible=false

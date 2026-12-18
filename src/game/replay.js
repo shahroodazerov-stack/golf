@@ -82,10 +82,24 @@ export const shots=[
   {start:17365,contact:17588.5,power:.059531731,offset:-.039296256,target:6,addressPower:42,adjust:[17499,17550,7,43],
     meter:{face:4.42,path:5.77,power:50,transition:'OVERSWING'}},
   {start:17704,contact:17739.5,power:.016220691,offset:.01902338,target:3,addressPower:32,
-    meter:{face:0,path:0,power:32,transition:'PERFECT'}}
+    meter:{face:0,path:0,power:32,transition:'PERFECT'}},
+
+  // Ninth. The ball runs down the bank into the rough. The approach
+  // just crosses the ridge at the back of the green and trickles back.
+  {start:17752,scout:[18135,18242],contact:18284.5,cut:18448,power:1,aim:.10645669157,loft:2.3910500977,club:0,target:291,
+    meter:{face:-3.85,path:0,power:100,transition:'PERFECT'}},
+  {start:18818,scout:[18843,19028],contact:19068.5,cut:19193,power:.96,offset:.0042399304,loft:-6.9828466658,club:9,
+    target:137,addressPower:96,adjust:[18921,18945,140,98],range:142,
+    meter:{face:12.61,path:0,power:96,transition:'PERFECT'}},
+  {start:19607,contact:19767.5,power:.0652498854,offset:-.0484169141,target:8,addressPower:46,
+    meter:{face:0,path:0,power:51,transition:'OVERSWING'}},
+  {start:20162,contact:20391.5,power:.20139948026,offset:.0101508183,target:18,addressPower:55,adjust:[20179,20243,28,64],
+    meter:{face:-7.36,path:-5.70,power:64,transition:'OVERSWING'}},
+  {start:20546,contact:20584.5,power:.017703956,offset:.024925906,target:4,addressPower:36,
+    meter:{face:3.35,path:0,power:38,transition:'OVERSWING'}}
 ]
 export const FPS=30
-export const lastFrame=17751
+export const lastFrame=20831
 
 // Presentation time and scoring time diverge during a broadcast replay.
 // Preserve the original result and resimulate from the same launch inputs

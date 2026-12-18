@@ -397,3 +397,59 @@ test('both skeletons make hand contact at the eighth without changing the shot',
     assert.equal(r.ball.phase,'rest')
   }
 })
+
+test('ninth drive finishes in the rough, wedge reverses and three putts close the front nine',()=>{
+  const r=new Round(),replay=new Replay(r)
+  for(const [start,readings,tolerance] of [
+    [18300,[42,76,105,130,153,173,191,208,223,238,251,264,276,287,293,298,302,306,310,314,318,322,325,328,331,334,337,340,342,344,346,348,349,349,349],.72],
+    [19080,[16,34,49,63,75,87,97,108,117,127,136,138,140,142,143,144,144,145,145,145,145,145,145,145,144,144,144,144,144,144,144,144,144,144,144],1],
+    [19770,[.67,3,5,8,10,12,13,15,17,18,19,21,22,23,23,24,25,26,26,27,27,27,27,28,28,28],1.19],
+    [20400,[3,6,9,11,13,14,15,16,16,16],1.57]
+  ]){
+    for(const [i,value] of readings.entries()){
+      replay.seek(start+15*i)
+      const d=r.ball.distance/(r.putt?.3048:.9144)
+      assert.ok(Math.abs(d-value)<tolerance,'frame '+replay.frame+' distance '+d)
+    }
+  }
+  replay.seek(18840)
+  assert.equal(r.lie,'Rough')
+  assert.equal(r.club.name,'PW')
+  assert.equal(Math.round(r.target),140)
+  replay.seek(19365)
+  const high=r.ball.distance
+  replay.seek(19590)
+  assert.ok(r.ball.distance<high-.32)
+  for(const [frame,feet] of [[19650,11],[20205,17],[20565,1]]){
+    replay.seek(frame)
+    assert.equal(Math.round(r.target),feet)
+  }
+  replay.seek(20820)
+  assert.deepEqual(r.scores,[4,6,3,4,2,3,3,4,5])
+  assert.equal(r.history.length,34)
+  assert.equal(r.score,-2)
+})
+
+test('the ninth chase, downhill push and gallery salute are seekable',async()=>{
+  const {cameraPose,toScreen}=await import('../src/render/director.js')
+  const {PerspectiveCamera,Vector3}=await import('three')
+  const {turnPose}=await import('../src/render/turn.js')
+  const r=new Round(),replay=new Replay(r),camera=new PerspectiveCamera(36,16/9,.04,3000)
+  for(const [frame,x,y] of [[18465,321,195],[18555,353,186],[18690,437,238],[19275,323,233],[19395,320,280],[19590,320,286]]){
+    replay.seek(frame)
+    assert.equal(cameraPose(camera,r),false)
+    const point=toScreen(r.current,camera)
+    assert.ok(Math.hypot(point.x*6.4-x,point.y*3.6-y)<2)
+  }
+  for(const frame of [20025,20070,20730,20645,20730]){
+    replay.seek(frame)
+    assert.equal(cameraPose(camera,r),frame!==20070)
+    if(frame<20635)continue
+    const actor=turnPose(r,frame)
+    const hand=new Vector3()
+    actor.palm(-1,hand)
+    assert.equal(actor.retrieved,frame===20730)
+    assert.equal(hand.y>1.65,frame===20730)
+    assert.equal(actor.origin.y,r.course.height(actor.origin.x,actor.origin.z))
+  }
+})

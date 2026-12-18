@@ -9,7 +9,8 @@ const views=[
   {name:'bluff',through:4,start:10376,end:10679,in:10390,out:10638,black:10662,tee:10679,card:10393,clear:10600,player:10702,aim:10690},
   {name:'peninsula',through:5,start:11536,end:11839,in:11548,out:11798,black:11821,tee:11839,card:11550,clear:11762,player:11870,aim:11848},
   {name:'seventh',through:6,start:13974,end:14292,in:13983,out:14250,black:14276,tee:14291,card:14005,clear:14216,player:14320,aim:14302},
-  {name:'grove',through:7,start:15435,end:15739,in:15448,out:15695,black:15722,tee:15738,card:15449,clear:15661,player:15763,aim:16054}
+  {name:'grove',through:7,start:15435,end:15739,in:15448,out:15695,black:15722,tee:15738,card:15449,clear:15661,player:15763,aim:16054},
+  {name:'valley',through:8,start:17752,end:18057,in:17764,out:18014,black:18038,tee:18056,card:17764,clear:17980,player:18082,aim:18066}
 ]
 
 export function broadcastAt(frame){

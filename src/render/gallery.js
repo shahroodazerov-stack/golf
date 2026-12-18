@@ -201,6 +201,7 @@ export function gallery(scene,c,models,shade){
   const time={value:0},cheer={value:0}
   const far=[],near=[]
   function fan(x,d,yaw){
+    if(c.number===9&&(d<41&&x>0||d>226&&d<379&&x>-24))return
     if(c.number===7||c.number===8&&(x>0&&d<124||d>241&&d<335&&x>-39))return
     const y=c.height(x,-d)
     if(c.shore(x,d)<1.2||c.sand(x,d)<.45||c.green(x,d)<2.1)return
@@ -306,6 +307,15 @@ export function gallery(scene,c,models,shade){
         fan(-25-.62*row-rng()*.46,d,1.82)
       }
     }
+  }else if(c.number===9){
+    for(let j=0;j<4;j++){
+      for(let i=0;i<44;i++){
+        const d=c.length+6-i*.62
+        fan(c.turn-10.2-j*.74-.18*(c.length-d)-rng()*.37,d,1.36)
+      }
+    }
+    grandstand(scene,far,rng,-16.41,c.height(-16.41,-253),-253,1.61,18.6,8,sponsorSign())
+    grandstand(scene,near,rng,12.2,c.height(12.2,-39),-39,-1.43,17.3,8,sponsorSign())
   }else if(c.number!==7 && c.number!==17 && c.number!==4){
     for(let j=0;j<2;j++){
       for(let a=-1.9;a<1.88;a+=.029+rng()*.012){
@@ -366,6 +376,16 @@ export function gallery(scene,c,models,shade){
   for(const x of [-1.72,1.665]){
     const marker=box(scene,cube,x,.094,0,.188,.188,.188)
     marker.rotation.y=x<0?.53:-.47
+  }
+  if(c.number===9){
+    scoringTower(scene,c,c.turn-5.87,c.length+10.41,.11,9)
+    scoringTower(scene,c,11.36,27.56,-.25,0,.76)
+    for(const d of [13.2,23.32])for(const x of [-1.5,1.53]){
+      box(scene,cube,x,c.height(x,-d)+.09,-d,.18,.18,.18)
+    }
+    const panel=mesh(scene,new T.PlaneGeometry(.87,1.55),sign,5.48,.31,-4.61)
+    panel.rotation.y=-.86
+    return {time,cheer}
   }
   if(c.number===8){
     eighthGallery(scene,c,cube,sign)

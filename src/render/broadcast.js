@@ -318,7 +318,7 @@ export class Broadcast {
     const c=landscape(lodge),rng=random(c.number)
     const shade=this.shade=shadeMap(c)
     this.name=name
-    this.pose=lodge?lodgeCamera:fairwayCamera
+    this.pose=lodge?lodgeCamera:name==='valley'?(camera,age)=>fairwayCamera(camera,age-44):fairwayCamera
     const light=lighting(scene,c)
     const focus=lodge?V(4,1,-52):V(0,0,-49)
     light.target.position.copy(focus)

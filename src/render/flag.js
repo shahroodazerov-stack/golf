@@ -84,7 +84,7 @@ export class PinFlag {
     this.flag=mesh(this.root,cloth,fabric(),0,2.275,0)
     this.flag.frustumCulled=false
     this.breeze=c.wind.length()
-    this.bearing=c.number===2?-.49:c.number===4?-.68:Math.atan2(-c.wind.z,c.wind.x)
+    this.bearing=c.number===2?-.49:c.number===4?-.68:c.number===9?-.31:Math.atan2(-c.wind.z,c.wind.x)
   }
   update(time,visible){
     this.root.visible=visible

@@ -13,6 +13,7 @@ import { mesh,disposeScene } from './render/common.js'
 import { loadPlayer, Golfer } from './render/golfer.js'
 import { walkIn, fourthWalk, eighthWalk, handoff, Caddie } from './render/opening.js'
 import { swingPose } from './render/swing.js'
+import { turnPose, watchPutt } from './render/turn.js'
 import { eagleWalk } from './render/highlight.js'
 import { Tracer } from './render/guide.js'
 import { cameraPose } from './render/director.js'
@@ -132,7 +133,9 @@ function renderView(showOverlay){
   caddie?.update(r,frame)
   const exchange=frame>=17209&&frame<17365
   let pose
-  if(exchange)pose=handoff(r,frame)
+  if(frame>=20635&&frame<20832)pose=turnPose(r,frame)
+  else if(frame>=19992&&frame<20065)pose=watchPutt(r,frame)
+  else if(exchange)pose=handoff(r,frame)
   else if(frame>=15739&&frame<15952)pose=eighthWalk(r,frame)
   else if(r.tapIn)pose=swingPose(r.swingTime,r.club,r.type,r.power,r.origin.y-height,true)
   else if(clip?.scene==='walk')pose=eagleWalk(r,clip.age)
@@ -148,6 +151,11 @@ function renderView(showOverlay){
   const onGreen=r.replay?.index===5 && (r.replay.frame>=4010||r.scout)
   const aboveBluff=r.hole===5&&(r.scout||r.ball?.distance>134)
   updateLight(light,c,onGreen||aboveBluff||cue?.name?c.pin:r.origin)
+  if(frame>=20635&&frame<20832){
+    const direction=light.userData.direction.set(.36,.34,.87).normalize()
+    light.position.copy(direction).multiplyScalar(72).add(light.target.position)
+    light.intensity=6.41
+  }
   if(clip?.scene==='walk'){
     const direction=light.userData.direction.set(.85,.39,.54).normalize()
     light.position.copy(direction).multiplyScalar(72).add(light.target.position)
@@ -156,6 +164,11 @@ function renderView(showOverlay){
   ground.lightDir.value.copy(light.userData.direction)
   ball.position.copy(r.current)
   ball.visible=!exchange&&r.ball?.phase!=='holed'
+  if(pose?.retrieved){
+    ball.visible=true
+    const hand=golfer.bones.handR
+    hand.localToWorld(ball.position.set(0,pose.relaxed?-.025:.036,.026))
+  }
   ball.scale.setScalar(clamp(camera.position.distanceTo(ball.position)*.086,1,4))
   ground.ball.value.copy(ball.position)
   ground.showGrid.value=!clip&&r.address&&(r.scout&&r.distance<225||r.distance<28)?1:0

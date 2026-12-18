@@ -20,7 +20,7 @@ export function lighting(scene,c) {
   sun.userData.direction=direction
   const sky=new T.ShaderMaterial({
     side:T.BackSide,depthWrite:false,
-    uniforms:{seventh:{value:Number(c.number===7)},eighth:{value:Number(c.number===8)},establishing:{value:Number(c.number>100)},env:{value:texture('sky.webp')},sun:{value:direction},cloudiness:{value:c.number===2?.18:c.number===4?.39:1}},
+    uniforms:{seventh:{value:Number(c.number===7)},eighth:{value:Number(c.number===8)},establishing:{value:Number(c.number>100)},env:{value:texture('sky.webp')},sun:{value:direction},cloudiness:{value:c.number===2?.18:c.number===9?.28:c.number===4?.39:1}},
     vertexShader:`
       varying vec3 ray;
       void main(){
@@ -106,6 +106,11 @@ export function lighting(scene,c) {
 
 export function updateLight(light,c,origin){
   const direction=light.userData.direction.copy(c.sun)
+  if(c.number===9){
+    const back=smooth(49,15,origin.distanceTo(c.pin))
+    direction.set(.81-.64*back,.24-.048*back,.56+.415*back).normalize()
+    light.intensity=8.14
+  }
   if(c.number===7)light.intensity=8.37
   if(c.number===8){
     direction.set(-.78,.19,.58).normalize()
@@ -201,6 +206,10 @@ export function forest(scene,c,shade) {
       if(d<40||d>210&&d<357&&x>c.center(d)-88)return
       if(d>c.length+16 && d<c.length+44&&x>c.turn-25)return
       if(d>c.length+12 && d<c.length+50){h*=.65;w*=.7}
+    }
+    if(c.number===9){
+      if(x>0 && d<264||d>216 && x>-26 && d<c.length+64)return
+      if(d>c.length+64){h*=.45;w*=.65}
     }
     if(c.number===6 && (d>c.length-65||d>172&&x>c.center(d)-65))return
     if(c.number===5 && x>0 && d<140)return

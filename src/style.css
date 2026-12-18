@@ -105,3 +105,4 @@ dd{color:#a9c7e1;font-weight:400}
 #skip b{background:#90ce35}
 #speed b{background:#e0df16}
 #speed span{font-size:1.15em}
+#scorePanel{position:absolute;left:50%;bottom:7.48%;width:45em;height:auto;transform:translateX(-50%)}

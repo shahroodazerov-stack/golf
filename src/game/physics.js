@@ -52,6 +52,8 @@ export const surfaces = {
 // the default ball model takes over. The wood and spinning wedge also have
 // distinct spin transfer on contact with the turf.
 const flights={
+  longDrive:{center:45,width:30,drag:[.281552,-.074587],lift:[.064577,-.012521,.135097],rpm:2290,max:1.5},
+  pitchingWedge:{center:34,width:21,drag:[.373552,-.051484],lift:[.357336,.247089,.235404],rpm:7735,max:1.5},
   raisedWood:{center:45,width:30,drag:[.314171,-.058052],lift:[.23005,-.49051,.29678],rpm:3044,max:1.5},
   sevenIron:{center:34,width:21,drag:[.38604,-.15],lift:[.270678,-.171567,-.023074],rpm:6355,max:1.5},
   lobWedge:{center:28,width:14,drag:[.392116,.16],lift:[.223878,-.378682,.30],rpm:9900,max:1.5},
@@ -69,6 +71,13 @@ function calibratedFlight(index,loft){
   if(index===1 && loft>0)return {curve:flights.raisedWood,mix:smooth(0,1.32,loft),velocity:1.545823,fairway:.019576054}
   if(index===6 && loft>0)return {curve:flights.sevenIron,mix:smooth(0,11.5,loft),velocity:4.589,green:.011493014}
   if(index===12 && loft>0)return {curve:flights.lobWedge,mix:smooth(0,1,loft),velocity:-1.748,green:.027679343}
+  if(index===9 && loft<0)return {curve:flights.pitchingWedge,mix:smooth(0,-6.5,loft),velocity:7.88,green:-.017060778374914393}
+  if(index===0 && loft>1){
+    const t=smooth(1,2.3,loft),a=flights.highDrive,b=flights.longDrive
+    const blend=(key)=>a[key].map((v,i)=>v+t*(b[key][i]-v))
+    return {curve:{...a,lift:blend('lift'),drag:blend('drag'),rpm:a.rpm+t*(b.rpm-a.rpm)},mix:1,
+      velocity:6.95251513+t*(7.553-6.95251513),fairway:.077372392+t*(-.028300686594442695-.077372392)}
+  }
   if(index===0 && loft>0)return {curve:flights.highDrive,mix:smooth(0,.58,loft),velocity:6.95251513,fairway:.077372392}
   if(index===4 && loft>0)return {curve:flights.fiveIron,mix:smooth(0,1.24,loft),velocity:-.973,green:-.00115983768,rebound:1.87}
   if(index===0 && loft<0)return {curve:flights.driver,mix:smooth(0,-5.8,loft),velocity:-1.757,fairway:-.015}
@@ -278,7 +287,13 @@ export class BallFlight {
       return
     }
     const speed=v.length()
-    if (speed <= friction*DT + .007) v.set(0,0,0)
+    // On a steep shelf, gravity can exceed rolling resistance. A ball
+    // coming uphill can reverse at the crest instead of freezing there.
+    const steep=slope.lengthSq()*(25/49)>friction*friction
+    if (speed <= friction*DT && steep){
+      v.copy(slope).multiplyScalar(DT*5/7)
+      v.setLength(Math.max(0,v.length()-friction*DT))
+    }else if (speed <= friction*DT + .007 && !steep) v.set(0,0,0)
     else v.multiplyScalar(1-(friction + .013*speed*speed)*DT/speed)
   }
 

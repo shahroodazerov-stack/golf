@@ -8,7 +8,7 @@ function surfaceMesh(course) {
   // Columns follow each dogleg so extra precision stays near the player.
   const cols=[],rows=[]
   for(let x=-187;x<189;x+=Math.abs(x)<9?.34:Math.abs(x)<34?.52:Math.abs(x)<68?1.35:6)cols.push(x)
-  for(let d=-93;d<course.length+138;d+=d<-8||d>course.length+32?3.6:
+  for(let d=-93;d<course.length+138;d+=d<-8||d>course.length+32?(course.number===9&&d>0?1.12:3.6):
     d<14||d>course.length-28?.32:.74)rows.push(d)
   const n=cols.length*rows.length, xyz=new Float32Array(n*3), cut=new Float32Array(n*4)
   const coast=new Float32Array(n*2),indices=[]
@@ -60,6 +60,7 @@ uniform float secondHole;
 uniform float thirdHole;
 uniform float fourthHole;
 uniform float fifthHole;
+uniform float ninthHole;
 uniform float sixthHole;
 uniform float seventhHole;
 uniform float eighthHole;
@@ -224,7 +225,7 @@ const terrainColor = `
     float nextTee=smoothstep(28.,29.,-rel.y)*(1.-smoothstep(38.,39.,-rel.y))*(1.-smoothstep(5.,5.5,abs(rel.x+9.)));
     base=mix(base,vec3(.167,.196,.047),nextTee);
   }
-  if(fourthHole+fifthHole>.5){
+  if(fourthHole+fifthHole+ninthHole>.5){
     float bank=smoothstep(-.64,1.9,vShore.x)*(1.-smoothstep(3.2,6.8,vShore.x+13.*broad));
     base=mix(base,vec3(.24,.212,.045)*(1.+1.4*noise),bank*.8);
     float cliff=1.-smoothstep(-1.45,1.44,vShore.x);
@@ -234,6 +235,14 @@ const terrainColor = `
     base=mix(base,vec3(.611,.555,.411)*(1.+.55*grain),beachSand);
     base*=1.-.51*(1.-smoothstep(-11.2,-8.,vShore.x+mottling*2.));
     base*=1.13+.19*putting+.41*(1.-band(trap,0.));
+  }
+  if(ninthHole>.5){
+    float verge=smoothstep(23.,30.,q.x+noise*3.)*smoothstep(267.,302.,dTee)*(1.-smoothstep(355.,381.,dTee));
+    float shadow=smoothstep(7.,9.,vShore.x+.7*(dTee-318.)+grain);
+    canopy*=1.-.93*verge*(1.-shadow);
+    base*=1.-.35*putting-.19*apron;
+    float valley=smoothstep(113.,210.,dTee)*(1.-smoothstep(381.,412.,dTee));
+    base*=1.+valley*.34;
   }
   if(fifthHole>.5){
     float standShadow=smoothstep(2.4,3.2,-rel.y+.63*rel.x+.62*noise);
@@ -324,7 +333,7 @@ export function terrain(scene,c,shade) {
     turf:{value:texture('turf.webp',false)},sand:{value:texture('sand.webp',false)},
     rocks:{value:texture('rock.webp',false)},shade:{value:shade.map},
     shadeSize:{value:shade.size},shadeOffset:{value:shade.offset},
-    fourthHole:{value:Number(c.number===4)},fifthHole:{value:Number(c.number===5)},
+    fourthHole:{value:Number(c.number===4)},fifthHole:{value:Number(c.number===5)},ninthHole:{value:Number(c.number===9)},
     sixthHole:{value:Number(c.number===6)},seventhHole:{value:Number(c.number===7)},eighthHole:{value:Number(c.number===8)},peninsula:{value:Number(c.number===17)},
     thirdHole:{value:Number(c.number===3)},
     firstHole:{value:Number(c.number===1)},secondHole:{value:Number(c.number===2)},lightDir:{value:c.sun.clone()},

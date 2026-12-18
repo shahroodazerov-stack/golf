@@ -23,7 +23,12 @@ function taper(group,material,a,b,r1,r2,segments=16) {
 
 function cap(head,dark,white) {
   const top=mesh(head,new T.SphereGeometry(1,36,18,0,Math.PI*2,0,1.63),dark,0,.069,-.003)
-  top.scale.set(.098,.102,.126)
+  top.scale.set(.089,.102,.114)
+  top.position.z=.005
+  // The cap band runs low at the back and clears the ears at the sides.
+  const band=mesh(head,new T.CylinderGeometry(.089,.084,.03,48,1,true),dark,0,.056,.005)
+  band.scale.z=1.28
+  band.rotation.x=-.124
   const brim=ellipse(head,dark,0,.06,.13,.091,.006,.088)
   brim.rotation.x=.18
   for(let i=0;i<brim.geometry.attributes.position.count;i++) {
@@ -34,8 +39,42 @@ function cap(head,dark,white) {
   ellipse(head,dark,0,.171,-.003,.009,.005,.009)
   for(let i of [-1,1]){
     taper(head,white,V(-.012,.096,.119),V(.011,.099+i*.005,.118),.0017,.001)
-    ellipse(head,dark,.068*i,.011,-.032,.017,.056,.041)
+    ellipse(head,dark,.055*i,.021,-.057,.012,.041,.036)
   }
+}
+
+// The club grip is closed through impact. When he acknowledges the
+// crowd his right hand turns palm down with the fingers slightly flexed.
+function openHand(parent,skin){
+  const group=new T.Group()
+  parent.add(group)
+  ellipse(group,skin,0,0,.004,.042,.023,.054)
+  ellipse(group,skin,.011,-.009,-.028,.025,.018,.038)
+  for(let i=0;i<5;i++){
+    const x=(i-1.5)*.019,len=[.056,.075,.08,.074][i]
+    const path=i===4?
+      [V(.024,-.003,-.025),V(.042,-.021,.002),V(.044,-.035,.031),V(.033,-.042,.049)]:
+      [V(x,0,.024),V(x*1.15,.003,.04),V(x*1.16,-.003,.037+len*.54),V(x*1.22,-.012,.037+len*.78),V(x*1.26,-.026,.037+len*.96)]
+    const curve=new T.CatmullRomCurve3(path)
+    const radius=i===4?.012:i===0?.0086:.0095
+    const tube=new T.TubeGeometry(curve,16,radius,8,false)
+    const p=tube.attributes.position
+    for(let j=0;j<=16;j++){
+      const center=curve.getPointAt(j/16)
+      const scale=1.15-.4*j/16+.063*Math.cos(j*1.15)
+      for(let k=0;k<=8;k++){
+        const idx=j*9+k
+        const a=V().fromBufferAttribute(p,idx).sub(center).multiplyScalar(scale).add(center)
+        p.setXYZ(idx,a.x,a.y,a.z)
+      }
+    }
+    tube.computeVertexNormals()
+    mesh(group,tube,skin)
+    const end=path.at(-1),r=radius*.81
+    ellipse(group,skin,end.x,end.y,end.z,r,r,r)
+  }
+  group.visible=false
+  return group
 }
 
 function shoes(bone,side,black,trim) {
@@ -161,9 +200,15 @@ export class Golfer {
       const hand=this.bones['hand'+tag]
       const handMat=caddie?skin:side===1?glove:mat(0x78412d)
       this['wrist'+tag]=taper(this.root,handMat,V(),up.clone(),.032,.039)
-      ellipse(hand,handMat,0,0,0,.038,.052,.036)
-      for(let j=0;j<4;j++)ellipse(hand,handMat,-.018*side,-.03+j*.019,.014,.028,.012,.023)
-      ellipse(hand,handMat,side*.019,.007,.023,.015,.041,.019).rotation.z=-side*.28
+      const grip=new T.Group()
+      hand.add(grip)
+      if(side<0&&!caddie){
+        this.relaxed=openHand(hand,handMat)
+        this.fist=grip
+      }
+      ellipse(grip,handMat,0,0,0,.038,.052,.036)
+      for(let j=0;j<4;j++)ellipse(grip,handMat,-.018*side,-.03+j*.019,.014,.028,.012,.023)
+      ellipse(grip,handMat,side*.019,.007,.023,.015,.041,.019).rotation.z=-side*.28
       const collar=box(torso,red,side*.055,.558,.096,.057,.094,.011)
       collar.rotation.set(-.55,0,.52*side)
     }
@@ -213,6 +258,10 @@ export class Golfer {
     this.root.position.copy(origin).setY(groundY)
     if(pose.origin)this.root.position.copy(pose.origin)
     else this.root.position.addScaledVector(forward.clone().applyQuaternion(this.root.quaternion),-reach)
+    if(this.relaxed){
+      this.relaxed.visible=!!pose.relaxed
+      this.fist.visible=!pose.relaxed
+    }
     const b=this.bones,p=this.bind
     function place(name,position,q) {
       b[name].position.copy(position)
@@ -258,13 +307,16 @@ export class Golfer {
       const pole=V(sign*.38,-.68,-.6).applyQuaternion(torsoQ)
       if(!left)pole.lerp(V(-.2,-1,-.28),pose.back).lerp(V(.8,-.9,.41),pose.follow)
       else pole.lerp(V(-.175,-.48,-1),pose.follow)
+      pose.pole?.(sign,pole)
       const elbow=jointBetween(shoulder,wrist,pole,.291,.303)
       segment(upper,lower,shoulder,elbow)
       segment(lower,hand,elbow,wrist)
       place(hand,palm,this.club.quaternion)
+      pose.hand?.(sign,b[hand].quaternion)
       const cuff=this['wrist'+side]
-      cuff.position.lerpVectors(wrist,palm,.5)
-      cuff.scale.y=wrist.distanceTo(palm)+.014
+      cuff.position.lerpVectors(wrist,palm,.49)
+      cuff.scale.x=cuff.scale.z=pose.relaxed?.82:1
+      cuff.scale.y=wrist.distanceTo(palm)+(pose.relaxed?.001:.014)
       cuff.quaternion.copy(qBetween(up.clone(),palm.clone().sub(wrist)))
     }
   }

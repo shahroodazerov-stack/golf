@@ -1,10 +1,11 @@
 import * as T from 'three'
+import { smooth } from '../game/physics.js'
 import { random } from '../game/course.js'
 import { mesh, texture } from './common.js'
 
 export function coast(scene,c,model){
   if(!c.coast)return
-  if(c.number===4||c.number===5){cove(scene,c);verge(scene,c)}
+  if(c.number===4||c.number===5||c.number===9){cove(scene,c);verge(scene,c)}
   if(c.number===7)verge(scene,c)
   const rng=random(332*c.number)
   const mat=texture('outcrop.webp')
@@ -80,9 +81,11 @@ function cove(scene,c){
   const color=new T.Color()
   const point=new T.Vector3()
   function flank(a){
+    if(c.number===9)return 216+120*Math.max(0,a-.25)+23*Math.cos(a*8)
     return 146+11*Math.sin(a*7)+9*Math.cos(a*12)+3*Math.sin(a*27)
   }
   function top(a){
+    if(c.number===9)return .39+1.18*Math.sin(a*12.4)
     return 3.2+1.4*Math.sin(5.6*a)+.43*Math.cos(33*a)
   }
   const cols=433,rows=53
@@ -91,13 +94,14 @@ function cove(scene,c){
   const tint=[],type=[],pine=new T.Color(.011,.058,.035)
   for(let row=0;row<=rows;row++){
     for(let i=0;i<=cols;i++){
-      const a=-.22+(c.number===5?.945:2.18)*i/cols
+      const a=-.22+(c.number===9?1.34:c.number===5?.945:2.18)*i/cols
       const radius=flank(a)
       const angle=a+.002*(rng()-.5)
       const bench=row<16
       const t=Math.min(row/16,1)
       let r=radius+(t-1)*12+1.92*Math.sin(i*.49)+1.33*rng()
-      let y=c.sea-3+t*(top(a)-c.sea+3)+rng()*.82
+      const beach=c.sea-3-(c.number===9?base.y:0)
+      let y=beach+t*(top(a)-beach)+rng()*.82
       if(!bench){
         const depth=(row-16)**1.65
         r+=depth
@@ -108,7 +112,18 @@ function cove(scene,c){
       }else{
         color.setRGB(.43,.353,.251).multiplyScalar(.46+.58*rng())
       }
-      if(c.number===5){
+      if(c.number===9){
+        const beach=smooth(0,8,row)*(1-smooth(8,13,row))
+        r-=9*beach
+        y+=beach*(c.sea-base.y+.74-y)
+        color.lerp(new T.Color(.67,.59,.51),beach)
+        if(row>19&&row<25){
+          const ash=.11+.23*rng()
+          color.setRGB(.085,.144,.073).multiplyScalar(.62+rng())
+          y+=ash*9.1
+        }
+      }
+      if(c.number===5||c.number===9){
         const t=Math.max(0,1-((cols-i)/34))
         y-=t*t*(12+Math.max(0,(row-16)*.84))
         r+=t*t*21
@@ -149,6 +164,7 @@ function cove(scene,c){
     `)
   }
   mesh(scene,geometry,mat,0,0,0,false)
+  if(c.number===9)return
   for(const [a,width] of c.number===5?[[.57,6],[.18,9]]:[[.84,7],[1.337,7],[1.388,6],[.241,9]]){
     const r=flank(a)+7
     const x=base.x+Math.sin(a)*r,z=base.z-Math.cos(a)*r
@@ -174,7 +190,7 @@ function verge(scene,c){
       const a=rng()*6.283,s=Math.sqrt(rng())*radius
       const u=x+Math.cos(a)*s,v=d+Math.sin(a)*s
       const y=c.height(u,-v)-.048
-      const h=height*(.44+.56*rng()),w=.018+rng()*.037
+      const h=height*(.44+.56*rng()),w=(c.number===9?.43:1)*(.018+rng()*.037)
       const dx=Math.cos(5*a)*w,dz=Math.sin(5*a)*w
       const idx=xyz.length/3
       xyz.push(u-dx,y,-v-dz,u+dx,y,-v+dz,u+dx+.08+h*.25*Math.cos(a),y+h,-v+dz+.16*h*Math.sin(a))
@@ -187,6 +203,12 @@ function verge(scene,c){
     for(let j=0;j<2260;j++){
       const d=2.5+70*rng(),x=-4.57+rng()*(c.path(d)+6.42)
       clump(x,d,.56,.24+.59*rng())
+    }
+  }
+  if(c.number===9){
+    for(let j=0;j<888;j++){
+      const d=301+rng()*151
+      clump(30.58+.53*Math.cos(.23*d)+rng()*2.5-4.8*smooth(385,446,d),d,.45,.16+.25*rng())
     }
   }
   for(let j=0;j<430;j++){
