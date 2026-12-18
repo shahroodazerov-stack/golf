@@ -864,3 +864,92 @@ test('the sixteenth pickup and caddie walk share one camera and stay seekable',a
     if(frame>36435)assert.ok(Math.abs(pos.x-50)<5)
   }
 })
+
+test('the nine iron follows the hand and clubhead measurements at the seventeenth',async()=>{
+  const {PerspectiveCamera,Vector3}=await import('three')
+  const {swingPose}=await import('../src/render/swing.js')
+  const {cameraPose,toScreen}=await import('../src/render/director.js')
+  const r=new Round(),replay=new Replay(r),camera=new PerspectiveCamera(36,16/9,.04,3000)
+  const up=new Vector3(0,1,0)
+  for(const [frame,gx,gy,cx,cy] of [
+    [37407,275,235,320,316],[37409,273,229,289,282],[37412,261,195,205,115],
+    [37414,250,160,198,64],[37416,244,138,223,78],[37419,252,178,190,107],
+    [37421,273,225,199,207],[37423,278,234,317,310],[37427,254,141,231,58],
+    [37430,239,134,294,118]
+  ]){
+    replay.seek(frame)
+    cameraPose(camera,r)
+    const pose=swingPose(r.swingTime,r.club,r.type,r.power,r.origin.y)
+    const error=(point,u,v)=>{
+      point.y*=.906
+      point.z-=pose.reach
+      point.applyAxisAngle(up,Math.PI/2-r.aim)
+      const {x,y}=toScreen(point,camera)
+      return Math.hypot(6.4*x-u,3.6*y-v)
+    }
+    assert.ok(error(pose.grip.clone(),gx,gy)<3,'grip '+frame)
+    assert.ok(error(pose.grip.clone().addScaledVector(pose.shaft,pose.shaftLength),cx,cy)<7,'clubhead '+frame)
+    assert.equal(r.state,frame<37423.5?'swing':'flight')
+  }
+})
+
+test('the seventeenth lands at 166 yards and drops for a hole in one',()=>{
+  const r=new Round(),replay=new Replay(r)
+  const readings=[23,40,56,69,82,93,105,115,126,137,147,158,167,169,170,171,172]
+  for(const [i,d] of readings.entries()){
+    replay.seek(37440+15*i)
+    assert.equal(Math.round(r.ball.distance/.9144),d,'frame '+replay.frame)
+  }
+  assert.equal(r.club.name,'9 Iron')
+  assert.equal(r.power,.98)
+  assert.ok(Math.abs(r.ball.firstBounce*30+37423.5-37617)<.5)
+  assert.equal(Math.round(r.ball.carry/.9144),166)
+  replay.seek(37685)
+  assert.ok(Math.abs(r.ball.sinkTime*30+37423.5-37683.5)<.75)
+  replay.seek(37694)
+  assert.equal(r.resultName,'Hole in One')
+  assert.equal(r.ball.phase,'holed')
+  assert.equal(r.score,-5)
+  assert.equal(r.history.length,62)
+})
+
+test('the grandstand cut replays the ace without changing the score or the original ball',async()=>{
+  const {PerspectiveCamera}=await import('three')
+  const {cameraPose,toScreen}=await import('../src/render/director.js')
+  const {aceSalute}=await import('../src/render/turn.js')
+  const {highlightRange}=await import('../src/game/replay.js')
+  const r=new Round(),replay=new Replay(r),camera=new PerspectiveCamera(36,16/9,.04,3000)
+  const original=[]
+  for(const f of [37570,37617,37635,37665,37680]){
+    replay.seek(f)
+    assert.equal(cameraPose(camera,r),false)
+    const {x,y,inFront}=toScreen(r.current,camera)
+    assert.ok(inFront&&x>46&&x<55&&y>42&&y<75)
+    original.push([f+688,r.current.clone()])
+  }
+  replay.seek(37725)
+  const salute=aceSalute(r,37725)
+  assert.ok(salute.grip.clone().addScaledVector(salute.shaft,.78).y>1.9)
+  assert.deepEqual(highlightRange(38110),{first:38058,last:38427,exit:38541})
+  replay.seek(37960)
+  assert.equal(replay.highlight.scene,'wipe')
+  for(const [f,ball] of original.reverse()){
+    replay.seek(f)
+    assert.equal(replay.highlight.scene,'retake')
+    assert.notEqual(replay.view.ball,r.ball)
+    assert.ok(replay.view.current.distanceTo(ball)<1e-7)
+    assert.equal(r.history.length,62)
+    assert.equal(r.ball.phase,'holed')
+    assert.equal(r.score,-5)
+  }
+  replay.seek(38058)
+  assert.equal(replay.view.address,true)
+  replay.seek(38112)
+  assert.equal(replay.view.state,'flight')
+  replay.alternate=true
+  replay.speed=2
+  replay.seek(38429)
+  assert.equal(replay.alternate,false)
+  assert.equal(replay.speed,1)
+  assert.equal(replay.view,r)
+})

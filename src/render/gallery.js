@@ -341,6 +341,7 @@ export function gallery(scene,c,models,shade){
   const time={value:0},cheer={value:0}
   const far=[],near=[]
   function fan(x,d,yaw){
+    if(c.number===17&&(d>93||x<0))return
     if(c.number===16&&(d>289||d>90&&d<208||d>206&&x<c.center(d)+1))return
     if(c.number===15&&(d>92||x>0))return
     if(c.number===13&&d>266&&d<293&&x<c.center(d))return
@@ -611,7 +612,27 @@ export function gallery(scene,c,models,shade){
   }
   if(c.number===16)sixteenthGallery(scene,c,far,rng)
   if(c.number===15)fifteenthGallery(scene,c,models,rng,far,time,cheer)
-  if(c.number===17)peninsula(scene,c,far,rng)
+  let teeStand,greenStand
+  if(c.number===17){
+    const seated=[]
+    teeStand=new T.Group()
+    greenStand=new T.Group()
+    scene.add(teeStand,greenStand)
+    const rows=[]
+    peninsula(greenStand,c,rows,rng)
+    people(greenStand,rows,models[0],rng,time,cheer)
+    grandstand(teeStand,seated,rng,1.24,-.48,10.13,Math.PI,16.26,7,standBoard())
+    people(teeStand,seated.filter(p=>Math.abs(p.x-1.2)>2.72||p.z>13.1),models[1],rng,time,cheer)
+    const stair=new T.Group()
+    for(let i=0;i<9;i++)box(stair,0x374255,1.2,1.37+i*.201,9.88+i*.396,5.31,.205,.38)
+    mergeStructures(teeStand,stair)
+    for(let row=0;row<3;row++){
+      for(let i=0;i<56;i++){
+        const d=8.27+i*.71,x=9.23+row*.63+d*.053+.23*rng()
+        if(rng()>.14)fan(x,d,-1.35)
+      }
+    }
+  }
   people(scene,near,models[1],rng,time,cheer)
   people(scene,far,models[0],rng,time,cheer)
   const sign=[3,5,6,17].includes(c.number)?null:signTexture(c),cube=signTexture(c,true)
@@ -820,7 +841,41 @@ export function gallery(scene,c,models,shade){
     return {time,cheer}
   }
   if(c.number===17){
-    return {time,cheer}
+    const panel=mesh(scene,new T.PlaneGeometry(.89,1.93),signTexture(c),9.24,.985,-12.18)
+    panel.rotation.y=-.4
+    for(const side of [-1,1])for(const d of [3.27,7.37]){
+      box(scene,cube,side*1.63,c.height(side*1.63,-d)+.086,-d,.177,.172,.177)
+    }
+    const wall=signage(1024,512,(g,w,h)=>{
+      g.fillStyle='#fcfdfc'
+      g.fillRect(0,0,w,h)
+      g.fillStyle='#67a6c7'
+      g.fillRect(0,364,w,148)
+      emblem(g,788,247,216)
+      g.fillStyle='white'
+      g.font='bold 26px Arial'
+      g.fillText('PEBBLE BEACH PRO-AM',795,493)
+    })
+    const board=mesh(scene,new T.PlaneGeometry(14.2,7.1),wall,-15.78,3.52,-6.18)
+    board.rotation.y=.81
+    const groundSign=mesh(scene,new T.PlaneGeometry(5.15,1.14),tournamentBanner(),-8.22,.51,-4.11)
+    groundSign.rotation.set(-.21,1.14,0,'YXZ')
+    hospitality(scene,c,19.4,73,7.37,2)
+    const lodge=new T.Group()
+    lodge.rotation.y=2.67
+    lodge.position.set(-27,c.height(-27,-91),-91)
+    scene.add(lodge)
+    hospitality(lodge,{height:()=>0},0,0,17.48)
+    const mark=sponsorSign()
+    mark.emissive.setScalar(.36)
+    const letters=mesh(scene,new T.PlaneGeometry(7.34,2.15),mark,-25.41,-.44,-118.34)
+    letters.rotation.y=2.64
+    const rail=new T.Group()
+    box(rail,0x444d2a,-37.65,-3.43,-118.32,27,2.8,2.4)
+    for(let i=0;i<=19;i++)box(rail,0xaaa891,-27.1-i*1.26,-1.88,-119.35,.078,2.15,.076)
+    for(const h of [-.84,-1.33])box(rail,0xc6c1af,-39.1,h,-119.35,24.5,.067,.079)
+    mergeStructures(scene,rail)
+    return {time,cheer,teeStand,greenStand,seats:seatDetail(scene,c,rng)}
   }
   if(c.number===3){
     thirdGallery(scene,c,cube)
@@ -917,7 +972,9 @@ export function peninsula(scene,c,far,rng){
       top.rotation.set(-Math.PI*.5,a-Math.PI*.5,0,'YXZ')
     }
   }
-  bleachers(15.69,1.25,.88,35,7,false)
+  bleachers(17.61,-1.06,.88,35,7,false)
+  const board=mesh(scene,new T.PlaneGeometry(34.8,1.71),standBoard(),17.59,y+.63,z-1.04)
+  board.rotation.y=.88-Math.PI*.5
   bleachers(24.63,20.76,-.034,22,10,true)
   // The narrow next tee sits on the point beyond the towers.
   for(const side of [-1,1]){
@@ -1401,4 +1458,57 @@ function eighthGallery(scene,c,cube,sign){
     for(const side of [-1,1])box(pieces,cream,x+side*1.6,y+2.74,-d,3.74,.12,5.12).rotation.z=-side*.38
   }
   mergeStructures(scene,pieces)
+}
+
+// The reverse replay camera is below the first rows, which are above
+// its line of sight to the cup. Model the underside of the chairs and
+// rails in place of the solid, distant model of the grandstand.
+function seatDetail(scene,c,rng){
+  const group=new T.Group(),frame=new T.Group()
+  const legs=[],shoes=[],shells=[]
+  const steel=0xaab3b8
+  const make=(list,color,x,y,z,w,h,d,angle=0)=>list.push({color,x,y,z,w,h,d,angle})
+  for(let row=0;row<4;row++){
+    const z=.76+row*.94,y=1.03-.134*row
+    for(let i=-6;i<=6;i++){
+      const x=i*.69+.07
+      const shade=pick([0x24282e,0x383d47,0x505661],rng)
+      const fabric=pick(pants,rng)
+      make(shells,shade,x,y,z,.332,.064,.281)
+      make(shells,shade,x,y+.24,z-.235,.328,.334,.056,-.16)
+      make(shells,pick(clothes,rng),x,y+.41,z,.244,.374,.183)
+      for(const side of [-1,1]){
+        const ankle=x+side*(.118+.048*rng())
+        const foot=.081*rng()
+        make(legs,fabric,ankle,y-.112,z+.32,.081,.265,.079,.1)
+        make(legs,fabric,x+side*.107,y+.104,z+.144,.104,.105,.237)
+        make(shoes,pick([0x312f2d,0x16171c,0xa7a9ac],rng),ankle,y-.342,z+.392,.073,.071,.15,foot)
+        make(shoes,0x131419,ankle,y-.38,z+.392,.076,.034,.15,foot)
+        box(frame,steel,x+.303*side,y-.21,z,.031,.47,.029)
+        box(frame,steel,x+.303*side,y-.422,z,.027,.031,.72)
+      }
+      box(frame,steel,x,y-.422,z-.34,.68,.036,.034)
+      box(frame,steel,x,y-.063,z+.13,.66,.027,.038)
+    }
+  }
+  mergeStructures(group,frame)
+  const dummy=new T.Object3D()
+  for(const list of [shells,shoes,legs]){
+    const geo=new T.SphereGeometry(1,14,10)
+    const batch=new T.InstancedMesh(geo,new T.MeshStandardMaterial({roughness:.81}),list.length)
+    list.forEach(({x,y,z,w,h,d,angle,color},i)=>{
+      dummy.position.set(x,y,z)
+      dummy.rotation.x=angle
+      dummy.scale.set(w,h,d)
+      dummy.updateMatrix()
+      batch.setMatrixAt(i,dummy.matrix)
+      batch.setColorAt(i,new T.Color(color))
+    })
+    group.add(batch)
+  }
+  group.position.copy(c.pin).add(new T.Vector3(1.12,2.27,-17.94))
+  group.rotation.y=-.062
+  group.visible=false
+  scene.add(group)
+  return group
 }

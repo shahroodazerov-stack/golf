@@ -52,6 +52,7 @@ export const surfaces = {
 // the default ball model takes over. The wood and spinning wedge also have
 // distinct spin transfer on contact with the turf.
 const flights={
+  highNine:{center:34,width:21,drag:[.3654545,.0584401],lift:[.273306,-.064396,.299463],rpm:8070,max:1.5},
   highWood:{center:45,width:30,drag:[.218172,-.06168],lift:[.14626,.013416,-.060213],rpm:3040,max:1.5},
   openLob:{center:26,width:14,drag:[.410302,.16],lift:[.288528,.30,-.5],rpm:7770,max:1.5},
   flatDrive:{center:45,width:30,drag:[.246569,-.0844454],lift:[.16151,.023857,.06551],rpm:2290,max:1.5},
@@ -102,6 +103,8 @@ function calibratedFlight(index,loft){
     const floating={curve:flights.highWood,velocity:1.2717991681175,fairway:-0.0406390488525}
     return blendFlight(high,floating,smooth(10,11,loft))
   }
+  if(index===8 && loft>0)return {curve:flights.highNine,mix:smooth(0,3.17,loft),
+    velocity:1.123604873664,green:0.017781082990,rebound:1.723700924255}
   if(index===6 && loft>0)return {curve:flights.sevenIron,mix:smooth(0,11.5,loft),velocity:4.589,green:.011493014}
   if(index===12 && loft<0)return {curve:flights.lowLob,mix:smooth(0,-1.8,loft),velocity:-1.224164,green:.028586437560365836,rebound:1.6207627594254619}
   if(index===12 && loft>0){

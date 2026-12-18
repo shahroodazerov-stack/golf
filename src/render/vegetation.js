@@ -43,6 +43,12 @@ export function foreground(scene,c,model){
       bush(p.x,p.y,p.z,w*1.44,w*.87,98)
     }
   }
+  if(c.number===17){
+    for(let i=0;i<39;i++){
+      const x=-8.79-.67*randomize(),d=6.71+.76*i
+      bush(x,c.height(x,-d)+.77,-d,1.08,1.15+randomize()*.55,137)
+    }
+  }
   if(c.number===5){
     tree(-17.1,29,7.9,-.93)
     tree(5.43,c.length+17,11.2,.9)
@@ -174,7 +180,10 @@ export function foreground(scene,c,model){
   const shade=new T.Color()
   sprigs.forEach(([m,l],i)=>{
     leaves.setMatrixAt(i,m)
-    leaves.setColorAt(i,shade.setRGB(.54*l,.51*l,.38*l))
+    if(c.number===17){
+      const light=1.4-l*.46
+      leaves.setColorAt(i,shade.setRGB(2.6*light,2.54*light,1.99*light))
+    }else leaves.setColorAt(i,shade.setRGB(.54*l,.51*l,.38*l))
   })
   leaves.castShadow=true
   scene.add(leaves)

@@ -6,7 +6,7 @@ import { CONTACT } from '../game/round.js'
 // Frame, pelvis XYZ, hip/chest yaw, tilt, roll, grip XYZ, shaft direction.
 // Grip and club head positions use rays through the measured screen positions
 // at 640x360. Depth and occluded poses are inferred from reach and club length.
-const keys=[
+const opening=[
   [473,0,.946,-.031, 0,0,31,0, .018,.774,.304, -.02,-.77,.64],
   [476,-.008,.944,-.032,-4,-12,31,-1, -.135,.79,.298, -.23,-.755,.614],
   [478,-.017,.943,-.031,-10,-22,31,-3, -.26,.81,.277, -.407,-.703,.579],
@@ -51,7 +51,53 @@ const rad=Math.PI/180
 const vector=(...args)=>new Vector3(...args)
 const rotation=(x,y,z)=>new Quaternion().setFromEuler(new Euler(x*rad,y*rad,z*rad,'XYZ'))
 
-function interpolate(f) {
+// Nine iron, frames relative to the strike. Each sample maps the torso
+// to the opening swing and supplies an independent grip and shaft axis.
+// Depth follows the continuous branch of the ray / club-length solution.
+const nine=[
+  [-16.5,473.0,0.0251,0.7824,0.39,-0.03,-0.899,0.435],
+  [-15.5,474.5,-0.047,0.8029,0.3935,-0.7639,-0.5701,0.3024],
+  [-14.5,477.0,-0.1824,0.8648,0.3866,-0.9391,-0.2925,0.1803],
+  [-13.5,479.3,-0.3352,0.9723,0.3819,-0.9885,0.008,-0.151],
+  [-12.5,481.0,-0.4648,1.0648,0.3428,-0.9377,0.3253,-0.122],
+  [-11.5,482.5,-0.5409,1.1731,0.328,-0.6762,0.6641,-0.319],
+  [-10.5,484.0,-0.6044,1.3133,0.3034,-0.3482,0.8433,-0.4093],
+  [-9.5,485.5,-0.545,1.442,0.253,0.1826,0.8788,-0.4409],
+  [-8.5,487.0,-0.4959,1.5572,0.2284,0.49,0.782,-0.3853],
+  [-7.5,489.0,-0.4494,1.6129,0.2033,0.7108,0.6489,-0.2717],
+  [-6.5,491.0,-0.4252,1.6132,0.2006,0.7444,0.6157,-0.2586],
+  [-5.5,493.0,-0.4177,1.5119,0.2131,0.6859,0.5734,-0.4482],
+  [-4.5,494.0,-0.4389,1.307,0.2558,0.4268,0.6838,-0.5918],
+  [-3.5,495.0,-0.426,1.0862,0.3329,-0.447,0.6784,-0.5831],
+  [-2.5,496.0,-0.3953,0.9312,0.4011,-0.8533,0.2566,-0.4539],
+  [-1.5,497.17,-0.2164,0.8126,0.3985,-0.9027,-0.4276,0.0474],
+  [-0.5,498.0,-0.016,0.7996,0.4154,-0.7419,-0.5677,0.3568],
+  [0.0,498.125,0.0786,0.7831,0.4102,-0.098,-0.902,0.418],
+  [0.5,499.0,0.2721,0.8989,0.408,0.9301,-0.2839,0.2329],
+  [1.5,500.0,0.5332,1.0855,0.3779,0.9987,-0.0474,0.0158],
+  [2.5,501.7,0.6529,1.3929,0.2845,0.3819,0.8744,-0.2992],
+  [3.5,503.0,0.6519,1.6314,0.169,-0.4354,0.8819,-0.1809],
+  [4.5,504.4,0.6035,1.7366,0.1179,-0.7447,0.6655,0.0503],
+  [5.5,505.7,0.5315,1.727,0.0803,-0.8242,0.4501,0.3436],
+  [6.5,506.8,0.4865,1.7263,0.0498,-0.7973,0.1093,0.5936],
+  [8.5,508.0,0.4422,1.7481,0.0439,-0.6587,-0.2398,0.7132],
+  [10.5,511.0,0.3841,1.7642,0.0559,-0.426,-0.4086,0.8072],
+  [14.5,514.0,0.3487,1.7899,0.0501,-0.3537,-0.4782,0.8039],
+  [22,522,.345,1.755,.067,-.356,-.437,.827],
+  [39,536,.34,1.746,.069,-.361,-.312,.873],
+  [48,545,.339,1.72,.065,-.418,-.185,.884],
+  [54,553,.35,1.597,.066,-.362,.611,.763],
+  [61,579,.41,1.319,.019,-.16,.984,.099],
+  [69,593,.44,1.21,-.043,.195,.951,-.229],
+  [76,601,.43,1.06,-.056,.344,.832,-.416],
+  [86,620,.411,.871,-.067,.369,.319,-.878],
+  [95,631,.38,.824,-.078,.119,-.445,-.885],
+  [108,642,.328,.85,-.094,-.121,-.663,-.739],
+  [125,649,.26,.862,-.042,-.394,-.58,-.718],
+  [146,649,.238,.859,-.038,-.441,-.398,-.804]
+]
+
+function interpolate(f,keys=opening) {
   const i=Math.max(1,keys.findIndex(k=>k[0]>=clamp(f,keys[0][0],keys.at(-1)[0])))
   const a=keys[Math.max(i-2,0)], b=keys[i-1], c=keys[i], d=keys[Math.min(i+1,keys.length-1)]
   const dt=c[0]-b[0],t=clamp((f-b[0])/dt)
@@ -115,9 +161,11 @@ export function swingPose(time, club, type, power=1, height=.054, tapIn=false) {
   const offset=putt?.79:1
   const behind=t<=0 ? smooth(0,-24,t) : smooth(0,20,t)
   const f=short ? 0 : t*(1-.4*behind*Math.max(0,.97-power))
-  const pose=interpolate(CONTACT+f)
+  const nineIron=!short&&club.index===8&&type==='Full'
+  const sample=nineIron?interpolate(f,nine):null
+  const pose=interpolate(sample?sample[1]:CONTACT+f)
   let [,x,y,z,hip,chest,tilt,roll,gx,gy,gz,sx,sy,sz]=pose
-  const neutral=keys[0]
+  const neutral=opening[0]
   const back=smooth(0,-9,t)*smooth(-25,-14,t)
   const through=smooth(0,11,t)
   if (short) {
@@ -149,22 +197,33 @@ export function swingPose(time, club, type, power=1, height=.054, tapIn=false) {
     gx+=smooth(5,13,t)*.18*(1-smooth(68,95,t))
     gz-=smooth(5,13,t)*.045*(1-smooth(68,95,t))
   }
+  if(sample){
+    gx=sample[2];gy=sample[3];gz=sample[4]
+    sx=sample[5];sy=sample[6];sz=sample[7]
+    z+=.042+.116*smooth(1,19,t)*(1-smooth(69,105,t))+.06*smooth(83,129,t)
+    const stand=smooth(47,83,t)
+    tilt+=(1-tilt)*stand
+    chest+=(86-chest)*stand
+    roll*=1-.97*stand
+  }
   const pitch=short?0:iron*5
   const grip=vector(gx,gy,gz)
   const address=vector(neutral[8],neutral[9],neutral[10])
   const target=vector(0,height/.906,reach)
   const shaft=vector(sx,sy,sz).normalize()
-  const shaftLength=short ? vector(0,.726,.28).distanceTo(target) : address.distanceTo(target)
+  const shaftLength=nineIron?vector(.0786,.7831,.4102).distanceTo(target):short ? vector(0,.726,.28).distanceTo(target) : address.distanceTo(target)
   const contact=1-smooth(0,short?1.5:.28,Math.abs(t))
-  if (t<-19&&!short)shaft.lerp(target.clone().sub(address).normalize(),smooth(-19,-26,t)).normalize()
+  if(nineIron&&t<=-16.5)shaft.copy(target).sub(grip).normalize()
+  else if (t<-19&&!short&&!nineIron)shaft.lerp(target.clone().sub(address).normalize(),smooth(-19,-26,t)).normalize()
 
   shaft.lerp(target.clone().sub(grip).normalize(),contact).normalize()
-  if (!short)grip.y+=.003*Math.sin(t*.09)*(1-back)*(1-through)
+  if (!short&&!nineIron)grip.y+=.003*Math.sin(t*.09)*(1-back)*(1-through)
   const pelvis=vector(x,y-.018,z-.012)
   const torsoQ=rotation(tilt+pitch+1,chest,roll+2*back)
   const hipQ=rotation(7,hip,0)
   const looking=putt ? .28*smooth(4,19,t) : smooth(3,15,t)
   const headQ=rotation((putt?53:47+pitch)*(1-looking)+looking*19,looking*94-back*9,0)
+  if(nineIron)headQ.slerp(rotation(5,86,0),smooth(45,86,t))
   const neckQ=torsoQ.clone().slerp(headQ,.51)
   return {pelvis,hipQ,torsoQ,neckQ,headQ,grip,shaft,shaftLength,reach,
     // A tap-in is played off the lead leg, with the other foot stepped
@@ -176,7 +235,7 @@ export function swingPose(time, club, type, power=1, height=.054, tapIn=false) {
       q.multiply(rotation(.6,-15,0))
     }:undefined,
     stance:offset*(.305-.06*iron),heel:short?0:.58*smooth(-4,0,t)+.42*smooth(0,10,t),
-    release:short?0:smooth(155,178,t),chest,follow:through,back}
+    release:short?0:nineIron?smooth(48,64,t):smooth(155,178,t),chest,follow:through,back}
 }
 
 // A two-link chain with an explicit bend plane prevents elbow/knee flipping.

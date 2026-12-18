@@ -20,7 +20,7 @@ export function lighting(scene,c) {
   sun.userData.direction=direction
   const sky=new T.ShaderMaterial({
     side:T.BackSide,depthWrite:false,
-    uniforms:{seventh:{value:Number(c.number===7)},eighth:{value:Number(c.number===8||c.number===11)},establishing:{value:Number(c.number>100)},env:{value:texture('sky.webp')},sun:{value:direction},cloudiness:{value:c.number===16?.37:c.number===15?.31:c.number===14?.57:c.number===13?.26:c.number===12?.074:c.number===2?.18:c.number===9||c.number===10?.28:c.number===4?.39:1}},
+    uniforms:{peninsula:{value:Number(c.number===17)},seventh:{value:Number(c.number===7)},eighth:{value:Number(c.number===8||c.number===11)},establishing:{value:Number(c.number>100)},env:{value:texture('sky.webp')},sun:{value:direction},cloudiness:{value:c.number===16?.37:c.number===15?.31:c.number===14?.57:c.number===13?.26:c.number===12?.074:c.number===2?.18:c.number===9||c.number===10?.28:c.number===4?.39:1}},
     vertexShader:`
       varying vec3 ray;
       void main(){
@@ -34,6 +34,7 @@ export function lighting(scene,c) {
       uniform float cloudiness;
       uniform float establishing;
       uniform float seventh;
+      uniform float peninsula;
       uniform float eighth;
       uniform vec3 sun;
       void main(){
@@ -59,8 +60,13 @@ export function lighting(scene,c) {
           float mask=smoothstep(.34,.63,textureCloud.r)*smoothstep(.016,.092,dir.y);
           col=mix(sky,vec3(.57,.535,.479)*(.38+.81*textureCloud.r),mask);
         }
+        if(peninsula>.5){
+          vec3 bank=texture2D(env,vec2(.756+.131*atan(dir.x,-dir.z),.535+.37*asin(dir.y))).rgb;
+          float mask=smoothstep(.28,.63,bank.r)*smoothstep(.007,.091,dir.y);
+          col=mix(sky,vec3(.59,.61,.623)*(.57+.55*bank.r),mask*.82);
+        }
         float r=distance(dir,sun);
-        float glow=1.-smoothstep(.68,1.58,r);
+        float glow=(1.-smoothstep(.68,1.58,r))*(1.-peninsula*.86);
         col=mix(col,vec3(.76,.815,.85),glow*(.38+.11*cloud));
         col+=.18*glow*cloud;
         col+=vec3(1.,.82,.5)*(.012/(.088+r)+exp(-r*29.)*.055+(1.-smoothstep(.006,.011,r))*1.3);
@@ -357,6 +363,21 @@ export function forest(scene,c,shade) {
       const x=c.center(Math.min(c.length,d))+side*(margin+Math.pow(rng(),1.4)*85)
       const h=8+rng()*13
       plant(x,d,h,h*(.78+.68*rng()),Math.floor(rng()*3))
+    }
+  }
+  if(c.number===17){
+    for(let j=0;j<254;j++){
+      const d=7+21*rng(),x=-142+.65*j,h=8+7*rng()
+      if(x>-26&&x<32||c.shore(x,d)<1)continue
+      forest.push({x,d,y:c.height(x,-d)-1.46,h,w:h*.96,type:j%3,light:.91})
+    }
+    for(let j=0;j<162;j++){
+      const x=-47-j*1.1,d=66+rng()*24,h=16+rng()*7
+      forest.push({x,d,y:-11,h,w:h*1.01,type:j%3,light:.72})
+    }
+    for(let j=0;j<103;j++){
+      const d=441+77*rng(),x=178+3.84*j,h=12+13*rng()
+      forest.push({x,d,y:-12,h,w:h*1.12,type:j%3,light:.49})
     }
   }
   if(c.number===16){

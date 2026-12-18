@@ -172,20 +172,29 @@ export const shots=[
   {start:35693,contact:35888.5,cut:35935,power:0.29275337759567,offset:-0.06833938559082,loft:6.18643343523481,club:12,type:'Chip',
     target:3,addressPower:80,adjust:[35734,35843,7,72],meter:{face:10.96,path:0,power:77,transition:'UNDERSWING'}},
   {start:36128,contact:36285.5,power:0.07154292877268,offset:0.03962619916894,target:6,addressPower:42,
-    adjust:[36156,36179,7,46],meter:{face:-10.39,path:3.09,power:46,transition:'OVERSWING'}}
+    adjust:[36156,36179,7,46],meter:{face:-10.39,path:3.09,power:46,transition:'OVERSWING'}},
+  // One swing on the seventeenth. The later grandstand feed reuses this launch.
+  {start:36605,scout:[37261,37385],contact:37423.5,cut:37570,club:8,power:.98,aim:-0.000298171058,loft:3.238491462649,
+    target:167,addressPower:98,meter:{face:-5.23,path:0,power:98,transition:'PERFECT'}}
 ]
 export const FPS=30
-export const lastFrame=36604
+export const lastFrame=38540
 
 // Presentation time and scoring time diverge during a broadcast replay.
 // Preserve the original result and resimulate from the same launch inputs
 // into an isolated round. Repeated seeks must never add another stroke.
 export function highlightRange(frame){
+  if(frame>=37922&&frame<38541)return {first:38058,last:38427,exit:38541}
   if(frame>=26154&&frame<26623)return {first:26282,last:26510,exit:26623}
   if(frame>=13362&&frame<13974)return {first:13608,last:13865,exit:13974}
 }
 
 export function highlightAt(frame){
+  if(frame>=37922&&frame<38541){
+    if(frame<38058)return {scene:'wipe',age:frame-37922,duration:136}
+    if(frame<38428)return {scene:'retake',age:frame-38058,offset:frame-38111.5}
+    return {scene:'wipe',age:frame-38428,duration:113}
+  }
   if(frame>=26154&&frame<26623){
     if(frame<26282)return {scene:'wipe',age:frame-26154,duration:128}
     if(frame<26511)return {scene:'retake',age:frame-26282,offset:frame-26330.5}

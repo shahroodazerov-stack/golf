@@ -387,7 +387,23 @@ const terrainColor = `
     canopy*=1.-.72*clearing*smoothstep(327.,357.,dTee);
   }
   if(peninsula>.5){
-    base*=.92-.31*putting;
+    float standShade=smoothstep(-3.6,-2.3,rel.x-.76*rel.y+noise*1.7)*smoothstep(.8,3.1,rel.y);
+    float teeShade=smoothstep(-3.3,.84,q.x+.085*dTee+noise*1.5);
+    float bands=max(1.-smoothstep(1.02,1.3,abs(dTee-5.3)),1.-smoothstep(3.9,4.2,abs(dTee-17.)));
+    float shadow=mix(max(teeShade,bands)*.93,standShade*.94,smoothstep(26.,46.,dTee));
+    canopy*=1.-max(shadow,.79*(1.-smoothstep(.37,.79,abs(rel.y+rel.x*.34+4.38))));
+    base*=mix(vec3(1.32,1.42,1.31),vec3(.69,.72,.68),putting);
+    // Small exposed patches where previous irons clipped the tee.
+    if(dist<28.&&abs(q.x)<1.2&&abs(q.y)<1.2){
+      vec2 p=q*vec2(6.7,5.1);
+      vec2 cell=floor(p);
+      float seed=fract(sin(dot(cell,vec2(73.83,42.21)))*7124.27);
+      vec2 point=fract(p)-.5+.27*vec2(sin(seed*38.),cos(seed*22.));
+      point.x+=point.y*(seed-.5);
+      float divot=(1.-smoothstep(.15,.31,length(point*vec2(2.41,1.))+noise))*
+        smoothstep(.36,.51,seed)*(1.-smoothstep(.69,1.1,length(q)));
+      base=mix(base,vec3(.076,.033,.021)*(1.+grain*3.),divot);
+    }
     float shore=1.-smoothstep(.18,4.6,vShore.x+9.*noise);
     base=mix(base,stone*stone*1.49,shore);
   }

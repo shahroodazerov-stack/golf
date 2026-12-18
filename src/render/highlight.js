@@ -83,3 +83,32 @@ export function highlightCamera(camera,r,clip){
     camera.rotation.set(clip.reverse?.026:-.025+.021*t,-yaw,0,'YXZ')
   }
 }
+
+// The seventeenth is shown twice. The first replay camera sits above
+// the tee gallery. The cut at 38233 looks up through the seats before
+// tilting down onto the green and losing sight of the ball in the cup.
+export function grandstandCamera(camera,r){
+  const {frame,alternate}=r.replay
+  const pin=r.course.pin
+  if(alternate){
+    const t=smooth(38100,38379,frame)
+    const ball=r.current
+    camera.position.copy(ball).add(V(-6.4+3.7*t,1.8+2.3*t,5.8))
+    camera.fov=32
+    camera.lookAt(ball.clone().lerp(pin,.029))
+    return
+  }
+  if(frame<38233){
+    const t=smooth(38058,38149,frame),drift=smooth(38123,38233,frame)
+    camera.position.set(-.89-.61*t,5.75+.72*t,14.2+2.91*t+.3*drift)
+    camera.fov=2*Math.atan(180/(424-20*t))*180/Math.PI
+    camera.rotation.set(-.041-.01*t-.038*drift,-.134+.013*t,0,'YXZ')
+    return
+  }
+  const drop=smooth(38261,38307,frame)
+  const pan=smooth(38300,38371,frame)
+  const settle=smooth(38377,38383,frame)
+  camera.position.copy(pin).add(V(1.12,2.23,-17.94))
+  camera.fov=2*Math.atan(180/(615-64*settle))*180/Math.PI
+  camera.rotation.set(1.01-1.061*drop-.015*settle,-3.056-.137*pan-.01*settle,0,'YXZ')
+}

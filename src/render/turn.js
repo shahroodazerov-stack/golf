@@ -322,3 +322,54 @@ export function finishCamera(camera,r,frame){
   const ray=V((x-320)/focal,0,-1).applyQuaternion(camera.quaternion)
   camera.position.copy(p.origin).add(V(0,y,0)).addScaledVector(ray,-depth)
 }
+
+// Both arms stay above shoulder level throughout the tracking shot.
+// The first acknowledgement is over his right shoulder. The second
+// takes his whole body around to face the people behind the tee.
+export function aceSalute(r,frame){
+  const p=swingPose(-1,r.club,r.type,r.power,0)
+  const turn=smooth(37709,37741,frame)*(1-smooth(37757,37797,frame))
+  const right=smooth(37780,37837,frame)
+  const spin=smooth(37880,37926,frame)
+  const raised=smooth(37694,37709,frame)
+  const relax=smooth(37894,37927,frame)
+  const sway=Math.sin((frame-37706)*.061)
+  const step=Math.sin((frame-37758)*.204)*smooth(37753,37776,frame)*(1-smooth(37842,37865,frame))
+  const heading=-.6*turn+1.72*right+1.38*spin
+  p.scale=V(.98,.943,.93)
+  p.origin=V(-.86+2.4*smooth(37737,37844,frame)-.68*spin,0,.033+.59*right)
+  p.origin.y=r.course.height(p.origin.x,p.origin.z)
+  p.yaw=Math.PI+heading
+  p.pelvis.set(.017*step,.984-.021*step*step,.007*sway)
+  p.hipQ.copy(Q(.018,.053*sway,0))
+  p.torsoQ.copy(Q(-.033+.019*sway,-.067*turn+.036*sway,.017*step-.013*sway))
+  p.neckQ.copy(Q(.004,-.29*turn+.09*spin,0))
+  p.headQ.copy(Q(.032+.074*sway,-.25-.48*turn+1.25*smooth(37763,37803,frame)-.96*right+.29*spin,.058*sway))
+  p.follow=p.back=p.heel=p.release=0
+  p.stance=.143
+  p.step=(sign,ankle)=>{ankle.z+=sign*.204*step}
+  const lift=1.81+.226*raised-.082*relax
+  const spread=.693+.063*relax+.038*sway
+  const rightHand=V(-spread,lift+.032*sway,.092-.087*step)
+  const leftHand=V(spread,lift-.017*sway,.118+.032*step)
+  p.shaft.set(-.31-.094*sway,.943,-.16+.053*sway).normalize()
+  p.shaftLength=.91
+  p.grip.copy(leftHand).addScaledVector(p.shaft,-.78)
+  p.palm=(sign,hand)=>hand.copy(sign>0?leftHand:rightHand)
+  p.pole=(sign,pole)=>pole.set(.66*sign,-.48,-.32)
+  p.relaxed=true
+  p.hand=(sign,q)=>{if(sign<0)q.copy(Q(.14,.13,-.57))}
+  return p
+}
+
+export function aceCamera(camera,r,frame){
+  const actor=aceSalute(r,frame)
+  const pan=smooth(37702,37762,frame),sweep=smooth(37833,37887,frame)
+  const center=356-75*pan+77*sweep
+  const focus=actor.origin.clone().add(V(0,1.335,0))
+  const eye=camera.position.set(-.98,1.364,-6.65)
+  const lens=eye.distanceTo(focus)*415
+  camera.fov=2*Math.atan(180/lens)*180/Math.PI
+  camera.lookAt(focus)
+  camera.rotation.y+=Math.atan((center-320)/lens)
+}

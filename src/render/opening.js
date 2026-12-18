@@ -172,13 +172,19 @@ export class Caddie {
     const walk=clip?.scene==='walk'
     const eighth=frame>=15739&&frame<16053
     const exchange=frame>=17209&&frame<17365
+    const ace=frame>=36959&&frame<37222
     const finish=frame>=36470&&frame<36605
-    const show=frame!=null && (finish||frame<292||fourth||walk||eighth||exchange)
+    const show=frame!=null && (ace||finish||frame<292||fourth||walk||eighth||exchange)
     this.actor.root.visible=this.bag.visible=show
     if(!show)return
-    const p=finish?finishWalk(r,frame,true):exchange?handoff(r,frame,true):eighth?eighthWalk(r,frame,true):walk?eagleWalk(r,clip.age,true):fourth?fourthWalk(r,frame,true):walkIn(r,frame,true)
+    const p=ace?seventeenthWalk(r,frame,true):finish?finishWalk(r,frame,true):exchange?handoff(r,frame,true):eighth?eighthWalk(r,frame,true):walk?eagleWalk(r,clip.age,true):fourth?fourthWalk(r,frame,true):walkIn(r,frame,true)
     this.actor.update(r.origin,r.aim,r.club,r.type,-1,r.power,0,p)
     this.actor.club.visible=false
+    if(ace){
+      this.bag.position.copy(p.origin).add(V(.15,0,-.37))
+      this.bag.rotation.z=-.084
+      return
+    }
     if(finish){
       this.bag.position.copy(p.origin).add(V(-.33,.078,-.136).applyAxisAngle(Y,p.yaw))
       this.bag.rotation.z=.25
@@ -314,4 +320,23 @@ export function handoff(r,frame,caddie=false){
     else hand.copy(right).lerp(target,contact)
   }
   return pose
+}
+
+// The caddie has already set the bag down. The player looks across at
+// him, turns up the fairway and walks around the white ball to address.
+export function seventeenthWalk(r,frame,caddie=false){
+  const age=frame-36959
+  const p=walkIn(r,caddie?98:Math.min(150,25+.545*Math.max(0,age-22)),caddie)
+  if(caddie){
+    p.origin.set(1.76,0,1.59)
+    p.yaw=3.06+.14*smooth(83,127,age)
+    p.headQ.multiply(Q(.04,.66*(1-smooth(73,134,age)),0))
+    return p
+  }
+  const turn=smooth(45,87,age),ready=smooth(188,230,age)
+  const travel=smooth(72,225,age)
+  p.origin.lerpVectors(V(.779,0,1.56),V(-p.reach,0,0),travel)
+  p.origin.z+=1.22*smooth(71,141,age)*(1-smooth(143,223,age))
+  p.yaw=mix(1.55+1.94*turn,Math.PI/2-r.aim,ready)
+  return p
 }

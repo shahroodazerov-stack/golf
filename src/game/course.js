@@ -530,6 +530,7 @@ export class Course {
   }
 
   path(d) {
+    if(this.number===17)return 39+17*smooth(50,95,d)
     if(this.number===16)return this.center(d)+7.8+23*smooth(21,174,d)
     if(this.number===15)return this.center(d)+18.41+17.4*smooth(15,91,d)
 

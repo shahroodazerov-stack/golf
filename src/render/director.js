@@ -1,7 +1,7 @@
 import { Vector3 } from 'three'
 import { GREEN_TURN } from '../game/course.js'
-import { finishCamera, turnCamera, pumpCamera, saluteCamera, pitchReactionCamera } from './turn.js'
-import { highlightCamera } from './highlight.js'
+import { aceCamera, finishCamera, turnCamera, pumpCamera, saluteCamera, pitchReactionCamera } from './turn.js'
+import { grandstandCamera, highlightCamera } from './highlight.js'
 import { openingCamera, fourthCamera } from './opening.js'
 import { clamp, smooth } from '../game/physics.js'
 
@@ -486,7 +486,18 @@ function landingCamera(camera,r,path){
   p.y=Math.max(p.y,r.course.height(p.x,p.z)+.86)
 }
 
+// From just behind and right of the cup. The fixed tripod follows the
+// descent, brakes near the first bounce and settles on the flagstick.
+const seventeenthIron=[
+  [37570,3.29724,.51416],[37575,3.30953,.50915],[37590,3.35299,.46711],
+  [37605,3.44099,.31372],[37610,3.48625,.23679],[37614,3.53431,.15795],
+  [37617,3.59136,.05996],[37620,3.62380,.0031],[37625,3.64994,-.01135],
+  [37634,3.69166,-.02018],[37645,3.75239,-.01797],[37650,3.78012,-.0109],
+  [37665,3.82823,-.01526],[37680,3.86198,-.01633],[37694,3.86571,-.01633]
+]
+
 function chase(camera,r,elapsed){
+  if(r.replay?.index===61)return trackingCamera(camera,r,seventeenthIron,v(6.73461,1.54341,-7.48696),520)
   const shot=r.replay?.index
   if(shot===4)return landingCamera(camera,r,secondDrive)
   if(shot===5)return ironCamera(camera,r)
@@ -602,7 +613,8 @@ export function cameraPose(camera,round) {
   camera.position.copy(tee)
   camera.rotation.order='YXZ'
   const pan=(wedge?.055:.012)*smooth(.1,1.1,t)
-  camera.rotation.set(pitch+(c.number===7?.028:c.number===8&&!r.putt?.007:0),-axis-.02165+pan,0)
+  const ironPan=c.number===17?.086*smooth(.33,1.38,t)-.049*smooth(1.6,3.81,t):0
+  camera.rotation.set(pitch+ironPan+(c.number===7?.028:c.number===8&&!r.putt?.007:0),-axis-.02165+pan,0)
   if(c.number===15&&r.replay){
     const shift=r.putt?-.08:chip?.067:pitchShot?-.046:0
     camera.rotation.y-=shift
@@ -663,8 +675,16 @@ export function cameraPose(camera,round) {
   camera.fov=fov
   let showPlayer=true
   if(r.replay?.highlight && r.replay.highlight.scene!=='wipe'){
-    if(splash)bunkerCamera(camera,r)
+    if(r.hole===17)grandstandCamera(camera,r)
+    else if(splash)bunkerCamera(camera,r)
     else highlightCamera(camera,r,r.replay.highlight)
+  }else if(r.replay?.frame>=37694&&r.replay.frame<37922){
+    aceCamera(camera,r,r.replay.frame)
+  }else if(r.replay?.frame>=36959&&r.replay.frame<37222){
+    const t=clamp((r.replay.frame-36959)/263)
+    camera.position.set(.92+.16*t,6.25-.12*t,14.96-1.53*t)
+    camera.rotation.set(-.219-.018*t,.064+.02*t,0)
+    camera.fov=2*Math.atan(180/707)*180/Math.PI
   }else if(r.replay?.frame>=36372&&r.replay.frame<36605){
     finishCamera(camera,r,r.replay.frame)
   }else if(r.replay?.frame>=34227&&r.replay.frame<34522){
@@ -716,11 +736,13 @@ export function cameraPose(camera,round) {
     const pos=at(center,-span*1.3,0,span*.81)
     pos.y=Math.max(pos.y,c.height(pos.x,pos.z)+3)
     const initial=camera.quaternion.clone()
-    const dolly=[0,48,49,53,57].includes(r.replay?.index)
+    const dolly=[0,48,49,53,57,61].includes(r.replay?.index)
     const age=r.replay ? r.replay.frame-r.replay.shot.scout[0] : 0
     const progress=r.replay ? smooth(0,chip?73:66,age) : 1
     const tilt=dolly ? smooth(33,68,age) : progress
-    if(r.replay?.index===57){
+    if(r.replay?.index===61){
+      framing(at(c.pin,-33.5,1.22,19.13),at(c.pin,-2.21,-1.54,0),39.4)
+    }else if(r.replay?.index===57){
       framing(at(center,-53.1,-2.11,27.53),at(center,12.8,1.31,0),39.6)
     }else if(r.replay?.index===58){
       framing(at(c.pin,-24.8,.75,10.66),at(c.pin,-5.7,.047,0),39.4)
