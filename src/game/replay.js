@@ -1,5 +1,5 @@
 import { Round, CONTACT } from './round.js'
-import { clamp } from './physics.js'
+import { clamp, clubs } from './physics.js'
 
 // Absolute frame numbers from the 30 Hz reference. Meter readings describe
 // the filmed input device, not club-face angles in the launch solver. The
@@ -11,13 +11,29 @@ export const shots=[
     meter:{face:15.84,path:0,power:100,transition:'PERFECT'}},
   {start:1686,scout:[1713,1817],contact:1857.25,power:.97,offset:-.0422,
     meter:{face:15.24,path:0,power:97,transition:'UNDERSWING'}},
-  {start:2273,contact:2408,power:.11,offset:-.028,
-    meter:{face:-4.98,path:0,power:54,transition:'OVERSWING'}}
+  {start:2273,contact:2408,target:10,addressPower:48,power:.11,offset:-.028,
+    meter:{face:-4.98,path:0,power:54,transition:'OVERSWING'}},
+
+  // Second hole. The eagle putt misses low and keeps running down the shelf.
+  {start:2600,scout:[3024,3120],contact:3166.125,cut:3330,power:1,aim:-.055,loft:-5.8,club:0,target:287,
+    meter:{face:0,path:0,power:100,transition:'PERFECT'}},
+  {start:3622,scout:[3649,3807],contact:3847.625,cut:4010,power:.98,offset:-.01772395833,loft:8.5,club:5,target:186,addressPower:100,
+    meter:{face:0,path:0,power:98,transition:'UNDERSWING'}},
+  {start:4276,contact:4737.5,cut:4776,power:.08254,offset:.08484375,target:10,addressPower:48,
+    meter:{face:-15.40,path:3.39,power:58,transition:'OVERSWING'}},
+  {start:5315,contact:5540.5,power:.20014323,offset:-.136822917,target:20,addressPower:58,
+    meter:{face:-11.58,path:0,power:64,transition:'OVERSWING'}},
+  {start:5701,contact:5929.5,power:.06345833,offset:-.076822917,target:6,addressPower:42,
+    meter:{face:6.76,path:-4.42,power:47,transition:'OVERSWING'}},
+  {start:6040,contact:6083.75,power:.04488542,offset:-.01903646,target:4,addressPower:40,
+    meter:{face:-11.54,path:0,power:51,transition:'OVERSWING'}}
 ]
 export const FPS=30
-export const lastFrame=2599
+export const lastFrame=6427
 
 function setShot(r,shot){
+  if(shot.club!==undefined)r.club=clubs[shot.club]
+  if(shot.aim!==undefined)r.aim=shot.aim
   if(shot.offset!==undefined){
     const p=r.origin,q=r.course.pin
     r.aim=Math.atan2(q.x-p.x,p.z-q.z)+shot.offset

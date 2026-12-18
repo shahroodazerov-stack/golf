@@ -56,6 +56,8 @@ uniform sampler2D rocks;
 uniform sampler2D shade;
 uniform float showGrid;
 uniform float firstHole;
+uniform float secondHole;
+uniform vec3 lightDir;
 uniform vec3 cup;
 uniform vec2 shadeSize;
 uniform vec2 shadeOffset;
@@ -172,6 +174,11 @@ const terrainColor = `
     float speckle=sin(local.x*2.1-local.y*.6+3.*sin(local.y*.35+local.x*.17));
     canopy*=1.-.22*nearGreen*max(.0,speckle+broad*7.)*(1.-sunlight);
   }
+  if(secondHole>.5){
+    float clear=1.-smoothstep(11.,22.,length(rel)+broad*5.);
+    canopy=mix(canopy,1.,clear);
+    base*=1.-.06*clear;
+  }
   float grazing=smoothstep(.14,.39,normalize(cameraPosition-vTerrain).y);
   base*=1.-tee*.12*grazing;
   base*=mix(vec3(.14,.165,.27),vec3(1.),clamp(canopy,0.,1.));
@@ -183,7 +190,8 @@ const terrainColor = `
   base*=1.+(fleck-.5)*(.18-.11*putting)*(1.-smoothstep(4.,15.,dist));
   // Ground the ball when the chase camera is outside the near shadow map.
   vec2 ballOffset=q-ball.xz;
-  float castDist=length(vec2(ballOffset.x*.44,ballOffset.y+.42*ballOffset.x));
+  vec2 axis=normalize(lightDir.xz);
+  float castDist=length(vec2(.44*dot(ballOffset,axis),dot(ballOffset,vec2(-axis.y,axis.x))));
   float contact=(1.-smoothstep(.016,.052,castDist))*(1.-smoothstep(.035,.17,abs(vTerrain.y-ball.y)));
   base*=1.-.76*contact;
   float d=length(rel);
@@ -192,10 +200,13 @@ const terrainColor = `
   if(showGrid>.001 && green<1.5) {
     vec2 line=mix(rel,local,firstHole)/.9144;
     vec2 slope=normalize((vec4(vNormal,0.)*viewMatrix).xyz).xz;
-    vec3 ink=mix(vec3(.62,.75,.42),vec3(.89,.25,.04),smoothstep(.008,.035,length(slope)));
+    vec3 ink=mix(vec3(.82,.85,.72),vec3(.85,.42,.11),smoothstep(.055,.095,length(slope)));
     float lines=gridLine(line,.006);
-    float dots=gridLine(line-clock*slope*3.,.036)*gridLine(line,.014);
-    base=mix(base,ink,showGrid*(1.-smoothstep(0.,1.5,green))*(lines*.26+dots*.23));
+    vec2 shift=abs(fract(line-fract(clock*.5)*sign(slope))-.5);
+    vec2 crosshair=abs(fract(line-.5)-.5);
+    float dots=1.-smoothstep(.015,.032+length(fwidth(line))*.3,
+      min(length(vec2(shift.x,crosshair.y)),length(vec2(shift.y,crosshair.x))));
+    base=mix(base,ink,showGrid*(1.-smoothstep(0.,1.5,green))*(lines*.16+dots*.45));
   }
   diffuseColor.rgb=base;
 `
@@ -206,7 +217,8 @@ export function terrain(scene,c,shade) {
     turf:{value:texture('turf.webp',false)},sand:{value:texture('sand.webp',false)},
     rocks:{value:texture('rock.webp',false)},shade:{value:shade.map},
     shadeSize:{value:shade.size},shadeOffset:{value:shade.offset},
-    firstHole:{value:Number(c.number===1)},cup:{value:c.pin},ball:{value:c.tee.clone()},showGrid:{value:0},clock:{value:0}
+    firstHole:{value:Number(c.number===1)},secondHole:{value:Number(c.number===2)},lightDir:{value:c.sun.clone()},
+    cup:{value:c.pin},ball:{value:c.tee.clone()},showGrid:{value:0},clock:{value:0}
   }
   mat.onBeforeCompile=shader=>{
     Object.assign(shader.uniforms,state)

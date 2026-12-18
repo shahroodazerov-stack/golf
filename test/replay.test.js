@@ -6,7 +6,7 @@ import {Replay,shots,lastFrame} from '../src/game/replay.js'
 test('rewind, seek and playback agree at impact, camera cuts and result holds',()=>{
   const a=new Round(),b=new Round(),linear=new Replay(a),random=new Replay(b)
   linear.seek(0)
-  for(const frame of [343,449,473,498,499,659,900,920,946,1273,1319,1320,1469,1680,1686,1817,1858,2140,2273,2408,2480,2520,lastFrame]){
+  for(const frame of [343,449,473,498,499,659,900,920,946,1273,1319,1320,1469,1680,1686,1817,1858,2140,2273,2408,2480,2520,2599,2600,3166,3167,3330,3622,3848,4100,4276,4738,4776,5050,5315,5541,5701,5930,6040,6084,6107,lastFrame]){
     while(linear.frame<frame)linear.tick(Math.min(.023,(frame-linear.frame)/30))
     random.seek(frame)
     assert.equal(a.state,b.state,'frame '+frame)
@@ -16,8 +16,8 @@ test('rewind, seek and playback agree at impact, camera cuts and result holds',(
     assert.deepEqual(a.scores,b.scores)
     random.seek(0)
   }
-  assert.equal(a.scores[0],4)
-  assert.equal(a.history.length,4)
+  assert.deepEqual(a.scores,[4,6])
+  assert.equal(a.history.length,10)
   assert.equal(b.history.length,0)
   assert.ok(linear.paused)
 })
@@ -26,11 +26,17 @@ test('every replay setup follows the previous ball to rest',()=>{
   const r=new Round(),replay=new Replay(r)
   for(const next of shots.slice(1)){
     replay.seek(next.start-1)
-    assert.equal(r.ball.phase,'rest')
-    const point=r.current.clone()
+    const hole=r.hole,phase=r.ball.phase,point=r.current.clone()
     replay.seek(next.start)
     assert.equal(r.state,'aim')
-    assert.ok(point.distanceTo(r.origin)<1e-8)
+    if(hole!==r.hole){
+      assert.equal(phase,'holed')
+      assert.equal(r.hole,hole+1)
+      assert.ok(r.course.tee.equals(r.origin))
+    }else{
+      assert.equal(phase,'rest')
+      assert.ok(point.distanceTo(r.origin)<1e-8)
+    }
   }
   replay.seek(2488)
   assert.equal(r.ball.phase,'holed')
@@ -73,4 +79,36 @@ test('opening dolly keeps the ball in place and frames the caddie and tee sign',
     assert.ok(walkIn(r,frame,false).origin.x<0)
   }
   assert.ok(walkIn(r,150).origin.distanceTo(walkIn(r,151).origin)<.001)
+})
+
+test('second hole runs through the measured 317-yard drive, 6 iron and four putts',()=>{
+  const r=new Round(),replay=new Replay(r)
+  for(const [i,[distance,travel,lie]] of [
+    [508,317,'Fairway'],[191,194,'Green'],[11,30,'Green'],
+    [22,15,'Green'],[7,5,'Green'],[2,2,'Green']
+  ].entries()){
+    replay.seek((shots[5+i]?.start??lastFrame)-1)
+    assert.equal(r.hole,2)
+    assert.equal(Math.round(r.target),distance)
+    assert.equal(Math.round(r.ball.distance/(r.putt?.3048:.9144)),travel)
+    assert.equal(r.ball.lie,lie)
+  }
+  assert.equal(r.ball.phase,'holed')
+  assert.equal(r.resultName,'Bogey')
+  assert.equal(r.score,1)
+})
+
+test('downhill reverse angle follows the putt past the cup into the overhead view',async()=>{
+  const {PerspectiveCamera}=await import('three')
+  const {cameraPose,toScreen}=await import('../src/render/director.js')
+  const r=new Round(),replay=new Replay(r),camera=new PerspectiveCamera(36,16/9,.04,3000)
+  for(const [f,x,y] of [[4776,320,238],[4815,316,254],[4920,319,306],[5130,324,311]]){
+    replay.seek(f)
+    cameraPose(camera,r)
+    const screen=toScreen(r.current,camera)
+    assert.ok(Math.hypot(screen.x*6.4-x,screen.y*3.6-y)<1,'ball at frame '+f)
+    const cup=toScreen(r.course.pin,camera)
+    if(f===4815)assert.ok(Math.hypot(cup.x*6.4-363,cup.y*3.6-240)<6)
+    assert.ok(camera.position.y>r.course.height(camera.position.x,camera.position.z)+.5)
+  }
 })

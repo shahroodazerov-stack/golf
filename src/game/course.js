@@ -7,7 +7,7 @@ import { YARD, RADIUS, smooth, clamp } from './physics.js'
 const holes = [
   // par, yards, dogleg, rise, green radii, sun bearing, starting club, coastal side
   [4,357,  66, -2, 11,16, -117,1,0],
-  [5,508, -34, -8, 12,17,  -49,0,0],
+  [5,508, -34, -8, 12,17, -141,0,0],
   [4,385,-101,  4, 11,13,   96,3,0],
   [4,345,  25, -3, 10,14,   69,0,1],
   [3,203,   0, -7,  9,15,   64,5,1],
@@ -251,8 +251,21 @@ export class Course {
       const slope=-3.78-.048*(along-25)+1.12*Math.sin(.093*across+.07*along)-1.28*smooth(-5,6,across)
       surround+=(slope-surround)*behind
     }
-    const putting = this.rise + .063*Math.sin(u*.21+this.number)*Math.cos(v*.29)
+    if(this.number===2){
+      const bench=smooth(252,272,d)*(1-smooth(308,356,d))*(1-smooth(17,32,Math.abs(x-this.center(d))))
+      surround+=(-3.38-.009*(d-271)-surround)*bench
+    }
+    let putting = this.rise + .063*Math.sin(u*.21+this.number)*Math.cos(v*.29)
       + u*.004*Math.cos(this.number) + v*(.004+.006*Math.sin(this.number*2))
+    if(this.number===2 && g<1){
+      // A shoulder on the right side carries a missed putt away from
+      // the pin. Integrating the slope keeps the surface and normals
+      // continuous across the two changes in grade.
+      const ramp=(a,k)=>Math.log1p(Math.exp(k*(a+u)))/k
+      const bend=clamp(v,-3.5,3.5)
+      putting=this.rise-.06903*(ramp(1.24,.5)-ramp(-6.74,7))-.00094*u
+        +.01635*bend*(v-.5*bend)+.01253*v
+    }
     const bunker = this.sand(x,d)
     const grass = tee*(putting*(1-g)+g*surround) - .76*smooth(1.9,-1.7,bunker) + .10*smooth(1.6,.25,Math.abs(bunker))
     const edge=this.shore(x,d)

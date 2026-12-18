@@ -108,6 +108,7 @@ function renderView(showOverlay){
     golfer.setExposure(shade?.072:1)
   }
   updateLight(light,c,r.origin)
+  ground.lightDir.value.copy(light.userData.direction)
   ball.position.copy(r.current)
   ball.visible=r.ball?.phase!=='holed'
   ball.scale.setScalar(clamp(camera.position.distanceTo(ball.position)*.086,1,4))

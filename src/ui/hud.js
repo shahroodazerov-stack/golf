@@ -53,32 +53,33 @@ export class HUD {
 
   update(r,camera){
     const u=this.ui,aim=r.address||r.state==='swing',ball=r.ball
-    const frame=r.replay?.frame,report=r.replay?.shot.meter
+    const frame=r.replay?.frame,shot=r.replay?.shot,report=shot?.meter
     const chip=r.type==='Chip'
     const filmedTee=r.replay?.index===0,filmedChip=report && chip
-    const filmedPower=filmedTee ? 1-.03*smooth(416,450,frame) : filmedChip ? .89+.09*smooth(1742,1811,frame) : report&&r.putt?.48:r.power
+    const filmedPower=filmedTee ? 1-.03*smooth(416,450,frame) : filmedChip ? .89+.09*smooth(1742,1811,frame) : (shot?.addressPower??100*r.power)/100
     const yards=r.putt?FOOT:YARD, unit=r.putt?'FT':'YDS'
     const range=d=>Math.round(d/yards)+' <small>'+unit+'</small>'
     const hole=r.hole,stroke=r.strokes+(aim?1:0),scored=r.scores[hole-1]
     u.player.hidden=!aim
     u.score.innerHTML='<small>–</small>'+formatScore(r.score)
     const next=r.course.par-stroke
-    u.for.textContent=stroke>1&&next>=0&&(r.putt||r.distance<27)?'FOR '+(['PAR','BIRDIE','EAGLE','ALBATROSS'][next]||''):''
+    u.for.textContent=stroke>1&&next>=-1&&(r.putt||r.distance<27)?'FOR '+['BOGEY','PAR','BIRDIE','EAGLE','ALBATROSS'][next+1]:''
+    u.for.classList.toggle('bogey',next===-1)
     u.strokes.innerHTML='<b>'+hole+'</b>'+Array.from({length:Math.max(stroke,r.course.par)},(_,i)=>'<i class="'+(stroke===i+1?'now':'')+'">'+(i+1)+'</i>').join('')
     const marker=toScreen(r.course.pin,camera),target=toScreen(r.targetPoint,camera)
     u.pin.hidden=!aim
-    const offset=report&&!r.scout&&r.strokes===1 ? 1.8+2.9*smooth(1050,1130,frame) :
+    const offset=r.replay?.index===1&&!r.scout ? 1.8+2.9*smooth(1050,1130,frame) :
       filmedChip&&!r.scout ? -1.75+4.9*smooth(1740,1811,frame) : 0
     u.pin.style.left=clamp(marker.x+offset,10,86)+'%'
     const top=r.scout ? marker.y-7 : r.putt?20:chip?22+8*smooth(.89,.98,filmedPower):
-      r.strokes===1&&report?22+4*smooth(1050,1130,frame):marker.y-(r.strokes?19:6)
+      r.replay?.index===1?22+4*smooth(1050,1130,frame):marker.y-(r.strokes?19:6)
     u.pin.style.top=clamp(top,11,39)+'%'
     u.pin.lastElementChild.innerHTML=range(r.distance)
     u.target.hidden=!aim
     u.target.style.left=clamp(r.scout?target.x:50,6,89)+'%'
     u.target.style.top=(r.scout?60:r.putt?69:r.distance<30?58:44)+'%'
     const planned=filmedTee ? (244-6*smooth(416,450,frame))*YARD : filmedChip ? (7+5*smooth(1742,1811,frame))*YARD :
-      report&&r.putt?10*FOOT:report&&r.strokes===1?(102-smooth(1050,1130,frame))*YARD:
+      shot?.target?shot.target*yards:r.replay?.index===1?(102-smooth(1050,1130,frame))*YARD:
       !r.strokes&&r.hole===1&&r.club.index===1?245.36*r.power*YARD:r.range*r.power*(r.type==="Full"&&r.strokes?.91:1)
     u.target.innerHTML='▼ '+range(planned)
     u.bag.hidden=!aim

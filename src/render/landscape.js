@@ -94,6 +94,11 @@ export function updateLight(light,c,origin){
     direction.lerp(new T.Vector3(-.54,.17,.83),blend).normalize()
     light.intensity=6.7+1.55*blend
   }
+  if(c.number===2){
+    const blend=smooth(60,27,origin.distanceTo(c.pin))
+    direction.lerp(new T.Vector3(.721,.15,.671),blend).normalize()
+    light.intensity=6.7+2.7*blend
+  }
   light.target.position.copy(origin)
   light.position.copy(direction).multiplyScalar(72).add(origin)
 }

@@ -2,7 +2,7 @@ import {smooth} from '../game/physics.js'
 
 // Each overlap uses a still from the outgoing 3D scene. Capture it once,
 // even when entering by seek. No external images or media are involved.
-const cuts=[[292,305],[920,930],[1686,1695]]
+const cuts=[[292,305],[920,930],[1686,1695],[3622,3632],[5315,5328],[5701,5712],[6040,6051]]
 export class Dissolve {
   constructor(source){
     this.source=source

@@ -37,18 +37,51 @@ const approach=[
   [3.45,7.8,3.2,315,292,-.30],
   [4.1,8,3.3,320,290,-.29]
 ]
+function samplePath(path,sec){
+  const i=Math.max(1,path.findIndex(k=>k[0]>=sec))
+  const a=path[Math.max(0,i-2)],b=path[i-1],c=path[i],d=path[Math.min(path.length-1,i+1)]
+  const dt=c[0]-b[0],u=(sec-b[0])/dt
+  return b.map((v,j)=>{
+    const left=dt*(c[j]-a[j])/(c[0]-a[0]),right=dt*(d[j]-v)/(d[0]-b[0])
+    return v+(c[j]-v)*u*u*(3-2*u)+u*(1-u)*((1-u)*left-u*right)
+  })
+}
+
+// Reverse angle from the far side of the second cup. During the long roll
+// the operator cranes down, then looks straight down and turns with the break.
+// Frame, yaw, pitch, optical depth (metres), ball X/Y (640 x 360).
+const downhill=[
+  [4776,-1.024,-.018,8.26,320,238],
+  [4785,-1.055,-.024,7.73,316,242],
+  [4815,-1.156,-.044,5.75,316,254],
+  [4860,-1.311,-.066,4.14,316,276],
+  [4920,-1.57,-.192,3.98,319,306],
+  [4950,-1.588,-.238,3.60,320,321],
+  [5010,-1.499,-.351,2.83,322,346],
+  [5040,-1.444,-.442,2.62,323,352],
+  [5070,-1.445,-.602,2.48,323,351],
+  [5100,-1.495,-.879,2.39,324,336],
+  [5130,-1.68,-1.143,2.33,324,311],
+  [5160,-1.98,-1.331,2.29,324,291],
+  [5190,-2.34,-1.449,2.27,324,284],
+  [5220,-2.70,-1.55,2.26,324,293],
+  [5250,-3.05,-1.57,2.27,322,300],
+  [5305,-3.33,-1.57,2.29,320,302]
+]
+function puttingCamera(camera,r){
+  const [,yaw,pitch,depth,x,y]=samplePath(downhill,Math.min(5305,r.replay.frame))
+  camera.rotation.set(pitch,-yaw,0)
+  const focal=180/Math.tan(camera.fov*Math.PI/360)
+  const ray=v((x-320)/focal,(180-y)/focal,-1).applyQuaternion(camera.quaternion)
+  camera.position.copy(r.current).addScaledVector(ray,-depth)
+}
+
 function chase(camera,r,elapsed){
   const wedge=r.ball.high>.5
   const path=wedge?approach:follow
   const bounce=r.ball.firstBounce??r.predicted.firstBounce??r.predicted.time
   const sec=clamp(elapsed-bounce,path[0][0],path.at(-1)[0])
-  const i=Math.max(1,path.findIndex(k=>k[0]>=sec))
-  const a=path[Math.max(0,i-2)],b=path[i-1],c=path[i],d=path[Math.min(path.length-1,i+1)]
-  const dt=c[0]-b[0],u=(sec-b[0])/dt
-  const [,back,height,x,y,pan]=b.map((v,j)=>{
-    const left=dt*(c[j]-a[j])/(c[0]-a[0]),right=dt*(d[j]-v)/(d[0]-b[0])
-    return v+(c[j]-v)*u*u*(3-2*u)+u*(1-u)*((1-u)*left-u*right)
-  })
+  const [,back,height,x,y,pan]=samplePath(path,sec)
   const scale=wedge?1:clamp(r.distance/180,.58,1)
   const ball=r.current
   camera.fov=34.4+1.6*smooth(-1.5,-.1,sec)
@@ -127,6 +160,9 @@ export function cameraPose(camera,round) {
       camera.position.addScaledVector(forward,3.12*push)
       camera.position.y+=.032*push
       camera.rotation.x-=.081*push
+    }else if(r.putt && r.replay && t>=cutTime(r)){
+      puttingCamera(camera,r)
+      showPlayer=r.replay.frame<5070
     }else if(r.putt && t>.44 && !r.replay){
       const d=clamp(r.distance*.56,1.65,4.1)
       const behind=at(ball,-d,d*.48,1.19)
