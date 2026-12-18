@@ -6,7 +6,7 @@ import { YARD, RADIUS, smooth, clamp } from './physics.js'
 // use station and offset from the mowing line. Greenside traps are relative to pin.
 const holes = [
   // par, yards, dogleg, rise, green radii, sun bearing, starting club, coastal side
-  [4,357,  66, -2, 11,16, -104,1,0],
+  [4,357,  66, -2, 11,16, -117,1,0],
   [5,508, -34, -8, 12,17,  -49,0,0],
   [4,385,-101,  4, 11,13,   96,3,0],
   [4,345,  25, -3, 10,14,   69,0,1],
@@ -27,7 +27,7 @@ const holes = [
 ]
 
 const drives = [
-  [[186,-16,9,6],[229,-17,8,8],[272,-18,6,4]],
+  [[186,-16,9,6],[230,-17,8.8,9],[273,-18,5.5,8]],
   [[220,18,8,8],[246,19,6,7],[275,-21,9,7],[325,20,5,12]],
   [[160,21,6,9],[182,17,8,10],[202,20,5,11],[217,16,6,9]],
   [[164,-9,9,6],[185,18,5,14],[222,-17,9,7],[249,14,6,12]],
@@ -104,6 +104,10 @@ export class Course {
   width(d) {
     const landing = smooth(48,132,d)
     const approach = smooth(this.length-75,this.length-8,d)
+    if(this.number===1){
+      const neck=smooth(87,179,d)*(1-smooth(221,267,d))
+      return (5.4+landing*(11+2.3*Math.sin(.047*d)+2.1*Math.cos(.055*d))-2.1*neck)*(1-.49*approach)
+    }
     return (7 + landing*(12 + Math.sin(d*.071)*2 + Math.sin(d*.033)*2.2))*(1-.58*approach)
   }
 
@@ -138,6 +142,19 @@ export class Course {
   sand(x,d) {
     let best=50
     for(const [cx,cd,rx,rd] of this.bunkers) {
+      if(this.number===1 && cd===230){
+        // Two lobes joined at the front with a narrow grass tongue behind.
+        const X=x-cx,D=d-cd
+        if(Math.abs(X)>18 || Math.abs(D)>18)continue
+        const along=.84*X+.54*D,across=.84*D-.54*X
+        const left=Math.hypot((along+5.2)*1.14,across)-4.85
+        const right=Math.hypot((along-5.5)*1.14,across)-4.65
+        const join=Math.hypot(along*.38,across+2.45)-2.75
+        const tongue=Math.hypot(along*1.6,across-2)-3.13
+        const edge=Math.max(-tongue,Math.min(left,right,join))
+        best=Math.min(best,edge+.21*Math.sin(.9*X)*Math.cos(1.08*D))
+        continue
+      }
       const u=(x-cx)/rx,v=(d-cd)/rd
       if(Math.abs(u)>1.7||Math.abs(v)>1.7)continue
       const shape=Math.hypot(u+.24*v,v)+.126*Math.sin(6*v+cx)*Math.cos(4*u)+.068*Math.sin(7*u+cd)
@@ -155,7 +172,10 @@ export class Course {
       Math.abs(x-this.center(d))-this.width(d)))
   }
 
-  path(d) { return this.center(d)+(this.coast===1 ? -1 : 1)*(6+23*smooth(2,68,d)+1.05*Math.sin(.108*d)) }
+  path(d) {
+    if(this.number===1)return this.center(d)+5.08+25*smooth(15,72,d)+.95*Math.sin(.132*d)
+    return this.center(d)+(this.coast===1 ? -1 : 1)*(6+23*smooth(2,68,d)+1.05*Math.sin(.108*d))
+  }
 
   surface(x,z) {
     const d=-z, shore=this.shore(x,d)
@@ -181,7 +201,8 @@ export class Course {
     if(this.number===6)rise=19*smooth(.58,.87,t)-3*smooth(.23,.42,t)
     if(this.number===8)rise=9*smooth(.02,.45,t)-13*smooth(.52,.92,t)
     const detail = .14+.86*smooth(50,140,d)
-    const surround=rise+grain*(.59*detail+rough*1.4)+rough*2.4 + Math.sin(d*.032)*1.4*detail-.34*smooth(5,14,d)*smooth(105,56,d)
+    const fairwayDip=this.number===1 ? .32*smooth(4,9,d)*smooth(45,14,d) : 0
+    const surround=rise-fairwayDip+grain*(.59*detail+rough*1.4)+rough*2.4 + Math.sin(d*.032)*1.4*detail-.34*smooth(5,14,d)*smooth(105,56,d)
     const putting = this.rise + .063*Math.sin(u*.21+this.number)*Math.cos(v*.29)
       + u*.004*Math.cos(this.number) + v*(.004+.006*Math.sin(this.number*2))
     const bunker = this.sand(x,d)

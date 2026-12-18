@@ -33,12 +33,12 @@ export function lighting(scene,c) {
         vec3 dir=normalize(ray);
         vec2 uv=vec2(.595+(atan(dir.x,-dir.z)-atan(sun.x,-sun.z))*.159155,.5+asin(dir.y)*.31831);
         vec3 clouds=texture2D(env,uv).rgb;
-        float f=clamp(dir.y*2.3,0.,1.);
-        vec3 sky=mix(vec3(.67,.795,.855),vec3(.084,.238,.424),pow(f,.6));
+        float f=clamp(dir.y*2.68,0.,1.);
+        vec3 sky=mix(vec3(.64,.789,.852),vec3(.06,.233,.416),pow(f,.39));
         float cloud=smoothstep(.13,.8,clouds.r-clouds.b*.4);
-        vec3 col=mix(sky,vec3(.83,.852,.84)*(.62+.45*clouds.r),cloud*.28);
+        vec3 col=mix(sky,vec3(.83,.852,.84)*(.62+.45*clouds.r),cloud*.22);
         float r=distance(dir,sun);
-        col+=vec3(1.,.82,.5)*(.037/(.055+r)+exp(-r*15.)*.31+smoothstep(.011,.006,r)*1.3);
+        col+=vec3(1.,.82,.5)*(.021/(.055+r)+exp(-r*15.)*.31+smoothstep(.011,.006,r)*1.3);
         gl_FragColor=vec4(col,1.);
         #include <colorspace_fragment>
       }`
@@ -90,6 +90,11 @@ export function forest(scene,c,shade) {
   const forest=[]
   function plant(x,d,h,w,type) {
     if(c.shore(x,d)<3 || c.green(x,d)<6 || Math.abs(x-c.path(d))<2)return
+    if(c.number===1 && d>130 && d<c.length+30 && x<c.center(d)){
+      if(x>c.center(d)-29)return
+      h*=.73
+      w*=.79
+    }
     forest.push({x,d,y:c.height(x,-d),h,w,type,light:.74+rng()*.55})
     shade.shadow(x,-d,h,w*.44)
   }
@@ -103,7 +108,7 @@ export function forest(scene,c,shade) {
       }
       if(c.coast && d>22 && c.number!==5)margin+=32
       const x=c.center(Math.min(c.length,d))+side*(margin+Math.pow(rng(),1.4)*85)
-      const h=9+rng()*15
+      const h=8+rng()*13
       plant(x,d,h,h*(.78+.68*rng()),Math.floor(rng()*3))
     }
   }
@@ -117,9 +122,21 @@ export function forest(scene,c,shade) {
       plant(18+3*rng()+d*.09,d,h,h*1.3,Math.floor(rng()*3))
       plant(-21-9*rng(),d+3,h*.88,h*1.1,Math.floor(rng()*3))
     }
+    if(c.number===1){
+      plant(26,208,13,15,0)
+      plant(31,216,12,13,2)
+      plant(-22,226,12,14,0)
+      plant(-23,254,10,11,2)
+    }
     plant(10.5,14,14,15,0)
     plant(12.1,16,11,12,0)
-    plant(-16,21,9,12,1)
+    if(c.number!==1)plant(-16,21,9,12,1)
+    else {
+      plant(-14,22,7.8,10.8,0)
+      plant(9.6,35,9,10,0)
+      plant(12.5,46,8.2,10,1)
+      plant(-10.4,118,10.4,13,0)
+    }
   }
   const names=['tree_small_02','island_tree_01','jacaranda_tree']
   const groups=[]

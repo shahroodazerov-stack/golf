@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { random } from '../game/course.js'
 import { mesh, texture } from './common.js'
 
 
@@ -21,7 +22,10 @@ function surfaceMesh(course) {
       xyz[i*3+2]=-d
       cut[i*4]=course.cut(x,d)
       cut[i*4+1]=course.green(x,d)
-      cut[i*4+2]=course.sand(x,d)
+      // Saturate far values before interpolation. At grazing angles
+      // MSAA edge samples can otherwise extrapolate the sand sentinel
+      // past the lip and leave bright pixels on adjacent fairways.
+      cut[i*4+2]=Math.min(2.1,course.sand(x,d))
       cut[i*4+3]=Math.abs(x-course.path(d))-1.5+Math.max(0,d-course.length+29)
       coast[i*2]=course.shore(x,d)
       coast[i*2+1]=course.teeEdge(x,d)
@@ -51,13 +55,14 @@ uniform sampler2D sand;
 uniform sampler2D rocks;
 uniform sampler2D shade;
 uniform float showGrid;
+uniform float firstHole;
 uniform vec3 cup;
 uniform vec2 shadeSize;
 uniform vec2 shadeOffset;
 uniform float clock;
 uniform vec3 ball;
 float band(float value,float boundary) {
-  float aa=max(.008,fwidth(value)*.63);
+  float aa=clamp(fwidth(value)*.63,.008,.48);
   return smoothstep(boundary-aa,boundary+aa,value);
 }
 float gridLine(vec2 coord,float width) {
@@ -78,7 +83,12 @@ const terrainColor = `
   float noise=(lawn.g-.378);
   float broad=macro.g-.378;
   float grain=(micro-.378);
-  float stripe=sin(q.x*.75+q.y*.23);
+  // Vary the cut with blade direction, soil colour and irrigation.
+  float stripe=sin(q.x*.64+q.y*.11+sin(q.y*.028)*.6);
+  vec3 patchColor=texture2D(turf,mat2(.075,-.049,.049,.075)*q+.61).rgb;
+  float mottling=patchColor.g-.378;
+  float dry=clamp((patchColor.r-patchColor.g-.053)*6.+broad*1.75, -.36,.36);
+  float blade=texture2D(turf,mat2(1.6,.6,-.4,.98)*q).r-.431;
   float cut=vAreas.x+.055*noise;
   float green=vAreas.y+.018*noise;
   float trap=vAreas.z+.09*noise;
@@ -87,13 +97,14 @@ const terrainColor = `
   float putting=1.-band(green,0.);
   float tee=1.-band(vShore.y,0.);
   float apron=(1.-band(green,1.2))*(1.-putting);
-  vec3 fairway=vec3(.135,.165,.032)*(1.+.044*stripe+.60*noise+.7*broad+.64*grain);
+  vec3 fairway=vec3(.13,.164,.035)*(1.+.038*stripe+.81*noise+1.34*broad+.72*grain);
   vec3 longGrass=mix(vec3(.083,.111,.019),vec3(.059,.092,.017),band(cut,2.1));
   longGrass*=1.+1.27*noise+1.4*broad+.64*grain;
   vec3 base=mix(fairway,longGrass,rough);
-  base=mix(base,vec3(.117,.155,.031)*(1.+noise*.62+.68*broad+.72*grain),tee);
+  base=mix(base,vec3(.124,.176,.027)*(1.+noise*.8+1.01*broad+.78*grain),tee);
   base=mix(base,vec3(.084,.118,.018)*(1.+noise*.55+.52*broad+.5*grain),apron);
   base=mix(base,vec3(.208,.248,.063)*(1.+.22*noise+.35*broad+.48*grain+.018*stripe),putting);
+  base*=1.+(1.-putting*.56)*(1.46*mottling+.71*blade+dry*vec3(.51,-.04,.84));
   vec3 sandgrain=texture2D(sand,q*.23).rgb;
   base=mix(base,vec3(.105,.092,.077)*(1.+grain*.45),1.-band(path,0.));
   base=mix(base,vec3(.64,.612,.53),1.-band(abs(path),.125));
@@ -105,19 +116,47 @@ const terrainColor = `
   vec2 shadeUv=(q-shadeOffset)/shadeSize;
   float canopy=texture2D(shade,vec2(shadeUv.x,1.-shadeUv.y)).r;
 
-  float teeSun=1.-smoothstep(2.75,4.2,max(abs(q.x-.7),abs(q.y+1.1)));
-  float opening=smoothstep(.16,.64,sin(q.y*.36+.049*q.x)+.38*macro.b)*.49;
-  canopy=mix(canopy,1.,max(teeSun,opening));
-  float sunlight=smoothstep(-2.3,-1.36,q.x-.21*q.y+noise*.15);
-  canopy*=mix(.24+.43*smoothstep(0.,.13,noise),1.,sunlight+smoothstep(2.,7.,-q.y)*(1.-sunlight));
-  base*=mix(vec3(.29,.39,.49),vec3(1.),canopy);
-  base*=1.+.35*grain+.3*noise;
-  base*=1.-.47*(1.-smoothstep(-3.,-1.3,q.x-.15*q.y))*teeSun;
+  // Break up projected shade at the grass scale. Keep the first tee
+  // sunlit except for the grandstand and the canopy over the rough.
+  float dTee=-q.y;
+  float localTee=1.-smoothstep(5.1,6.3,dTee);
+  float opening=1.-smoothstep(6.,11.,abs(q.x));
+  float shadeEdge=q.x+1.32-.13*dTee+noise*.33;
+  float stand=smoothstep(-.12,.21,shadeEdge);
+  float standEnd=dTee-.25*q.x;
+  float teeLight=mix(1.,stand,firstHole*(1.-smoothstep(.98,1.1,standEnd)));
+  float swale=q.x+.24*dTee-1.59;
+  float teeSide=smoothstep(-3.9,-2.,q.x+.11*dTee);
+  teeLight*=mix(1.,.06+.94*teeSide,firstHole);
+  float canopyGap=1.-smoothstep(.1,1.2,swale+noise*.54);
+  float gap=smoothstep(4.4,6.,dTee)*(1.-smoothstep(13.,19.,dTee));
+  float farGap=smoothstep(21.,23.,dTee)*(1.-smoothstep(28.,31.,dTee));
+  canopy=mix(canopy,max(canopy,.61*canopyGap*gap+.9*farGap),firstHole*opening);
+  float rim=smoothstep(4.92,5.24,dTee);
+  teeLight*=1.-rim*.46;
+  canopy=mix(canopy,teeLight,localTee*opening);
+  if(firstHole>.5){
+    float grove=1.-smoothstep(0.,3.,q.x-.13*dTee+27.+broad*9.);
+    float fairwayShade=smoothstep(179.,209.,dTee)*(1.-smoothstep(219.,244.,dTee));
+    float breakInTrees=1.-smoothstep(-6.,8.,q.x+.57*(dTee-232.)+broad*23.);
+    float openingLight=smoothstep(168.,198.,dTee)*(1.-smoothstep(214.,226.,dTee));
+    canopy=max(canopy,openingLight*.83*(1.-grove));
+    canopy*=1.-.87*fairwayShade*breakInTrees;
+  }
+  float grazing=smoothstep(.14,.39,normalize(cameraPosition-vTerrain).y);
+  base*=1.-tee*.12*grazing;
+  base*=mix(vec3(.14,.165,.27),vec3(1.),clamp(canopy,0.,1.));
+  base*=1.+.31*grain+.25*noise;
   vec2 grassCell=floor(q*565.);
   vec3 p3=fract(grassCell.xyx*.1031);
   p3+=dot(p3,p3.yzx+33.33);
   float fleck=fract((p3.x+p3.y)*p3.z);
-  base*=1.+(fleck-.5)*(.36-.2*putting)*(1.-smoothstep(4.,15.,dist));
+  base*=1.+(fleck-.5)*(.18-.11*putting)*(1.-smoothstep(4.,15.,dist));
+  // Ground the ball when the chase camera is outside the near shadow map.
+  vec2 ballOffset=q-ball.xz;
+  float castDist=length(vec2(ballOffset.x*.44,ballOffset.y+.42*ballOffset.x));
+  float contact=(1.-smoothstep(.016,.052,castDist))*(1.-smoothstep(.035,.17,abs(vTerrain.y-ball.y)));
+  base*=1.-.76*contact;
   float d=length(rel);
   base=mix(base,vec3(.007),1.-smoothstep(.044,.057,d));
   base*=1.-.68*exp(-pow(length(q-ball.xz)/.042,2.))*(1.-smoothstep(.03,.25,abs(vTerrain.y-ball.y)));
@@ -138,7 +177,7 @@ export function terrain(scene,c,shade) {
     turf:{value:texture('turf.webp',false)},sand:{value:texture('sand.webp',false)},
     rocks:{value:texture('rock.webp',false)},shade:{value:shade.map},
     shadeSize:{value:shade.size},shadeOffset:{value:shade.offset},
-    cup:{value:c.pin},ball:{value:c.tee.clone()},showGrid:{value:0},clock:{value:0}
+    firstHole:{value:Number(c.number===1)},cup:{value:c.pin},ball:{value:c.tee.clone()},showGrid:{value:0},clock:{value:0}
   }
   mat.onBeforeCompile=shader=>{
     Object.assign(shader.uniforms,state)
@@ -162,18 +201,36 @@ export function shadeMap(course) {
   g.scale(canvas.width/size.x,canvas.height/size.y)
   g.translate(-offset.x,-offset.y)
   const map=new T.CanvasTexture(canvas)
+  const rng=random(7919*course.number)
   function shadow(x,z,h,w) {
     g.save()
     const dir=course.sun, dist=h/dir.y
-    g.translate(x-dir.x*dist*.74,z-dir.z*dist*.74)
-    g.rotate(Math.atan2(dir.z,dir.x))
-    g.scale(dist*.32+w*.5,w)
-    const gradient=g.createRadialGradient(0,0,.3,0,0,1)
-    gradient.addColorStop(0,'rgba(0,0,0,.86)')
-    gradient.addColorStop(.64,'rgba(0,0,0,.73)')
-    gradient.addColorStop(1,'rgba(0,0,0,0)')
-    g.fillStyle=gradient
-    g.fillRect(-1,-1,2,2)
+    g.translate(x,z)
+    g.rotate(Math.atan2(-dir.z,-dir.x))
+    const tree=h>3
+    if(!tree){
+      g.fillStyle='rgba(0,0,0,.49)'
+      g.beginPath()
+      g.ellipse(dist*.44,0,dist*.48,w*.55,0,0,2*Math.PI)
+      g.fill()
+    }else{
+      // Project clusters rather than one dark symmetric spot per tree.
+      g.fillStyle='rgba(0,0,0,.38)'
+      g.fillRect(0,-h*.009,dist*.72,h*.018)
+      g.translate(dist*.715,0)
+      g.scale(dist*.31+w*.34,w)
+      for(let i=0;i<13;i++){
+        const angle=i*2.4,radius=.72*Math.sqrt(i/13)
+        const size=.36+rng()*.21
+        const dx=Math.cos(angle)*radius,dy=Math.sin(angle)*radius
+        const gradient=g.createRadialGradient(dx,dy,0,dx,dy,size)
+        gradient.addColorStop(0,'rgba(0,0,0,.66)')
+        gradient.addColorStop(.66,'rgba(0,0,0,.56)')
+        gradient.addColorStop(1,'rgba(0,0,0,0)')
+        g.fillStyle=gradient
+        g.fillRect(dx-size,dy-size,2*size,2*size)
+      }
+    }
     g.restore()
   }
   return {map,size,offset,shadow}

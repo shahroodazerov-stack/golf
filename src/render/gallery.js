@@ -93,7 +93,9 @@ function people(scene,items,model,rng,time,cheer){
       if(region==3.)vColor.rgb=mix(trousers*.11,vec3(.81),step(.62,motion.y));
       if(region==4.)vColor.rgb=vec3(.033,.023,.017);
       if(region==6.)vColor.rgb=hat;
-      vColor.rgb*=(.65+.22*position.y)*(.28+.6*smoothstep(-8.,9.,instanceMatrix[3].x));
+      float sunlit=smoothstep(25.,92.,-instanceMatrix[3].z);
+      float light=mix(.13+.15*motion.z,.64+.24*motion.y,sunlit);
+      vColor.rgb*=(.65+.22*position.y)*light;
     `).replace('#include <begin_vertex>',`
       #include <begin_vertex>
       if(region==6. && motion.w<.49)transformed=vec3(0.,1.73,.04);
@@ -208,8 +210,10 @@ export function gallery(scene,c,models,shade){
   for(const side of [-1,1]) {
     for(let j=0;j<2;j++){
       for(let d=11.7;d<111;d+=.63+rng()*.34){
-        if(c.number===7&&d>33||c.number===17&&side===-1||side===1&&d<28||rng()<.23||d>58&&d<72)continue
-        const x=side*(6.4+Math.min(1,d/81)*14.5+j*.69+rng()*.28)
+        if(c.number===1&&d<(side<0?14:37)||c.number===7&&d>33||c.number===17&&side===-1||side===1&&d<28||rng()<.23||d>58&&d<72)continue
+        const margin=c.number===1?(side<0?7.84:5.9):6.4
+        const row=c.number===1?Math.min(1,d/91)*12:Math.min(1,d/81)*14.5
+        const x=side*(margin+row+j*.69+rng()*.28)
         fan(x,d,-side*.86)
       }
     }
@@ -217,8 +221,12 @@ export function gallery(scene,c,models,shade){
   for(let d=126;d<c.length-10;d+=.71+rng()*.37){
     if(rng()<.27)continue
     const side=c.coast===1 || c.number===13?-1:1
-    const x=c.center(d)+side*(c.width(d)+4.9+rng()*1.8)
+    const x=c.center(d)+side*(c.width(d)+(c.number===1?8:4.9)+rng()*1.8)
     fan(x,d,-side*1.73)
+    if(c.number===1 && d>190){
+      if(rng()>.19)fan(x+.64,d+.34,-1.32)
+      if(rng()>.42)fan(x+1.27,d+.13,-1.18)
+    }
   }
   if(c.number!==7 && c.number!==17){
     for(let j=0;j<2;j++){
@@ -238,20 +246,22 @@ export function gallery(scene,c,models,shade){
     const marker=box(scene,cube,x,.094,0,.188,.188,.188)
     marker.rotation.y=x<0?.53:-.47
   }
-  const sx=4.74,sd=5.77
-  const panel=mesh(scene,new T.PlaneGeometry(.81,1.58),sign,sx,c.height(sx,-sd)+.784,-sd)
+  const sx=4.84,sd=5.77
+  const panel=mesh(scene,new T.PlaneGeometry(.81,1.58),sign,sx,c.height(sx,-sd)+(c.number===1?.573:.784),-sd)
   panel.rotation.y=-.34
   for(let i=0;i<3;i++)for(let side of [-1,1]){
-    const d=14+i*9,x=side*1.46
+    const d=(c.number===1?26:14)+i*9,x=side*1.46
     box(scene,cube,x,c.height(x,-d)+.09,-d,.18,.18,.18)
   }
   if(c.number===1){
-    hospitality(scene,c,-25,75,11)
-    hospitality(scene,c,28,74,11)
+    const wall=box(scene,0x62665e,-9.26,-.66,-14.4,.21,1.18,13)
+    wall.rotation.y=.137
+    hospitality(scene,c,-32,101,9)
+    hospitality(scene,c,29,89,9)
   }
   if([2,11,15,16,18].includes(c.number))hospitality(scene,c,c.turn+9,c.length+42,39,2)
   if([3,6,8,14].includes(c.number))hospitality(scene,c,-18,34,19,2)
-  if(c.number===7)return {time,cheer}
+  if(c.number===7 || c.number===1)return {time,cheer}
   const side=c.coast===1?-1:1
   const towerX=c.turn+(c.number===17?-15:side*5),towerD=c.length+c.rz+5
   const y=c.height(towerX,-towerD)

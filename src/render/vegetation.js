@@ -47,9 +47,15 @@ export function foreground(scene,c,model){
     tree(10.9,11,13.5,-1.19)
     tree(14.1,19,14.7,-.4)
     tree(9.3,32,10.6,2.45)
-    tree(-19.9,34,9.3,.86)
-    tree(-18.3,43,10,.55)
-    for(let d=6;d<=24;d+=.62){
+    if(c.number!==1)tree(-19.9,34,9.3,.86)
+    if(c.number===1){
+      tree(8.5,24,9.8,.7)
+      tree(10,28.6,9.2,1.87)
+      tree(9.7,16.7,8.1,1.29)
+      tree(-19.8,222,10.7,-.4)
+      tree(25.7,199,12.1,.9)
+    }else tree(-18.3,43,10,.55)
+    for(let d=6;d<=(c.number===1?37:24);d+=.62){
       const x=c.path(d)+2.15+randomize()*.35
       if(c.shore(x,d)>2)bush(x,c.height(x,-d)+.34,-d,.75,.49+randomize()*.43,94)
     }
