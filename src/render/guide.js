@@ -49,7 +49,7 @@ export class Tracer {
     }
     const count=Math.min(4095,points.length)
     this.mesh.visible=!(r.type==="Chip" && live && r.ball.bounces) && r.state!=='result' && !r.scout && !r.putt && count>1
-    if(r.replay?.frame<292||r.replay?.frame>=8312&&r.replay.frame<8634)this.mesh.visible=false
+    if(r.replay?.frame>=29385&&r.replay.frame<29428||r.replay?.frame<292||r.replay?.frame>=8312&&r.replay.frame<8634)this.mesh.visible=false
     if(!this.mesh.visible)return
     const chase=live && r.ball.time>=cutTime(r)
     const splash=r.type==='Splash'&&live

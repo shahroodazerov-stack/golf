@@ -204,6 +204,10 @@ export function gallery(scene,c,models,shade){
   const far=[],near=[]
   function fan(x,d,yaw){
     if(c.number===13&&d>266&&d<293&&x<c.center(d))return
+    if(c.number===14){
+      if(d<90&&x>0||d>108&&d<387&&x>c.center(d))return
+      if(d>=387&&x>c.center(d)-17)return
+    }
     if(c.number===13&&(d>c.length-24&&x>c.turn+1.75||d<94&&x<0||d>=94&&d<c.length-24&&x>c.center(d)))return
     if(c.number===12&&d<c.length-13&&(x>0||d>74))return
     if(c.number===11){
@@ -440,6 +444,31 @@ export function gallery(scene,c,models,shade){
     }
     grandstand(scene,far,rng,c.turn+18.7,c.rise+.67,-c.length-15.32,-.61,15.44,8,tournamentBanner())
   }
+  if(c.number===14){
+    for(let j=0;j<3;j++){
+      for(let i=0;i<147;i++){
+        const d=326+i*.69
+        const x=81+.45*(d-326)-.83*j+rng()*.31
+        if(rng()>.13)far.push({x,y:c.height(x,-d),z:-d,yaw:.96})
+      }
+      for(let i=0;i<55;i++){
+        const d=9.7+i*.67
+        const x=4.01-.056*d+j*.68+rng()*.24
+        if(d>12&&rng()>.21)near.push({x,y:c.height(x,-d),z:-d,yaw:-1.31})
+        const left=-5.49-.166*d-j*.64
+        if(rng()>.09)fan(left,d,1.1)
+      }
+      for(let i=0;i<198;i++){
+        const d=272+i*.86
+        const x=c.center(d)-23.81-j*.72-11*smooth(354,299,d)
+        if(rng()>.16)fan(x,d,.75)
+      }
+      for(let i=0;i<42;i++){
+        const x=115+j*.69+i*.39,d=456+i*.62
+        if(rng()>.08)far.push({x,y:c.height(x,-d),z:-d,yaw:.94})
+      }
+    }
+  }
   if(c.number===17)peninsula(scene,c,far,rng)
   people(scene,near,models[1],rng,time,cheer)
   people(scene,far,models[0],rng,time,cheer)
@@ -447,6 +476,51 @@ export function gallery(scene,c,models,shade){
   for(const x of [-1.72,1.665]){
     const marker=box(scene,cube,x,.094,0,.188,.188,.188)
     marker.rotation.y=x<0?.53:-.47
+  }
+  if(c.number===14){
+    scoringTower(scene,c,138.23,484.76,-.28,14,.901)
+    const letters=sponsorSign()
+    letters.color.setScalar(1.16)
+    letters.emissive.setScalar(.29)
+    const board=mesh(scene,new T.PlaneGeometry(8.98,2.63),letters,165.9,c.height(165.9,-489)+1.59,-489)
+    board.rotation.y=-.57
+    const placard=mesh(scene,new T.PlaneGeometry(.88,1.96),sign,2.56,.99,-10.01)
+    placard.rotation.y=-.36
+    const pieces=new T.Group()
+    for(const [x,d,w] of [[7.75,18.31,5.87],[6.74,25.96,5.96],[4.29,31.6,6.22],[85,323,9.3],[77,318,10.12]]){
+      const y=c.height(x,-d)
+      const roof=mesh(pieces,new T.ConeGeometry(w*.79,w*.334,4),0xf9f7ed,x,y+2.3+w*.167,-d)
+      roof.rotation.y=.78
+      for(const sx of [-1,1])for(const sz of [-1,1])box(pieces,0xe1e0d5,x+sx*w*.49,y+1.11,-d+sz*w*.49,.067,2.54,.067)
+    }
+    for(const [x,d,w,yaw] of [[39.5,250.74,18,-3.74],[166,388,15.1,3.23],[180,389,12.3,3.02],[174,407,13.14,3.44],[20,41,15.7,-.57]]){
+      const y=c.height(x,-d)
+      const house=new T.Group()
+      pieces.add(house)
+      house.position.set(x,y,-d)
+      house.rotation.y=yaw
+      box(house,0xe9e7db,0,.83,0,w,6.33,8)
+      for(const k of [-1,1]){
+        const roof=box(house,0x4c4b40,0,4.54,k*2.14,w+.7,.24,4.63)
+        roof.rotation.x=k*.284
+      }
+      for(const q of [-.38,-.16,.08,.34]){
+        box(house,0x414944,w*q,2.69,4.01,1.77,1.44,.11)
+        for(const k of [-1,1])box(house,0x8daba5,w*q+k*.42,2.71,4.08,.73,1.21,.05)
+      }
+      box(house,0x7e3a27,w*.19,.34,4.05,2.14,2.4,.067)
+      box(house,0xccc3a8,w*.26,5,.63,1.2,2.5,1.48)
+    }
+    for(const side of [-1,1]){
+      const panel=mesh(scene,new T.PlaneGeometry(4.26,.91),tournamentBanner(),3.82*side,.49,-.53)
+      panel.rotation.y=-1.48*side
+      for(const d of [17.3,27.31,43.29]){
+        const x=-d*.118+side*1.41
+        box(scene,cube,x,c.height(x,-d)+.09,-d,.18,.18,.18)
+      }
+    }
+    mergeStructures(scene,pieces)
+    return {time,cheer}
   }
   if(c.number===13){
     scoringTower(scene,c,c.turn+4.18,c.length+24.14,-.2,13,.823)
@@ -610,7 +684,7 @@ export function gallery(scene,c,models,shade){
     return {time,cheer}
   }
   if([11,15,16,18].includes(c.number))hospitality(scene,c,c.turn+9,c.length+42,39,2)
-  if(c.number===14)hospitality(scene,c,-18,34,19,2)
+
   if(c.number===7 || c.number===1)return {time,cheer}
   const side=c.coast===1?-1:1
   const towerX=c.turn+side*5,towerD=c.length+c.rz+5
@@ -694,12 +768,12 @@ function scoringTower(scene,c,x,d,angle,number,scale=1){
       g.fillStyle='#fffef7'
       g.fillRect(0,0,w,h)
       g.font='bold 150px Arial'
-      g.fillStyle=number>=12&&number<=13?'#185ba2':'#59a5b0'
+      g.fillStyle=number>=12&&number<=14?'#185ba2':'#59a5b0'
       g.fillText(String(number),290,143)
       g.beginPath()
       g.arc(192,395,117,0,Math.PI*2)
       g.clip()
-      g.fillStyle=number>=12&&number<=13?'#1a76bb':'#64bdd9'
+      g.fillStyle=number>=12&&number<=14?'#1a76bb':'#64bdd9'
       g.fillRect(0,0,w,h)
       g.fillStyle='#ece1a9'
       g.beginPath()
@@ -726,7 +800,7 @@ function scoringTower(scene,c,x,d,angle,number,scale=1){
   }
   for(const h of [6.31,6.73])box(tower,rail,0,h,1.32,2.66,.041,.041)
   box(tower,rail,1.47,7.1,1.47,.03,2.54,.03)
-  if(c.number===12||c.number===13){
+  if(c.number===12||c.number===13||c.number===14){
     // The distant tower shadow is included in the baked turf shade.
     tower.traverse(piece=>{
       if(!piece.isMesh)return
@@ -734,8 +808,8 @@ function scoringTower(scene,c,x,d,angle,number,scale=1){
       if(piece.material.color){
         piece.material.color.multiplyScalar(1.29)
         if(piece.material.map){
-          piece.material.color.setScalar(c.number===13?1.39:2.16)
-        }else piece.material.emissive.setRGB(.328,.413,.473).multiplyScalar(c.number===13?.63:1)
+          piece.material.color.setScalar(c.number===14?.98:c.number===13?1.39:2.16)
+        }else piece.material.emissive.setRGB(.328,.413,.473).multiplyScalar(c.number===14?.51:c.number===13?.63:1)
       }
     })
   }

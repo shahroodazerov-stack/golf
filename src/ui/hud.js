@@ -92,8 +92,8 @@ export class HUD {
     u.pin.hidden=!aim
     const offset=r.replay?.index===34&&!r.scout?8:r.replay?.index===29&&!r.scout?12.6:r.replay?.index===1&&!r.scout ? 1.8+2.9*smooth(1050,1130,frame) :
       filmedChip&&!r.scout ? -1.75+4.9*smooth(1740,1811,frame) : 0
-    u.pin.style.left=clamp(marker.x+offset,10,86)+'%'
-    const top=r.scout ? marker.y-7 : hole===13?(r.putt?19:r.strokes?26:39):hole===12?35:r.putt?20:chip?22+8*smooth(.89,.98,filmedPower):
+    u.pin.style.left=clamp(hole===14&&r.putt&&r.replay?50:marker.x+offset,10,86)+'%'
+    const top=r.scout ? marker.y-7 : hole===14?(r.putt?18:r.type==='Pitch'?21:34): hole===13?(r.putt?19:r.strokes?26:39):hole===12?35:r.putt?20:chip?22+8*smooth(.89,.98,filmedPower):
       r.replay?.index===1?22+4*smooth(1050,1130,frame):marker.y-(r.strokes?19:6)
     u.pin.style.top=clamp(top,11,39)+'%'
     u.pin.lastElementChild.innerHTML=r.tapIn?Math.round(r.target*12)+' <small>IN</small>':range(r.distance)
@@ -101,7 +101,7 @@ export class HUD {
     u.target.style.left=clamp(r.scout?target.x:50,6,89)+'%'
     const seven=hole===7&&r.replay
     const nine=hole===9&&r.replay
-    const placement=hole===13&&r.replay?(r.putt?r.target>5?66:80:r.strokes?45:49):hole===12&&r.replay?(r.strokes===2?58:53):hole===11&&r.replay?(r.putt?r.tapIn?78:68:r.strokes?42:40):hole===10&&r.replay?(r.putt?78:49):nine?(r.putt?(r.target<3?77:r.target>13?63:72):r.strokes?47:49):r.tapIn?78:r.replay?.index===26&&!r.scout?51:seven?(r.putt?(r.target>8?59:78):68):r.putt?69:r.distance<30?58:44
+    const placement=hole===14&&r.replay?(r.putt?r.target>5?59:77:r.type==='Pitch'?42:r.strokes?43:61):hole===13&&r.replay?(r.putt?r.target>5?66:80:r.strokes?45:49):hole===12&&r.replay?(r.strokes===2?58:53):hole===11&&r.replay?(r.putt?r.tapIn?78:68:r.strokes?42:40):hole===10&&r.replay?(r.putt?78:49):nine?(r.putt?(r.target<3?77:r.target>13?63:72):r.strokes?47:49):r.tapIn?78:r.replay?.index===26&&!r.scout?51:seven?(r.putt?(r.target>8?59:78):68):r.putt?69:r.distance<30?58:44
     u.target.style.top=(r.scout?60:placement)+'%'
     const planned=filmedTee ? (244-6*smooth(416,450,frame))*YARD : filmedChip ? (7+5*smooth(1742,1811,frame))*YARD :
       shot?.target?(prior?shot.target+(adjustment[2]-shot.target)*prior:shot.target)*yards:r.replay?.index===1?(102-smooth(1050,1130,frame))*YARD:
@@ -116,6 +116,7 @@ export class HUD {
     if(ball)u.distance.lastElementChild.innerHTML=r.type==='Splash'&&ball.distance<FOOT?
       Math.round(ball.distance*12/FOOT)+' <small>IN</small>':range(ball.distance)
     u.meter.hidden=r.state==='result'||r.state==='complete'||(ball&&ball.time>(r.replay?.index===37?8.14:5.7))
+    if(hole===14&&r.replay&&ball&&!r.putt)u.meter.hidden=ball.time>(r.type==='Pitch'?2.99:7.37)
     if(r.replay?.index===42)u.meter.hidden=false
     if(r.replay?.index===43&&frame>26071)u.meter.hidden=true
     if(r.replay?.index===41&&frame>=25591)u.meter.hidden=true
@@ -164,12 +165,13 @@ export class HUD {
         u.quest.querySelector('small').textContent=daily?'':'New Season'
         u.quest.querySelector('div').innerHTML=daily?'Record 5 birdie(s) or better <strong>'+(cue.through===10?4:3)+'/5 ◯</strong>':'Record 20 par saves <strong>10/20 ◯</strong>'
       }
+      const under=frame>=29260&&frame<29374
       const regulation=frame>=21175&&frame<21278||frame>=21934&&frame<22056
       const challenge=frame>=14308 && frame<14431
-      u.bonus.hidden=!regulation&&!challenge&&(frame<2959||frame>=3070)
+      u.bonus.hidden=!under&&!regulation&&!challenge&&(frame<2959||frame>=3070)
       if(!u.bonus.hidden){
         u.bonus.classList.toggle('awarded',regulation&&frame>=21954)
-        u.bonus.querySelector('span').innerHTML=regulation?'Hit the Fairway in Regulation on Hole 10.':challenge?'Score Par or better on Hole 7 with 1 putt or<br>fewer.':'Score Par or better on Hole 2 without<br>hitting any hazards.'
+        u.bonus.querySelector('span').innerHTML=under?'Reach the green on Hole 14 under<br>regulation.':regulation?'Hit the Fairway in Regulation on Hole 10.':challenge?'Score Par or better on Hole 7 with 1 putt or<br>fewer.':'Score Par or better on Hole 2 without<br>hitting any hazards.'
         u.bonus.querySelector('b').textContent=regulation?'10 XP':challenge?'45 XP':'20 XP'
       }
       u.help.hidden=frame<292||walk||!!cue?.name
@@ -183,7 +185,7 @@ export class HUD {
       }
       if(r.tapIn&&ball)u.feedback.hidden=u.distance.hidden=u.result.hidden=true
       if(cue?.name)u.result.hidden=u.feedback.hidden=u.distance.hidden=true
-      if(frame>=24143&&frame<24422)u.help.hidden=u.meter.hidden=u.bag.hidden=u.pin.hidden=u.target.hidden=true
+      if(frame>=24143&&frame<24422||frame>=31018&&frame<31296)u.help.hidden=u.meter.hidden=u.bag.hidden=u.pin.hidden=u.target.hidden=true
       const exchange=frame>=17209&&frame<17365
       if(exchange)u.player.hidden=u.feedback.hidden=u.help.hidden=u.meter.hidden=u.distance.hidden=true
       const salute=frame>=28625&&frame<28899
@@ -198,7 +200,7 @@ export class HUD {
       const pump=frame>=28048&&frame<28199
       const reaction=frame>=22374&&frame<22521||pump
       if(reaction)u.feedback.hidden=u.help.hidden=u.distance.hidden=u.meter.hidden=true
-      if([10,12,13].includes(r.hole)&&r.scores[r.hole-1])u.result.hidden=true
+      if([10,12,13,14].includes(r.hole)&&r.scores[r.hole-1])u.result.hidden=true
       const fade=salute?Math.sqrt(clamp((28899-frame)/22)):pump?Math.sqrt(clamp((28188-frame)/24)):
         frame>=28199&&frame<28224?Math.sqrt(clamp((frame-28198)/22)):reaction?Math.sqrt(clamp((22510-frame)/24)):frame>=22521&&frame<22545?
         Math.sqrt(clamp((frame-22520)/22)):turn?Math.sqrt(clamp((20824-frame)/23)):exchange?Math.sqrt(clamp((17356-frame)/24)):frame>=17365&&frame<17390?

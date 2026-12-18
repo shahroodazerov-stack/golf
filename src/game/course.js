@@ -19,7 +19,7 @@ const holes = [
   [4,384,  20, 11, 10,14,   29,0,0],
   [3,205,   0, -4, 15,11,   -9,5,0],
   [4,439,  32,  5, 10,16,    3,0,0],
-  [5,529, 142, 14, 13,14,   -9,1,0],
+  [5,529, 142, 11.27, 13,14,   -9,1,0],
   [4,399, -10, -6, 11,15,   -6,0,0],
   [4,393,  42, -6, 10,14,   71,1,0],
   [3,172,   0, -3, 20,11,  102,8,2],
@@ -40,7 +40,7 @@ const drives = [
   [],
   [],
   [[263,16.7,5.71,4.12],[270.5,15.9,4.59,4.08],[278,12.99,5.91,4.08],[265,-19,3.78,19]],
-  [[205,18,11,12],[243,-20,10,14],[276,19,9,9],[332,20,7,11]],
+  [[220,-24,4.2,5.9],[202,20,5.1,8.3],[212,20,4.2,7.5],[224,21,6,8.8],[243,17,5,4.2],[260,28,4.2,7.1]],
   [[174,18,9,11],[212,-23,6,13],[260,20,7,13]],
   [[143,20,5,13],[217,-20,7,11],[256,18,6,7]],
   [],
@@ -60,7 +60,7 @@ const traps = [
   [],
   [],
   [],
-  [[-8,-17,12,7],[17,-6,6,9],[-16,9,5,6]],
+  [],
   [[-16,-2,6,10],[15,10,6,7]],
   [[-13,9,6,6],[14,-4,5,9],[4,16,6,4]],
   [],
@@ -81,6 +81,13 @@ const eleventhTraps=sections([
   [[-.45,8.87,2.6],[1.9,8.13,2.53],[4.05,7.26,2.1]],
   [[6.88,-3.85,2.33],[8.45,-6.75,2.83],[7.83,-10.02,3.1],[7.45,-12.21,3.47],
    [4.92,-14.65,3.47],[1.32,-14.26,4.43],[-1.26,-13.82,3.88]]
+])
+
+// The two woods follow different bearings. Work in green coordinates
+// for the diagonal bunkers and the shelf below the flag.
+const fourteenthTraps=sections([
+  [[-11.7,-20.1,3.3],[-11.8,-17.4,4.27],[-13.41,-15.73,4.8],[-14.8,-12.25,4.13],[-14.23,-9.11,3.51]],
+  [[10.3,-6.1,2.45],[12.26,-3.31,3.21],[12.17,.38,2.71],[10.78,4.1,2.53],[11.78,6.22,2.26]]
 ])
 
 const thirteenthTraps=sections([
@@ -195,7 +202,7 @@ export class Course {
     Object.assign(this,{par,yards,turn,rise,rx,rz,club,coast})
     this.length = Math.sqrt((yards*YARD)**2-turn**2)
     this.sun = new Vector3(Math.sin(bearing*Math.PI/180),.328,-Math.cos(bearing*Math.PI/180)).normalize()
-    this.sea = [0,0,0,-14,-20,-17,-20,-24,-31,-18,0,0,0,0,0,0,-10,-5][number-1]
+    this.sea = [0,0,0,-14,-20,-17,-20,-24,-31,-18,0,0,0,-8,0,0,-10,-5][number-1]
     this.bunkers = [
       ...drives[number-1].map(([d,x,w,l])=>[this.center(d)+x,d,w,l]),
       ...traps[number-1].map(([x,d,w,l])=>[turn+x,this.length+d,w,l]),
@@ -228,6 +235,10 @@ export class Course {
       this.wind.set(-.037,0,-.38)
       this.sun.set(.222,.146,-1).normalize()
     }
+    if(number===14){
+      this.wind.set(.15,0,-.48)
+      this.sun.set(-.273,.151,-1).normalize()
+    }
     if (number===13){
       this.wind.set(.047,0,-.37)
       this.sun.set(.048,.145,-1).normalize()
@@ -236,17 +247,23 @@ export class Course {
   }
 
   center(d) {
+    if(this.number===14){
+      const corner=d-260.55
+      const bend=(corner+Math.sqrt(corner*corner+92))*.5
+      return -.121*d+1.023*bend-19.6*smooth(420,472,d)+9.18*smooth(446,this.length,d)
+    }
     if(this.number===13)return .047*d+13.18*smooth(289,this.length,d)
     if(this.number===11)return -2.8*smooth(90,220,d)+22.8*smooth(223,this.length,d)
     if(this.number===10)return -30.4*smooth(65,288,d)+3.4*smooth(328,this.length,d)
     if(this.number===9)return 12*smooth(106,271,d)+1.5*smooth(270,298,d)+7.5*smooth(333,this.length,d)
     if(this.number===8)return this.turn*smooth(222,this.length,d)
-    const bend = this.number===1 ? .64 : this.number===6 ? .16 : this.number===8 ? .50 : this.number===14 ? .39 : .47
+    const bend = this.number===1 ? .64 : this.number===6 ? .16 : this.number===8 ? .50 : .47
     const t = Math.max(0,d/this.length-bend)/(1-bend)
     return this.turn * (Math.sqrt(t*t+.008)-.08944)/.9146
   }
 
   width(d) {
+    if(this.number===14)return 6.2+12.6*smooth(90,166,d)+9.5*smooth(213,265,d)-15.1*smooth(363,438,d)-5.4*smooth(441,462,d)
     if(this.number===13)return 6.6+11.52*smooth(70,155,d)-3.24*smooth(215,256,d)+2.64*smooth(272,302,d)-11*smooth(319,372,d)
     if(this.number===4){
       const land=smooth(56,146,d)
@@ -319,6 +336,12 @@ export class Course {
 
   green(x,d) {
     let u=(x-this.turn)/this.rx, v=(d-this.length)/this.rz
+    if(this.number===14){
+      const X=x-this.turn,D=d-this.length
+      const across=.889*X-.458*D,along=.458*X+.889*D
+      const width=8.63+.77*Math.cos(.38*along)
+      return (Math.hypot((across+1.86-.23*along)/width,(along+4.1)/11.18)-1)*9.4
+    }
     if(this.number===13){
       const X=x-this.turn,D=d-this.length
       return (Math.hypot((.989*X-.14*D+.5)/8.68,(.14*X+.989*D-1.82)/12.98)-1)*9.1+.45*Math.sin(.52*D-.14*X)
@@ -399,6 +422,10 @@ export class Course {
 
   sand(x,d) {
     let best=50
+    if(this.number===14&&Math.abs(d-this.length)<31&&Math.abs(x-this.turn)<31){
+      const u=x-this.turn,v=d-this.length
+      best=contourSand(fourteenthTraps,.889*u-.458*v,.458*u+.889*v)
+    }
     if(this.number===13 && Math.abs(d-this.length)<23 && Math.abs(x-this.turn)<23){
       best=contourSand(thirteenthTraps,x-this.turn,d-this.length)
     }
@@ -461,6 +488,7 @@ export class Course {
   }
 
   path(d) {
+    if(this.number===14)return this.center(d)-9-23*smooth(9,122,d)-11*smooth(205,304,d)
     if(this.number===11)return this.center(d)-7.7-19*smooth(9,99,d)
     if(this.number===9)return this.center(d)-6-39*smooth(15,123,d)
     if(this.number===8)return -12.4-31*smooth(0,14,-d)-15*smooth(7,89,d)+this.center(d)-46*smooth(205,284,d)*smooth(341,301,d)
@@ -626,6 +654,28 @@ export class Course {
       surround+=runway*(.032*d+.5+.21*grain-surround)
       surround-=smooth(-17,-80,d)*24
     }
+    if(this.number===14){
+      const across=.889*u-.458*v,along=.458*u+.889*v
+      const side=x-this.center(d)
+      // The drive lands just before a dip which carries the roll
+      // into the turn. The second shot climbs out toward the shelf.
+      const dip=2.30567948*smooth(233,258,d)*smooth(341,268,d)
+      const slope=1.61-dip+.012*(d-232)+7.42*smooth(277,442,d)+.007*side+.16*grain
+      const bank=.105*Math.max(0,side-18)+.043*Math.max(0,-side-19) * smooth(165,269,d)
+      surround+=(slope+bank-surround)*smooth(100,202,d)
+      const platform=10.03+.037*(along+30)+1.01*smooth(-24,-14,along)
+      const ridge=.098*Math.max(0,across-6)+2.28*smooth(6,23,along)
+      surround+=(platform+ridge+.18*grain-surround)*smooth(63,30,Math.hypot(u,v))
+      // Low shelf behind the scoring tower, rising to the right.
+      const ridgeTop=10.96+.29*grain-.76*smooth(0,-11,across)+.098*Math.max(0,across+3)
+      surround+=(ridgeTop-surround)*smooth(4,14,along)*smooth(63,41,Math.abs(across))
+      const edge=smooth(4,-12,side)*smooth(0,22,d)*smooth(120,78,d)
+      surround-=1.09*edge
+      const back=smooth(-17,-39,along)*smooth(-9.7,-16,across)*smooth(-165,-117,along)
+      const valley=9.42+.044*(along+33)+.13*grain+.022*across
+      surround+=back*(valley-surround)
+      surround-=.89*smooth(-5,-13,across)*smooth(3,14,along)*smooth(41,31,along)
+    }
     if(this.number===13){
       const side=x-this.center(d)
       const cross=.016*side+.091*Math.max(0,Math.abs(side)-15)*Math.sign(side)
@@ -646,6 +696,10 @@ export class Course {
     }
     let putting = this.rise + .063*Math.sin(u*.21+this.number)*Math.cos(v*.29)
       + u*.004*Math.cos(this.number) + v*(.004+.006*Math.sin(this.number*2))
+    if(this.number===14&&g<1){
+      const across=.889*u-.458*v,along=.458*u+.889*v
+      putting=this.rise+.007*across+.026*along
+    }
     if(this.number===13 && g<1)putting=this.rise+.0023*v+.0065*u
     if(this.number===12 && g<1){
       putting=this.rise-.005*v+.003*u

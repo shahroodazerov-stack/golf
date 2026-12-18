@@ -52,6 +52,9 @@ export const surfaces = {
 // the default ball model takes over. The wood and spinning wedge also have
 // distinct spin transfer on contact with the turf.
 const flights={
+  toweringWood:{center:45,width:30,drag:[.283948,-.096386],lift:[.06,-.018418,.267576],rpm:3200,max:1.5},
+  fairwayWood:{center:45,width:30,drag:[.276539,-.13434],lift:[.087207,.14537,.29994],rpm:3200,max:1.5},
+  softPitch:{center:13,width:7,drag:[.543917826,-.15],lift:[.532752705,.298032352,-.518579419],rpm:4100,max:1.5},
   runningDrive:{center:45,width:30,drag:[.2546999,-.0536108],lift:[.06,-.0273601,.193325],rpm:2290,max:1.5},
   risingWedge:{center:28,width:14,drag:[.3903605,.00095397],lift:[.326994,-.103857,.299659],rpm:10050,max:1.5},
   climbingDrive:{center:45,width:30,drag:[.283538,-.078981],lift:[.081813,.034924,-.093179],rpm:2290,max:1.5},
@@ -85,7 +88,14 @@ function blendFlight(a,b,t){
 
 function calibratedFlight(index,loft){
   if(!loft)return null
-  if(index===1 && loft>0)return {curve:flights.raisedWood,mix:smooth(0,1.32,loft),velocity:1.545823,fairway:.019576054}
+  if(index===1&&loft>0){
+    const raised={curve:flights.raisedWood,mix:smooth(0,1.32,loft),velocity:1.545823,fairway:.019576054}
+    if(loft<=1.5)return raised
+    const wood={curve:flights.fairwayWood,mix:1,velocity:1.07629525832,fairway:-.0346526745196}
+    if(loft<=3.35)return blendFlight(raised,wood,smooth(1.5,3.35,loft))
+    const high={curve:flights.toweringWood,velocity:5.5593167325,fairway:-.03700371165}
+    return blendFlight(wood,high,smooth(3.5,9.9,loft))
+  }
   if(index===6 && loft>0)return {curve:flights.sevenIron,mix:smooth(0,11.5,loft),velocity:4.589,green:.011493014}
   if(index===12 && loft<0)return {curve:flights.lowLob,mix:smooth(0,-1.8,loft),velocity:-1.224164,green:.028586437560365836,rebound:1.6207627594254619}
   if(index===12 && loft>0)return {curve:flights.lobWedge,mix:smooth(0,1,loft),velocity:-1.748,green:.027679343}
@@ -137,18 +147,20 @@ export function launch({ club, power = 1, aim = 0, face = 0, path = 0,
   // remaining energy from club speed squared, retaining a little movement
   // for a very weak strike. The two filmed swings read 68% and 81%.
   const sand=splash&&lie===.72
-  const angle = RAD * (chip ? 30.41 : sand ? 52.1295422+loft : splash ? 47 : pitch ? 37 : club.angle + loft)
+  const angle = RAD * (chip ? 30.41 : sand ? 52.1295422+loft : splash ? 47 : pitch ? 37+loft : club.angle + loft)
   const heading = aim + RAD * (face * .8 + path * .2)
   const wood = club.index === 1 && type === 'Full'
   // Opening the loft on a sand wedge produces a higher, spinning approach.
   // Keep the stock club calibration at neutral loft.
   const high = type==='Full' && club.index===11 ? smooth(7.5,9.8,loft) : 0
-  const flight=type==='Full'?calibratedFlight(club.index,loft):null
+  const flight=type==='Full'?calibratedFlight(club.index,loft):
+    pitch&&loft>0?{curve:flights.softPitch,mix:smooth(0,5,loft),velocity:-6.71006986139,
+      green:.0194221468329,rebound:.881229415079}:null
   const adjustment=flight?flight.velocity*flight.mix:0
   const scale = Math.pow(clamp(power, 0, 1.1), wood ? .80 : .67) * Math.sqrt(lie)
   const speed = sand ? Math.sqrt(Math.max(5*power**2,367.23098632*power**2-158.05344743)) :
     putt ? Math.sqrt(surfaces.Green[1] * Math.expm1(2 * .013 * club.yards * YARD * power) / .013) :
-    (chip ? 11.182 : splash ? 17 : pitch ? 24 : club.speed + 4.94*high + adjustment) * scale
+    (chip ? 11.182 : splash ? 17 : pitch ? 24+adjustment : club.speed + 4.94*high + adjustment) * scale
   const v = new Vector3(Math.sin(heading), 0, -Math.cos(heading))
   v.multiplyScalar(speed * Math.cos(angle))
   v.y = speed * Math.sin(angle)

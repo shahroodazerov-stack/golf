@@ -65,6 +65,7 @@ uniform float tenthHole;
 uniform float eleventhHole;
 uniform float twelfthHole;
 uniform float thirteenthHole;
+uniform float fourteenthHole;
 uniform float sixthHole;
 uniform float seventhHole;
 uniform float eighthHole;
@@ -240,6 +241,17 @@ const terrainColor = `
     base*=1.-.51*(1.-smoothstep(-11.2,-8.,vShore.x+mottling*2.));
     base*=1.13+.19*putting+.41*(1.-band(trap,0.));
   }
+  if(fourteenthHole>.5){
+    vec2 uv=vec2(.889*rel.x+.458*rel.y,.458*rel.x-.889*rel.y);
+    float shortGrass=1.-smoothstep(16.,28.,length(uv));
+    float branch=uv.y+8.42-.28*uv.x+1.92*broad+.34*noise;
+    float canopyEdge=(1.-smoothstep(1.03,2.36,abs(branch)))*(1.-smoothstep(2.1,9.7,uv.x));
+    float farShade=(1.-smoothstep(.5,2.47,abs(branch-12.2+2.66*broad)))*.72;
+    canopy=mix(max(.81,canopy),1.-max(.84*canopyEdge,farShade),shortGrass);
+    base*=mix(vec3(1.17,1.16,.97),vec3(.77,.79,.76),putting);
+    float hay=smoothstep(17.,19.,uv.y+noise*4.+broad*7.)*(1.-smoothstep(23.,26.,uv.y+broad*8.))*smoothstep(-4.,3.,uv.x);
+    base=mix(base,vec3(.41,.349,.1)*(1.+grain*4.+mottling*2.8+noise*3.),hay);
+  }
   if(thirteenthHole>.5){
     float nearGreen=1.-smoothstep(21.,32.,length(rel));
     float tower=1.-smoothstep(1.14,1.68,abs(rel.x-.044*rel.y-3.69));
@@ -379,7 +391,7 @@ const terrainColor = `
     vec2 crosshair=abs(fract(line-.5)-.5);
     float dots=1.-smoothstep(.015,.032+length(fwidth(line))*.3,
       min(length(vec2(shift.x,crosshair.y)),length(vec2(shift.y,crosshair.x))));
-    base=mix(base,ink,showGrid*(1.-smoothstep(0.,1.5,green))*(lines*.16+dots*(.45-.34*thirteenthHole)));
+    base=mix(base,ink,showGrid*(1.-smoothstep(0.,1.5,green))*(lines*.16+dots*(.45-.34*thirteenthHole-.34*fourteenthHole)));
   }
   diffuseColor.rgb=base;
 `
@@ -392,7 +404,7 @@ export function terrain(scene,c,shade) {
     shadeSize:{value:shade.size},shadeOffset:{value:shade.offset},
     fourthHole:{value:Number(c.number===4)},fifthHole:{value:Number(c.number===5)},ninthHole:{value:Number(c.number===9)},tenthHole:{value:Number(c.number===10)},
     sixthHole:{value:Number(c.number===6)},seventhHole:{value:Number(c.number===7)},eighthHole:{value:Number(c.number===8)},peninsula:{value:Number(c.number===17)},
-    thirdHole:{value:Number(c.number===3)},eleventhHole:{value:Number(c.number===11)},twelfthHole:{value:Number(c.number===12)},thirteenthHole:{value:Number(c.number===13)},
+    thirdHole:{value:Number(c.number===3)},eleventhHole:{value:Number(c.number===11)},twelfthHole:{value:Number(c.number===12)},thirteenthHole:{value:Number(c.number===13)},fourteenthHole:{value:Number(c.number===14)},
     firstHole:{value:Number(c.number===1)},secondHole:{value:Number(c.number===2)},lightDir:{value:c.sun.clone()},
     cup:{value:c.pin},ball:{value:c.tee.clone()},showGrid:{value:0},clock:{value:0}
   }

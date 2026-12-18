@@ -137,10 +137,23 @@ export const shots=[
   {start:28199,contact:28322.5,power:.08632964826,offset:-.01395890946,target:12,addressPower:51,
     meter:{face:-4.17,path:-6.87,power:54,transition:'OVERSWING'}},
   {start:28474,contact:28575.5,power:.01496929954,offset:.02405799786,target:2,addressPower:29,
-    meter:{face:3.96,path:0,power:38,transition:'OVERSWING'}}
+    meter:{face:3.96,path:0,power:38,transition:'OVERSWING'}},
+
+  // Fourteenth. Two 3 woods turn the corner. A pitch onto the upper
+  // shelf and two uphill putts complete the par five.
+  {start:28899,scout:[29298,29385],contact:29428.5,cut:29590,power:1,aim:-.11710554086,loft:9.999112053,club:1,
+    target:258,addressPower:100,meter:{face:15.64,path:0,power:100,transition:'PERFECT'}},
+  {start:29890,scout:[29910,30005],contact:30048.5,cut:30204,power:1.01,offset:.032111274635,loft:3.4497517666,club:1,
+    target:242,addressPower:100,meter:{face:9.5,path:0,power:101,transition:'OVERSWING'}},
+  {start:30445,scout:[30476,30603],contact:30640.5,cut:30687,power:.89,offset:.00382234798582,loft:5.10059168502,club:12,
+    target:22,adjust:[30487,30547,30,91],addressPower:86,meter:{face:15.24,path:0,power:89,transition:'UNDERSWING'}},
+  {start:31018,contact:31463.5,power:.122478678984,offset:-.0305149782183,target:20,addressPower:59,
+    meter:{face:11.38,path:-7.85,power:61,transition:'OVERSWING'}},
+  {start:31609,contact:31693.5,power:.0424575393263,offset:.00697943486555,target:4,addressPower:36,
+    adjust:[31650,31674,3,35],meter:{face:0,path:4.09,power:44,transition:'OVERSWING'}}
 ]
 export const FPS=30
-export const lastFrame=28898
+export const lastFrame=31743
 
 // Presentation time and scoring time diverge during a broadcast replay.
 // Preserve the original result and resimulate from the same launch inputs

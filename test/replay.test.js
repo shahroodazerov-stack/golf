@@ -659,3 +659,74 @@ test('thirteenth landing cameras track the roll and pick up the flag before the 
     assert.ok(right.equals(pose.grip))
   }
 })
+
+test('the fourteenth follows both wood shots, the uphill pitch and the two putts',()=>{
+  const r=new Round(),replay=new Replay(r)
+  for(const [start,readings,tolerance] of [
+    [29445,[39,68,94,116,136,154,170,185,199,212,224,236,247,257,261,264,268,271,274,277,280,282,284,285,286,287,287,287],1.31],
+    [30060,[28,58,84,107,128,145,162,177,191,203,215,227,237,243,246,249,252,254,256,257,258,259,259],1.27],
+    [30645,[2,8,14,19,23,25,26,27,27,28,28,28,28,28],.87],
+    [31470,[2,5,7,9,11,12,12,12,12],.56],
+    [31710,[2,3,4],.4]
+  ]){
+    for(const [i,distance] of readings.entries()){
+      replay.seek(start+i*15)
+      const actual=r.ball.distance/(r.putt?.3048:.9144)
+      assert.ok(Math.abs(actual-distance)<tolerance,'frame '+replay.frame+' distance '+actual)
+    }
+  }
+  for(const [frame,lie,range,type] of [
+    [29385,'Tee Box',529,'Full'],[30030,'Fairway',291,'Full'],[30615,'Fairway',33,'Pitch'],
+    [31335,'Green',16,'Putt'],[31650,'Green',4,'Putt']
+  ]){
+    replay.seek(frame)
+    assert.equal(r.lie,lie)
+    assert.equal(Math.round(r.target),range)
+    assert.equal(r.type,type)
+  }
+  replay.seek(31742)
+  assert.equal(r.ball.phase,'holed')
+  assert.equal(r.score,-3)
+  assert.equal(r.resultName,'Par')
+  assert.equal(r.history.length,53)
+})
+
+test('fourteenth reverse angles follow each wood and zoom from the cup toward the player',async()=>{
+  const {cameraPose,toScreen}=await import('../src/render/director.js')
+  const {PerspectiveCamera}=await import('three')
+  const r=new Round(),replay=new Replay(r),camera=new PerspectiveCamera(36,16/9,.04,3000)
+  for(const [frame,x,y] of [
+    [29595,320,173],[29640,318,201],[29760,316,230],[29835,319,254],
+    [30210,320,176],[30255,326,202],[30360,319,245],[30405,320,255],
+    [30690,321,277],[30705,324,225],[30765,329,230],[30840,324,249],[30975,320,279]
+  ]){
+    replay.seek(frame)
+    assert.equal(cameraPose(camera,r),false)
+    const pos=toScreen(r.current,camera)
+    assert.ok(Math.hypot(pos.x*6.4-x,pos.y*3.6-y)<5,'frame '+frame)
+  }
+  for(const [frame,x,y] of [[31035,319,288],[31290,335,295]]){
+    replay.seek(frame)
+    assert.equal(cameraPose(camera,r),true)
+    const pin=toScreen(r.course.pin,camera)
+    assert.ok(Math.hypot(pin.x*6.4-x,pin.y*3.6-y)<3)
+  }
+})
+
+test('terrain stays below the line of sight during all three landings on fourteen',async()=>{
+  const {cameraPose}=await import('../src/render/director.js')
+  const {PerspectiveCamera,Vector3}=await import('three')
+  const r=new Round(),replay=new Replay(r),camera=new PerspectiveCamera(36,16/9,.04,3000)
+  const sample=new Vector3()
+  for(const [from,to] of [[29590,29890],[30204,30445],[30687,31018]]){
+    for(let f=from;f<to;f++){
+      replay.seek(f)
+      cameraPose(camera,r)
+      const steps=Math.ceil(camera.position.distanceTo(r.current)/.25)
+      for(let j=0;j<=steps;j++){
+        sample.lerpVectors(camera.position,r.current,j/steps)
+        assert.ok(sample.y>r.course.height(sample.x,sample.z),'terrain obscures the ball at '+f)
+      }
+    }
+  }
+})

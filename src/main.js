@@ -156,7 +156,7 @@ function renderView(showOverlay){
     const u=r.origin.x-c.pin.x,v=c.pin.z-r.origin.z
     const edge=.537*u+.844*v-.54*(.844*u-.537*v)+2.4
     const shade=c.number===1&&r.distance<22&&edge<0
-    golfer.setExposure(c.number===11&&!r.putt?.49:c.number===6&&r.lie==='Tee Box'?.069:c.number===3?.115:shade?.072:1)
+    golfer.setExposure(c.number===14?(r.lie==='Tee Box'?.23:.52):c.number===11&&!r.putt?.49:c.number===6&&r.lie==='Tee Box'?.069:c.number===3?.115:shade?.072:1)
   }
   const onGreen=r.replay?.index===5 && (r.replay.frame>=4010||r.scout)
   const aboveBluff=r.hole===5&&(r.scout||r.ball?.distance>134)
@@ -191,7 +191,7 @@ function renderView(showOverlay){
   }
   ball.scale.setScalar(clamp(camera.position.distanceTo(ball.position)*.086,1,4))
   ground.ball.value.copy(ball.position)
-  ground.showGrid.value=!(frame>=24143&&frame<24422)&&!clip&&r.address&&(r.scout&&r.distance<225||r.distance<28)?1:0
+  ground.showGrid.value=!(frame>=24143&&frame<24422||frame>=31018&&frame<31296)&&!clip&&r.address&&(r.scout&&r.distance<225||r.distance<28)?1:0
   ground.clock.value=r.time
   flag.update(r.time,!exchange&&!r.putt&&cue?.name!=='bluff'&&(clip?.scene!=='walk'||clip.reverse))
   if(waves)waves.value=r.time

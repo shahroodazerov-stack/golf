@@ -14,7 +14,8 @@ const views=[
   {name:'clubhouse',through:9,start:20832,end:21165,in:20855,out:21123,black:21147,tee:21164,card:20882,clear:21074,player:21198,aim:21179},
   {name:'villa',through:10,start:22729,end:23029,in:22741,out:22986,black:23011,tee:23028,card:22742,clear:22953,player:23052,aim:23037},
   {name:'peninsula',through:11,start:24783,end:25088,in:24794,out:25046,black:25070,tee:25087,card:24799,clear:25007,player:25111,aim:25096},
-  {name:'fifth',through:12,start:26623,end:26930,in:26623,out:26898,black:26921,tee:26936,card:26642,clear:26853,player:26963,aim:26943}
+  {name:'fifth',through:12,start:26623,end:26930,in:26623,out:26898,black:26921,tee:26936,card:26642,clear:26853,player:26963,aim:26943},
+  {name:'grove',through:13,start:28899,end:29239,in:28908,out:29197,black:29221,tee:29238,card:28950,clear:29148,player:29274,aim:29250}
 ]
 
 export function broadcastAt(frame){
@@ -23,7 +24,7 @@ export function broadcastAt(frame){
   if(!cue)return
   const {name,start,end,through,card,clear,aim,player}=cue
   const before=frame<start,after=frame>=end
-  const dissolve=name!=='fairway'&&name!=='clubhouse'
+  const dissolve=name!=='fairway'&&name!=='clubhouse'&&cue.through!==13
   // A linear change of exposure gives a square-root curve in display space.
   const ramp=(a,b)=>Math.sqrt(clamp((frame-a)/(b-a)))
   const brightness=before ? (dissolve?1:ramp(start-7,start-28)) :
