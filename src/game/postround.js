@@ -16,6 +16,6 @@ export function postRound(frame){
     age:lobby?frame-41826:results?frame-41520:frame-40913,
     load,focus,post:true,
     progress:frame>=41266&&frame<41514,
-    reward:results?smooth(41644,41662,frame)*smooth(41753,41732,frame):0
+    reward:results?smooth(41630,41658,frame)*smooth(41778,41730,frame):0
   }
 }

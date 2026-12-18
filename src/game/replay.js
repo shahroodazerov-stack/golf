@@ -191,7 +191,7 @@ export const shots=[
     meter:{face:0,path:0,power:32,transition:'PERFECT'}}
 ]
 export const FPS=30
-export const lastFrame=41519
+export const lastFrame=41935
 
 // Presentation time and scoring time diverge during a broadcast replay.
 // Preserve the original result and resimulate from the same launch inputs

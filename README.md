@@ -44,7 +44,9 @@ On the seventeenth, the player walks to the tee at frame 36959. The nine iron st
 
 The eighteenth begins with a pan past the pine at frame 38541. The 325-yard drive leaves 194 yards along the coast. The 6 iron carries past the front edge and finishes 22 feet beyond the cup. The eagle putt rolls 36 feet. The birdie putt leaves a ten-inch tap-in for a final score of 67, five under par. Jump to `/?still&frame=40912` to inspect the last ball in the cup.
 
-The fairway crane shot at frame 2760 and the lodge view at frame 6210 use separate 3D scenes. Their cameras and scenery are independent of the active shot. The post-round scenes are in progress.
+The fairway crane shot at frame 2760 and the lodge view at frame 6210 use separate 3D scenes. Their cameras and scenery are independent of the active shot. After the tap-in the replay dissolves to an aerial over the seventeenth. The points screen appears at frame 41266. The results arrive at 41520, followed by the quest reward and the new match scene at 41826. At 41935, the replay holds on the last recorded frame. The portrait and course tile use the game's own renderer. The recorded points and reward panels are visual recreations with no account, inventory or currency transactions.
+
+Use A or Enter to move past the points, results and reward screens. On the results screen, press Y or tap Scorecard to inspect the 18-hole breakdown. At the last frame, press B to review the results, Space to replay or Enter to begin a new round. The course, roster and multiplayer settings shown in this replay are fixed.
 
 At frame 13362 the golfer walks back to the caddie. Frame 13608 starts a second camera angle on the chip. This runs a separate copy of the shot so the highlight cannot add a stroke. While the replay controls are visible, X downloads a JSON file with the shot settings and a link, C switches camera angle and rewinds the highlight, Y toggles double speed and A skips the highlight.
 

@@ -1,3 +1,4 @@
+import {courseTile,results} from './results.js'
 import {clamp,smooth} from '../game/physics.js'
 
 const white='#f6f9ff',mint='#39ff99',ivory='#fff4e2'
@@ -35,7 +36,7 @@ function painter(ctx){
     draw()
     ctx.restore()
   }
-  return {ctx,rect,text,ramp,button,layer}
+  return {ctx,rect,text,ramp,button,layer,forContext:painter}
 }
 
 function ring(ctx,x,y,r,angle,color){
@@ -200,7 +201,7 @@ function progression(p,f){
   ctx.restore()
 }
 
-export function postOverlay(canvas,cue,frame){
+export function postOverlay(canvas,cue,frame,art,score){
   const view=document.getElementById('course')
   if(!cue?.post){
     if(!canvas.hidden){
@@ -214,9 +215,14 @@ export function postOverlay(canvas,cue,frame){
   const p=painter(ctx)
   ctx.setTransform(2,0,0,2,0,0)
   ctx.clearRect(0,0,640,360)
+  if(cue.name==='club'){
+    lobby(p,art,frame)
+    view.style.filter=view.style.transform=''
+    return
+  }
   const {focus,load}=cue
   const blur=focus*3.4+Math.sqrt(load)*2.7
-  view.style.filter=blur?'blur('+blur*view.clientHeight/360+'px) brightness('+(1-.51*focus)+')':''
+  view.style.filter=blur?'blur('+blur*view.clientHeight/360+'px) brightness('+(1-(cue.name==='results'?.39:.51)*focus)+')':''
   view.style.transform=blur?'scale('+(1+.003*blur)+')':''
   if(load)p.layer(load,()=>{
     p.rect(0,0,640,360,'#121323d1')
@@ -227,4 +233,77 @@ export function postOverlay(canvas,cue,frame){
     p.rect(624,321,2,2,white,1)
   }
   if(cue.progress)progression(p,frame)
+  if(cue.name==='results'){
+    results(p,art,frame,score,cue.reward)
+    if(frame>=41776)ring(ctx,628,334,5,frame*.29,'#e7efff')
+  }
+}
+
+function lobby(p,art,f){
+  const {ctx,rect,text,layer,button,ramp}=p
+  const age=f-41826
+  const reveal=(start,d=8)=>smooth(start,start+d,age)
+  const bold='italic 900',panel='#20212cec',line='#ccc5bc66'
+  rect(0,0,640,360,ramp(0,338,'#04040ff7','#04040fe3','#04040f99','#04040f00'))
+  layer(reveal(3),()=>{
+    text('NEW MATCH',13,15,5.8,bold,'left')
+    rect(0,323,142,14,'#282b39d9',7)
+    text('Ⓛ   MyPLAYER  |  Throneful X   65 OVR   ●',12,332,6.1,'700','left')
+    button('B','Back',15,350,'#eb4344')
+    button('A','Select',56,350)
+  })
+  layer(reveal(8),()=>{
+    rect(512,13,115,24,ramp(512,115,'#1f2130b8','#393d49'),2)
+    ctx.save()
+    ctx.beginPath()
+    ctx.arc(511,25,12,0,full)
+    ctx.clip()
+    ctx.drawImage(art.portrait,499,13,24,24)
+    ctx.restore()
+    text('◉ 5,681    ◇  ×1    ›     XP',575,22,6.3,bold)
+    text('✔  Throneful',575,32,5.9)
+  })
+  layer(reveal(20,5),()=>{
+    ctx.save()
+    ctx.translate(-266*(1-reveal(18,5)),0)
+    rect(13,40,237,127,line,3)
+    rect(13.7,40.6,235.6,125.7,panel,3)
+    courseTile(p,art,14,40.5,235,106,false)
+    text('CHANGE COURSE',131.5,159,8.6,bold)
+    ctx.restore()
+  })
+  for(const [i,[a,b]] of [['','COURSE DETAILS'],['FORMAT','STROKE PLAY'],['SETTINGS','FULL COURSE']].entries()){
+    const y=170+i*27
+    layer(reveal(24+i*3,6),()=>{
+      rect(13.4,y,236,23,line,3)
+      rect(14,y+.6,234.8,21.8,panel,2.7)
+      if(a)text(a,131,y+8,5.9,'700')
+      text(b,131,y+(a?18:14.5),8.2,bold)
+    })
+  }
+  layer(reveal(31,7),()=>{
+    const t=reveal(48,9)
+    rect(13.4,250,236.3,53.3,panel,3)
+    layer(t,()=>rect(13.4,250,236.3,53.3,'#faead7',3))
+    const ink=t>.35?'#282321':white
+    text('►',131,273,13,'700','center',ink)
+    text('BEGIN ROUND',131,285.6,11.8,bold,'center',ink)
+    if(t>0&&t<1){
+      const x=13+t*236
+      rect(14,251,235,51,ramp(x-37,74,'#ffffff00','#ffffffce','#ffffff00'))
+    }
+  })
+  layer(reveal(29,10),()=>{
+    rect(395,275,48,13,ramp(395,48,'#2a6d8790','#38b5c7','#2a6d8790'),4)
+    text('♟   P1   ⚑',419,284,7.5,bold)
+    rect(377,287,86,20,'#151b1e9e',3)
+    text('✔   Throneful',420,299,6.5,'700')
+    rect(377,309.5,86,10,'#151b1e9e',3)
+    text('↕   Change Golfer',420,316.5,5.6)
+  })
+  layer(reveal(41,9),()=>{
+    rect(478,290,59,14,'#161c21a8',3)
+    button('X','Add Player',491,297,'#1ab3e4')
+  })
+  layer(1-reveal(0,12),()=>rect(0,0,640,360,'#000109'))
 }

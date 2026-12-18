@@ -141,6 +141,32 @@ export async function loadPlayer() {
     g.setAttribute('skinIndex',read(Uint8Array,count,4))
     g.setAttribute('skinWeight',read(Float32Array,count,4))
     g.setIndex(read(Uint32Array,indices,1))
+    // Tuck the tail into the trousers. The narrow strip under the belt
+    // moves with the pelvis even when the spine and hips twist apart.
+    if(name==='polo'||name==='pants'){
+      const {position,skinIndex,skinWeight}=g.attributes
+      for(let i=0;i<count;i++){
+        const y=position.getY(i)
+        if(name==='polo'?y>1.158:y<.987)continue
+        const t=name==='polo'?T.MathUtils.smoothstep(y,1.06,1.158):1-T.MathUtils.smoothstep(y,.987,1.041)
+        const taper=name==='polo'?.78+.22*T.MathUtils.smoothstep(y,1.008,1.094):1-.09*T.MathUtils.smoothstep(y,1.038,1.081)
+        position.setX(i,position.getX(i)*taper)
+        position.setZ(i,.024+(position.getZ(i)-.024)*taper)
+        if(name==='pants')position.setY(i,Math.min(y,1.061))
+        if(t<1){
+          let slot=0
+          for(let j=0;j<4;j++)if(skinIndex.getComponent(i,j)===0||skinWeight.getComponent(i,j)<skinWeight.getComponent(i,slot))slot=j
+          let rest=1
+          for(let j=0;j<4;j++)if(j!==slot){
+            const w=skinWeight.getComponent(i,j)*t
+            skinWeight.setComponent(i,j,w)
+            rest-=w
+          }
+          skinIndex.setComponent(i,slot,0)
+          skinWeight.setComponent(i,slot,rest)
+        }
+      }
+    }
     g.computeVertexNormals()
     geometry[name]=g
   }
@@ -217,9 +243,9 @@ export class Golfer {
     band.rotation.x=-.17
     box(torso,red,0,.508,.125,.026,.094,.009)
     for(let i=0;i<2;i++)ellipse(torso,0x65140f,0,.486+i*.028,.133,.004,.004,.003)
-    const belt=mesh(pelvis,new T.CylinderGeometry(1,1.03,.039,48),leather,0,.07,.025)
-    belt.scale.set(.182,1,.134)
-    box(pelvis,trim,0,.07,.162,.06,.037,.009)
+    const belt=mesh(pelvis,new T.CylinderGeometry(1,1.03,.049,48),leather,0,.07,.025)
+    belt.scale.set(.185,1,.138)
+    box(pelvis,trim,0,.07,.164,.063,.043,.009)
     this.club=new T.Group()
     this.root.add(this.club)
   }

@@ -1016,3 +1016,18 @@ test('the final cameras follow the drive, six iron and eagle putt from three pos
     assert.ok(Math.hypot(6.4*point.x-x,3.6*point.y-y)<7,'screen error at '+frame)
   }
 })
+
+test('results and lobby preserve all strokes across a rewind to the last cup',()=>{
+  const r=new Round(),replay=new Replay(r)
+  assert.equal(lastFrame,41935)
+  for(const frame of [40912,41520,41652,41826,41935,41733,40912,41935,42000]){
+    replay.seek(frame)
+    assert.equal(r.history.length,67)
+    assert.equal(r.score,-5)
+    assert.equal(r.ball.phase,'holed')
+    assert.equal(r.scores.length,18)
+  }
+  replay.tick(.5)
+  assert.equal(replay.frame,lastFrame)
+  assert.equal(replay.paused,true)
+})

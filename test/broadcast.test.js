@@ -90,3 +90,36 @@ test('the last putt dissolves into the aerial with three loading pulses and prog
   for(const frame of [40946,41138,41227])assert.equal(broadcastAt(frame).load,1)
   for(const frame of [40952,41154,41232])assert.equal(broadcastAt(frame).load,0)
 })
+
+test('the scoreboard, reward and new match use the last 416 frames of the recording',()=>{
+  for(const frame of [41520,41565,41685,41745,41825]){
+    const cue=broadcastAt(frame)
+    assert.equal(cue.name,'results')
+    assert.equal(cue.course,true)
+    assert.equal(cue.age,frame-41520)
+  }
+  assert.equal(broadcastAt(41565).reward,0)
+  assert.equal(broadcastAt(41685).reward,1)
+  assert.equal(broadcastAt(41790).reward,0)
+  assert.equal(broadcastAt(41826).name,'club')
+  assert.equal(broadcastAt(41935).age,109)
+})
+
+test('the golfer advances onto the mat in two steps with a planted supporting foot',async()=>{
+  const {clubPose}=await import('../src/render/clubhouse.js')
+  function foot(age,side){
+    const pose=clubPose(age)
+    const ankle=new Vector3()
+    pose.step(side,ankle,{multiply(){}})
+    return ankle.multiply(pose.scale).applyAxisAngle(new Vector3(0,1,0),pose.yaw).add(pose.origin)
+  }
+  assert.ok(foot(31,-1).distanceTo(foot(48,-1))<.002)
+  assert.ok(foot(56,1).distanceTo(foot(72,1))<.002)
+  assert.ok(foot(38,1).y>foot(28,1).y+.056)
+  assert.ok(foot(64,-1).y>foot(54,-1).y+.056)
+  for(let age=16;age<=109;age++){
+    const p=clubPose(age)
+    assert.ok(Math.abs(p.shaft.length()-1)<1e-6)
+    assert.ok(p.grip.y+p.shaft.y*p.shaftLength>.41)
+  }
+})

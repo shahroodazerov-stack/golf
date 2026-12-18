@@ -714,6 +714,12 @@ export function cameraPose(camera,round) {
     if(r.hole===17)grandstandCamera(camera,r)
     else if(splash)bunkerCamera(camera,r)
     else highlightCamera(camera,r,r.replay.highlight)
+  }else if(r.replay?.frame>=41520){
+    const t=(r.replay.frame-41520)/305
+    camera.position.copy(c.pin).add(v(-9.76+5.4*t,4.85+.39*t,18.74-.19*t))
+    camera.lookAt(c.pin.clone().add(v(1.96-.73*t,.31,-8.6+2*t)))
+    camera.fov=45.21
+    showPlayer=false
   }else if(r.replay?.frame>=38541&&r.replay.frame<38854){
     const u=(r.replay.frame-38550)/240
     const x=223+123*u+23*u*u,y=190+16*u

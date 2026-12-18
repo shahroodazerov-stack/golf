@@ -48,6 +48,9 @@ export class HUD {
       <button id="speed"><b>Y</b> <span>❯❯</span></button>
     </section>
     <canvas id="post" width="1280" height="720" hidden></canvas>
+    <button id="beginRound" aria-label="Begin round" hidden></button>
+    <button id="viewScorecard" aria-label="Scorecard" hidden></button>
+    <button id="continue" aria-label="Continue" hidden></button>
     <section id="roundEnd"></section>
     <section id="instructions" hidden>
       <div>
@@ -238,7 +241,18 @@ export class HUD {
         Math.sqrt(clamp((frame-17365)/24)):cue?.brightness??smooth(8,21,frame)
       document.getElementById('game').style.filter=fade<1?'brightness('+fade+')':''
     }
-    postOverlay(u.post,cue,frame)
+    const summary=frame>=41542&&frame<41775&&!cue?.reward
+    u.viewScorecard.hidden=!summary
+    if(!summary)this.showScores=false
+    if(this.showScores){
+      scorePanel(u.scorePanel,r)
+      u.scorePanel.hidden=false
+      u.scorePanel.style.opacity=1
+    }
+    u.beginRound.hidden=!(frame>=41864)
+    u.continue.hidden=!(summary||cue?.progress||frame>=41670&&frame<41735)
+    u.continue.classList.toggle('next',summary)
+    postOverlay(u.post,cue,frame,this.art,r.score)
     highlightOverlay(u,r.replay?.highlight,r.replay)
     u.roundEnd.hidden=r.state!=='complete'
     if(!u.roundEnd.hidden&&!u.roundEnd.childElementCount) {

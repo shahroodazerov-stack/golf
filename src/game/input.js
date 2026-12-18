@@ -32,6 +32,23 @@ export function controls(game) {
       skip(){game.seek(Math.min(lastFrame,highlightRange(replay.frame).exit))},
       speed(){replay.speed=replay.speed===2?1:2;game.draw()}
     }
+    const buttons=game.hud.ui
+    const advance=()=>{
+      if(!buttons.beginRound.hidden){exit();return}
+      if(!buttons.continue.hidden){
+        game.seek(replay.frame<41520?41565:replay.frame<41660?41685:lastFrame)
+      }
+    }
+    const scores=()=>{
+      if(buttons.viewScorecard.hidden)return
+      replay.paused=true
+      game.hud.showScores=!game.hud.showScores
+      game.syncSound()
+      game.draw()
+    }
+    buttons.viewScorecard.addEventListener('click',scores)
+    buttons.continue.addEventListener('click',advance)
+    buttons.beginRound.addEventListener('click',exit)
     const shortcuts={KeyX:'saveClip',KeyC:'angle',KeyA:'skip',KeyY:'speed'}
     for(const [id,action] of Object.entries(actions))document.getElementById(id).addEventListener('click',action)
     window.addEventListener('keydown',e=>{
@@ -39,6 +56,14 @@ export function controls(game) {
       if(e.code==='Escape'&&!game.help){exit();return}
       if(['Escape','KeyH','Slash'].includes(e.code)){game.toggleHelp();return}
       if(game.help)return
+      if(!e.repeat&&e.code==='KeyY'&&!buttons.viewScorecard.hidden){scores();return}
+      if(e.code==='KeyB'&&!buttons.beginRound.hidden){game.seek(41565);return}
+      if((e.code==='Enter'||e.code==='KeyA')&&!e.repeat&&(!buttons.beginRound.hidden||!buttons.continue.hidden)){
+        if(e.code==='Enter'&&e.target instanceof HTMLButtonElement)return
+        e.preventDefault()
+        advance()
+        return
+      }
       const action=shortcuts[e.code]
       if(action&&!game.hud.ui.transport.hidden&&!e.repeat)actions[action]()
       if(e.code==='ArrowLeft'||e.code==='ArrowRight'){
@@ -56,6 +81,8 @@ export function controls(game) {
       <dt>Left / right</dt><dd>Step one frame</dd>
       <dt>Shift + left / right</dt><dd>Step one second</dd>
       <dt>M</dt><dd>Toggle sound</dd>
+      <dt>Y on round results</dt><dd>Show or hide the scorecard</dd>
+      <dt>A or Enter after play</dt><dd>Continue or begin a new round</dd>
       <dt>Escape</dt><dd>Return to live play</dd>`
     document.querySelector('#instructions p').textContent='Replay · Holes 1–'+replay.checkpoints.at(-1).course.number
     document.getElementById('resume').textContent='Return to replay'

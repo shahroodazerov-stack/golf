@@ -2,6 +2,7 @@ import * as T from 'three'
 import './style.css'
 import { Round } from './game/round.js'
 import { broadcastAt } from './game/broadcast.js'
+import {Clubhouse,createMenuArt} from './render/clubhouse.js'
 import { Broadcast } from './render/broadcast.js'
 import { Replay } from './game/replay.js'
 import { RADIUS,clamp } from './game/physics.js'
@@ -104,8 +105,11 @@ function resize(){
 window.addEventListener('resize',resize)
 resize()
 build()
+function cutaway(name){
+  return name==='club'?new Clubhouse(asset):new Broadcast(name,fans,rocks,trunk)
+}
 const firstView=broadcastAt(round.replay?.frame)
-if(firstView?.name&&!firstView.course)insert=new Broadcast(firstView.name,fans,rocks,trunk)
+if(firstView?.name&&!firstView.course)insert=cutaway(firstView.name)
 
 function draw(){
   game.dissolve?.update(game.replay,renderView)
@@ -118,8 +122,12 @@ function renderView(showOverlay){
     insert.dispose()
     insert=null
   }
+  if(cue?.name==='results'||cue?.name==='club'){
+    if(course!==round.course)build()
+    hud.art??=createMenuArt(renderer,scene,course,golfer)
+  }
   if(cue?.name&&!cue.course){
-    insert??=new Broadcast(cue.name,fans,rocks,trunk)
+    insert??=cutaway(cue.name)
     insert.update(camera,cue)
     if(showOverlay)hud.update(round,camera,cue)
     renderer.render(insert.scene,camera)
