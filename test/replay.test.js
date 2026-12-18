@@ -552,3 +552,59 @@ test('eleventh reverse views follow the ball and keep the cup in the overhead sh
     assert.ok(Math.hypot(pin.x*6.4-x,pin.y*3.6-y)<2)
   }
 })
+
+test('the twelfth plays two splashes from the same bunker and records one par',()=>{
+  const r=new Round(),replay=new Replay(r)
+  for(const [frame,readings] of [
+    [25380,[24,44,63,79,93,107,119,131,142,153,164,174,185,192,192,192]],
+    [25770,[.31,1,1,1,1,1]],
+    [25965,[.36,3,6,8,9,10,11,11,12]]
+  ]){
+    for(const [i,value] of readings.entries()){
+      replay.seek(frame+15*i)
+      const d=r.ball.distance/.9144
+      assert.ok(Math.abs(d-value)<.67,'frame '+replay.frame+' distance '+d)
+    }
+  }
+  for(const [frame,yards] of [[25755,13.16],[25950,11.98]]){
+    replay.seek(frame)
+    assert.equal(r.lie,'Bunker')
+    assert.equal(r.type,'Splash')
+    assert.ok(Math.abs(r.target-yards)<.01)
+  }
+  replay.seek(26092)
+  assert.equal(r.ball.phase,'sink')
+  replay.seek(26100)
+  assert.equal(r.ball.phase,'holed')
+  assert.equal(r.history.length,44)
+  assert.equal(r.resultName,'Par')
+  assert.equal(r.score,-3)
+})
+
+test('the twelfth replay uses the scoring trajectory under a zoom lens without adding a stroke',async()=>{
+  const {cameraPose,toScreen}=await import('../src/render/director.js')
+  const {PerspectiveCamera}=await import('three')
+  const r=new Round(),replay=new Replay(r),camera=new PerspectiveCamera(36,16/9,.04,3000)
+  const samples=[[26310,233,171],[26370,261,250],[26400,279,261],[26445,289,261],[26460,293,261],[26505,307,261]]
+  const track=samples.map(([frame])=>{
+    replay.seek(frame-367)
+    return r.current.clone()
+  })
+  let fov=90
+  for(const [i,[frame,x,y]] of samples.entries()){
+    replay.seek(frame)
+    assert.equal(replay.highlight.scene,'retake')
+    assert.notEqual(replay.view,r)
+    assert.ok(replay.view.current.distanceTo(track[i])<1e-7)
+    cameraPose(camera,replay.view)
+    const pin=toScreen(r.course.pin,camera)
+    assert.ok(Math.hypot(pin.x*6.4-x,pin.y*3.6-y)<1.4)
+    assert.ok(camera.fov<fov)
+    fov=camera.fov
+    assert.equal(r.history.length,44)
+    assert.equal(r.scores[11],3)
+  }
+  replay.seek(26512)
+  assert.equal(replay.highlight.scene,'wipe')
+  assert.equal(replay.view,r)
+})

@@ -1,4 +1,4 @@
-import { lastFrame } from './replay.js'
+import { lastFrame, highlightRange } from './replay.js'
 import {clamp} from './physics.js'
 export function controls(game) {
   const r=game.round
@@ -15,8 +15,9 @@ export function controls(game) {
     const exit=()=>{location.href=location.pathname}
     const actions={
       saveClip(){
-        const clip={hole:r.hole,stroke:r.strokes,shot:replay.shot,frames:[13608,13865],
-          link:new URL('?frame=13608',location.href).href}
+        const {first,last}=highlightRange(replay.frame)
+        const clip={hole:r.hole,stroke:r.strokes,shot:replay.shot,frames:[first,last],
+          link:new URL('?frame='+first,location.href).href}
         const file=new Blob([JSON.stringify(clip,null,2)],{type:'application/json'})
         const anchor=document.createElement('a')
         anchor.href=URL.createObjectURL(file)
@@ -26,9 +27,9 @@ export function controls(game) {
       },
       angle(){
         replay.alternate=!replay.alternate
-        game.seek(13608)
+        game.seek(highlightRange(replay.frame).first)
       },
-      skip(){game.seek(Math.min(lastFrame,13974))},
+      skip(){game.seek(Math.min(lastFrame,highlightRange(replay.frame).exit))},
       speed(){replay.speed=replay.speed===2?1:2;game.draw()}
     }
     const shortcuts={KeyX:'saveClip',KeyC:'angle',KeyA:'skip',KeyY:'speed'}
@@ -56,7 +57,7 @@ export function controls(game) {
       <dt>Shift + left / right</dt><dd>Step one second</dd>
       <dt>M</dt><dd>Toggle sound</dd>
       <dt>Escape</dt><dd>Return to live play</dd>`
-    document.querySelector('#instructions p').textContent='Replay · Holes 1–11'
+    document.querySelector('#instructions p').textContent='Replay · Holes 1–12'
     document.getElementById('resume').textContent='Return to replay'
     return ()=>{}
   }

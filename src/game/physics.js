@@ -65,6 +65,7 @@ const flights={
   fiveIron:{center:34,width:21,drag:[.218633,-.07129],lift:[.379872,.142505,-.5],rpm:4899,max:1.5},
   driver:{center:45,width:30,drag:[.27681,-.13136],lift:[.21095,-.09268,.06721],rpm:2290,max:1.12},
   lowIron:{center:34,width:20,drag:[.32566,-.03155],lift:[.25671,-.19329,.30],rpm:5525,max:1.5},
+  loftedSix:{center:32,width:20,drag:[.314595,-.0212214],lift:[.202596,-.212623,.299993],rpm:5333,max:1.5},
   sixIron:{center:32,width:20,drag:[.34092,-.15],lift:[.38378,-.11634,-.31],rpm:5525,max:1.12},
   threeIron:{center:40,width:22,drag:[.26291,.02160],lift:[.06005,-.13329,.30],rpm:3749,max:1.5},
   wedge:{center:28,width:14,drag:[.30538,.16],lift:[.37137,-.38273,.01387],rpm:9994,max:1.5}
@@ -102,7 +103,13 @@ function calibratedFlight(index,loft){
     return loft>=-1.92?power:blendFlight(power,low,smooth(-1.92,-5.8,loft))
   }
   if(index===5 && loft<0)return {curve:flights.lowIron,mix:smooth(0,-1.28,loft),velocity:2.39,green:-.001036847}
-  if(index===5 && loft>0)return {curve:flights.sixIron,mix:smooth(0,8.5,loft),velocity:1.225,green:-.0218125}
+  if(index===5 && loft>0){
+    const high={curve:flights.sixIron,velocity:1.225,green:-.0218125}
+    const middle={curve:flights.loftedSix,mix:smooth(0,5.16,loft),velocity:5.115886573,green:0}
+    if(loft<=6.03)return middle
+    const t=smooth(6.03,8.5,loft)
+    return {...blendFlight(middle,high,t),green:t*high.green}
+  }
   if(index===2 && loft>0)return {curve:flights.threeIron,mix:smooth(0,7.29,loft),velocity:13.384,fairway:-.0208648928}
   if(index===11 && loft>0 && loft<9.8){
     const base={curve:flights.wedge,mix:smooth(0,1.68,loft),velocity:-1.173,green:.0363284704}
@@ -118,7 +125,11 @@ export function launch({ club, power = 1, aim = 0, face = 0, path = 0,
   loft = 0, shape = 0, lie = 1, type = 'Full', wind = new Vector3() }) {
   const putt = club.name === 'Putter'
   const chip = type === 'Chip', pitch = type === 'Pitch', splash = type === 'Splash'
-  const angle = RAD * (chip ? 30.41 : splash ? 47 : pitch ? 37 : club.angle + loft)
+  // A splash first spends energy displacing a plug of sand. Model the
+  // remaining energy from club speed squared, retaining a little movement
+  // for a very weak strike. The two filmed swings read 68% and 81%.
+  const sand=splash&&lie===.72
+  const angle = RAD * (chip ? 30.41 : sand ? 52.1295422+loft : splash ? 47 : pitch ? 37 : club.angle + loft)
   const heading = aim + RAD * (face * .8 + path * .2)
   const wood = club.index === 1 && type === 'Full'
   // Opening the loft on a sand wedge produces a higher, spinning approach.
@@ -127,7 +138,8 @@ export function launch({ club, power = 1, aim = 0, face = 0, path = 0,
   const flight=type==='Full'?calibratedFlight(club.index,loft):null
   const adjustment=flight?flight.velocity*flight.mix:0
   const scale = Math.pow(clamp(power, 0, 1.1), wood ? .80 : .67) * Math.sqrt(lie)
-  const speed = putt ? Math.sqrt(surfaces.Green[1] * Math.expm1(2 * .013 * club.yards * YARD * power) / .013) :
+  const speed = sand ? Math.sqrt(Math.max(5*power**2,367.23098632*power**2-158.05344743)) :
+    putt ? Math.sqrt(surfaces.Green[1] * Math.expm1(2 * .013 * club.yards * YARD * power) / .013) :
     (chip ? 11.182 : splash ? 17 : pitch ? 24 : club.speed + 4.94*high + adjustment) * scale
   const v = new Vector3(Math.sin(heading), 0, -Math.cos(heading))
   v.multiplyScalar(speed * Math.cos(angle))

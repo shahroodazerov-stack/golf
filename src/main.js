@@ -16,6 +16,7 @@ import { swingPose } from './render/swing.js'
 import { turnPose, watchPutt, fistPump } from './render/turn.js'
 import { eagleWalk } from './render/highlight.js'
 import { Tracer } from './render/guide.js'
+import { SandSpray } from './render/sand.js'
 import { cameraPose } from './render/director.js'
 import { coast } from './render/coast.js'
 import { foreground, greenRough } from './render/vegetation.js'
@@ -63,7 +64,7 @@ if(playback){
   }
 }
 const input=controls(game)
-let golfer,ground,waves,light,ball,tracer,course,flag,shade
+let golfer,ground,waves,light,ball,tracer,sandSpray,course,flag,shade
 const [asset,fans,trunk,rocks]=await Promise.all([loadPlayer(),loadFans(),fetch(import.meta.env.BASE_URL+'assets/trunk.json').then(r=>r.json()),fetch(import.meta.env.BASE_URL+'assets/outcrop.json').then(r=>r.json())])
 let crowd,caddie,insert
 
@@ -81,12 +82,13 @@ function build(){
   shade=shadeMap(c)
   forest(scene,c,shade)
   foreground(scene,c,trunk)
-  if(c.number===6)greenRough(scene,c)
+  if(c.number===6||c.number===12)greenRough(scene,c)
   crowd=gallery(scene,c,fans,shade)
   ground=terrain(scene,c,shade)
   waves=ocean(scene,c,light.userData.direction)
   coast(scene,c,rocks)
   tracer=new Tracer(scene)
+  sandSpray=new SandSpray(scene)
   ball=mesh(scene,new T.SphereGeometry(RADIUS,32,20),0xfffef9)
 
   flag=new PinFlag(scene,c)
@@ -127,7 +129,11 @@ function renderView(showOverlay){
   const r=game.replay?.view??round,c=course
   const clip=r.replay?.highlight
   const player=cameraPose(camera,r)
-  const height=c.height(r.origin.x,r.origin.z)
+  let height=c.height(r.origin.x,r.origin.z)
+  if(r.type==='Splash'&&r.lie==='Bunker'){
+    const stance=c.height(r.origin.x-.962*Math.cos(r.aim),r.origin.z-.962*Math.sin(r.aim))
+    height+=clamp(stance-height,-.27,.074)
+  }
   golfer.root.visible=player
   const frame=r.replay?.frame
   caddie?.update(r,frame)
@@ -142,7 +148,8 @@ function renderView(showOverlay){
   else if(clip?.scene==='walk')pose=eagleWalk(r,clip.age)
   else if(frame<152)pose=walkIn(r,frame)
   else if(frame>=8312&&frame<8486)pose=fourthWalk(r,frame)
-  if(player)golfer.update(r.origin,r.aim,r.club,r.type,r.swingTime,r.power,height,pose)
+  const time=r.swingTime+(r.type==='Splash'&&r.state==='result'?r.elapsed:0)
+  if(player)golfer.update(r.origin,r.aim,r.club,r.type,time,r.power,height,pose)
   if(player){
     const u=r.origin.x-c.pin.x,v=c.pin.z-r.origin.z
     const edge=.537*u+.844*v-.54*(.844*u-.537*v)+2.4
@@ -184,6 +191,7 @@ function renderView(showOverlay){
   crowd.time.value=r.time
   crowd.cheer.value=clip?.scene==='walk'||r.ball&&r.ball.time<3?1:0
   tracer.update(r,camera)
+  sandSpray.update(r,renderer.domElement.height)
   if(exchange||cue?.name||frame>=15739&&frame<16053||clip&&!r.ball)tracer.mesh.visible=false
   if(showOverlay)hud.update(r,camera,cue)
   renderer.render(scene,camera)

@@ -58,7 +58,7 @@ const traps = [
   [[-9,-36,5,7]],
   [[-13,-4,4,8],[-9,11,7,3],[.8,11,6,3],[8,8,4,5],[10,3,3,5]],
   [],
-  [[-4,-16,15,6],[9,13,7,4],[18,4,4,8]],
+  [],
   [[-16,-6,8,12],[14,-6,5,8],[-6,19,6,5]],
   [[-8,-17,12,7],[17,-6,6,9],[-16,9,5,6]],
   [[-16,-2,6,10],[15,10,6,7]],
@@ -81,6 +81,13 @@ const eleventhTraps=sections([
   [[-.45,8.87,2.6],[1.9,8.13,2.53],[4.05,7.26,2.1]],
   [[6.88,-3.85,2.33],[8.45,-6.75,2.83],[7.83,-10.02,3.1],[7.45,-12.21,3.47],
    [4.92,-14.65,3.47],[1.32,-14.26,4.43],[-1.26,-13.82,3.88]]
+])
+
+const twelfthTraps=sections([
+  [[-10.2,-9.86,2.59],[-8.22,-12.22,3.32],[-5.12,-13.53,3.75],
+   [-1.44,-13.66,3.95],[2.55,-13.19,3.25],[4.04,-14.7,2.86]],
+  [[8.7,12.62,1.78],[10.19,12.54,1.82],[11.39,11.65,1.61]],
+  [[14.14,6.97,2.31],[16.2,2.15,2.52],[17.94,.11,1.95]]
 ])
 
 const firstTraps=sections([
@@ -211,6 +218,10 @@ export class Course {
       this.wind.set(.07,0,1.37)
       this.sun.set(-.92,.211,-.287).normalize()
     }
+    if (number===12){
+      this.wind.set(-.037,0,-.38)
+      this.sun.set(.222,.146,-1).normalize()
+    }
     if (number===17) this.wind.set(0,0,-2.6)
   }
 
@@ -296,6 +307,11 @@ export class Course {
 
   green(x,d) {
     let u=(x-this.turn)/this.rx, v=(d-this.length)/this.rz
+    if(this.number===12){
+      const X=x-this.turn,D=d-this.length
+      const width=10.94-.81*Math.sin(.56*D)
+      return (Math.hypot((X-4.9+.18*D)/width,(D-.3)/8.9)-1)*8.9
+    }
     if(this.number===11){
       const X=x-this.turn,D=d-this.length
       const across=.88*X-.475*D,along=.475*X+.88*D
@@ -367,6 +383,9 @@ export class Course {
 
   sand(x,d) {
     let best=50
+    if(this.number===12 && Math.abs(d-this.length)<25 && Math.abs(x-this.turn)<25){
+      best=contourSand(twelfthTraps,x-this.turn,d-this.length)
+    }
     if(this.number===11 && Math.abs(d-this.length)<26 && Math.abs(x-this.turn)<25){
       best=contourSand(eleventhTraps,x-this.turn,d-this.length)
     }
@@ -588,8 +607,19 @@ export class Course {
       surround+=runway*(.032*d+.5+.21*grain-surround)
       surround-=smooth(-17,-80,d)*24
     }
+    if(this.number===12){
+      const edge=smooth(43,21,Math.hypot(u,v))
+      const bank=this.rise+.057+.39*grain-.59*smooth(6,13,v)-1.42*smooth(10,18,v)*smooth(8,2,u)+.37*smooth(13,19,v)
+      surround+=(bank-surround)*edge
+      const flat=smooth(23,11,Math.abs(u))*smooth(-23,-17,v)*smooth(-4,-9,v)
+      surround+=(this.rise-.035+.003*u+.006*(v+12)-surround)*flat
+      surround-=.52*smooth(3,9,d)*smooth(43,20,d)
+    }
     let putting = this.rise + .063*Math.sin(u*.21+this.number)*Math.cos(v*.29)
       + u*.004*Math.cos(this.number) + v*(.004+.006*Math.sin(this.number*2))
+    if(this.number===12 && g<1){
+      putting=this.rise-.005*v+.003*u
+    }
     if(this.number===11 && g<1){
       putting=this.rise-.011*v-.005*u
     }
@@ -629,6 +659,13 @@ export class Course {
         +.01635*bend*(along-.5*bend)+.01253*along
     }
     const bunker = this.sand(x,d)
+    if(this.number===12&&v<-5&&v>-22&&u>-18&&u<10){
+      // The back wall of the trap is steep. The flat bottom holds the
+      // first short splash and provides a level stance for the second.
+      const lip=.76*smooth(.36,-.91,bunker)-.042*smooth(1.2,.17,Math.abs(bunker))
+      const floor=.274*smooth(-1.51,-2.17,u)*smooth(-8,-10,v)*smooth(-17,-14,v)*smooth(.03,-.82,bunker)
+      return putting*(1-g)+g*surround-lip-floor
+    }
     const grass = tee*(putting*(1-g)+g*surround) - .76*smooth(1.9,-1.7,bunker) + .10*smooth(1.6,.25,Math.abs(bunker))
     const edge=this.shore(x,d)
     if(edge>2)return grass

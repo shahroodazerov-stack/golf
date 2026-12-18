@@ -63,6 +63,7 @@ uniform float fifthHole;
 uniform float ninthHole;
 uniform float tenthHole;
 uniform float eleventhHole;
+uniform float twelfthHole;
 uniform float sixthHole;
 uniform float seventhHole;
 uniform float eighthHole;
@@ -238,6 +239,23 @@ const terrainColor = `
     base*=1.-.51*(1.-smoothstep(-11.2,-8.,vShore.x+mottling*2.));
     base*=1.13+.19*putting+.41*(1.-band(trap,0.));
   }
+  if(twelfthHole>.5){
+    // The cypresses shade the pin and the face of the near bunker.
+    // Their footprint breaks into smaller patches behind the green.
+    float edge=length(vec2(rel.x-.18*rel.y+1.,.92*rel.y))+.72*sin(rel.y*.76)+.43*sin(rel.x*1.13)+.94*broad;
+    float bough=1.-smoothstep(6.,9.8,edge);
+    float strips=1.-smoothstep(.43,1.24,abs(rel.x-.28*rel.y-7.2));
+    float pad=1.-smoothstep(13.,19.,length(rel));
+    float shade=max(bough,strips*.72);
+    canopy=mix(canopy,1.-.94*shade,pad);
+    float bunker=(1.-band(trap,0.))*smoothstep(6.,9.,rel.y);
+    canopy=mix(canopy,.39,bunker);
+    base*=mix(vec3(1.),vec3(.51,.625,.924),bunker);
+    base*=mix(vec3(1.26,1.51,1.17),vec3(.62,1.32,1.06),putting);
+    float teeLine=1.-smoothstep(3.,3.25,abs(q.x-dTee*.064));
+    float teePad=teeLine*smoothstep(5.7,6.1,dTee)*(1.-smoothstep(25.,26.,dTee));
+    base=mix(base,vec3(.16,.19,.044)*(1.+broad),teePad);
+  }
   if(eleventhHole>.5){
     // The tee is in the shadow of the boards. Beyond them the mower
     // crosses a dry oval of grass with a gravel apron.
@@ -362,7 +380,7 @@ export function terrain(scene,c,shade) {
     shadeSize:{value:shade.size},shadeOffset:{value:shade.offset},
     fourthHole:{value:Number(c.number===4)},fifthHole:{value:Number(c.number===5)},ninthHole:{value:Number(c.number===9)},tenthHole:{value:Number(c.number===10)},
     sixthHole:{value:Number(c.number===6)},seventhHole:{value:Number(c.number===7)},eighthHole:{value:Number(c.number===8)},peninsula:{value:Number(c.number===17)},
-    thirdHole:{value:Number(c.number===3)},eleventhHole:{value:Number(c.number===11)},
+    thirdHole:{value:Number(c.number===3)},eleventhHole:{value:Number(c.number===11)},twelfthHole:{value:Number(c.number===12)},
     firstHole:{value:Number(c.number===1)},secondHole:{value:Number(c.number===2)},lightDir:{value:c.sun.clone()},
     cup:{value:c.pin},ball:{value:c.tee.clone()},showGrid:{value:0},clock:{value:0}
   }

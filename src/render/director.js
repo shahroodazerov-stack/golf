@@ -270,6 +270,38 @@ const eleventhDrive=[
   [23565,3.6687,-.0334],[23595,3.6687,-.0334]
 ]
 
+// The iron comes toward the operator on the back edge of the green.
+// Pan through the descent and arrest the move as it embeds in the sand.
+const twelfthIron=[
+  [25519,3.09,.368],[25530,3.073,.321],[25545,3.041,.221],
+  [25560,3.002,.058],[25566,2.979,-.047],[25571,2.958,-.133],
+  [25575,2.948,-.152],[25590,2.947,-.155],[25622,2.947,-.155]
+]
+
+// Surveyed cup and tip positions in the replay constrain the zoom at
+// each instant. The original scoring camera dollies instead.
+const bunkerZoom=[
+  [26282,0.4711,-0.0743,545],[26330,0.4711,-0.0743,545],[26340,0.4682,-0.0213,549],
+  [26355,0.4458,0.0576,579],[26370,0.3913,0.0363,746],[26385,0.3674,0.0319,873],
+  [26400,0.3532,0.0231,1007],[26415,0.3454,0.0128,1156],[26430,0.3397,0.0056,1290],
+  [26445,0.3346,0.0004,1408],[26460,0.3307,-0.0028,1490],[26475,0.3269,-0.0043,1534],
+  [26490,0.3229,-0.0051,1556],[26511,0.3209,-0.0053,1564]
+]
+
+function bunkerCamera(camera,r){
+  if(r.replay.alternate){
+    const t=smooth(0,154,r.replay.highlight.age)
+    camera.position.copy(r.course.pin).add(v(7-2*t,3.17,9+6*t))
+    camera.lookAt(r.current)
+    camera.fov=34-18*t
+    return
+  }
+  const [,yaw,pitch,focal]=samplePath(bunkerZoom,Math.max(26330,r.replay.frame))
+  camera.position.copy(r.course.pin).add(v(-5.26628,.97854,16.29442))
+  camera.rotation.set(pitch,-yaw,0)
+  camera.fov=2*Math.atan(180/focal)*180/Math.PI
+}
+
 function trackingCamera(camera,r,path,position,focal){
   const [,yaw,pitch]=samplePath(path,clamp(r.replay.frame,path[0][0],path.at(-1)[0]))
   camera.fov=2*Math.atan(180/focal)*180/Math.PI
@@ -333,6 +365,7 @@ function chase(camera,r,elapsed){
   if(shot===19)return landingCamera(camera,r,sixthDrive)
   if(shot===20)return landingCamera(camera,r,sixthIron)
   if(shot===22)return seventhWedge(camera,r)
+  if(shot===41)return trackingCamera(camera,r,twelfthIron,v(-5.534,2.992,-8.613),520)
   if(shot===37)return trackingCamera(camera,r,eleventhDrive,v(-22.6123,-1.499,86.759),541.4933)
   if(shot===38)return landingCamera(camera,r,eleventhWedge)
   if(shot===34)return trackingCamera(camera,r,tenthDrive,v(5.707,2.868,82),395.39)
@@ -426,6 +459,10 @@ export function cameraPose(camera,round) {
   camera.rotation.order='YXZ'
   const pan=(wedge?.055:.012)*smooth(.1,1.1,t)
   camera.rotation.set(pitch+(c.number===7?.028:c.number===8&&!r.putt?.007:0),-axis-.02165+pan,0)
+  if(r.replay?.index===41){
+    camera.position.addScaledVector(forward,-.19)
+    camera.rotation.x+=.009
+  }
   if(r.replay?.index===31){
     camera.rotation.x+=.049
     camera.position.y-=.208
@@ -440,10 +477,20 @@ export function cameraPose(camera,round) {
     camera.position.sub(p).applyAxisAngle(v(0,1,0),-change).add(p)
     camera.position.addScaledVector(forward,.39*smooth(.65,5.21,t))
   }
+  const splash=r.type==='Splash'&&r.lie==='Bunker'
+  if(splash){
+    const short=r.predicted.distance<2
+    const pan=short?.65*smooth(.21,.93,elapsed):smooth(.08,1,t)*(1-smooth(1.04,1.79,t))
+    const move=short?0:smooth(.75,3.95,t)
+    camera.position.copy(at(p,(-4.48+4.78*move)*portrait,-.088,.56+1.02*move))
+    camera.rotation.set(.116+.077*pan-.111*move-.027*smooth(3.93,6.34,elapsed),-axis-.019+.021*move,0)
+    tee.copy(camera.position)
+  }
   camera.fov=fov
   let showPlayer=true
   if(r.replay?.highlight && r.replay.highlight.scene!=='wipe'){
-    highlightCamera(camera,r,r.replay.highlight)
+    if(splash)bunkerCamera(camera,r)
+    else highlightCamera(camera,r,r.replay.highlight)
   }else if(r.replay?.frame>=22729&&r.replay.frame<23029){
     eleventhGreen(camera,r,r.replay.frame)
     showPlayer=false
@@ -486,7 +533,11 @@ export function cameraPose(camera,round) {
     const age=r.replay ? r.replay.frame-r.replay.shot.scout[0] : 0
     const progress=r.replay ? smooth(0,chip?73:66,age) : 1
     const tilt=dolly ? smooth(33,68,age) : progress
-    if(r.replay?.index===37){
+    if(r.replay?.index===41){
+      framing(at(c.pin,-41.76,-5.4,25.4),at(c.pin,1.03,-1.15,0),39.3)
+    }else if(r.replay?.index===42){
+      framing(at(c.pin,-11.18,-1.18,5.41),at(c.pin,4.21,.27,0),39.3)
+    }else if(r.replay?.index===37){
       framing(at(center,-48,-2.4,22.6),at(center,10.2,1.9,0),40.12)
     }else if(r.replay?.index===38){
       framing(at(c.pin,-32,-3.7,18.32),at(c.pin,-.45,1.19,0),40.53)
@@ -534,7 +585,9 @@ export function cameraPose(camera,round) {
     showPlayer=progress<(chip?.72:.05)
   }else if(r.ball){
     const ball=r.ball.position
-    if(r.replay?.index===31){
+    if(splash&&r.replay){
+      showPlayer=r.replay.index===42||r.replay.frame<26059
+    }else if(r.replay?.index===31){
       const push=smooth(19983,20087,r.replay.frame)
       camera.position.addScaledVector(forward,6.28*push)
       camera.position.y-=.19*push

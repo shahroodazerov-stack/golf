@@ -61,7 +61,53 @@ function interpolate(f) {
   })
 }
 
+// A greenside bunker swing starts with a wide open stance. The wrists
+// set early, then uncock as the club cuts under the ball. Use a shorter
+// finish than the full wedge and keep the face open on the way through.
+function splashPose(t,height,power){
+  const reach=.962
+  const takeaway=smooth(-13.2,-4,t)*(1-smooth(-4,-.16,t))
+  const hinge=smooth(-11,-4,t)*(1-smooth(-3.1,0,t))
+  const rotate=smooth(-4.22,5.1,t)
+  const follow=smooth(0,8.36,t)
+  const release=smooth(0,12,t)
+  const settle=smooth(25,57,t)
+  const amount=.84+.17*power
+  const pelvis=vector(.124*rotate-.031*takeaway,.867+.057*follow,-.064)
+  const hipQ=rotation(6,4-23*takeaway+56*rotate,0)
+  const torsoQ=rotation(36-24*follow,-54*takeaway+91*rotate,-7*takeaway+18*follow-11*settle)
+  const headQ=rotation(53-37*release,96*release-6*takeaway,3*follow)
+  const neckQ=torsoQ.clone().slerp(headQ,.51)
+  const address=vector(.024,.737+height*.24,.329)
+  const target=vector(0,height/.906,reach)
+  const shaft=target.clone().sub(address)
+  const shaftLength=shaft.length()
+  const grip=address.clone().lerp(vector(-.48,1.162,.172),takeaway*amount)
+  grip.lerp(vector(.681,1.236,-.351),follow)
+  grip.lerp(vector(.598,1.095,-.344),settle)
+  const angle=2.76*release-2.77*hinge
+  const edge=smooth(4,13,t)
+  shaft.normalize()
+  shaft.x+=Math.sin(angle)*(.77-.51*edge)
+  shaft.y=-.813*Math.cos(angle)
+  shaft.z-=.99*hinge+1.33*smooth(0,6,t)-.62*edge+.11*settle
+  shaft.normalize().lerp(target.sub(grip).normalize(),1-smooth(0,1.5,Math.abs(t))).normalize()
+  const lower=power<.74?smooth(38,76,t):0
+  if(lower){
+    grip.lerp(vector(.451,.94,.061),lower)
+    shaft.lerp(vector(-.99,-.19,.31),lower).normalize()
+    torsoQ.slerp(rotation(6,81,3),lower)
+  }
+  return {pelvis,hipQ,torsoQ,headQ,neckQ,grip,shaft,shaftLength,reach,stance:.297,
+    heel:.093*rotate,release:lower,follow,back:takeaway,chest:91*rotate-54*takeaway,
+    step(sign,ankle,q){
+      ankle.z-=sign*.097
+      q.multiply(rotation(0,sign*9,0))
+    }}
+}
+
 export function swingPose(time, club, type, power=1, height=.054, tapIn=false) {
+  if(type==='Splash')return splashPose(time*30,height,power)
   const putt=type==='Putt', short=putt||type==='Chip'
   const t=time*30
   const iron=clamp((club.index-1)/10)

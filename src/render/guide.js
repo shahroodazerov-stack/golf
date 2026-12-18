@@ -38,13 +38,24 @@ export class Tracer {
         return p
       })
     }
+    if(!live&&r.type==='Splash'&&!r.scout){
+      const carry=Math.max(1,r.predicted.carry)
+      points=points.map(point=>{
+        const u=Math.min(1,Math.hypot(point.x-r.origin.x,point.z-r.origin.z)/carry)
+        const p=point.clone()
+        p.y=r.origin.y+u*(r.targetPoint.y-r.origin.y)+1.97*4*u*(1-u)
+        return p
+      })
+    }
     const count=Math.min(4095,points.length)
     this.mesh.visible=!(r.type==="Chip" && live && r.ball.bounces) && r.state!=='result' && !r.scout && !r.putt && count>1
     if(r.replay?.frame<292||r.replay?.frame>=8312&&r.replay.frame<8634)this.mesh.visible=false
     if(!this.mesh.visible)return
     const chase=live && r.ball.time>=cutTime(r)
-    const start=chase?Math.max(0,count-12):0
-    if(chase && r.ball.bounces>1){
+    const splash=r.type==='Splash'&&live
+    const tail=splash&&r.replay?.highlight?Math.max(2,23-Math.floor(Math.max(0,r.ball.time-1.32)*15)):9
+    const start=chase?Math.max(0,count-12):splash?Math.max(0,count-tail):0
+    if(chase && r.ball.bounces>1||splash&&r.ball.phase==='roll'&&r.ball.time>2.51){
       this.mesh.visible=false
       return
     }

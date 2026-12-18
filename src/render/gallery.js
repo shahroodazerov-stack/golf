@@ -203,6 +203,7 @@ export function gallery(scene,c,models,shade){
   const time={value:0},cheer={value:0}
   const far=[],near=[]
   function fan(x,d,yaw){
+    if(c.number===12&&d<c.length-13&&(x>0||d>74))return
     if(c.number===11){
       if(x>c.center(d)-1 || d>104&&d<219&&x>-36)return
       if(d>c.length-21 && d<c.length+3 && x>c.turn-33)return
@@ -314,6 +315,15 @@ export function gallery(scene,c,models,shade){
         fan(-25-.62*row-rng()*.46,d,1.82)
       }
     }
+  }else if(c.number===12){
+    for(let row=0;row<3;row++){
+      for(let i=0;i<85;i++){
+        const a=-1.96+i*.046
+        const x=4.21+(19.4+row*.82)*Math.sin(a)
+        const d=c.length+(17.9+row*.71)*Math.cos(a)+rng()*.86
+        if(rng()>.17&&(x<5.1||x>15.9||a<-.8||a>.8))fan(x,d,-a)
+      }
+    }
   }else if(c.number===11){
     for(let j=0;j<2;j++){
       for(let d=8.75;d<72;d+=.65+.16*rng()){
@@ -416,6 +426,35 @@ export function gallery(scene,c,models,shade){
   for(const x of [-1.72,1.665]){
     const marker=box(scene,cube,x,.094,0,.188,.188,.188)
     marker.rotation.y=x<0?.53:-.47
+  }
+  if(c.number===12){
+    scoringTower(scene,c,14.12,c.length+18.36,-.31,12,.94)
+    scoringTower(scene,c,11.43,c.length+19.24,-.31,0,.94)
+    scoringTower(scene,c,-8.72,25.2,.24,0,.81)
+    const panel=mesh(scene,new T.PlaneGeometry(1.13,1.91),sign,3.58,.99,-1.87)
+    panel.rotation.y=-.73
+    for(const [x,d] of [[.68,9.63],[1.46,21.6]]){
+      for(const side of [-1,1]){
+        const u=x+side*1.32
+        box(scene,cube,u,c.height(u,-d)+.084,-d,.17,.17,.17)
+      }
+    }
+    for(const z of [-15.91,-16.48]){
+      const y=c.height(6.27,z)
+      box(scene,0x39322a,6.27,y+.49,z,.081,.98,.092)
+      box(scene,0x413d2b,6.27,y+.51,z,.52,.08,.83)
+    }
+    const board=signage(512,164,g=>{
+      g.fillStyle='#f0eee1'
+      g.fillRect(0,0,512,164)
+      emblem(g,100,82,76)
+      g.textAlign='left'
+      g.fillStyle='#313d4c'
+      g.font='900 28px Arial'
+      for(const [i,title] of ['AT&T','PEBBLE BEACH','PRO-AM'].entries())g.fillText(title,190,62+i*28)
+    })
+    mesh(scene,new T.PlaneGeometry(5.32,1.52),board,-4.72,.31,-2.24).rotation.y=1.27
+    return {time,cheer}
   }
   if(c.number===11){
     scoringTower(scene,c,c.turn+10.18,c.length+20.84,-.54,11,.84)
@@ -600,12 +639,12 @@ function scoringTower(scene,c,x,d,angle,number,scale=1){
       g.fillStyle='#fffef7'
       g.fillRect(0,0,w,h)
       g.font='bold 150px Arial'
-      g.fillStyle='#59a5b0'
+      g.fillStyle=number===12?'#185ba2':'#59a5b0'
       g.fillText(String(number),290,143)
       g.beginPath()
       g.arc(192,395,117,0,Math.PI*2)
       g.clip()
-      g.fillStyle='#64bdd9'
+      g.fillStyle=number===12?'#1a76bb':'#64bdd9'
       g.fillRect(0,0,w,h)
       g.fillStyle='#ece1a9'
       g.beginPath()
@@ -632,6 +671,19 @@ function scoringTower(scene,c,x,d,angle,number,scale=1){
   }
   for(const h of [6.31,6.73])box(tower,rail,0,h,1.32,2.66,.041,.041)
   box(tower,rail,1.47,7.1,1.47,.03,2.54,.03)
+  if(c.number===12){
+    // The distant tower shadow is included in the baked turf shade.
+    tower.traverse(piece=>{
+      if(!piece.isMesh)return
+      piece.castShadow=false
+      if(piece.material.color){
+        piece.material.color.multiplyScalar(1.29)
+        if(piece.material.map){
+          piece.material.color.setScalar(2.16)
+        }else piece.material.emissive.setRGB(.328,.413,.473)
+      }
+    })
+  }
 }
 
 function sponsorSign(){

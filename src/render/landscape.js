@@ -20,7 +20,7 @@ export function lighting(scene,c) {
   sun.userData.direction=direction
   const sky=new T.ShaderMaterial({
     side:T.BackSide,depthWrite:false,
-    uniforms:{seventh:{value:Number(c.number===7)},eighth:{value:Number(c.number===8||c.number===11)},establishing:{value:Number(c.number>100)},env:{value:texture('sky.webp')},sun:{value:direction},cloudiness:{value:c.number===2?.18:c.number===9||c.number===10?.28:c.number===4?.39:1}},
+    uniforms:{seventh:{value:Number(c.number===7)},eighth:{value:Number(c.number===8||c.number===11)},establishing:{value:Number(c.number>100)},env:{value:texture('sky.webp')},sun:{value:direction},cloudiness:{value:c.number===12?.074:c.number===2?.18:c.number===9||c.number===10?.28:c.number===4?.39:1}},
     vertexShader:`
       varying vec3 ray;
       void main(){
@@ -116,6 +116,11 @@ export function updateLight(light,c,origin){
     direction.set(.81-.64*back,.24-.048*back,.56+.415*back).normalize()
     light.intensity=8.14
   }
+  if(c.number===12){
+    const near=smooth(36,19,origin.distanceTo(c.pin))
+    direction.set(.222+near*.183,.146+near*.18,-1).normalize()
+    light.intensity=7.3
+  }
   if(c.number===11)light.intensity=7.55
   if(c.number===7)light.intensity=8.37
   if(c.number===8){
@@ -209,6 +214,14 @@ export function forest(scene,c,shade) {
   const forest=[]
   function plant(x,d,h,w,type) {
     if(c.shore(x,d)<3 || c.green(x,d)<6 || Math.abs(x-c.path(d))<2)return
+    if(c.number===12){
+      if(d<48||d>c.length-34&&Math.abs(x)<41&&d<c.length+36)return
+      if(d>c.length-14){
+        if(x>-19&&x<12)return
+        h*=.49
+        w*=.62
+      }
+    }
     if(c.number===8){
       if(d>319&&d<392&&x>0&&x<c.turn-10)return
       if(d<40||d>210&&d<357&&x>c.center(d)-88)return
@@ -300,6 +313,17 @@ export function forest(scene,c,shade) {
       const x=c.center(Math.min(c.length,d))+side*(margin+Math.pow(rng(),1.4)*85)
       const h=8+rng()*13
       plant(x,d,h,h*(.78+.68*rng()),Math.floor(rng()*3))
+    }
+  }
+  if(c.number===12){
+    for(const [x,v,h,w] of [[1.1,21.3,6.94,3.75],[5.9,21.9,8.04,7.5],[15.81,24,6.21,4.91],[-9,19,4.8,5.52],[-6.4,19,3.7,5.6]]){
+      const d=c.length+v
+      forest.push({x,d,y:c.height(x,-d),h,w,type:0,light:.92})
+    }
+    for(let i=0;i<131;i++){
+      const d=c.length+15+76*rng(),x=(i%2?1:-1)*(16+26*rng())
+      const h=4+6*rng()
+      forest.push({x,d,y:c.height(x,-d),h,w:h*1.13,type:i%3,light:.85})
     }
   }
   if(c.number===11){

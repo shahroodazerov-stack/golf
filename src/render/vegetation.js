@@ -77,7 +77,12 @@ export function foreground(scene,c,model){
       bush(x,c.height(x,-d)+1.74,-d,2.56,1.63+randomize()*1.29,129)
     }
   }
-  if((!c.coast&&c.number!==11)||c.number===4){
+  if(c.number===12){
+    tree(-17.3,28,5.3,1.2)
+    tree(18.4,42,5.4,-.4)
+    tree(-13.7,c.length+19.8,5.21,-.47)
+  }
+  if((!c.coast&&c.number!==11&&c.number!==12)||c.number===4){
     tree(10.9,11,13.5,-1.19)
     tree(14.1,19,14.7,-.4)
     tree(9.3,32,10.6,2.45)
@@ -141,13 +146,15 @@ export function foreground(scene,c,model){
 export function greenRough(scene,course){
   const rng=random(6118)
   const positions=[],colors=[],indices=[]
+  const front=course.number===12
   for(let i=0;i<8500;i++){
-    const x=course.pin.x-4.2+7.8*rng(),z=course.pin.z-4.54-9.32*rng()
+    const x=course.pin.x+(front?-8+16*rng():-4.2+7.8*rng())
+    const z=course.pin.z+(front?7.4+3.53*rng():-4.54-9.32*rng())
     const h=course.height(x,z)
     const nx=(course.height(x+.04,z)-h)*25,nz=(course.height(x,z+.04)-h)*25
     const green=course.green(x,-z)
-    if(green<1.25||course.sand(x,-z)<.1)continue
-    const length=Math.min(1,(green-1.25)/1.1)*(.067+.031*rng())
+    if(green<(front?.28:1.25)||course.sand(x,-z)<.1)continue
+    const length=Math.min(1,front?(green-.28)*1.88:(green-1.25)/1.1)*(.067+.031*rng())
     const azimuth=rng()*6.283
     for(let j=0;j<15;j++){
       const a=rng()*6.283,r=Math.sqrt(rng())*.103

@@ -117,15 +117,34 @@ export const shots=[
   {start:24143,contact:24556.5,power:.07438909291,offset:-.06132373365,target:10,addressPower:48,adjust:[24443,24469,14,53],
     meter:{face:-11.34,path:0,power:54,transition:'OVERSWING'}},
   {start:24719,contact:24775.5,power:.019,offset:.023,target:3,addressPower:32,
-    meter:{face:0,path:0,power:32,transition:'PERFECT'}}
+    meter:{face:0,path:0,power:32,transition:'PERFECT'}},
+
+  // Twelfth. The 6 iron plugs in the front bunker. The first splash
+  // never clears the face, the second runs all the way to the hole.
+  {start:24793,scout:[25168,25325],contact:25365.5,cut:25519,power:.93,aim:-.0078,loft:5.872874233,club:5,
+    target:201,addressPower:97,adjust:[25252,25296,204,100],meter:{face:-11.54,path:0,power:93,transition:'UNDERSWING'}},
+  {start:25622,scout:[25646,25734],contact:25766.5,power:.68,offset:0.038323200,loft:4.7400151,club:12,
+    target:10,addressPower:83,adjust:[25647,25696,8,81],range:43,meter:{face:-15.20,path:0,power:68,transition:'UNDERSWING'}},
+  {start:25852,contact:25963.5,power:.81,offset:0.008928311,loft:0,club:12,target:8,addressPower:81,
+    adjust:[25887,25904,7,80],range:43,meter:{face:1.99,path:6.09,power:81,transition:'PERFECT'}}
 ]
 export const FPS=30
-export const lastFrame=24792
+export const lastFrame=26622
 
 // Presentation time and scoring time diverge during a broadcast replay.
 // Preserve the original result and resimulate from the same launch inputs
 // into an isolated round. Repeated seeks must never add another stroke.
+export function highlightRange(frame){
+  if(frame>=26154&&frame<26623)return {first:26282,last:26510,exit:26623}
+  if(frame>=13362&&frame<13974)return {first:13608,last:13865,exit:13974}
+}
+
 export function highlightAt(frame){
+  if(frame>=26154&&frame<26623){
+    if(frame<26282)return {scene:'wipe',age:frame-26154,duration:128}
+    if(frame<26511)return {scene:'retake',age:frame-26282,offset:frame-26330.5}
+    return {scene:'wipe',age:frame-26511,duration:112}
+  }
   if(!(frame>=13362 && frame<13974))return
   if(frame<13478)return {scene:'walk',age:frame-13362}
   if(frame<13608)return {scene:'wipe',age:frame-13478,duration:130}

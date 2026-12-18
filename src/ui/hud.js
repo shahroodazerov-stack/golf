@@ -93,7 +93,7 @@ export class HUD {
     const offset=r.replay?.index===34&&!r.scout?8:r.replay?.index===29&&!r.scout?12.6:r.replay?.index===1&&!r.scout ? 1.8+2.9*smooth(1050,1130,frame) :
       filmedChip&&!r.scout ? -1.75+4.9*smooth(1740,1811,frame) : 0
     u.pin.style.left=clamp(marker.x+offset,10,86)+'%'
-    const top=r.scout ? marker.y-7 : r.putt?20:chip?22+8*smooth(.89,.98,filmedPower):
+    const top=r.scout ? marker.y-7 : hole===12?35:r.putt?20:chip?22+8*smooth(.89,.98,filmedPower):
       r.replay?.index===1?22+4*smooth(1050,1130,frame):marker.y-(r.strokes?19:6)
     u.pin.style.top=clamp(top,11,39)+'%'
     u.pin.lastElementChild.innerHTML=r.tapIn?Math.round(r.target*12)+' <small>IN</small>':range(r.distance)
@@ -101,7 +101,7 @@ export class HUD {
     u.target.style.left=clamp(r.scout?target.x:50,6,89)+'%'
     const seven=hole===7&&r.replay
     const nine=hole===9&&r.replay
-    const placement=hole===11&&r.replay?(r.putt?r.tapIn?78:68:r.strokes?42:40):hole===10&&r.replay?(r.putt?78:49):nine?(r.putt?(r.target<3?77:r.target>13?63:72):r.strokes?47:49):r.tapIn?78:r.replay?.index===26&&!r.scout?51:seven?(r.putt?(r.target>8?59:78):68):r.putt?69:r.distance<30?58:44
+    const placement=hole===12&&r.replay?(r.strokes===2?58:53):hole===11&&r.replay?(r.putt?r.tapIn?78:68:r.strokes?42:40):hole===10&&r.replay?(r.putt?78:49):nine?(r.putt?(r.target<3?77:r.target>13?63:72):r.strokes?47:49):r.tapIn?78:r.replay?.index===26&&!r.scout?51:seven?(r.putt?(r.target>8?59:78):68):r.putt?69:r.distance<30?58:44
     u.target.style.top=(r.scout?60:placement)+'%'
     const planned=filmedTee ? (244-6*smooth(416,450,frame))*YARD : filmedChip ? (7+5*smooth(1742,1811,frame))*YARD :
       shot?.target?(prior?shot.target+(adjustment[2]-shot.target)*prior:shot.target)*yards:r.replay?.index===1?(102-smooth(1050,1130,frame))*YARD:
@@ -113,8 +113,12 @@ export class HUD {
     u.club.innerHTML=club+(r.club.name==='PW'?'Pitching Wedge':r.club.name)+' <i>⊕</i>'
     u.style.innerHTML='♟  '+(r.tapIn?'Tap In':r.type==='Full'?(r.strokes?'Approach':'Tee Shot'):r.type)
     u.distance.hidden=!ball||!!scored
-    if(ball)u.distance.lastElementChild.innerHTML=range(ball.distance)
+    if(ball)u.distance.lastElementChild.innerHTML=r.type==='Splash'&&ball.distance<FOOT?
+      Math.round(ball.distance*12/FOOT)+' <small>IN</small>':range(ball.distance)
     u.meter.hidden=r.state==='result'||r.state==='complete'||(ball&&ball.time>(r.replay?.index===37?8.14:5.7))
+    if(r.replay?.index===42)u.meter.hidden=false
+    if(r.replay?.index===43&&frame>26071)u.meter.hidden=true
+    if(r.replay?.index===41&&frame>=25591)u.meter.hidden=true
     const circle=u.meter
     const power=r.state==='charge'?r.charge*r.power:filmedPower
     const swing=r.state==='swing'
@@ -192,7 +196,7 @@ export class HUD {
       if(r.hole===9&&r.scores[8])u.result.hidden=true
       const reaction=frame>=22374&&frame<22521
       if(reaction)u.feedback.hidden=u.help.hidden=u.distance.hidden=u.meter.hidden=true
-      if(r.hole===10&&r.scores[9])u.result.hidden=true
+      if(r.hole===10&&r.scores[9]||r.hole===12&&r.scores[11])u.result.hidden=true
       const fade=reaction?Math.sqrt(clamp((22510-frame)/24)):frame>=22521&&frame<22545?
         Math.sqrt(clamp((frame-22520)/22)):turn?Math.sqrt(clamp((20824-frame)/23)):exchange?Math.sqrt(clamp((17356-frame)/24)):frame>=17365&&frame<17390?
         Math.sqrt(clamp((frame-17365)/24)):cue?.brightness??smooth(8,21,frame)
