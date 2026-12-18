@@ -23,7 +23,7 @@ export class Tracer {
     // The pre-shot guide is flatter than the launched ball's path.
     // Keep the endpoints on the predicted line. The live tracer always
     // follows samples straight from the flight integrator.
-    if(!live&&(r.hole===9||r.hole===13||(r.hole===10||r.hole===11)&&r.lie==='Tee Box')&&r.replay&&!r.putt&&!r.scout){
+    if(!live&&(r.hole===9||r.hole===13||r.hole===15||(r.hole===10||r.hole===11)&&r.lie==='Tee Box')&&r.replay&&!r.putt&&!r.scout){
       const tee=r.lie==='Tee Box'
       const carry=r.predicted.carry||r.distance
       points=points.map(point=>{
@@ -31,8 +31,8 @@ export class Tracer {
         const d=Math.hypot(p.x-r.origin.x,p.z-r.origin.z)
         const t=Math.min(1,d/carry)
         const chord=r.origin.y+t*(r.targetPoint.y-r.origin.y)
-        const bend=(r.hole===13?(tee?.037:.013):r.hole===11?.005:tee?-.037:-.071)*d*Math.sin(Math.PI*Math.sqrt(t))
-        p.y-=(r.hole===13?(tee?.57:.24):r.hole===11?.535:tee?.36:.27)*Math.max(0,p.y-chord)
+        const bend=(r.hole===15?.021:r.hole===13?(tee?.037:.013):r.hole===11?.005:tee?-.037:-.071)*d*Math.sin(Math.PI*Math.sqrt(t))
+        p.y-=(r.hole===15?(tee?.8:.55):r.hole===13?(tee?.57:.24):r.hole===11?.535:tee?.36:.27)*Math.max(0,p.y-chord)
         p.x+=bend*Math.cos(r.aim)
         p.z+=bend*Math.sin(r.aim)
         return p

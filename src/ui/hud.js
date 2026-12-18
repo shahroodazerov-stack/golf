@@ -92,8 +92,8 @@ export class HUD {
     u.pin.hidden=!aim
     const offset=r.replay?.index===34&&!r.scout?8:r.replay?.index===29&&!r.scout?12.6:r.replay?.index===1&&!r.scout ? 1.8+2.9*smooth(1050,1130,frame) :
       filmedChip&&!r.scout ? -1.75+4.9*smooth(1740,1811,frame) : 0
-    u.pin.style.left=clamp(hole===14&&r.putt&&r.replay?50:marker.x+offset,10,86)+'%'
-    const top=r.scout ? marker.y-7 : hole===14?(r.putt?18:r.type==='Pitch'?21:34): hole===13?(r.putt?19:r.strokes?26:39):hole===12?35:r.putt?20:chip?22+8*smooth(.89,.98,filmedPower):
+    u.pin.style.left=clamp((hole===14||hole===15)&&r.putt&&r.replay?50:marker.x+offset,10,86)+'%'
+    const top=r.scout ? marker.y-7 : hole===15?(r.putt?18:chip?25:r.strokes?29:39):hole===14?(r.putt?18:r.type==='Pitch'?21:34): hole===13?(r.putt?19:r.strokes?26:39):hole===12?35:r.putt?20:chip?22+8*smooth(.89,.98,filmedPower):
       r.replay?.index===1?22+4*smooth(1050,1130,frame):marker.y-(r.strokes?19:6)
     u.pin.style.top=clamp(top,11,39)+'%'
     u.pin.lastElementChild.innerHTML=r.tapIn?Math.round(r.target*12)+' <small>IN</small>':range(r.distance)
@@ -101,7 +101,7 @@ export class HUD {
     u.target.style.left=clamp(r.scout?target.x:50,6,89)+'%'
     const seven=hole===7&&r.replay
     const nine=hole===9&&r.replay
-    const placement=hole===14&&r.replay?(r.putt?r.target>5?59:77:r.type==='Pitch'?42:r.strokes?43:61):hole===13&&r.replay?(r.putt?r.target>5?66:80:r.strokes?45:49):hole===12&&r.replay?(r.strokes===2?58:53):hole===11&&r.replay?(r.putt?r.tapIn?78:68:r.strokes?42:40):hole===10&&r.replay?(r.putt?78:49):nine?(r.putt?(r.target<3?77:r.target>13?63:72):r.strokes?47:49):r.tapIn?78:r.replay?.index===26&&!r.scout?51:seven?(r.putt?(r.target>8?59:78):68):r.putt?69:r.distance<30?58:44
+    const placement=hole===15&&r.replay?(r.putt?77:chip?66+6*prior:r.strokes?51:53):hole===14&&r.replay?(r.putt?r.target>5?59:77:r.type==='Pitch'?42:r.strokes?43:61):hole===13&&r.replay?(r.putt?r.target>5?66:80:r.strokes?45:49):hole===12&&r.replay?(r.strokes===2?58:53):hole===11&&r.replay?(r.putt?r.tapIn?78:68:r.strokes?42:40):hole===10&&r.replay?(r.putt?78:49):nine?(r.putt?(r.target<3?77:r.target>13?63:72):r.strokes?47:49):r.tapIn?78:r.replay?.index===26&&!r.scout?51:seven?(r.putt?(r.target>8?59:78):68):r.putt?69:r.distance<30?58:44
     u.target.style.top=(r.scout?60:placement)+'%'
     const planned=filmedTee ? (244-6*smooth(416,450,frame))*YARD : filmedChip ? (7+5*smooth(1742,1811,frame))*YARD :
       shot?.target?(prior?shot.target+(adjustment[2]-shot.target)*prior:shot.target)*yards:r.replay?.index===1?(102-smooth(1050,1130,frame))*YARD:
@@ -116,6 +116,7 @@ export class HUD {
     if(ball)u.distance.lastElementChild.innerHTML=r.type==='Splash'&&ball.distance<FOOT?
       Math.round(ball.distance*12/FOOT)+' <small>IN</small>':range(ball.distance)
     u.meter.hidden=r.state==='result'||r.state==='complete'||(ball&&ball.time>(r.replay?.index===37?8.14:5.7))
+    if(hole===15&&r.replay&&ball&&!r.putt)u.meter.hidden=ball.time>(chip?6.83:r.type==='Pitch'?7.17:7.25)
     if(hole===14&&r.replay&&ball&&!r.putt)u.meter.hidden=ball.time>(r.type==='Pitch'?2.99:7.37)
     if(r.replay?.index===42)u.meter.hidden=false
     if(r.replay?.index===43&&frame>26071)u.meter.hidden=true
@@ -198,10 +199,12 @@ export class HUD {
       }
       if(r.hole===9&&r.scores[8])u.result.hidden=true
       const pump=frame>=28048&&frame<28199
-      const reaction=frame>=22374&&frame<22521||pump
+      const look=frame>=33444&&frame<33656
+      const reaction=look||frame>=22374&&frame<22521||pump
       if(reaction)u.feedback.hidden=u.help.hidden=u.distance.hidden=u.meter.hidden=true
-      if([10,12,13,14].includes(r.hole)&&r.scores[r.hole-1])u.result.hidden=true
-      const fade=salute?Math.sqrt(clamp((28899-frame)/22)):pump?Math.sqrt(clamp((28188-frame)/24)):
+      if([10,12,13,14,15].includes(r.hole)&&r.scores[r.hole-1])u.result.hidden=true
+      const fade=look?Math.sqrt(clamp((33654-frame)/24)):frame>=33656&&frame<33682?Math.sqrt(clamp((frame-33655)/24)):
+        salute?Math.sqrt(clamp((28899-frame)/22)):pump?Math.sqrt(clamp((28188-frame)/24)):
         frame>=28199&&frame<28224?Math.sqrt(clamp((frame-28198)/22)):reaction?Math.sqrt(clamp((22510-frame)/24)):frame>=22521&&frame<22545?
         Math.sqrt(clamp((frame-22520)/22)):turn?Math.sqrt(clamp((20824-frame)/23)):exchange?Math.sqrt(clamp((17356-frame)/24)):frame>=17365&&frame<17390?
         Math.sqrt(clamp((frame-17365)/24)):cue?.brightness??smooth(8,21,frame)

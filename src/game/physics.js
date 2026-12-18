@@ -52,6 +52,8 @@ export const surfaces = {
 // the default ball model takes over. The wood and spinning wedge also have
 // distinct spin transfer on contact with the turf.
 const flights={
+  flatDrive:{center:45,width:30,drag:[.246569,-.0844454],lift:[.16151,.023857,.06551],rpm:2290,max:1.5},
+  longPitch:{center:20,width:12,drag:[.376284,-.145262],lift:[.06,-.00245,-.49999],rpm:4600,max:1.5},
   toweringWood:{center:45,width:30,drag:[.283948,-.096386],lift:[.06,-.018418,.267576],rpm:3200,max:1.5},
   fairwayWood:{center:45,width:30,drag:[.276539,-.13434],lift:[.087207,.14537,.29994],rpm:3200,max:1.5},
   softPitch:{center:13,width:7,drag:[.543917826,-.15],lift:[.532752705,.298032352,-.518579419],rpm:4100,max:1.5},
@@ -76,12 +78,12 @@ const flights={
   wedge:{center:28,width:14,drag:[.30538,.16],lift:[.37137,-.38273,.01387],rpm:9994,max:1.5}
 }
 
-// Adjacent launch profiles for the same club share the same velocity
-// normalization. Blend coefficients once, before entering the integrator.
+// Interpolate the speed range as well as the aerodynamic coefficients
+// once at launch. The pitch covers two different speed regimes.
 function blendFlight(a,b,t){
   const mix=(x,y)=>x+t*(y-x)
   const blend=key=>a.curve[key].map((v,i)=>mix(v,b.curve[key][i]))
-  const curve={...a.curve,lift:blend('lift'),drag:blend('drag'),
+  const curve={center:mix(a.curve.center,b.curve.center),width:mix(a.curve.width,b.curve.width),lift:blend('lift'),drag:blend('drag'),
     rpm:mix(a.curve.rpm,b.curve.rpm),max:mix(a.curve.max,b.curve.max)}
   return {curve,mix:1,velocity:mix(a.velocity,b.velocity),fairway:mix(a.fairway??0,b.fairway??0)}
 }
@@ -112,7 +114,11 @@ function calibratedFlight(index,loft){
     const low={curve:flights.driver,mix:1,velocity:-1.757,fairway:-.015}
     if(loft<=-5.8)return low
     const power={curve:flights.powerDrive,mix:smooth(0,-1.26,loft),velocity:.55889,fairway:-.013110532899086827}
-    if(loft<=-1.26)return loft>=-1.92?power:blendFlight(power,low,smooth(-1.92,-5.8,loft))
+    if(loft<=-1.92){
+      const flat={curve:flights.flatDrive,velocity:0.745431445834,fairway:-0.0264598156032}
+      return loft< -5.45?blendFlight(flat,low,smooth(-5.45,-5.8,loft)):blendFlight(power,flat,smooth(-1.92,-5.3,loft))
+    }
+    if(loft<=-1.26)return power
     const running={curve:flights.runningDrive,velocity:7.5823,mix:smooth(0,-.62,loft),fairway:-0.0293955298544}
     return loft>=-.96?running:blendFlight(running,power,smooth(-.96,-1.26,loft))
   }
@@ -139,6 +145,17 @@ function calibratedFlight(index,loft){
   return null
 }
 
+function pitchFlight(loft){
+  if(loft<=0)return null
+  const soft={curve:flights.softPitch,mix:smooth(0,5,loft),velocity:-6.71006986139,
+    green:.0194221468329,rebound:.881229415079}
+  if(loft<=5.5)return soft
+  const full={curve:flights.longPitch,velocity:1.945166270581,green:-0.021296128784,rebound:0.743269966219}
+  const t=smooth(5.5,10.4,loft)
+  return {...blendFlight(soft,full,t),green:soft.green+t*(full.green-soft.green),
+    rebound:soft.rebound+t*(full.rebound-soft.rebound)}
+}
+
 export function launch({ club, power = 1, aim = 0, face = 0, path = 0,
   loft = 0, shape = 0, lie = 1, type = 'Full', wind = new Vector3() }) {
   const putt = club.name === 'Putter'
@@ -147,15 +164,14 @@ export function launch({ club, power = 1, aim = 0, face = 0, path = 0,
   // remaining energy from club speed squared, retaining a little movement
   // for a very weak strike. The two filmed swings read 68% and 81%.
   const sand=splash&&lie===.72
-  const angle = RAD * (chip ? 30.41 : sand ? 52.1295422+loft : splash ? 47 : pitch ? 37+loft : club.angle + loft)
+  const angle = RAD * (chip ? 30.41+loft : sand ? 52.1295422+loft : splash ? 47 : pitch ? 37+loft : club.angle + loft)
   const heading = aim + RAD * (face * .8 + path * .2)
   const wood = club.index === 1 && type === 'Full'
   // Opening the loft on a sand wedge produces a higher, spinning approach.
   // Keep the stock club calibration at neutral loft.
   const high = type==='Full' && club.index===11 ? smooth(7.5,9.8,loft) : 0
   const flight=type==='Full'?calibratedFlight(club.index,loft):
-    pitch&&loft>0?{curve:flights.softPitch,mix:smooth(0,5,loft),velocity:-6.71006986139,
-      green:.0194221468329,rebound:.881229415079}:null
+    pitch?pitchFlight(loft):null
   const adjustment=flight?flight.velocity*flight.mix:0
   const scale = Math.pow(clamp(power, 0, 1.1), wood ? .80 : .67) * Math.sqrt(lie)
   const speed = sand ? Math.sqrt(Math.max(5*power**2,367.23098632*power**2-158.05344743)) :

@@ -150,10 +150,21 @@ export const shots=[
   {start:31018,contact:31463.5,power:.122478678984,offset:-.0305149782183,target:20,addressPower:59,
     meter:{face:11.38,path:-7.85,power:61,transition:'OVERSWING'}},
   {start:31609,contact:31693.5,power:.0424575393263,offset:.00697943486555,target:4,addressPower:36,
-    adjust:[31650,31674,3,35],meter:{face:0,path:4.09,power:44,transition:'OVERSWING'}}
+    adjust:[31650,31674,3,35],meter:{face:0,path:4.09,power:44,transition:'OVERSWING'}},
+
+  // Fifteenth. The pitch runs through the back of the green. A short
+  // chip from the rough crosses the cup line and leaves four feet.
+  {start:31744,scout:[32099,32186],contact:32244.5,cut:32412,power:1,aim:-0.0258762435085,loft:-5.430312863620,club:0,
+    target:308,addressPower:100,meter:{face:-5.45,path:2.92,power:100,transition:'PERFECT'}},
+  {start:32724,scout:[32760,32909],contact:32951.5,cut:33030,power:.99,offset:0.0402069223526,loft:10.525343454273,club:12,
+    target:54,addressPower:99,adjust:[32782,32869,44,95],meter:{face:0,path:0,power:99,transition:'PERFECT'}},
+  {start:33656,contact:33773.5,cut:33879,power:0.19847166336708,offset:-0.0922409038760,loft:-8.5305813574767,club:12,
+    target:4,addressPower:83,adjust:[33706,33746,2,77],meter:{face:12.2,path:0,power:76,transition:'UNDERSWING'}},
+  {start:34053,contact:34157.5,power:0.05228903000583,offset:0.0427288424604,target:4,addressPower:38,
+    meter:{face:0,path:-8.66,power:42,transition:'OVERSWING'}}
 ]
 export const FPS=30
-export const lastFrame=31743
+export const lastFrame=34226
 
 // Presentation time and scoring time diverge during a broadcast replay.
 // Preserve the original result and resimulate from the same launch inputs

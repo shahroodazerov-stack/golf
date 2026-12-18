@@ -66,6 +66,7 @@ uniform float eleventhHole;
 uniform float twelfthHole;
 uniform float thirteenthHole;
 uniform float fourteenthHole;
+uniform float fifteenthHole;
 uniform float sixthHole;
 uniform float seventhHole;
 uniform float eighthHole;
@@ -241,6 +242,17 @@ const terrainColor = `
     base*=1.-.51*(1.-smoothstep(-11.2,-8.,vShore.x+mottling*2.));
     base*=1.13+.19*putting+.41*(1.-band(trap,0.));
   }
+  if(fifteenthHole>.5){
+    float edge=smoothstep(13.,21.,abs(rel.x+1.47+noise));
+    float bunkerShade=smoothstep(13.,21.,rel.x+1.62*broad+.57*grain);
+    if(dTee<120.)base*=.82;
+    float roughness=smoothstep(.6,3.,green);
+    base*=1.+(.47*grain+.76*noise+.73*mottling)*roughness;
+    float shadeNearGreen=1.-smoothstep(17.,53.,length(rel));
+    canopy=mix(.98,.29,bunkerShade*shadeNearGreen);
+    canopy*=1.-.4*edge*smoothstep(268.,321.,dTee);
+    base*=mix(vec3(1.17,1.18,1.16),vec3(.83,.89,.87),putting);
+  }
   if(fourteenthHole>.5){
     vec2 uv=vec2(.889*rel.x+.458*rel.y,.458*rel.x-.889*rel.y);
     float shortGrass=1.-smoothstep(16.,28.,length(uv));
@@ -391,7 +403,7 @@ const terrainColor = `
     vec2 crosshair=abs(fract(line-.5)-.5);
     float dots=1.-smoothstep(.015,.032+length(fwidth(line))*.3,
       min(length(vec2(shift.x,crosshair.y)),length(vec2(shift.y,crosshair.x))));
-    base=mix(base,ink,showGrid*(1.-smoothstep(0.,1.5,green))*(lines*.16+dots*(.45-.34*thirteenthHole-.34*fourteenthHole)));
+    base=mix(base,ink,showGrid*(1.-smoothstep(0.,1.5,green))*(lines*.16+dots*(.45-.34*thirteenthHole-.34*fourteenthHole-.34*fifteenthHole)));
   }
   diffuseColor.rgb=base;
 `
@@ -405,6 +417,7 @@ export function terrain(scene,c,shade) {
     fourthHole:{value:Number(c.number===4)},fifthHole:{value:Number(c.number===5)},ninthHole:{value:Number(c.number===9)},tenthHole:{value:Number(c.number===10)},
     sixthHole:{value:Number(c.number===6)},seventhHole:{value:Number(c.number===7)},eighthHole:{value:Number(c.number===8)},peninsula:{value:Number(c.number===17)},
     thirdHole:{value:Number(c.number===3)},eleventhHole:{value:Number(c.number===11)},twelfthHole:{value:Number(c.number===12)},thirteenthHole:{value:Number(c.number===13)},fourteenthHole:{value:Number(c.number===14)},
+    fifteenthHole:{value:Number(c.number===15)},
     firstHole:{value:Number(c.number===1)},secondHole:{value:Number(c.number===2)},lightDir:{value:c.sun.clone()},
     cup:{value:c.pin},ball:{value:c.tee.clone()},showGrid:{value:0},clock:{value:0}
   }

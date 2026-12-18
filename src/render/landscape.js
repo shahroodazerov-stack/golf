@@ -20,7 +20,7 @@ export function lighting(scene,c) {
   sun.userData.direction=direction
   const sky=new T.ShaderMaterial({
     side:T.BackSide,depthWrite:false,
-    uniforms:{seventh:{value:Number(c.number===7)},eighth:{value:Number(c.number===8||c.number===11)},establishing:{value:Number(c.number>100)},env:{value:texture('sky.webp')},sun:{value:direction},cloudiness:{value:c.number===14?.57:c.number===13?.26:c.number===12?.074:c.number===2?.18:c.number===9||c.number===10?.28:c.number===4?.39:1}},
+    uniforms:{seventh:{value:Number(c.number===7)},eighth:{value:Number(c.number===8||c.number===11)},establishing:{value:Number(c.number>100)},env:{value:texture('sky.webp')},sun:{value:direction},cloudiness:{value:c.number===15?.31:c.number===14?.57:c.number===13?.26:c.number===12?.074:c.number===2?.18:c.number===9||c.number===10?.28:c.number===4?.39:1}},
     vertexShader:`
       varying vec3 ray;
       void main(){
@@ -115,6 +115,11 @@ export function updateLight(light,c,origin){
     const back=smooth(49,15,origin.distanceTo(c.pin))
     direction.set(.81-.64*back,.24-.048*back,.56+.415*back).normalize()
     light.intensity=8.14
+  }
+  if(c.number===15){
+    const green=smooth(48,14,origin.distanceTo(c.pin))
+    direction.set(-.094-.033*green,.154+.083*green,-1).normalize()
+    light.intensity=7.73
   }
   if(c.number===14){
     const turn=smooth(64,217,-origin.z)
@@ -226,6 +231,11 @@ export function forest(scene,c,shade) {
   const forest=[]
   function plant(x,d,h,w,type) {
     if(c.shore(x,d)<3 || c.green(x,d)<6 || Math.abs(x-c.path(d))<2)return
+    if(c.number===15){
+      if(d<40||d>156&&d<c.length+57&&Math.abs(x-c.turn)<53)return
+      h*=.81
+      if(d>c.length-62)h*=.67
+    }
     if(c.number===14){
       const off=x-c.center(d)
       if(d<136&&x<1||d<53&&x>0)return
@@ -339,6 +349,21 @@ export function forest(scene,c,shade) {
       const x=c.center(Math.min(c.length,d))+side*(margin+Math.pow(rng(),1.4)*85)
       const h=8+rng()*13
       plant(x,d,h,h*(.78+.68*rng()),Math.floor(rng()*3))
+    }
+  }
+  if(c.number===15){
+    for(let i=0;i<52;i++){
+      const x=c.turn-63+2.45*i,d=c.length+57+21*rng()
+      forest.push({x,d,y:c.height(x,-d),h:7+7*rng(),w:13+6*rng(),type:i%3,light:.91})
+    }
+    for(let i=0;i<19;i++){
+      const d=225+5.5*i,x=c.turn-35-rng()*6
+      forest.push({x,d,y:c.height(x,-d),h:7+11*rng(),w:9+4*rng(),type:i%3,light:.83})
+    }
+    for(let i=0;i<14;i++){
+      const d=41+5.3*i,x=-15+34*rng()
+      if(Math.abs(x)<7.72)continue
+      forest.push({x,d,y:c.height(x,-d),h:4+4*rng(),w:8+3*rng(),type:i%3,light:.95})
     }
   }
   if(c.number===14){

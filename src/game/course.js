@@ -20,7 +20,7 @@ const holes = [
   [3,205,   0, -4, 15,11,   -9,5,0],
   [4,439,  32,  5, 10,16,    3,0,0],
   [5,529, 142, 11.27, 13,14,   -9,1,0],
-  [4,399, -10, -6, 11,15,   -6,0,0],
+  [4,398.54, -10, -6, 11,15,   -6,0,0],
   [4,393,  42, -6, 10,14,   71,1,0],
   [3,172,   0, -3, 20,11,  102,8,2],
   [5,502,-114,  3, 12,16,   -7,0,-1],
@@ -41,7 +41,7 @@ const drives = [
   [],
   [[263,16.7,5.71,4.12],[270.5,15.9,4.59,4.08],[278,12.99,5.91,4.08],[265,-19,3.78,19]],
   [[220,-24,4.2,5.9],[202,20,5.1,8.3],[212,20,4.2,7.5],[224,21,6,8.8],[243,17,5,4.2],[260,28,4.2,7.1]],
-  [[174,18,9,11],[212,-23,6,13],[260,20,7,13]],
+  [[252,-21,4.6,8],[264,-21,4.16,5.2],[268,-12,3.7,8.1],[276,-21,4.2,4.1],[285,-19,4.6,5.22],[292,-19,3.8,4.8],[324,12,5,5.5]],
   [[143,20,5,13],[217,-20,7,11],[256,18,6,7]],
   [],
   [[213,24,5,12],[270,24,11,8],[340,-22,4,26],[386,-20,5,25],[371,19,9,10]]
@@ -61,7 +61,7 @@ const traps = [
   [],
   [],
   [],
-  [[-16,-2,6,10],[15,10,6,7]],
+  [],
   [[-13,9,6,6],[14,-4,5,9],[4,16,6,4]],
   [],
   [[-17,-1,5,17],[17,0,6,11],[-2,20,10,4]]
@@ -81,6 +81,11 @@ const eleventhTraps=sections([
   [[-.45,8.87,2.6],[1.9,8.13,2.53],[4.05,7.26,2.1]],
   [[6.88,-3.85,2.33],[8.45,-6.75,2.83],[7.83,-10.02,3.1],[7.45,-12.21,3.47],
    [4.92,-14.65,3.47],[1.32,-14.26,4.43],[-1.26,-13.82,3.88]]
+])
+
+const fifteenthTraps=sections([
+  [[-11.2,-20,3.25],[-11.56,-17.52,4.1],[-10.3,-13.6,3.4],[-12.24,-10.8,3.1],[-13.65,-7.3,2.1]],
+  [[11.8,-4.9,2.61],[10.65,-3.42,2.98],[9.48,-.47,2.67],[7.9,.64,2.31],[6.76,.83,1.55]]
 ])
 
 // The two woods follow different bearings. Work in green coordinates
@@ -200,6 +205,8 @@ export class Course {
     this.number = number
     const [par,yards,turn,rise,rx,rz,bearing,club,coast] = holes[number-1]
     Object.assign(this,{par,yards,turn,rise,rx,rz,club,coast})
+    // At fifteen the rounded 399 yard display precedes a 342 yard
+    // drive and a remaining 56 yards to the flag.
     this.length = Math.sqrt((yards*YARD)**2-turn**2)
     this.sun = new Vector3(Math.sin(bearing*Math.PI/180),.328,-Math.cos(bearing*Math.PI/180)).normalize()
     this.sea = [0,0,0,-14,-20,-17,-20,-24,-31,-18,0,0,0,-8,0,0,-10,-5][number-1]
@@ -235,6 +242,10 @@ export class Course {
       this.wind.set(-.037,0,-.38)
       this.sun.set(.222,.146,-1).normalize()
     }
+    if(number===15){
+      this.sun.set(-.094,.149,-1).normalize()
+      this.wind.set(0,0,-1.25)
+    }
     if(number===14){
       this.wind.set(.15,0,-.48)
       this.sun.set(-.273,.151,-1).normalize()
@@ -247,6 +258,7 @@ export class Course {
   }
 
   center(d) {
+    if(this.number===15)return -.031*d+1.3*smooth(279,this.length,d)
     if(this.number===14){
       const corner=d-260.55
       const bend=(corner+Math.sqrt(corner*corner+92))*.5
@@ -263,6 +275,7 @@ export class Course {
   }
 
   width(d) {
+    if(this.number===15)return 6.5+13*smooth(60,176,d)-4*smooth(241,283,d)-8*smooth(305,354,d)
     if(this.number===14)return 6.2+12.6*smooth(90,166,d)+9.5*smooth(213,265,d)-15.1*smooth(363,438,d)-5.4*smooth(441,462,d)
     if(this.number===13)return 6.6+11.52*smooth(70,155,d)-3.24*smooth(215,256,d)+2.64*smooth(272,302,d)-11*smooth(319,372,d)
     if(this.number===4){
@@ -336,6 +349,11 @@ export class Course {
 
   green(x,d) {
     let u=(x-this.turn)/this.rx, v=(d-this.length)/this.rz
+    if(this.number===15){
+      const along=d-this.length,across=x-this.turn
+      return 10.1*(Math.hypot((across-2.16+.29*along)/(8.76-.66*Math.cos(.46*along)),(along+5.6)/10.59)-1)
+        +.13*Math.sin(across+along)
+    }
     if(this.number===14){
       const X=x-this.turn,D=d-this.length
       const across=.889*X-.458*D,along=.458*X+.889*D
@@ -422,6 +440,9 @@ export class Course {
 
   sand(x,d) {
     let best=50
+    if(this.number===15&&Math.abs(d-this.length)<29&&Math.abs(x-this.turn)<23){
+      best=contourSand(fifteenthTraps,x-this.turn,d-this.length)
+    }
     if(this.number===14&&Math.abs(d-this.length)<31&&Math.abs(x-this.turn)<31){
       const u=x-this.turn,v=d-this.length
       best=contourSand(fourteenthTraps,.889*u-.458*v,.458*u+.889*v)
@@ -488,6 +509,8 @@ export class Course {
   }
 
   path(d) {
+    if(this.number===15)return this.center(d)+18.41+17.4*smooth(15,91,d)
+
     if(this.number===14)return this.center(d)-9-23*smooth(9,122,d)-11*smooth(205,304,d)
     if(this.number===11)return this.center(d)-7.7-19*smooth(9,99,d)
     if(this.number===9)return this.center(d)-6-39*smooth(15,123,d)
@@ -509,6 +532,7 @@ export class Course {
     if (this.green(x,d)<1.2) return 'Fringe'
     if (this.teeEdge(x,d)<0) return 'Tee Box'
     if (Math.abs(x-this.path(d)) < 1.5 && d < this.length-28) return 'Path'
+    if(this.number===15&&d>this.length&&this.green(x,d)<2.85)return 'Light Rough'
     if(this.number===6 && d>this.length && this.green(x,d)<2.38)return 'Light Rough'
     const cut=this.cut(x,d)
     return cut<0 ? 'Fairway' : cut<2.1 ? 'Light Rough' : 'Rough'
@@ -654,6 +678,15 @@ export class Course {
       surround+=runway*(.032*d+.5+.21*grain-surround)
       surround-=smooth(-17,-80,d)*24
     }
+    if(this.number===15){
+      const side=x-this.center(d)
+      const shelf=-6.95+.002*(d-284)-1.71*smooth(288,305,d)+.003*side+.21*grain*smooth(9,21,Math.abs(side))
+        +.061*Math.max(0,Math.abs(side)-16)
+      surround+=(shelf-surround)*smooth(101,233,d)
+      const bank=this.rise+.016*u-.013*v+.88*smooth(5,12,v)+.18*grain
+      surround+=(bank-surround)*smooth(53,24,Math.hypot(u,v))
+      surround+=.11*Math.max(0,side-1.85)*smooth(75,14,d)-1.3*smooth(5,16,d)*smooth(64,28,d)
+    }
     if(this.number===14){
       const across=.889*u-.458*v,along=.458*u+.889*v
       const side=x-this.center(d)
@@ -696,6 +729,10 @@ export class Course {
     }
     let putting = this.rise + .063*Math.sin(u*.21+this.number)*Math.cos(v*.29)
       + u*.004*Math.cos(this.number) + v*(.004+.006*Math.sin(this.number*2))
+    if(this.number===15&&g<1){
+      const fall=.022*(v-1)*smooth(1.8,.5,u)*smooth(1.4,.66,v)*smooth(-5,-2,v)
+      putting=this.rise+.022*v+.014*u+fall
+    }
     if(this.number===14&&g<1){
       const across=.889*u-.458*v,along=.458*u+.889*v
       putting=this.rise+.007*across+.026*along

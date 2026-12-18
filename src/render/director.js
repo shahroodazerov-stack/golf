@@ -1,6 +1,6 @@
 import { Vector3 } from 'three'
 import { GREEN_TURN } from '../game/course.js'
-import { turnCamera, pumpCamera, saluteCamera } from './turn.js'
+import { turnCamera, pumpCamera, saluteCamera, pitchReactionCamera } from './turn.js'
 import { highlightCamera } from './highlight.js'
 import { openingCamera, fourthCamera } from './opening.js'
 import { clamp, smooth } from '../game/physics.js'
@@ -328,6 +328,36 @@ const thirteenthWedge=[
 
 // Two reverse angles look back along the descending woods. Ground
 // positions are relative to the pin. The first lens is wider and lower.
+// The operator pans through nearly 150 degrees as the drive crosses
+// the camera. Keep a continuous bearing across the whole arc.
+const fifteenthDrive=[
+  [32412,-2.99,.492],[32415,-2.984,.492],[32430,-2.922,.478],[32445,-2.815,.401],
+  [32460,-2.592,.151],[32466,-2.462,.038],[32475,-2.24,.014],[32490,-1.79,-.006],
+  [32505,-1.387,-.017],[32520,-1.068,-.026],[32535,-.844,-.029],[32550,-.693,-.032],
+  [32565,-.593,-.034],[32580,-.522,-.032],[32595,-.472,-.031],[32610,-.437,-.029],
+  [32625,-.414,-.028],[32640,-.399,-.027],[32655,-.393,-.026],[32685,-.39,-.026]
+]
+
+// Flight over the flag, with a descending camera which follows the
+// run toward the gallery. Depth and framing refer to the ball.
+const fifteenthPitch=[
+  [33030,-.05,-.839,8.97,320,242],[33045,-.045,-.94,11.6,319,232],
+  [33060,-.061,-.735,11.18,319,225],[33068,-.064,-.551,11.76,319,202],
+  [33075,-.067,-.343,12.15,319,195],[33090,-.068,-.223,10.76,319,228],
+  [33105,-.068,-.202,9.62,318,242],[33120,-.068,-.19,8.41,317,249],
+  [33135,-.069,-.187,7.88,317,255],[33150,-.071,-.184,7.46,315,261],
+  [33165,-.072,-.181,7.18,313,265],[33180,-.074,-.179,6.97,310,270],
+  [33195,-.075,-.177,6.81,308,275],[33225,-.079,-.175,6.68,306,279],
+  [33270,-.085,-.173,6.61,305,280],[33345,-.108,-.173,6.57,307,280],
+  [33443,-.155,-.173,6.52,311,280]
+]
+const fifteenthChip=[
+  [33879,-.728,-.061],[33885,-.734,-.064],[33900,-.779,-.071],
+  [33915,-.822,-.079],[33930,-.86,-.085],[33945,-.892,-.092],
+  [33960,-.92,-.099],[33975,-.94,-.104],[33990,-.953,-.107],
+  [34005,-.965,-.11],[34020,-.967,-.11],[34052,-.967,-.11]
+]
+
 const fourteenthDrive=[
   [29590,2.827,.34],[29595,2.81545,.32348],[29610,2.77864,.26040],
   [29625,2.72996,.14847],[29640,2.66962,.00611],[29655,2.63857,.00389],
@@ -409,8 +439,8 @@ function landingCamera(camera,r,path){
   const frame=clamp(r.replay.frame,path[0][0],path.at(-1)[0])
   const [,yaw,pitch,depth,x,y]=samplePath(path,frame)
   const approach=path===fourteenthPitch||path===thirteenthWedge||path===eleventhWedge||path===tenthWedge||path===thirdWedge||path===fourthPitch||path===fifthIron||path===sixthIron
-  camera.fov=path===fourteenthPitch?2*Math.atan(180/510)*180/Math.PI:path===thirteenthWedge?2*Math.atan(180/502)*180/Math.PI:path===eleventhWedge?2*Math.atan(180/520)*180/Math.PI:path===sixthIron?50.13:path===fourthPitch?39.598:path===tenthWedge?43.16:approach?36:43.16
-  camera.rotation.set(pitch,-yaw-(approach?0:r.aim),0)
+  camera.fov=path===fifteenthPitch?2*Math.atan(180/520)*180/Math.PI:path===fourteenthPitch?2*Math.atan(180/510)*180/Math.PI:path===thirteenthWedge?2*Math.atan(180/502)*180/Math.PI:path===eleventhWedge?2*Math.atan(180/520)*180/Math.PI:path===sixthIron?50.13:path===fourthPitch?39.598:path===tenthWedge?43.16:approach?36:43.16
+  camera.rotation.set(pitch,-yaw-(approach||path===fifteenthPitch?0:r.aim),0)
   const focal=180/Math.tan(camera.fov*Math.PI/360)
   const ray=v((x-320)/focal,(180-y)/focal,-1).applyQuaternion(camera.quaternion)
   camera.position.copy(approach?r.course.pin:r.current).addScaledVector(ray,-depth)
@@ -430,6 +460,9 @@ function chase(camera,r,elapsed){
   if(shot===19)return landingCamera(camera,r,sixthDrive)
   if(shot===20)return landingCamera(camera,r,sixthIron)
   if(shot===22)return seventhWedge(camera,r)
+  if(shot===53)return trackingCamera(camera,r,fifteenthDrive,v(11.6,.81,76.53),460)
+  if(shot===54)return landingCamera(camera,r,fifteenthPitch)
+  if(shot===55)return trackingCamera(camera,r,fifteenthChip,v(5.1,1.65,4.87),472)
   if(shot===48)return trackingCamera(camera,r,fourteenthDrive,v(-188.43,-7.888,190.828),417.35)
   if(shot===49)return trackingCamera(camera,r,fourteenthWood,v(-14.274,3.187,-.89),528.53)
   if(shot===50)return landingCamera(camera,r,fourteenthPitch)
@@ -529,6 +562,21 @@ export function cameraPose(camera,round) {
   camera.rotation.order='YXZ'
   const pan=(wedge?.055:.012)*smooth(.1,1.1,t)
   camera.rotation.set(pitch+(c.number===7?.028:c.number===8&&!r.putt?.007:0),-axis-.02165+pan,0)
+  if(c.number===15&&r.replay){
+    const shift=r.putt?-.08:chip?.067:pitchShot?-.046:0
+    camera.rotation.y-=shift
+    camera.position.sub(p).applyAxisAngle(v(0,1,0),-shift).add(p)
+    if(!chip){
+      const lift=pitchShot?.073:r.putt?.037:.051
+      camera.position.y-=lift*4.36
+      camera.rotation.x+=lift
+      if(pitchShot)camera.rotation.x-=.034*smooth(.1,1,t)
+    }
+    if(chip){
+      camera.position.y-=.019
+      camera.rotation.x-=.015*smooth(.2,1.4,t)
+    }
+  }
   if(c.number===14&&r.replay){
     const shift=[-.019,-.048,-.034,-.067,-.353][r.replay.index-48]??0
     camera.rotation.y-=shift
@@ -576,6 +624,8 @@ export function cameraPose(camera,round) {
   if(r.replay?.highlight && r.replay.highlight.scene!=='wipe'){
     if(splash)bunkerCamera(camera,r)
     else highlightCamera(camera,r,r.replay.highlight)
+  }else if(r.replay?.frame>=33444&&r.replay.frame<33656){
+    pitchReactionCamera(camera,r,r.replay.frame-33444)
   }else if(r.replay?.frame>=31018&&r.replay.frame<31296){
     coastalPutt(camera,r)
   }else if(r.replay?.frame>=28625&&r.replay.frame<28899){
@@ -620,11 +670,15 @@ export function cameraPose(camera,round) {
     const pos=at(center,-span*1.3,0,span*.81)
     pos.y=Math.max(pos.y,c.height(pos.x,pos.z)+3)
     const initial=camera.quaternion.clone()
-    const dolly=[0,48,49].includes(r.replay?.index)
+    const dolly=[0,48,49,53].includes(r.replay?.index)
     const age=r.replay ? r.replay.frame-r.replay.shot.scout[0] : 0
     const progress=r.replay ? smooth(0,chip?73:66,age) : 1
     const tilt=dolly ? smooth(33,68,age) : progress
-    if(r.replay?.index===48){
+    if(r.replay?.index===53){
+      framing(at(center,-51,-4.75,24.8),at(center,10.7,1.93,0),39.5)
+    }else if(r.replay?.index===54){
+      framing(at(c.pin,-13.61,1.98,8.5),at(c.pin,-1.6,-.224,0),39.5)
+    }else if(r.replay?.index===48){
       framing(at(center,-58.42,.05,31.2),at(center,9.5,-.5,0),39.5)
     }else if(r.replay?.index===49){
       framing(at(center,-46.4,-.6,25.7),at(center,8.6,-4.74,0),39.5)
@@ -710,7 +764,7 @@ export function cameraPose(camera,round) {
       showPlayer=false
     }else if(!r.putt && t>=cutTime(r)){
       chase(camera,r,elapsed)
-      showPlayer=false
+      showPlayer=r.replay?.index===55
     }
   }
   camera.updateProjectionMatrix()

@@ -205,3 +205,50 @@ export function saluteCamera(camera,r,age){
   const ray=V((x-320)/focal,0,-1).applyQuaternion(camera.quaternion)
   camera.position.copy(actor.origin).add(V(0,y,0)).addScaledVector(ray,-depth)
 }
+
+// The missed pitch cuts to a chest-high close-up. The player drops
+// his gaze, turns to the right and opens his palm before looking back.
+export function pitchReaction(r,age){
+  const p=swingPose(-1,r.club,r.type,r.power,0)
+  const nod=smooth(15,36,age)*(1-smooth(40,63,age))
+  const glance=smooth(42,77,age)*(1-smooth(153,181,age))
+  const pivot=smooth(54,88,age)*(1-smooth(157,186,age))
+  const shrug=smooth(74,95,age)*(1-smooth(98,121,age))
+  const sigh=smooth(93,132,age)*(1-smooth(138,178,age))
+  const breathe=Math.sin(age*.064)
+  p.bearing=3.01
+  p.scale=V(.946,.918,.942)
+  p.origin=r.origin.clone()
+  p.origin.y=r.course.height(p.origin.x,p.origin.z)
+  p.yaw=-p.bearing-.08-.32*pivot
+  p.pelvis.set(-.037*pivot,.973+.008*breathe,.017*pivot)
+  p.hipQ.copy(Q(.01,-.07*pivot,0))
+  p.torsoQ.copy(Q(.052+.065*nod+.017*breathe,-.49*pivot,.017*breathe-.023*shrug))
+  p.neckQ.copy(Q(.031+.32*nod,-.78*glance,0))
+  p.headQ.copy(Q(.05-.2*(1-smooth(5,27,age))+.55*nod+.09*sigh,-1.153*glance-.091*sigh,.053*breathe-.127*sigh))
+  p.stance=.137
+  p.follow=p.back=p.heel=p.release=0
+  const right=V(-.289,.819,.02).lerp(V(-.342,1.029,.34),shrug)
+  const left=V(.265,.832,.071).lerp(V(.091,1.093,.329),shrug)
+  p.grip.copy(left)
+  p.shaft.set(-.065-.017*shrug,.994-.61*shrug,.052+.84*shrug).normalize()
+  // He carries the wedge just below the head. Offset its origin
+  // along the shaft so the glove stays fixed on the steel.
+  p.shaftLength=.838
+  p.grip.addScaledVector(p.shaft,-.605)
+  p.palm=(sign,hand)=>hand.copy(sign>0?left:right)
+  p.pole=(sign,pole)=>pole.lerp(V(.57*sign,-.63,-.43),shrug)
+  p.hand=(sign,q)=>{if(sign<0)q.copy(Q(1.43-1.37*shrug,-.26-.36*shrug,-.19+2.92*shrug))}
+  p.relaxed=true
+  return p
+}
+
+export function pitchReactionCamera(camera,r,age){
+  const actor=pitchReaction(r,age)
+  const t=smooth(46,109,age)*(1-smooth(149,190,age))
+  const focal=2980
+  camera.fov=2*Math.atan(180/focal)*180/Math.PI
+  camera.rotation.set(.044,-actor.bearing,0,'YXZ')
+  const ray=V((342-14*t-320)/focal,0,-1).applyQuaternion(camera.quaternion)
+  camera.position.copy(actor.origin).add(V(0,1.307,0)).addScaledVector(ray,-6.5)
+}

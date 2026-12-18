@@ -730,3 +730,60 @@ test('terrain stays below the line of sight during all three landings on fourtee
     }
   }
 })
+
+test('the fifteenth runs through the green and saves par from light rough',()=>{
+  const r=new Round(),replay=new Replay(r)
+  for(const [start,readings,tolerance] of [
+    [32250,[15,53,85,114,139,161,182,200,217,233,248,262,276,288,301,309,313,316,320,323,327,330,333,336,338,339,341,342,342,342],1.16],
+    [32955,[2,11,20,27,35,42,49,54,56,58,59,60,61,62,62,62,62,63,63,63,63,63,62,62,62,63,63,63],.86],
+    [33780,[1,2,3,4,5,5,6,6,7,7,7,8,8,8,8,8],.88],
+    [34170,[2,3,4],.44]
+  ]){
+    for(const [i,distance] of readings.entries()){
+      replay.seek(start+i*15)
+      const actual=r.ball.distance/(r.putt?.3048:.9144)
+      assert.ok(Math.abs(actual-distance)<tolerance,'frame '+replay.frame+' distance '+actual)
+    }
+  }
+  for(const [frame,lie,range,type] of [
+    [32220,'Tee Box',399,'Full'],[32910,'Fairway',56,'Pitch'],
+    [33750,'Light Rough',7,'Chip'],[34095,'Green',4,'Putt']
+  ]){
+    replay.seek(frame)
+    assert.equal(r.lie,lie)
+    assert.equal(Math.round(r.target),range)
+    assert.equal(r.type,type)
+  }
+  replay.seek(34215)
+  assert.equal(r.ball.phase,'holed')
+  assert.equal(r.score,-3)
+  assert.equal(r.resultName,'Par')
+  assert.equal(r.history.length,57)
+})
+
+test('the fifteenth tracks three landings, then holds the camera behind the putt',async()=>{
+  const {cameraPose,toScreen}=await import('../src/render/director.js')
+  const {PerspectiveCamera,Vector3}=await import('three')
+  const r=new Round(),replay=new Replay(r),camera=new PerspectiveCamera(36,16/9,.04,3000)
+  const sample=new Vector3()
+  for(const [from,to] of [[32412,32724],[33030,33444],[33879,34053],[34158,34200]]){
+    for(let f=from;f<to;f++){
+      replay.seek(f)
+      assert.equal(cameraPose(camera,r),f>=33879)
+      const pos=toScreen(r.current,camera)
+      assert.ok(pos.inFront&&pos.x>42&&pos.x<58&&pos.y>37&&pos.y<94,'framing at '+f)
+      if(r.ball.phase==='sink')continue
+      const steps=Math.ceil(camera.position.distanceTo(r.current)/.25)
+      for(let j=0;j<=steps;j++){
+        sample.lerpVectors(camera.position,r.current,j/steps)
+        assert.ok(sample.y>r.course.height(sample.x,sample.z),'terrain obscures the ball at '+f)
+      }
+    }
+  }
+  for(const [frame,x,y] of [[33030,320,242],[33075,319,196],[33195,308,275],[33300,305,279]]){
+    replay.seek(frame)
+    cameraPose(camera,r)
+    const pos=toScreen(r.current,camera)
+    assert.ok(Math.hypot(pos.x*6.4-x,pos.y*3.6-y)<3,'frame '+frame)
+  }
+})

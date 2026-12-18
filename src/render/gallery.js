@@ -54,7 +54,7 @@ export async function loadFans(){
   return Promise.all([fetchPart('fan'),fetchPart('near')])
 }
 
-export function people(scene,items,model,rng,time,cheer){
+export function people(scene,items,model,rng,time,cheer,castShadow=false){
   if(!items.length)return
   const geo=fanGeometry(model)
   const material=new T.MeshLambertMaterial()
@@ -114,6 +114,7 @@ export function people(scene,items,model,rng,time,cheer){
       transformed.y+=cheer*.049*max(0.,sin(phase*5.));
     `)
   }
+  audience.castShadow=castShadow
   audience.receiveShadow=true
   audience.frustumCulled=true
   scene.add(audience)
@@ -168,7 +169,7 @@ function signTexture(c,marker=false) {
       g.fillText(c.number,192,298)
       g.font='bold 36px Arial'
       g.fillText('PAR '+c.par,192,473)
-      g.fillText((c.number===10?495:c.yards)+' YARDS',192,520)
+      g.fillText((c.number===10?495:Math.round(c.yards))+' YARDS',192,520)
       g.fillStyle='#f5eee1'
       g.fillRect(0,589,w,251)
       g.fillStyle='#279dc2'
@@ -198,11 +199,98 @@ function hospitality(scene,c,x,d,width,levels=1) {
   }
 }
 
+// Spectators form two ropes behind the green. Limit dynamic shadows to
+// this group so the low sun reaches the turf between the spectators.
+function fifteenthGallery(scene,c,models,rng,far,time,cheer){
+  const crowd=[]
+  for(let j=0;j<3;j++){
+    for(let i=0;i<45;i++){
+      const u=-13.05+.653*i+rng()*.11
+      const x=c.turn+u,d=c.length+10.33+.287*u-.014*u*u+.797*j+rng()*.34+2.16*smooth(2.62,.16,Math.abs(u-2.23))
+      if(rng()<.09+j*.18||c.sand(x,d)<.8)continue
+      crowd.push({x,y:c.height(x,-d),z:-d,yaw:-.125*u+.17})
+    }
+    for(let i=0;i<54;i++){
+      const x=c.turn+19.29+j*.71+.44*rng(),d=c.length-27.7+.65*i
+      if(rng()>.27)far.push({x,y:c.height(x,-d),z:-d,yaw:-1.46})
+    }
+    for(let i=0;i<92;i++){
+      const x=c.turn-24.8-j*.71-rng()*.28,d=246+.664*i
+      if(rng()>.21)far.push({x,y:c.height(x,-d),z:-d,yaw:1.4})
+    }
+    for(let i=0;i<75;i++){
+      const x=c.turn-19.2+i*.64,d=c.length+29.28+j*.82+rng()*.57
+      if(rng()>.17)far.push({x,y:c.height(x,-d),z:-d,yaw:.17})
+    }
+  }
+  people(scene,crowd,models[1],rng,time,cheer,true)
+  const structures=new T.Group()
+  const white=0xf3f1ea,steel=0x9ba6ad,glass=0x424d57
+  const board=signage(2048,160,(g,w,h)=>{
+    g.fillStyle='#f3f7fa'
+    g.fillRect(0,0,w,h)
+    for(let x=158;x<w;x+=665){
+      emblem(g,x-83,80,36)
+      g.fillStyle='#14252c'
+      g.font='bold 55px Arial'
+      g.fillText('AT&T',x+17,83)
+      emblem(g,x+142,80,36)
+      g.font='bold 19px Arial'
+      g.fillText('AT&T',x+210,62)
+      g.fillText('PEBBLE BEACH',x+256,81)
+      g.fillText('PRO-AM',x+231,100)
+      g.font='bold 48px Arial'
+      g.fillText('FedEx',x+426,82)
+      g.fillRect(x+506,65,24,6)
+      g.fillRect(x+515,65,6,31)
+    }
+  })
+  function pavilion(x,d,length,base){
+    const frame=new T.Group()
+    frame.position.set(x,base,-d)
+    structures.add(frame)
+    box(frame,white,-5,.34,0,10,4.26,length)
+    box(frame,glass,-6,4.62,0,7.84,4.54,length-2)
+    for(const side of [-1,1]){
+      const roof=box(frame,white,-6+side*2.09,7.39,0,4.57,.17,length-1.34)
+      roof.rotation.z=-side*.276
+      box(frame,white,-6,6.92,side*(length*.5-1),7.92,.31,.09)
+      for(let k=0;k<5;k++)box(frame,white,-6,7.13+k*.18,side*(length*.5-1),7.64-1.48*k,.21,.072)
+      for(let i=0;i<5;i++)box(frame,white,-2.14-i*1.94,4.63,side*(length*.5-.98),.113,4.55,.11)
+    }
+    for(let i=0;i<=length;i++){
+      const z=i-length/2
+      if(i>0&&i<length&&i%3===1)box(frame,white,-2.07,4.63,z,.12,4.64,.12)
+      box(frame,steel,-.08,3.019,z,.053,1.12,.056)
+      if(rng()<.83)far.push({x:x-.51-rng()*.39,y:base+2.47,z:z-d,yaw:1.52})
+    }
+    for(const y of [2.62,3.55])box(frame,steel,-.08,y,0,.068,.063,length)
+    for(const y of [3.78,4.57,6.83])box(frame,white,-2.05,y,0,.11,.078,length-2)
+    const wall=mesh(scene,new T.PlaneGeometry(length,2.34),board,x+.017,base+1.23,-d)
+    wall.rotation.y=Math.PI/2
+  }
+  pavilion(c.turn-22.7,319.1,32,-7.43)
+  pavilion(c.turn-26.6,229.1,36,-6.77)
+  grandstand(scene,far,rng,c.turn-17.71,c.rise-.54,-c.length+6.69,1.674,33.78,7,board)
+  cypress(scene,c.turn+18.96,c.height(c.turn+18.96,-355.21),-355.21,14.3,6.2,151)
+  for(const [u,v,w,k] of [[-12,40,9,0],[2,47,12,0],[14,41,17,1],[27,43,18,1],[-34,39,12,0]]){
+    const x=c.turn+u,d=c.length+v,y=c.height(x,-d)
+    box(structures,white,x,y+1,-d,w,3.81,7)
+    for(const side of [-1,1]){
+      const roof=box(structures,k?0x854838:0x4a545e,x,y+3.31,-d+1.87*side,w+.49,.27,4.08)
+      roof.rotation.x=.26*side
+    }
+    for(let i=1;i<w;i+=2.9)box(structures,glass,x+i-w*.5,y+1.35,-d+3.53,1.53,1.46,.076)
+  }
+  mergeStructures(scene,structures)
+}
+
 export function gallery(scene,c,models,shade){
   const rng=random(c.number*19223)
   const time={value:0},cheer={value:0}
   const far=[],near=[]
   function fan(x,d,yaw){
+    if(c.number===15&&(d>92||x>0))return
     if(c.number===13&&d>266&&d<293&&x<c.center(d))return
     if(c.number===14){
       if(d<90&&x>0||d>108&&d<387&&x>c.center(d))return
@@ -469,6 +557,7 @@ export function gallery(scene,c,models,shade){
       }
     }
   }
+  if(c.number===15)fifteenthGallery(scene,c,models,rng,far,time,cheer)
   if(c.number===17)peninsula(scene,c,far,rng)
   people(scene,near,models[1],rng,time,cheer)
   people(scene,far,models[0],rng,time,cheer)
@@ -476,6 +565,23 @@ export function gallery(scene,c,models,shade){
   for(const x of [-1.72,1.665]){
     const marker=box(scene,cube,x,.094,0,.188,.188,.188)
     marker.rotation.y=x<0?.53:-.47
+  }
+  if(c.number===15){
+    scoringTower(scene,c,-7.65,45.2,.86,14,.735)
+    scoringTower(scene,c,c.turn+7.97,c.length+37.98,-.11,15,1.192)
+    const sign=sponsorSign()
+    const letters=mesh(scene,new T.PlaneGeometry(7.91,2.87),sign,12.03,c.height(12.03,-30.46)+1.67,-30.46)
+    letters.rotation.y=-1.08
+    sign.emissive.setScalar(.226)
+    for(const side of [-1,1]){
+      const panel=mesh(scene,new T.PlaneGeometry(4.12,.94),tournamentBanner(),3.64*side,.49,-.63)
+      panel.rotation.y=-1.39*side
+      for(const d of [17.4,28.43,47.11]){
+        const x=side*1.54-d*.024
+        box(scene,cube,x,c.height(x,-d)+.09,-d,.19,.18,.19)
+      }
+    }
+    return {time,cheer}
   }
   if(c.number===14){
     scoringTower(scene,c,138.23,484.76,-.28,14,.901)
@@ -768,12 +874,12 @@ function scoringTower(scene,c,x,d,angle,number,scale=1){
       g.fillStyle='#fffef7'
       g.fillRect(0,0,w,h)
       g.font='bold 150px Arial'
-      g.fillStyle=number>=12&&number<=14?'#185ba2':'#59a5b0'
+      g.fillStyle=number>=12&&number<=15?'#185ba2':'#59a5b0'
       g.fillText(String(number),290,143)
       g.beginPath()
       g.arc(192,395,117,0,Math.PI*2)
       g.clip()
-      g.fillStyle=number>=12&&number<=14?'#1a76bb':'#64bdd9'
+      g.fillStyle=number>=12&&number<=15?'#1a76bb':'#64bdd9'
       g.fillRect(0,0,w,h)
       g.fillStyle='#ece1a9'
       g.beginPath()
@@ -800,7 +906,7 @@ function scoringTower(scene,c,x,d,angle,number,scale=1){
   }
   for(const h of [6.31,6.73])box(tower,rail,0,h,1.32,2.66,.041,.041)
   box(tower,rail,1.47,7.1,1.47,.03,2.54,.03)
-  if(c.number===12||c.number===13||c.number===14){
+  if(c.number===12||c.number===13||c.number===14||c.number===15){
     // The distant tower shadow is included in the baked turf shade.
     tower.traverse(piece=>{
       if(!piece.isMesh)return
@@ -808,8 +914,8 @@ function scoringTower(scene,c,x,d,angle,number,scale=1){
       if(piece.material.color){
         piece.material.color.multiplyScalar(1.29)
         if(piece.material.map){
-          piece.material.color.setScalar(c.number===14?.98:c.number===13?1.39:2.16)
-        }else piece.material.emissive.setRGB(.328,.413,.473).multiplyScalar(c.number===14?.51:c.number===13?.63:1)
+          piece.material.color.setScalar(c.number>=14?.98:c.number===13?1.39:2.16)
+        }else piece.material.emissive.setRGB(.328,.413,.473).multiplyScalar(c.number>=14?.51:c.number===13?.63:1)
       }
     })
   }

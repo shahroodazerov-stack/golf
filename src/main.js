@@ -13,7 +13,7 @@ import { mesh,disposeScene } from './render/common.js'
 import { loadPlayer, Golfer } from './render/golfer.js'
 import { walkIn, fourthWalk, eighthWalk, handoff, Caddie } from './render/opening.js'
 import { swingPose } from './render/swing.js'
-import { turnPose, watchPutt, fistPump, salute } from './render/turn.js'
+import { turnPose, watchPutt, fistPump, salute, pitchReaction } from './render/turn.js'
 import { eagleWalk } from './render/highlight.js'
 import { Tracer } from './render/guide.js'
 import { SandSpray } from './render/sand.js'
@@ -139,7 +139,8 @@ function renderView(showOverlay){
   caddie?.update(r,frame)
   const exchange=frame>=17209&&frame<17365
   let pose
-  if(frame>=28625&&frame<28899)pose=salute(r,frame-28625)
+  if(frame>=33444&&frame<33656)pose=pitchReaction(r,frame-33444)
+  else if(frame>=28625&&frame<28899)pose=salute(r,frame-28625)
   else if(frame>=28048&&frame<28199)pose=fistPump(r,frame-28048)
   else if(frame>=22374&&frame<22521)pose=fistPump(r,frame-22374)
   else if(frame>=20635&&frame<20832)pose=turnPose(r,frame)
@@ -156,9 +157,10 @@ function renderView(showOverlay){
     const u=r.origin.x-c.pin.x,v=c.pin.z-r.origin.z
     const edge=.537*u+.844*v-.54*(.844*u-.537*v)+2.4
     const shade=c.number===1&&r.distance<22&&edge<0
-    golfer.setExposure(c.number===14?(r.lie==='Tee Box'?.23:.52):c.number===11&&!r.putt?.49:c.number===6&&r.lie==='Tee Box'?.069:c.number===3?.115:shade?.072:1)
+    const backlit=c.number===15&&r.type!=='Chip'&&!(frame>=33444&&frame<33656)
+    golfer.setExposure(backlit?.203:c.number===15?(r.type==='Chip'?1.14:.73):c.number===14?(r.lie==='Tee Box'?.23:.52):c.number===11&&!r.putt?.49:c.number===6&&r.lie==='Tee Box'?.069:c.number===3?.115:shade?.072:1)
   }
-  const onGreen=r.replay?.index===5 && (r.replay.frame>=4010||r.scout)
+  const onGreen=r.hole===15&&(r.scout||frame>=33030&&frame<33444)||r.replay?.index===5 && (r.replay.frame>=4010||r.scout)
   const aboveBluff=r.hole===5&&(r.scout||r.ball?.distance>134)
   updateLight(light,c,onGreen||aboveBluff||cue?.name?c.pin:r.origin)
   if(r.hole===10&&frame>=21529&&frame<21918){
