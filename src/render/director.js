@@ -93,8 +93,55 @@ function ironCamera(camera,r){
   camera.rotation.set(pitch,-pan,0)
 }
 
+// On the two long landings the background moves in opposite directions.
+// Each row holds frame, pan relative to the flight line, pitch, optical
+// depth and the ball's measured screen coordinates.
+const secondDrive=[
+  [3330,2.68,.213,58,320,192],[3345,2.68,.187,49,320,189],
+  [3360,2.68,.125,42,320,189],[3375,2.68,.009,36,320,203],
+  [3390,2.674,-.11,30,320,196],[3420,2.65,-.114,24,319,200],
+  [3450,2.59,-.124,19,316,211],[3480,2.47,-.139,15,314,225],
+  [3510,2.29,-.142,12.4,313,242],[3540,2.12,-.152,11,315,251],
+  [3555,2.065,-.156,10.6,316,254],[3585,2.03,-.156,10.4,320,254]
+]
+const thirdDrive=[
+  [6801,-2.71,.208,53,320,190],[6810,-2.71,.196,49,320,190],
+  [6825,-2.714,.156,41,320,194],[6840,-2.72,.087,34,320,198],
+  [6855,-2.73,-.06,26,320,201],[6870,-2.722,-.08,23,320,200],
+  [6900,-2.692,-.078,19,320,202],[6930,-2.62,-.08,16,323,214],
+  [6945,-2.565,-.081,14.4,325,224],[6960,-2.48,-.084,13,327,233],
+  [6975,-2.38,-.086,12,328,240],[6990,-2.275,-.091,11.4,329,247],
+  [7005,-2.174,-.093,11.1,328,251],[7020,-2.09,-.097,10.9,326,254],
+  [7035,-2.02,-.099,10.8,324,255],[7050,-1.97,-.101,10.65,322,255],
+  [7075,-1.946,-.103,10.55,320,256]
+]
+const thirdWedge=[
+  [7452,2.46,.441,9.4,148,533],[7470,2.426,.394,9.36,163,512],
+  [7485,2.34,.263,9.27,202,455],[7494,2.22,.06,9.1,266,337],
+  [7500,2.154,-.078,9.04,305,266],[7515,2.079,-.096,9.01,346,255],
+  [7530,1.995,-.109,8.98,390,250],[7545,1.965,-.111,8.96,405,249],
+  [7575,1.959,-.115,8.96,408,247]
+]
+
+function landingCamera(camera,r,path){
+  const frame=clamp(r.replay.frame,path[0][0],path.at(-1)[0])
+  const [,yaw,pitch,depth,x,y]=samplePath(path,frame)
+  const approach=path===thirdWedge
+  camera.fov=approach?36:43.16
+  camera.rotation.set(pitch,-yaw-(approach?0:r.aim),0)
+  const focal=180/Math.tan(camera.fov*Math.PI/360)
+  const ray=v((x-320)/focal,(180-y)/focal,-1).applyQuaternion(camera.quaternion)
+  camera.position.copy(approach?r.course.pin:r.current).addScaledVector(ray,-depth)
+  const p=camera.position
+  p.y=Math.max(p.y,r.course.height(p.x,p.z)+.86)
+}
+
 function chase(camera,r,elapsed){
-  if(r.replay?.index===5)return ironCamera(camera,r)
+  const shot=r.replay?.index
+  if(shot===4)return landingCamera(camera,r,secondDrive)
+  if(shot===5)return ironCamera(camera,r)
+  if(shot===10)return landingCamera(camera,r,thirdDrive)
+  if(shot===11)return landingCamera(camera,r,thirdWedge)
   const wedge=r.ball.high>.5
   const path=wedge?approach:follow
   const bounce=r.ball.firstBounce??r.predicted.firstBounce??r.predicted.time

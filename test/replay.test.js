@@ -6,7 +6,7 @@ import {Replay,shots,lastFrame} from '../src/game/replay.js'
 test('rewind, seek and playback agree at impact, camera cuts and result holds',()=>{
   const a=new Round(),b=new Round(),linear=new Replay(a),random=new Replay(b)
   linear.seek(0)
-  for(const frame of [343,449,473,498,499,659,900,920,946,1273,1319,1320,1469,1680,1686,1817,1858,2140,2273,2408,2480,2520,2599,2600,3166,3167,3330,3622,3848,4100,4276,4738,4776,5050,5315,5541,5701,5930,6040,6084,6107,lastFrame]){
+  for(const frame of [343,449,473,498,499,659,900,920,946,1273,1319,1320,1469,1680,1686,1817,1858,2140,2273,2408,2480,2520,2599,2600,3166,3167,3330,3622,3848,4100,4276,4738,4776,5050,5315,5541,5701,5930,6040,6084,6107,6427,6428,6639,6640,6801,7114,7320,7452,7767,7959,8005,lastFrame]){
     while(linear.frame<frame)linear.tick(Math.min(.023,(frame-linear.frame)/30))
     random.seek(frame)
     assert.equal(a.state,b.state,'frame '+frame)
@@ -16,8 +16,8 @@ test('rewind, seek and playback agree at impact, camera cuts and result holds',(
     assert.deepEqual(a.scores,b.scores)
     random.seek(0)
   }
-  assert.deepEqual(a.scores,[4,6])
-  assert.equal(a.history.length,10)
+  assert.deepEqual(a.scores.slice(0,3),[4,6,3])
+  assert.equal(a.history.length,shots.length)
   assert.equal(b.history.length,0)
   assert.ok(linear.paused)
 })
@@ -129,4 +129,24 @@ test('the 6 iron cuts behind the cup and pans across the flag',async()=>{
   }
   const ball=toScreen(r.current,camera)
   assert.ok(Math.hypot(ball.x*6.4-323,ball.y*3.6-286)<12)
+})
+
+test('third-hole carry, roll and birdie match the footage at half-second intervals',()=>{
+  const r=new Round(),replay=new Replay(r)
+  for(const [frame,samples,limit] of [
+    [6645,[13,41,65,87,106,124,140,156,170,184,197,210,222,235,
+      246,250,253,257,260,263,266,268,271,272,274,275,275,276,276,276,276],1.5],
+    [7335,[15,28,39,49,59,67,76,85,94,103,113,120,121,123,123,123,123,123],.8],
+    [7965,[1,3,4],.7]
+  ]){
+    for(const [j,distance] of samples.entries()){
+      replay.seek(frame+j*15)
+      const actual=r.ball.distance/(r.putt?.3048:.9144)
+      assert.ok(Math.abs(actual-distance)<limit,'frame '+replay.frame+' measured '+distance+', simulated '+actual)
+    }
+  }
+  replay.seek(8005)
+  assert.equal(r.ball.phase,'holed')
+  assert.equal(r.resultName,'Birdie')
+  assert.equal(r.score,0)
 })

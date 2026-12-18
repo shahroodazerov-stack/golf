@@ -48,6 +48,13 @@ export function foreground(scene,c,model){
     tree(14.1,19,14.7,-.4)
     tree(9.3,32,10.6,2.45)
     if(c.number!==1)tree(-19.9,34,9.3,.86)
+    if(c.number===3){
+      tree(-6.7,12.8,8.67,1.49)
+      tree(-65.9,259,8.42,-.74)
+      tree(-65.8,256,7.69,.93)
+      tree(c.turn+21,c.length+6.2,10.14,-1.93)
+      tree(c.turn+24,c.length+8.2,9.29,-.31)
+    }
     if(c.number===2){
       tree(6.93,7.62,8.1,.87)
       tree(7.81,10.42,9,1.43)

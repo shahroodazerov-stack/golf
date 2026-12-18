@@ -23,9 +23,9 @@ Use Node 22.12 or later and run `npm ci`, then `npm run dev`. Open the Vite addr
 
 ## Replay
 
-Open `/?replay` to watch the opening walk to the tee and the first two holes. The player takes a 3 wood, a high 56° wedge that spins back to the fairway, a chip past the flag and a 12-foot putt for par. The replay uses the live shot solver. It stores the controls for each stroke and uses the resulting lie for the next one. The recorded swing meter readings and the estimated launch angles use separate scales.
+Open `/?replay` to watch the opening walk to the tee and the first three holes. The player takes a 3 wood, a high 56° wedge that spins back to the fairway, a chip past the flag and a 12-foot putt for par. The replay uses the live shot solver. It stores the controls for each stroke and uses the resulting lie for the next one. The recorded swing meter readings and the estimated launch angles use separate scales.
 
-Tap the course or press Space to pause or resume. Use Left and Right to step one frame, or hold Shift to step a second. Escape returns to interactive play. For a static view at a specific frame, open `/?still&frame=1469` at 640 × 360. With this route loaded, `window.golf.seek(1590)` advances to the rollback. On the second hole the drive runs to 317 yards, the 6 iron leaves 11 feet for eagle, and a downhill miss leads to a four-putt bogey. The current replay covers the opening ten strokes. Presentation sequences and the remaining filmed holes are in progress.
+Tap the course or press Space to pause or resume. Use Left and Right to step one frame, or hold Shift to step a second. Escape returns to interactive play. For a static view at a specific frame, open `/?still&frame=1469` at 640 × 360. With this route loaded, `window.golf.seek(1590)` advances to the rollback. On the second hole the drive runs to 317 yards, the 6 iron leaves 11 feet for eagle, and a downhill miss leads to a four-putt bogey. On the third, a 276-yard 3 iron and a wedge set up a five-foot birdie putt. The current replay covers the opening thirteen strokes. Presentation sequences and the remaining filmed holes are in progress.
 
 ## Implementation
 

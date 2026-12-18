@@ -8,7 +8,7 @@ const holes = [
   // par, yards, dogleg, rise, green radii, sun bearing, starting club, coastal side
   [4,357,  66, -2, 11,16, -117,1,0],
   [5,508, -34, -8, 12,17, -141,0,0],
-  [4,385,-101,  4, 11,13,   96,3,0],
+  [4,385,-101,  4, 11,13,   96,2,0],
   [4,345,  25, -3, 10,14,   69,0,1],
   [3,203,   0, -7,  9,15,   64,5,1],
   [5,527,  53, 16, 13,15,  115,0,1],
@@ -285,6 +285,17 @@ export class Course {
       const edge=smooth(55,22,Math.abs(v))*smooth(86,32,Math.abs(u))
       const bank=-8.47+.47*Math.cos(.11*u+.065*v)+.035*v+.043*Math.abs(u)
       surround+=(bank-surround)*edge
+    }
+    if(this.number===3){
+      const view=smooth(170,207,d)*smooth(320,297,d)*smooth(99,56,Math.abs(x+80))
+      const base=2.89+.62*Math.sin(.037*x+.035*d)+.52*Math.cos(.072*d)
+      surround+=(base-surround)*view
+      const fringes=smooth(82,36,Math.hypot(u,v))
+      const bank=3.86+.86*Math.sin(.047*u+.051*v)+1.65*smooth(9,22,u)-.61*smooth(-8,-29,v)
+      surround+=(bank-surround)*fringes
+      const shelf=smooth(184,211,d)*smooth(295,257,d)*smooth(36,19,Math.abs(x-this.center(d)))
+      const grade=3.47-.031*(d-220)
+      surround+=(grade-surround)*shelf
     }
     let putting = this.rise + .063*Math.sin(u*.21+this.number)*Math.cos(v*.29)
       + u*.004*Math.cos(this.number) + v*(.004+.006*Math.sin(this.number*2))

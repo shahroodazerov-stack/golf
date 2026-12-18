@@ -26,10 +26,18 @@ export const shots=[
   {start:5701,contact:5929.5,power:.06345833,offset:-.076822917,target:6,addressPower:42,
     meter:{face:6.76,path:-4.42,power:47,transition:'OVERSWING'}},
   {start:6040,contact:6083.75,power:.04488542,offset:-.01903646,target:4,addressPower:40,
-    meter:{face:-11.54,path:0,power:51,transition:'OVERSWING'}}
+    meter:{face:-11.54,path:0,power:51,transition:'OVERSWING'}},
+
+  // Third hole. A 3 iron over the bunkers leaves 122 yards into the green.
+  {start:6428,scout:[6474,6591],contact:6639.5,cut:6801,power:.98,aim:-.1342717312,loft:7.29245,club:2,target:246,
+    meter:{face:-15.80,path:0,power:98,transition:'PERFECT'}},
+  {start:7114,scout:[7132,7287],contact:7319.5,cut:7452,power:.97,offset:-.00413260864,loft:1.6923,club:11,target:119,
+    meter:{face:-5.23,path:0,power:97,transition:'PERFECT'}},
+  {start:7767,contact:7958.5,power:.05215811584,offset:.0573702912,target:4,addressPower:37,
+    meter:{face:-7.22,path:-8.45,power:44,transition:'OVERSWING'}}
 ]
 export const FPS=30
-export const lastFrame=6427
+export const lastFrame=8009
 
 function setShot(r,shot){
   if(shot.club!==undefined)r.club=clubs[shot.club]
@@ -45,6 +53,12 @@ function setShot(r,shot){
 
 // Store a checkpoint at address only. Every ball position, including the
 // starting lie of the next stroke, comes from Round and its 240 Hz solver.
+// Recorded shots already supply the power and club. Skip the live power
+// search at each address when building the checkpoints.
+class RecordedRound extends Round {
+  suggest(){this.power=1}
+}
+
 export class Replay {
   constructor(round){
     this.round=round
@@ -52,7 +66,7 @@ export class Replay {
     this.index=-1
     this.frame=-1
     this.paused=false
-    const simulation=new Round()
+    const simulation=new RecordedRound()
     for(const shot of shots){
       setShot(simulation,shot)
       this.checkpoints.push({...simulation,events:[],scores:[...simulation.scores],history:[...simulation.history]})

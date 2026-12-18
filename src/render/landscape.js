@@ -148,6 +148,16 @@ export function forest(scene,c,shade) {
   function plant(x,d,h,w,type) {
     if(c.shore(x,d)<3 || c.green(x,d)<6 || Math.abs(x-c.path(d))<2)return
     let shadeFactor=1
+    if(c.number===3){
+      const u=x-c.turn,v=d-c.length
+      if(d<119 && x<0 && x>-30)return
+      if(d>170 && d<c.length && x<c.center(d) && x>c.center(d)-86)return
+      if(v>-90 && Math.abs(u)<65){
+        if(Math.abs(v)<54)return
+        h*=.54
+        w*=.68
+      }
+    }
     if(c.number===2){
       const u=x-c.turn,v=d-c.length
       if(v>5 && Math.abs(u)<36 && v<49)return
@@ -237,6 +247,18 @@ export function forest(scene,c,shade) {
       plant(31,216,12,13,2)
       plant(-22,226,12,14,0)
       plant(-23,254,10,11,2)
+    }
+    if(c.number===3){
+      plant(-6.37,12.8,8.9,9.1,0)
+      for(let i=0;i<35;i++){
+        const d=66+rng()*105,x=-17-rng()*64
+        plant(x,d,5.5+rng()*4,10+rng()*6,i%3)
+      }
+      plant(-65,265,13.4,13,1)
+      plant(-68,258,9,10,0)
+      for(let i=0;i<16;i++){
+        plant(c.turn+19+i*1.6,c.length+9+rng()*25,7+rng()*6,11,i%3)
+      }
     }
     plant(10.5,14,14,15,0)
     plant(12.1,16,11,12,0)

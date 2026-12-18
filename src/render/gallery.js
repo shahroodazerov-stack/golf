@@ -203,6 +203,7 @@ export function gallery(scene,c,models,shade){
     const y=c.height(x,-d)
     if(c.shore(x,d)<1.2||c.sand(x,d)<.45||c.green(x,d)<2.1)return
     if(c.number===2 && d<121 && x>0)return
+    if(c.number===3 && (d<115 && x<0 || d>115 && d<285 && x>-60))return
     const target=d<31?near:far
     target.push({x,y,z:-d,yaw})
     shade.shadow(x,-d,1.62,.45)
@@ -212,8 +213,8 @@ export function gallery(scene,c,models,shade){
     for(let j=0;j<2;j++){
       for(let d=11.7;d<111;d+=.63+rng()*.34){
         if(c.number===1&&d<(side<0?14:37)||c.number===7&&d>33||c.number===17&&side===-1||side===1&&d<28||rng()<.23||d>58&&d<72)continue
-        const margin=c.number===1?(side<0?7.84:5.9):c.number===2?4.66:6.4
-        const row=c.number===1?Math.min(1,d/91)*12:Math.min(1,d/81)*14.5
+        const margin=c.number===1?(side<0?7.84:5.9):c.number===3?3.2:c.number===2?4.66:6.4
+        const row=c.number===3?d*.018:c.number===1?Math.min(1,d/91)*12:Math.min(1,d/81)*14.5
         const x=side*(margin+row+j*.69+rng()*.28)
         fan(x,d,-side*.86)
       }
@@ -253,6 +254,24 @@ export function gallery(scene,c,models,shade){
         if(rng()>.14)fan(c.turn+dx,c.length+dd,-Math.atan2(u,v)-GREEN_TURN)
       }
     }
+  }else if(c.number===3){
+    for(let i=0;i<115;i++)fan(-86+i*.39,206+i*.18+rng()*2,.84)
+    // The dogleg brings the gallery around the outside, well away from
+    // the fairway landing camera. Continue the rope down the left of the green.
+    for(let j=0;j<3;j++){
+      for(let i=0;i<102;i++){
+        const d=c.length-59+i*.77
+        const x=c.turn-17.5-j*.89+rng()*.52
+        if(rng()<.16)continue
+        fan(x,d,1.48)
+      }
+      for(let i=0;i<72;i++){
+        const d=c.length+21+j*.79+rng()*.35
+        const x=c.turn-17+i*.64
+        if(rng()<.21)continue
+        fan(x,d,.13)
+      }
+    }
   }else if(c.number!==7 && c.number!==17){
     for(let j=0;j<2;j++){
       for(let a=-1.9;a<1.88;a+=.029+rng()*.012){
@@ -266,10 +285,14 @@ export function gallery(scene,c,models,shade){
   if(c.number===17)grandstand(scene,c,far,rng)
   people(scene,near,models[1],rng,time,cheer)
   people(scene,far,models[0],rng,time,cheer)
-  const sign=signTexture(c),cube=signTexture(c,true)
+  const sign=c.number===3?null:signTexture(c),cube=signTexture(c,true)
   for(const x of [-1.72,1.665]){
     const marker=box(scene,cube,x,.094,0,.188,.188,.188)
     marker.rotation.y=x<0?.53:-.47
+  }
+  if(c.number===3){
+    thirdGallery(scene,c,cube)
+    return {time,cheer}
   }
   const sx=c.number===2?2.32:4.84,sd=c.number===2?3.46:5.77
   const panel=mesh(scene,new T.PlaneGeometry(.81,1.58),sign,sx,c.height(sx,-sd)+(c.number===1?.573:.784),-sd)
@@ -294,7 +317,7 @@ export function gallery(scene,c,models,shade){
     return {time,cheer}
   }
   if([11,15,16,18].includes(c.number))hospitality(scene,c,c.turn+9,c.length+42,39,2)
-  if([3,6,8,14].includes(c.number))hospitality(scene,c,-18,34,19,2)
+  if([6,8,14].includes(c.number))hospitality(scene,c,-18,34,19,2)
   if(c.number===7 || c.number===1)return {time,cheer}
   const side=c.coast===1?-1:1
   const towerX=c.turn+(c.number===17?-15:side*5),towerD=c.length+c.rz+5
@@ -421,5 +444,84 @@ function secondGreen(parent,course){
       roof.rotation.x=.26*sign
     }
     for(let i=-2;i<=2;i++)box(house,0x25343a,i*2.6,2.11,4.12,1.71,1.56,.07)
+  }
+}
+
+// The white canvas roofs are visible from the short dogleg and again at
+// the green. Batch the static architecture by material for the wide shots.
+function thirdGallery(scene,c,cube){
+  const structures=new T.Group()
+  const cream=0xfffbed,dark=0x26333a,gray=0x888b87
+  const banner=signage(930,252,(g,w,h)=>{
+    g.fillStyle='#127bbb'
+    g.fillRect(0,0,w,h)
+    g.fillStyle='#f7f2e2'
+    g.beginPath()
+    g.moveTo(466,38)
+    g.lineTo(930,38)
+    g.lineTo(930,252)
+    g.lineTo(400,252)
+    g.fill()
+    emblem(g,109,103,63)
+    g.fillStyle='white'
+    g.font='bold 79px Arial'
+    g.fillText('AT&T',310,114)
+    g.fillStyle='#153748'
+    g.font='bold 29px Arial'
+    g.fillText('PEBBLE BEACH',685,119)
+    g.fillText('PRO-AM',649,154)
+  })
+  const board=mesh(scene,new T.PlaneGeometry(4.12,1.05),banner,-3.71,.487,-1.68)
+  board.rotation.y=1.09
+  board.rotation.x=-.1
+  banner.color.setScalar(.29)
+  for(let i=0;i<11;i++){
+    const d=4.6+i*2.56,x=3.0+d*.02,y=c.height(x,-d)
+    box(structures,gray,x,y+.44,-d,.083,.88,.083)
+    for(let h of [.087,.81])box(structures,gray,x,y+h,-d-1.27,.062,.063,2.56)
+  }
+  for(const x of [-1.81,.77])box(scene,cube,x,.09,-11.4,.18,.18,.18)
+  function tent(x,d,w){
+    const y=c.height(x,-d)
+    box(structures,cream,x,y+1.6,-d,w,4,w)
+    const roof=mesh(structures,new T.ConeGeometry(w*.762,w*.31,4),cream,x,y+3.53+w*.155,-d)
+    roof.rotation.y=Math.PI*.25
+    box(structures,gray,x,y+1.4,-d+w*.504,.28*w,2.8,.09)
+  }
+  for(let i=0;i<5;i++)tent(-8+6*i,195,6)
+  for(let i=0;i<4;i++)tent(c.turn-21-i*6.2,c.length-22,6.1)
+  for(let i=0;i<5;i++)tent(c.turn+51+i*8,c.length-27,8)
+  function stand(x,d,angle){
+    const stage=new T.Group()
+    structures.add(stage)
+    stage.position.set(x,c.height(x,-d),-d)
+    stage.rotation.y=angle
+    for(let i=0;i<7;i++){
+      const level=1+i*.54
+      box(stage,cream,0,level*.5-.35,-i,14,level+.7,1.07)
+      box(stage,gray,0,level+.053,-i,13.9,.091,1)
+      for(let s of [-1,1])box(stage,gray,6.92*s,level+.52,-i,.041,1,.041)
+    }
+    box(stage,dark,0,4.74,-6.47,14,.064,.064)
+    for(let i=-6;i<=6;i++)box(stage,gray,i,4.42,-6.47,.036,.72,.036)
+  }
+  stand(-66,229,2.94)
+  stand(c.turn-28,c.length-32,1.7)
+  const x=c.turn+27,d=c.length+11,y=c.height(x,-d)
+  box(structures,0xc9cabe,x,y+1.34,-d,11,3.5,25)
+  box(structures,dark,x,y+3.24,-d,12.3,.34,26)
+  for(let i=-4;i<=4;i++)box(structures,dark,x-5.51,y+1.56,-d+i*2.6,.081,1.93,1.91)
+  structures.updateMatrixWorld(true)
+  const batches=new Map()
+  structures.traverse(o=>{
+    if(!o.isMesh)return
+    const col=o.material.color.getHex()
+    if(!batches.has(col))batches.set(col,[])
+    batches.get(col).push(o.geometry.applyMatrix4(o.matrixWorld))
+    o.material.dispose()
+  })
+  for(const [color,pieces] of batches){
+    mesh(scene,mergeGeometries(pieces),color)
+    for(const geometry of pieces)geometry.dispose()
   }
 }

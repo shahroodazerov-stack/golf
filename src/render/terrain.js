@@ -57,6 +57,7 @@ uniform sampler2D shade;
 uniform float showGrid;
 uniform float firstHole;
 uniform float secondHole;
+uniform float thirdHole;
 uniform vec3 lightDir;
 uniform vec3 cup;
 uniform vec2 shadeSize;
@@ -184,6 +185,25 @@ const terrainColor = `
     float row=1.-smoothstep(0.,1.9,abs(rel.y-34.)+.23*abs(rel.x+22.));
     base=mix(base,vec3(.19,.19,.077),row);
   }
+  if(thirdHole>.5){
+    float teeShade=1.-smoothstep(11.,19.,dTee+q.x*.79+noise);
+    float gap=1.-smoothstep(-7.5,-5.8,q.x+dTee*.11);
+    canopy=mix(canopy,.064+.936*gap,teeShade);
+    float open=smoothstep(10.,24.,dTee)*(1.-smoothstep(46.,115.,dTee));
+    canopy=max(canopy,open);
+    float landing=smoothstep(166.,202.,dTee)*(1.-smoothstep(265.,289.,dTee));
+    float branch=sin(.11*q.x-.23*dTee+1.24*sin(.10*q.x+.048*dTee))+1.4*broad;
+    float split=smoothstep(-.27,.18,branch);
+    float sun=mix(.06,.96,split);
+    float shadow=1.-smoothstep(4.,11.,length(q-vec2(-30.9,-250.46)));
+    canopy=mix(canopy,mix(sun,.06,shadow),landing);
+    float greenShade=1.-smoothstep(14.,28.,length(rel));
+    float streak=sin(.61*rel.x+.51*rel.y+.45*sin(rel.y*.63)+broad);
+    float clearing=smoothstep(.24,.77,streak+.061*length(rel)-.92);
+    canopy=mix(canopy,.04+.96*clearing,greenShade);
+    float shaded=max(max(teeShade,landing),greenShade);
+    base*=mix(vec3(1.),vec3(.79,1.38,1.15),shaded*(1.-canopy));
+  }
   float grazing=smoothstep(.14,.39,normalize(cameraPosition-vTerrain).y);
   base*=1.-tee*.12*grazing;
   base*=mix(vec3(.14,.165,.27),vec3(1.),clamp(canopy,0.,1.));
@@ -222,6 +242,7 @@ export function terrain(scene,c,shade) {
     turf:{value:texture('turf.webp',false)},sand:{value:texture('sand.webp',false)},
     rocks:{value:texture('rock.webp',false)},shade:{value:shade.map},
     shadeSize:{value:shade.size},shadeOffset:{value:shade.offset},
+    thirdHole:{value:Number(c.number===3)},
     firstHole:{value:Number(c.number===1)},secondHole:{value:Number(c.number===2)},lightDir:{value:c.sun.clone()},
     cup:{value:c.pin},ball:{value:c.tee.clone()},showGrid:{value:0},clock:{value:0}
   }

@@ -102,7 +102,7 @@ function renderView(showOverlay){
     const u=r.origin.x-c.pin.x,v=c.pin.z-r.origin.z
     const edge=.537*u+.844*v-.54*(.844*u-.537*v)+2.4
     const shade=c.number===1&&r.distance<22&&edge<0
-    golfer.setExposure(shade?.072:1)
+    golfer.setExposure(c.number===3?.115:shade?.072:1)
   }
   const onGreen=r.replay?.index===5 && (r.replay.frame>=4010||r.scout)
   updateLight(light,c,onGreen?c.pin:r.origin)

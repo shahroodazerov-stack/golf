@@ -47,6 +47,28 @@ export const surfaces = {
   Rocks: [.55, 3, .3],
 }
 
+// Curves fitted to the changing yardage display. A normalized airspeed
+// drives the lift (quadratic) and drag (linear) coefficients. At stock loft
+// the default ball model takes over. The wood and spinning wedge also have
+// distinct spin transfer on contact with the turf.
+const flights={
+  driver:{center:45,width:30,drag:[.27681,-.13136],lift:[.21095,-.09268,.06721],rpm:2290,max:1.12},
+  sixIron:{center:32,width:20,drag:[.34092,-.15],lift:[.38378,-.11634,-.31],rpm:5525,max:1.12},
+  threeIron:{center:40,width:22,drag:[.26291,.02160],lift:[.06005,-.13329,.30],rpm:3749,max:1.5},
+  wedge:{center:28,width:14,drag:[.30538,.16],lift:[.37137,-.38273,.01387],rpm:9994,max:1.5}
+}
+
+function calibratedFlight(index,loft){
+  if(!loft)return null
+  if(index===0 && loft<0)return {curve:flights.driver,mix:smooth(0,-5.8,loft),velocity:-1.757,fairway:-.015}
+  if(index===5 && loft>0)return {curve:flights.sixIron,mix:smooth(0,8.5,loft),velocity:1.225,green:-.0218125}
+  if(index===2 && loft>0)return {curve:flights.threeIron,mix:smooth(0,7.29,loft),velocity:13.384,fairway:-.0208648928}
+  if(index===11 && loft>0 && loft<9.8){
+    return {curve:flights.wedge,mix:smooth(0,1.68,loft)*smooth(9.8,1.7,loft),velocity:-1.173,green:.0363284704}
+  }
+  return null
+}
+
 export function launch({ club, power = 1, aim = 0, face = 0, path = 0,
   loft = 0, shape = 0, lie = 1, type = 'Full', wind = new Vector3() }) {
   const putt = club.name === 'Putter'
@@ -56,17 +78,17 @@ export function launch({ club, power = 1, aim = 0, face = 0, path = 0,
   const wood = club.index === 1 && type === 'Full'
   // Opening the loft on a sand wedge produces a higher, spinning approach.
   // Keep the stock club calibration at neutral loft.
-  const high = type==='Full' && club.index===11 ? smooth(0,9.8,loft) : 0
-  const lowDrive=type==='Full' && club.index===0 ? smooth(0,-5.8,loft) : 0
-  const highIron=type==='Full' && club.index===5 ? smooth(0,8.5,loft) : 0
+  const high = type==='Full' && club.index===11 ? smooth(1.7,9.8,loft) : 0
+  const flight=type==='Full'?calibratedFlight(club.index,loft):null
+  const adjustment=flight?flight.velocity*flight.mix:0
   const scale = Math.pow(clamp(power, 0, 1.1), wood ? .80 : .67) * Math.sqrt(lie)
   const speed = putt ? Math.sqrt(surfaces.Green[1] * Math.expm1(2 * .013 * club.yards * YARD * power) / .013) :
-    (chip ? 11.182 : splash ? 17 : pitch ? 24 : club.speed + 4.94*high - 1.757*lowDrive + 1.225*highIron) * scale
+    (chip ? 11.182 : splash ? 17 : pitch ? 24 : club.speed + 4.94*high + adjustment) * scale
   const v = new Vector3(Math.sin(heading), 0, -Math.cos(heading))
   v.multiplyScalar(speed * Math.cos(angle))
   v.y = speed * Math.sin(angle)
   const rpm = (chip ? 1500 : pitch || splash ? 4700 : club.rpm) * scale
-  return { v, wood, high, chip, lowDrive, highIron, spin: rpm * Math.PI / 30, tilt: RAD * (shape + (face-path)*2.4), wind, putt }
+  return { v, wood, high, chip, flight, spin: rpm * Math.PI / 30, tilt: RAD * (shape + (face-path)*2.4), wind, putt }
 }
 
 // Each step is independent of render rate. Coordinates use Y up and -Z downrange.
@@ -81,8 +103,7 @@ export class BallFlight {
     this.wood = shot.wood
     this.high = shot.high || 0
     this.chip = shot.chip
-    this.lowDrive = shot.lowDrive || 0
-    this.highIron = shot.highIron || 0
+    this.flight = shot.flight
     this.spin = shot.spin
     this.tilt = shot.tilt
     this.phase = shot.putt ? 'roll' : 'flight'
@@ -163,17 +184,13 @@ export class BallFlight {
       lift+=this.high*(clamp(.48-.21025*u-.05292*u*u,0,.65)*Math.sqrt(spin)-lift)
       drag+=this.high*(.52293-.12392*u-drag)
     }
-    // Low driver and high six-iron trajectories from the second hole.
-    // Blend into the standard curve as loft returns to neutral.
-    if((this.lowDrive || this.highIron) && !this.bounces){
-      const driver=this.lowDrive>0
-      const amount=driver?this.lowDrive:this.highIron
-      const u=clamp(driver?(speed-45)/30:(speed-32)/20,-1,1.12)
-      const spin=clamp(this.spin*Math.exp(this.time/23)/((driver?2290:5525)*Math.PI/30))
-      const cl=driver?.21095-.09268*u+.06721*u*u:.38378-.11634*u-.31*u*u
-      const cd=driver?.27681-.13136*u:.34092-.15*u
-      lift+=amount*(clamp(cl,0,.6)*Math.sqrt(spin)-lift)
-      drag+=amount*(cd-drag)
+    if(this.flight && !this.bounces){
+      const {curve,mix}=this.flight
+      const u=clamp((speed-curve.center)/curve.width,-1,curve.max)
+      const spin=clamp(this.spin*Math.exp(this.time/23)/(curve.rpm*Math.PI/30))
+      const [l,m,n]=curve.lift,[a,b]=curve.drag
+      lift+=mix*(clamp(l+m*u+n*u*u,0,.6)*Math.sqrt(spin)-lift)
+      drag+=mix*(a+b*u-drag)
     }
     const horizontal = Math.hypot(a.x,a.z) || 1
     const dx = a.x / horizontal, dz = a.z / horizontal
@@ -214,8 +231,8 @@ export class BallFlight {
     }else{
       const speed = v.length()
       const grip = Math.min((speed + RADIUS*this.spin)*2/7, mu*(impact+rebound))
-      const fairwayLoss=this.wood ? .05842 : .048-.015*this.lowDrive
-      const loss=this.lie==='Green' ? .054-.0218125*this.highIron : this.lie==='Fairway' ? fairwayLoss : mu*.52
+      const fairwayLoss=this.wood ? .05842 : .048+(this.flight?.fairway||0)*(this.flight?.mix||0)
+      const loss=this.lie==='Green' ? .054+(this.flight?.green||0)*(this.flight?.mix||0) : this.lie==='Fairway' ? fairwayLoss : mu*.52
       const turf=Math.exp(-impact*loss*(this.chip?1.80:1))
       v.multiplyScalar((speed-grip) * turf / Math.max(.001,speed))
       this.spin = Math.max(0, this.spin - 2.5*grip/RADIUS) * .66
