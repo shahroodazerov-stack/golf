@@ -13,7 +13,7 @@ const holes = [
   [3,203,   0, -7,  9,15,  148,5,1],
   [5,527,  53, 16, 10,15,   78,0,1],
   [3,112,   0,-13, 10,14,  105,12,2],
-  [4,443, 145, -4, 10,13,  133,1,1],
+  [4,413,  76, -4, 10,13, -130,1,1],
   [4,488,  21,-14, 11,14,  -76,0,1],
   [4,437, -27, -7, 10,16,  -96,0,1],
   [4,384,  20, 11, 10,14,   29,0,0],
@@ -34,7 +34,7 @@ const drives = [
   [],
   [[199,-19,10,16],[232,-24,8,11],[257,-21,7,14],[285,-14,7,7]],
   [],
-  [[164,-19,7,12],[206,18,7,8],[278,-27,8,6]],
+  [],
   [[192,-24,8,8],[275,-21,9,11],[310,-23,10,5]],
   [[171,-24,8,9],[195,-18,9,8],[220,-24,6,5]],
   [[138,18,6,13],[184,20,7,11],[226,22,5,8],[261,-22,10,7]],
@@ -189,10 +189,12 @@ export class Course {
       this.wind.set(.04,0,1.29)
       this.sun.set(.625,.189,.76).normalize()
     }
+    if (number===8) this.wind.set(.01,0,-.32)
     if (number===17) this.wind.set(0,0,-2.6)
   }
 
   center(d) {
+    if(this.number===8)return this.turn*smooth(222,this.length,d)
     const bend = this.number===1 ? .64 : this.number===6 ? .16 : this.number===8 ? .50 : this.number===14 ? .39 : .47
     const t = Math.max(0,d/this.length-bend)/(1-bend)
     return this.turn * (Math.sqrt(t*t+.008)-.08944)/.9146
@@ -241,7 +243,13 @@ export class Course {
       const point=this.length+25-d-.22*offset
       return Math.min(face-offset,point)+ripple*.62
     }
-    if (this.number===8) edge = 37 - 86*smooth(.57,.73,t)*smooth(.91,.75,t)
+    if (this.number===8) {
+      const ravine=smooth(.623,.72,t)*smooth(.921,.782,t)
+      const coast=27-75*ravine-offset+ripple+4*smooth(.86,1,t)
+      const behind=d+23-.29*x+2.1*Math.sin(x*.23)
+      const fingers=52*smooth(346,400,d)
+      return Math.min(coast+fingers,behind)
+    }
     if (this.number===18) edge = 28+9*Math.sin(t*6)+14*smooth(.85,1,t)
     if (this.number===9 || this.number===10) edge = 30+14*smooth(.66,.15,t)
     if (this.number===5) {
@@ -290,6 +298,12 @@ export class Course {
       const X=x-this.turn,D=d-this.length
       const across=.994*X-.11*D,along=.11*X+.994*D
       return (Math.hypot((across-.45)/8.81,(along+9.63)/13.47)+.051*Math.sin(.46*along)*Math.sin(.28*across)-1)*9.6
+    }
+    if(this.number===8){
+      const X=x-this.turn,D=d-this.length
+      const along=.886*D+.463*X,across=.886*X-.463*D
+      const w=6.75+3.12*smooth(-7,4,along)
+      return 9*(Math.hypot((across-.64-.07*along)/w,(along+1.24)/12.42)+.088*Math.sin(.38*along-.42*across)-1)
     }
     if(this.number===7){
       const z=this.length-d
@@ -357,6 +371,7 @@ export class Course {
   }
 
   path(d) {
+    if(this.number===8)return -12.4-31*smooth(0,14,-d)-15*smooth(7,89,d)+this.center(d)-46*smooth(205,284,d)*smooth(341,301,d)
     if(this.number===7)return -9.48-3*smooth(15,39,d)-12*smooth(35,74,d)
     if(this.number===6)return this.center(d)-42-11*smooth(52,243,d)
     if(this.number===4)return this.center(d)-6.08-28*smooth(8,68,d)+1.4*Math.sin(.067*d)
@@ -454,6 +469,22 @@ export class Course {
       const crown=16.04+.19*Math.sin(.21*u+.16*v)+.126*Math.sin(.24*v)
       surround+=(crown-surround)*edge
     }
+    if(this.number===8){
+      surround-=smooth(0,8,-d)*2.28
+      surround+=.89*smooth(1,6,-d)*smooth(17,10,-d)
+      const landing=smooth(145,182,d)*smooth(252,234,d)*smooth(33,20,Math.abs(x))
+      const grade=9-.004*(d-200)+.008*x
+      surround+=(grade-surround)*landing
+      const green=smooth(39,20,Math.hypot(u,v))
+      surround+=(-3.95+.12*grain+.16*Math.sin(.3*u+.21*v)-surround)*green
+      surround-=2.63*smooth(64,14,d)*smooth(3,31,d)
+      const teeCut=smooth(11,22,d)*smooth(144,91,d)*smooth(1,18,x)
+      surround-=5*teeCut
+      const wing=smooth(24,47,-u)*smooth(82,63,-u)*smooth(61,33,Math.abs(v))
+      surround+=(-4.76+.29*grain-surround)*wing
+      const lip=smooth(225,247,d)*smooth(288,253,d)
+      surround-=2.3*lip
+    }
     if(this.number===7){
       const slope=smooth(7,80,d)
       const hill=smooth(1.5,12,-x)*smooth(64,31,d)
@@ -473,6 +504,9 @@ export class Course {
     }
     let putting = this.rise + .063*Math.sin(u*.21+this.number)*Math.cos(v*.29)
       + u*.004*Math.cos(this.number) + v*(.004+.006*Math.sin(this.number*2))
+    if(this.number===8 && g<1){
+      putting=this.rise+.012*v-.006*u
+    }
     if(this.number===7 && g<1){
       putting=this.rise-.028*v-.0013*v*v+.009*u
     }

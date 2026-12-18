@@ -353,3 +353,47 @@ test('seventh reverse angle holds both the pin and the wedge landing',async()=>{
     assert.ok(Math.hypot(ball.x*6.4-bx,ball.y*3.6-by)<6)
   }
 })
+
+test('the eighth crosses the ravine and ends with a six-inch tap-in',()=>{
+  const r=new Round(),replay=new Replay(r)
+  const distances=[
+    [16245,[9,41,69,93,114,133,149,165,178,191,203,214,222,226,229,233,236,238,241,243,244,245,246,246,246,246],1.64,413],
+    [16890,[21,41,58,73,86,97,107,116,125,133,141,149,157,165,173,176,177,177,177,178,178,178],.71,179],
+    [17595,[1,3,5,6,6,7,7,7],.71,7]
+  ]
+  for(const [first,samples,tolerance,target] of distances){
+    for(const [j,reading] of samples.entries()){
+      replay.seek(first+j*15)
+      assert.equal(Math.round(r.target),target)
+      const distance=r.ball.distance/(r.putt?.3048:.9144)
+      assert.ok(Math.abs(distance-reading)<tolerance,'frame '+replay.frame+' distance '+distance)
+    }
+  }
+  replay.seek(17730)
+  assert.ok(r.tapIn)
+  assert.ok(Math.abs(r.target*12-6)<.01)
+  replay.seek(17751)
+  assert.equal(r.ball.phase,'holed')
+  assert.equal(r.resultName,'Par')
+  assert.equal(r.history.length,29)
+  assert.equal(r.score,-3)
+})
+
+test('both skeletons make hand contact at the eighth without changing the shot',async()=>{
+  const {handoff}=await import('../src/render/opening.js')
+  const {Vector3}=await import('three')
+  const r=new Round(),replay=new Replay(r)
+  const axis=new Vector3(0,1,0)
+  for(const frame of [17279,17281,17285]){
+    replay.seek(frame)
+    const positions=[false,true].map(caddie=>{
+      const pose=handoff(r,frame,caddie)
+      const hand=new Vector3()
+      pose.palm(-1,hand)
+      return hand.multiply(pose.scale).applyAxisAngle(axis,pose.yaw).add(pose.origin)
+    })
+    assert.ok(positions[0].distanceTo(positions[1])<.025)
+    assert.equal(r.history.length,27)
+    assert.equal(r.ball.phase,'rest')
+  }
+})

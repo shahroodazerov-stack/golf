@@ -69,10 +69,23 @@ export const shots=[
   {start:14848,contact:15020.5,power:.1599006,offset:-.08395866,target:25,addressPower:62,adjust:[14878,14961,32,66],
     meter:{face:-7.36,path:0,power:66,transition:'OVERSWING'}},
   {start:15238,contact:15376.625,power:.03185011,offset:.15340261,target:3,addressPower:35,
-    meter:{face:-5.31,path:4.40,power:38,transition:'OVERSWING'}}
+    meter:{face:-5.31,path:4.40,power:38,transition:'OVERSWING'}},
+
+  // Eighth. Lay up before the ravine, fly a 7 iron over the water,
+  // leave the first putt six inches short, tap in for four.
+  {start:15435,scout:[16082,16199],contact:16241.5,cut:16384,power:.94,aim:.000934003,loft:1.43645386,club:1,
+    target:222,addressPower:94,adjust:[16155,16202,234,99],
+    meter:{face:3.35,path:0,power:94,transition:'PERFECT'}},
+  {start:16621,scout:[16652,16824],contact:16876.5,cut:17050,power:.99,offset:.0115943,loft:11.76485286,club:6,
+    target:176,addressPower:99,adjust:[16791,16826,176,98],range:181,
+    meter:{face:22.35,path:0,power:99,transition:'PERFECT'}},
+  {start:17365,contact:17588.5,power:.059531731,offset:-.039296256,target:6,addressPower:42,adjust:[17499,17550,7,43],
+    meter:{face:4.42,path:5.77,power:50,transition:'OVERSWING'}},
+  {start:17704,contact:17739.5,power:.016220691,offset:.01902338,target:3,addressPower:32,
+    meter:{face:0,path:0,power:32,transition:'PERFECT'}}
 ]
 export const FPS=30
-export const lastFrame=15434
+export const lastFrame=17751
 
 // Presentation time and scoring time diverge during a broadcast replay.
 // Preserve the original result and resimulate from the same launch inputs

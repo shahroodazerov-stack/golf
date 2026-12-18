@@ -51,3 +51,18 @@ test('all first shots generate bounded trajectory data',()=>{
     assert.ok(r.line.every(p=>Number.isFinite(p.length())))
   }
 })
+
+test('the eighth tee suggestion stays on the near side of the ravine after a penalty',()=>{
+  const r=new Round(8)
+  for(let i=0;i<2;i++){
+    assert.equal(r.club.name,'3 Wood')
+    assert.equal(r.predicted.lie,'Fairway')
+    assert.ok(Math.abs(r.predicted.distance/.9144-246)<1)
+    if(i===0){
+      r.fire(1)
+      r.tick(48)
+      assert.equal(r.ball.phase,'penalty')
+      r.advance()
+    }
+  }
+})

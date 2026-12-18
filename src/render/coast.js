@@ -46,6 +46,15 @@ export function coast(scene,c,model){
   const outcrops=new T.InstancedMesh(geo,stones,transforms.length)
   transforms.forEach((m,i)=>outcrops.setMatrixAt(i,m))
   scene.add(outcrops)
+  if(c.number===8){
+    const island=new T.Group()
+    carmelBay(island,c,rng)
+    island.rotation.y=-2.48
+    const centre=new T.Vector3(0,0,c.pin.z).applyQuaternion(island.quaternion)
+    island.position.set(c.pin.x-centre.x,0,c.pin.z-centre.z)
+    scene.add(island)
+    return
+  }
   if(c.number===7)return carmelBay(scene,c,rng)
   if(c.number===17)return
   // Far headland around Monterey Bay. Fade to the atmospheric horizon.

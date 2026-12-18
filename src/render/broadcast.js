@@ -7,7 +7,7 @@ import { lighting, treeBatches, ocean } from './landscape.js'
 import { terrain, shadeMap } from './terrain.js'
 import { cypress } from './cypress.js'
 import { PinFlag } from './flag.js'
-import { people, signage, emblem, peninsula } from './gallery.js'
+import { people, signage, emblem, peninsula, grandstand } from './gallery.js'
 
 import { coast } from './coast.js'
 
@@ -229,8 +229,71 @@ export function peninsulaCamera(camera,c,age){
   camera.position.copy(c.pin).addScaledVector(ray,-depth)
 }
 
+// A small green between two grandstands precedes the eighth tee. Use a
+// dedicated scene because the broadcast cuts away from the active hole.
+export function groveCamera(camera,age){
+  const t=(age-15)/240
+  const f=764,x=400-16*t,y=224+35*t,depth=71.4-3.52*t
+  camera.rotation.set(-.398+.013*t,-.062+.287*t,0,'YXZ')
+  camera.fov=2*Math.atan(180/f)*180/Math.PI
+  const ray=V((x-320)/f,(180-y)/f,-1).applyQuaternion(camera.quaternion)
+  camera.position.set(0,0,-50).addScaledVector(ray,-depth)
+}
+
+function grove(models){
+  const scene=new T.Scene(),rng=random(13723),c=landscape(false)
+  c.number=108
+  c.length=136
+  c.pin.set(0,0,-50)
+  c.sun.set(.68,.32,.79).normalize()
+  c.green=(x,d)=>9.5*(Math.hypot((x+3.61)/11.63,(d-52)/6.98)+.046*Math.sin(x*.36+.09*d)-1)
+  c.sand=(x,d)=>{
+    const left=Math.hypot((x+19.1)*.97,(d-59.2)*1.88)-5.35
+    const far=Math.hypot((x+28+.61*(d-57))*.84,(d-56.7)*.38)-3.36
+    const end=Math.hypot(x+31.6,(d-64.5)*2.1)-4.2
+    const near=Math.hypot(x-14.92+.26*(d-45),.63*(d-45))-3.56+.42*Math.sin(x*1.8+d)
+    return Math.min(left,far,end,near)
+  }
+  c.path=d=>-50
+  c.cut=(x,d)=>Math.max(1.12,c.green(x,d)-2.8)
+  c.height=(x,z)=>{
+    const d=-z
+    return smooth(1,9,c.green(x,d))*(.22*Math.cos(d*.15+x*.63)+.16*Math.sin(d*.63))-
+      .57*smooth(1.65,-1.44,c.sand(x,d))+smooth(63,90,d)*(3.32+.96*Math.sin(x*.16))
+  }
+  const shade=shadeMap(c),fans=[],trees=[]
+  const light=lighting(scene,c)
+  light.position.add(c.pin)
+  light.target.position.copy(c.pin)
+  light.intensity=7.47
+  Object.assign(light.shadow.camera,{top:38,bottom:-38,left:-38,right:38})
+  light.shadow.camera.updateProjectionMatrix()
+  grandstand(scene,fans,rng,11.4,.14,-64,-.41,14,9,audienceBanner())
+  grandstand(scene,fans,rng,-13.8,.11,-37,Math.PI-.14,16.4,9)
+  for(let j=0;j<5;j++)for(let i=0;i<49;i++){
+    const a=.08+.044*i
+    const x=-4+(22.51+j*.69+rng()*.78)*Math.sin(a),d=50-(13.3+j*.64+rng()*.87)*Math.cos(a)
+    if(c.sand(x,d)<1.15||rng()<.21)continue
+    fans.push({x,z:-d,y:c.height(x,-d),yaw:Math.PI-a+.19*rng()})
+    shade.shadow(x,-d,1.68,.42)
+  }
+  const tree=(x,d,h,type)=>{
+    trees.push({x,d,y:c.height(x,-d),h,w:h*(.91+rng()*.29),type,light:.94+rng()*.39})
+    shade.shadow(x,-d,h,h*.42)
+  }
+  for(let i=0;i<147;i++)tree(-67+rng()*138,78+31*rng(),7+12*rng(),i%3)
+  for(let i=0;i<9;i++)tree(-27+rng()*5,20+rng()*12,11+rng()*7,2)
+  for(const [x,d,h] of [[-31,66,12],[-35,67,15],[-26,69,11],[-11,65,11],[-2,66,12],[22,55,15],[9,75,13]])tree(x,d,h,2)
+  const time={value:0}
+  people(scene,fans,models[0],rng,time,{value:0})
+  treeBatches(scene,trees,c.sun)
+  terrain(scene,c,shade)
+  return {scene,shade,time,flag:new PinFlag(scene,c),pose:groveCamera,name:'grove'}
+}
+
 export class Broadcast {
   constructor(name,models,rocks){
+    if(name==='grove'){Object.assign(this,grove(models));return}
     const lodge=name==='lodge'
     const scene=this.scene=new T.Scene()
     const objects=new T.Group(),trees=[],fans=[]

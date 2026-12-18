@@ -169,12 +169,26 @@ export class Caddie {
     const fourth=frame>=8312&&frame<8634
     const clip=r.replay?.highlight
     const walk=clip?.scene==='walk'
-    const show=frame!=null && (frame<292||fourth||walk)
+    const eighth=frame>=15739&&frame<16053
+    const exchange=frame>=17209&&frame<17365
+    const show=frame!=null && (frame<292||fourth||walk||eighth||exchange)
     this.actor.root.visible=this.bag.visible=show
     if(!show)return
-    const p=walk?eagleWalk(r,clip.age,true):fourth?fourthWalk(r,frame,true):walkIn(r,frame,true)
+    const p=exchange?handoff(r,frame,true):eighth?eighthWalk(r,frame,true):walk?eagleWalk(r,clip.age,true):fourth?fourthWalk(r,frame,true):walkIn(r,frame,true)
     this.actor.update(r.origin,r.aim,r.club,r.type,-1,r.power,0,p)
     this.actor.club.visible=false
+    if(exchange){
+      this.bag.position.copy(p.origin).add(V(.321,0,.126).applyAxisAngle(Y,1.24))
+      this.bag.rotation.z=-.054
+      return
+    }
+    if(eighth){
+      const age=frame-15745
+      const carry=smooth(41,69,age)*(1-smooth(83,111,age))
+      this.bag.position.copy(p.origin).add(V(.082+.239*carry,.096*carry,-.209))
+      this.bag.rotation.z=-.24*carry
+      return
+    }
     if(walk){
       this.bag.position.copy(bagPosition(r.course))
       this.bag.rotation.z=-.052
@@ -221,4 +235,76 @@ export function fourthCamera(camera,frame){
   camera.position.set(-6.17+.75*t,5.94+.34*t,9.31+.61*t)
   camera.rotation.set(-.28+.012*t,-.425+.004*t,0,'YXZ')
   camera.fov=2*Math.atan(180/621)*180/Math.PI
+}
+
+// The camera faces the players from across the eighth tee. The bag
+// follows the caddie's right hand as he turns to set it down.
+export function eighthWalk(r,frame,caddie=false){
+  const age=frame-15745
+  const time=caddie?age*.78:age*.74
+  const p=walkIn(r,Math.min(150,time),caddie)
+  const travel=smooth(38,167,age)
+  const ready=smooth(136,201,age)
+  if(caddie){
+    const t=smooth(45,110,age)
+    p.origin.set(.61+.77*t,0,1.98-.45*t)
+    p.yaw=2.75+.34*Math.sin(t*Math.PI)-.43*t
+  }else{
+    const address=V(-p.reach*Math.cos(r.aim),0,-p.reach*Math.sin(r.aim))
+    p.origin.lerpVectors(V(.156,0,1.67),address,travel)
+    p.yaw=mix(2.91,Math.PI/2-r.aim,smooth(94,155,age))
+    const gesture=p.palm
+    p.palm=(sign,point)=>{
+      gesture(sign,point)
+      const sweep=smooth(63,79,age)*(1-smooth(81,115,age))
+      if(sign>0)point.lerp(V(.66,1.225,.26),sweep)
+    }
+    p.scale.x=mix(.89,1,ready)
+  }
+  return p
+}
+
+// Reverse view of the approach. Both skeletons solve their elbows against
+// the same target in world space during the brief hand contact.
+export function handoff(r,frame,caddie=false){
+  const c=r.course,age=frame-17209
+  const t=smooth(-17,93,age),turn=smooth(48,96,age)
+  const contact=smooth(53,70,age)*(1-smooth(76,93,age))
+  const pose=eagleWalk(r,age,caddie)
+  const x=c.pin.x+(caddie?-1.12:.21-.26*t)
+  const z=c.pin.z-(caddie?5.18:.48+4.34*t)
+  pose.origin.set(x,c.height(x,z),z)
+  pose.yaw=caddie?.29+.23*contact:Math.PI-.12+2.46*turn
+  pose.headQ.copy(Q(.04,caddie?.43:-.14+.64*turn,.02))
+  pose.torsoQ.copy(Q(.046,.17*turn,.044*contact))
+  const right=V(-.25,.823,.131)
+  const left=V(.306,.884,.106)
+  if(caddie)left.set(.314,.894,.118)
+  else{
+    pose.grip.copy(left)
+    pose.shaft.set(.237,-.23,-.91).normalize()
+    pose.shaftLength=.81
+  }
+  const target=c.pin.clone().add(V(-.52,1.045,-4.76))
+  target.sub(pose.origin).applyAxisAngle(Y,-pose.yaw).divide(pose.scale)
+  pose.origin.sub(c.pin).applyAxisAngle(Y,1.24).add(c.pin)
+  pose.origin.y=c.height(pose.origin.x,pose.origin.z)
+  pose.yaw+=1.24
+  if(!caddie){
+    const step=pose.step
+    pose.step=(sign,ankle,rotation)=>{
+      step(sign,ankle,rotation)
+      const reach=smooth(48,70,age)*(1-smooth(74,99,age))
+      ankle.z+=sign*.072*reach
+      if(sign<0){
+        ankle.y+=.125*reach
+        rotation.multiply(Q(.42*reach,0,0))
+      }
+    }
+  }
+  pose.palm=(sign,hand)=>{
+    if(sign>0)hand.copy(left)
+    else hand.copy(right).lerp(target,contact)
+  }
+  return pose
 }

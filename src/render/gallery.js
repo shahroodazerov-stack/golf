@@ -201,7 +201,7 @@ export function gallery(scene,c,models,shade){
   const time={value:0},cheer={value:0}
   const far=[],near=[]
   function fan(x,d,yaw){
-    if(c.number===7)return
+    if(c.number===7||c.number===8&&(x>0&&d<124||d>241&&d<335&&x>-39))return
     const y=c.height(x,-d)
     if(c.shore(x,d)<1.2||c.sand(x,d)<.45||c.green(x,d)<2.1)return
     if(c.number===6 && (x>0&&d<120||d>180&&d<405&&x>c.center(d)-24||d>c.length-47))return
@@ -350,6 +350,15 @@ export function gallery(scene,c,models,shade){
       near.push({x:-14.8-j*.76,y:2.87+j*.39,z:-d,yaw:1.61+rng()*.66})
     }
   }
+  if(c.number===8){
+    grandstand(scene,far,rng,c.turn+14,-4,-c.length-20.23,-.17,13.2,8,sponsorSign())
+    for(let j=0;j<3;j++)for(let i=0;i<71;i++){
+      const x=c.turn-39+i*.54,d=c.length+19+j*.74+1.34*rng()
+      if(x<c.turn-21||x>c.turn-2)continue
+      fan(x,d,.34)
+    }
+    for(let i=0;i<105;i++)fan(-32+1.16*i,c.length+16+rng()*1.18,.37)
+  }
   if(c.number===17)peninsula(scene,c,far,rng)
   people(scene,near,models[1],rng,time,cheer)
   people(scene,far,models[0],rng,time,cheer)
@@ -357,6 +366,10 @@ export function gallery(scene,c,models,shade){
   for(const x of [-1.72,1.665]){
     const marker=box(scene,cube,x,.094,0,.188,.188,.188)
     marker.rotation.y=x<0?.53:-.47
+  }
+  if(c.number===8){
+    eighthGallery(scene,c,cube,sign)
+    return {time,cheer}
   }
   if(c.number===7){
     seventhGallery(scene,c,cube,sign)
@@ -404,7 +417,7 @@ export function gallery(scene,c,models,shade){
     return {time,cheer}
   }
   if([11,15,16,18].includes(c.number))hospitality(scene,c,c.turn+9,c.length+42,39,2)
-  if([8,14].includes(c.number))hospitality(scene,c,-18,34,19,2)
+  if(c.number===14)hospitality(scene,c,-18,34,19,2)
   if(c.number===7 || c.number===1)return {time,cheer}
   const side=c.coast===1?-1:1
   const towerX=c.turn+side*5,towerD=c.length+c.rz+5
@@ -872,5 +885,67 @@ function seventhGallery(scene,c,cube,sign){
   box(pieces,0x252727,-29,floor-4.21,-58,10.83,6.93,11.2)
   roof(-29,58,floor,10.83,11.2)
   scoringTower(scene,c,-16.9,41.67,.22,0,.87)
+  mergeStructures(scene,pieces)
+}
+
+// Steel-framed seating shared by the aerial inserts and greens. The local
+// front of each stand faces +Z. The seats and fan origins use the same rise.
+export function grandstand(scene,fans,rng,x,y,z,yaw,width,rows,board){
+  const frame=new T.Group(),structure=new T.Group()
+  frame.position.set(x,y,z)
+  frame.rotation.y=yaw
+  structure.add(frame)
+  const ivory=0xe0e1d8,steel=0x909892,depth=.85,rise=.42
+  for(let j=0;j<rows;j++){
+    const top=1.76+rise*j,back=-depth*j
+    box(frame,ivory,0,(top-1.1)/2,back,width,top+1.1,depth+.03)
+    box(frame,steel,0,top-.05,back+.31,width,.091,.17)
+    for(let side of [-1,1]){
+      const end=side*(width/2-.09)
+      box(frame,steel,end,top+.49,back,.049,1.09,.057)
+      const bar=box(frame,steel,end,top+1.04,back,.048,.048,.995)
+      bar.rotation.x=Math.atan(rise/depth)
+    }
+    for(let s=-width*.5+.46;s<width*.5-.3;s+=.61){
+      if(rng()<.24||Math.abs(s)<.61)continue
+      fans.push({x:x+Math.cos(yaw)*s+Math.sin(yaw)*back,y:y+top,z:z+Math.cos(yaw)*back-Math.sin(yaw)*s,yaw:yaw+rng()*.21-.1})
+    }
+  }
+  for(let k=0;k<2;k++){
+    const d=k?depth*(.5-rows):.46,top=k?1.76+rise*(rows-1):1.76
+    for(let j=-width/2;j<=width/2;j+=.29)box(frame,steel,j,top+.51,d,.033,1.04,.034)
+    for(const h of [.17,1.05])box(frame,steel,0,top+h,d,width+.09,.055,.048)
+  }
+  if(board){
+    const flag=mesh(scene,new T.PlaneGeometry(width-.13,1.56),board,x+.47*Math.sin(yaw),y+.87,z+.47*Math.cos(yaw))
+    flag.rotation.y=yaw
+  }
+  mergeStructures(scene,structure)
+}
+
+function eighthGallery(scene,c,cube,sign){
+  const board=mesh(scene,new T.PlaneGeometry(3.14,1.03),tournamentBanner(),3.01,.504,.04)
+  board.rotation.set(-.15,-1.33,0,'YXZ')
+  const panel=mesh(scene,new T.PlaneGeometry(.89,1.71),sign,2.73,.852,2.51)
+  panel.rotation.y=-2.48
+  const pieces=new T.Group()
+  box(pieces,0x133947,2.81,.848,2.63,.88,1.67,.19).rotation.y=-2.48
+  for(const x of [-1.61,1.61])box(scene,cube,x,c.height(x,-19)+.092,-19,.18,.18,.18)
+  const dark=0x222324,cream=0xe9e7dd
+  box(pieces,dark,-18.56,2.08,-20.2,13.5,5.53,11.32)
+  box(pieces,0x3f494d,-18.56,6.22,-20.2,12.1,3.7,9.22)
+  for(let j=0;j<8;j++){
+    box(pieces,cream,-25.04+1.85*j,6.59,-14.55,.089,3.89,.11)
+    box(pieces,cream,-11.87,6.59,-14.55-j*1.57,.11,3.89,.089)
+  }
+  for(const side of [-1,1]){
+    box(pieces,cream,-18.56+3.42*side,9.04,-20.2,7.06,.18,11.86).rotation.z=-.21*side
+  }
+  scoringTower(scene,c,c.turn+3.54,c.length+20.68,-.09,8,1.26)
+  for(let j=0;j<3;j++){
+    const x=c.turn-9-j*6.7,d=c.length+32+1.23*j,y=c.height(x,-d)
+    box(pieces,cream,x,y+.86,-d,6.26,2.24,4.56)
+    for(const side of [-1,1])box(pieces,cream,x+side*1.6,y+2.74,-d,3.74,.12,5.12).rotation.z=-side*.38
+  }
   mergeStructures(scene,pieces)
 }

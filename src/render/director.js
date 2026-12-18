@@ -196,6 +196,29 @@ function seventhWedge(camera,r){
   camera.rotation.set(pitch,-yaw,0)
 }
 
+const eighthDrive=[
+  [16384,.114,-.673,43.44,320,180],[16395,.119,-.724,34.22,320,185],
+  [16410,.107,-.841,22.44,320,197],[16418,.093,-.856,16.73,321,204],
+  [16425,.076,-.662,13.85,323,194],[16440,.052,-.316,11.13,325,194],
+  [16455,.038,-.242,9.52,326,202],[16470,.029,-.217,8.3,327,213],
+  [16485,.023,-.206,7.72,327,224],[16500,.017,-.196,7.25,327,231],
+  [16515,.014,-.19,6.83,327,237],[16530,.011,-.186,6.45,327,241],
+  [16560,.009,-.177,6.12,324,247],[16590,.008,-.175,5.98,320,247]
+]
+const eighthPan=[
+  [17050,3.382,.767],[17055,3.365,.756],[17070,3.3,.695],
+  [17085,3.193,.543],[17096,3.064,.328],[17100,3.034,.174],
+  [17105,2.942,.003],[17109,2.916,-.064],[17115,2.875,-.091],
+  [17130,2.835,-.082],[17145,2.809,-.082],[17160,2.794,-.082],
+  [17175,2.786,-.082],[17190,2.784,-.082]
+]
+function eighthIron(camera,r){
+  const [,yaw,pitch]=samplePath(eighthPan,clamp(r.replay.frame,17050,17190))
+  camera.fov=2*Math.atan(180/520)*180/Math.PI
+  camera.position.copy(r.course.pin).add(v(-3.94,2.39,-9.61))
+  camera.rotation.set(pitch,-yaw,0)
+}
+
 function landingCamera(camera,r,path){
   const frame=clamp(r.replay.frame,path[0][0],path.at(-1)[0])
   const [,yaw,pitch,depth,x,y]=samplePath(path,frame)
@@ -221,6 +244,8 @@ function chase(camera,r,elapsed){
   if(shot===19)return landingCamera(camera,r,sixthDrive)
   if(shot===20)return landingCamera(camera,r,sixthIron)
   if(shot===22)return seventhWedge(camera,r)
+  if(shot===25)return landingCamera(camera,r,eighthDrive)
+  if(shot===26)return eighthIron(camera,r)
   const wedge=r.ball.high>.5
   const path=wedge?approach:follow
   const bounce=r.ball.firstBounce??r.predicted.firstBounce??r.predicted.time
@@ -305,7 +330,7 @@ export function cameraPose(camera,round) {
   camera.position.copy(tee)
   camera.rotation.order='YXZ'
   const pan=(wedge?.055:.012)*smooth(.1,1.1,t)
-  camera.rotation.set(pitch+(c.number===7?.028:0),-axis-.02165+pan,0)
+  camera.rotation.set(pitch+(c.number===7?.028:c.number===8&&!r.putt?.007:0),-axis-.02165+pan,0)
   camera.fov=fov
   let showPlayer=true
   if(r.replay?.highlight && r.replay.highlight.scene!=='wipe'){
@@ -323,6 +348,16 @@ export function cameraPose(camera,round) {
   }else if(r.replay?.frame>=13974&&r.replay.frame<14292){
     seventhTee(camera,r.replay.frame)
     showPlayer=false
+  }else if(r.replay?.frame>=15739&&r.replay.frame<16053){
+    const t=smooth(15747,16078,r.replay.frame)
+    camera.position.set(2.47+1.64*t,1.11+.42*t,-5.86-4.59*t)
+    camera.rotation.set(-.042,2.744+.029*t,0)
+    camera.fov=2*Math.atan(180/1050)*180/Math.PI
+  }else if(r.replay?.frame>=17209&&r.replay.frame<17365){
+    const t=smooth(17198,17317,r.replay.frame)
+    camera.position.copy(c.pin).add(v(-.43+1.37*t,.974,5.56-4.17*t).applyAxisAngle(v(0,1,0),1.24))
+    camera.rotation.set(.006,1.24-.151+.297*t,0)
+    camera.fov=2*Math.atan(180/1177)*180/Math.PI
   }else if(r.scout && r.address){
     const center=r.targetPoint
     const span=clamp(r.distance*.27,4,32)
@@ -333,7 +368,11 @@ export function cameraPose(camera,round) {
     const age=r.replay ? r.replay.frame-r.replay.shot.scout[0] : 0
     const progress=r.replay ? smooth(0,chip?73:66,age) : 1
     const tilt=dolly ? smooth(33,68,age) : progress
-    if(r.replay?.index===22){
+    if(r.replay?.index===25){
+      framing(at(center,-36,-4.81,19.86),at(center,11,2.76,0),39.38)
+    }else if(r.replay?.index===26){
+      framing(at(c.pin,-29,-2.66,17.6),at(c.pin,1.8,-.5,0),39.15)
+    }else if(r.replay?.index===22){
       camera.fov=39.16
       camera.rotation.set(-.468,.024,0)
       const ray=v(17/506,-10/506,-1).applyQuaternion(camera.quaternion)

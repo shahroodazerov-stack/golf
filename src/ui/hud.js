@@ -94,11 +94,11 @@ export class HUD {
     const top=r.scout ? marker.y-7 : r.putt?20:chip?22+8*smooth(.89,.98,filmedPower):
       r.replay?.index===1?22+4*smooth(1050,1130,frame):marker.y-(r.strokes?19:6)
     u.pin.style.top=clamp(top,11,39)+'%'
-    u.pin.lastElementChild.innerHTML=range(r.distance)
+    u.pin.lastElementChild.innerHTML=r.tapIn?Math.round(r.target*12)+' <small>IN</small>':range(r.distance)
     u.target.hidden=!aim
     u.target.style.left=clamp(r.scout?target.x:50,6,89)+'%'
     const seven=hole===7&&r.replay
-    const placement=seven?(r.putt?(r.target>8?59:78):68):r.putt?69:r.distance<30?58:44
+    const placement=r.tapIn?78:r.replay?.index===26&&!r.scout?51:seven?(r.putt?(r.target>8?59:78):68):r.putt?69:r.distance<30?58:44
     u.target.style.top=(r.scout?60:placement)+'%'
     const planned=filmedTee ? (244-6*smooth(416,450,frame))*YARD : filmedChip ? (7+5*smooth(1742,1811,frame))*YARD :
       shot?.target?(prior?shot.target+(adjustment[2]-shot.target)*prior:shot.target)*yards:r.replay?.index===1?(102-smooth(1050,1130,frame))*YARD:
@@ -106,9 +106,9 @@ export class HUD {
     u.target.innerHTML='▼ '+range(planned)
     u.bag.hidden=!aim
     u.lie.textContent=r.lie
-    u.yards.innerHTML=range(r.type==='Pitch'?55*YARD:r.range)
+    u.yards.innerHTML=range(shot?.range?shot.range*yards:r.type==='Pitch'?55*YARD:r.range)
     u.club.innerHTML=club+r.club.name+' <i>⊕</i>'
-    u.style.innerHTML='♟  '+(r.type==='Full'?(r.strokes?'Approach':'Tee Shot'):r.type)
+    u.style.innerHTML='♟  '+(r.tapIn?'Tap In':r.type==='Full'?(r.strokes?'Approach':'Tee Shot'):r.type)
     u.distance.hidden=!ball||!!scored
     if(ball)u.distance.lastElementChild.innerHTML=range(ball.distance)
     u.meter.hidden=r.state==='result'||r.state==='complete'||(ball&&ball.time>5.7)
@@ -136,7 +136,7 @@ export class HUD {
     }
     u.result.hidden=r.state!=='result'||(!scored&&ball?.phase!=='penalty')
     if(!u.result.hidden)u.result.textContent=scored?r.resultName:'Penalty · Stroke and distance'
-    const walk=frame>=8312&&frame<8634
+    const walk=frame>=8312&&frame<8634||frame>=15739&&frame<16053
     if(frame<292||walk){
       u.meter.hidden=u.pin.hidden=u.target.hidden=u.bag.hidden=true
     }
@@ -163,7 +163,7 @@ export class HUD {
         u.bonus.querySelector('b').textContent=challenge?'45 XP':'20 XP'
       }
       u.help.hidden=frame<292||walk||!!cue?.name
-      const identity=walk?smooth(8353,8385,frame):cue?.player??1
+      const identity=walk&&frame<8634?smooth(8353,8385,frame):cue?.player??1
       u.player.hidden||=!!cue?.name
       u.player.classList.toggle('intro',frame<20)
       u.player.style.clipPath=identity<1?'inset(0 '+(100-identity*100)+'% 0 0)':''
@@ -171,8 +171,12 @@ export class HUD {
         field.hidden||=!!cue?.name
         field.style.opacity=r.replay.index===13?smooth(8634,8648,frame):cue?.aim??smooth(292,305,frame)
       }
+      if(r.tapIn&&ball)u.feedback.hidden=u.distance.hidden=u.result.hidden=true
       if(cue?.name)u.result.hidden=u.feedback.hidden=u.distance.hidden=true
-      const fade=cue?.brightness??smooth(8,21,frame)
+      const exchange=frame>=17209&&frame<17365
+      if(exchange)u.player.hidden=u.feedback.hidden=u.help.hidden=u.meter.hidden=u.distance.hidden=true
+      const fade=exchange?Math.sqrt(clamp((17356-frame)/24)):frame>=17365&&frame<17390?
+        Math.sqrt(clamp((frame-17365)/24)):cue?.brightness??smooth(8,21,frame)
       document.getElementById('game').style.filter=fade<1?'brightness('+fade+')':''
     }
     highlightOverlay(u,r.replay?.highlight,r.replay)

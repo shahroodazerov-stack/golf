@@ -52,6 +52,8 @@ export const surfaces = {
 // the default ball model takes over. The wood and spinning wedge also have
 // distinct spin transfer on contact with the turf.
 const flights={
+  raisedWood:{center:45,width:30,drag:[.314171,-.058052],lift:[.23005,-.49051,.29678],rpm:3044,max:1.5},
+  sevenIron:{center:34,width:21,drag:[.38604,-.15],lift:[.270678,-.171567,-.023074],rpm:6355,max:1.5},
   lobWedge:{center:28,width:14,drag:[.392116,.16],lift:[.223878,-.378682,.30],rpm:9900,max:1.5},
   highDrive:{center:45,width:30,drag:[.26036,-.008495],lift:[.23306,-.49992,-.08357],rpm:2166,max:1.5},
   fiveIron:{center:34,width:21,drag:[.218633,-.07129],lift:[.379872,.142505,-.5],rpm:4899,max:1.5},
@@ -64,6 +66,8 @@ const flights={
 
 function calibratedFlight(index,loft){
   if(!loft)return null
+  if(index===1 && loft>0)return {curve:flights.raisedWood,mix:smooth(0,1.32,loft),velocity:1.545823,fairway:.019576054}
+  if(index===6 && loft>0)return {curve:flights.sevenIron,mix:smooth(0,11.5,loft),velocity:4.589,green:.011493014}
   if(index===12 && loft>0)return {curve:flights.lobWedge,mix:smooth(0,1,loft),velocity:-1.748,green:.027679343}
   if(index===0 && loft>0)return {curve:flights.highDrive,mix:smooth(0,.58,loft),velocity:6.95251513,fairway:.077372392}
   if(index===4 && loft>0)return {curve:flights.fiveIron,mix:smooth(0,1.24,loft),velocity:-.973,green:-.00115983768,rebound:1.87}
@@ -240,7 +244,7 @@ export class BallFlight {
     }else{
       const speed = v.length()
       const grip = Math.min((speed + RADIUS*this.spin)*2/7, mu*(impact+rebound))
-      const fairwayLoss=this.wood ? .05842 : .048+(this.flight?.fairway||0)*(this.flight?.mix||0)
+      const fairwayLoss=(this.wood ? .05842 : .048)+(this.flight?.fairway||0)*(this.flight?.mix||0)
       const loss=this.lie==='Green' ? .054+(this.flight?.green||0)*(this.flight?.mix||0) : this.lie==='Fairway' ? fairwayLoss : mu*.52
       const turf=Math.exp(-impact*loss*(this.chip?1.80:1))
       v.multiplyScalar((speed-grip) * turf / Math.max(.001,speed))

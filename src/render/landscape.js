@@ -20,7 +20,7 @@ export function lighting(scene,c) {
   sun.userData.direction=direction
   const sky=new T.ShaderMaterial({
     side:T.BackSide,depthWrite:false,
-    uniforms:{seventh:{value:Number(c.number===7)},establishing:{value:Number(c.number>100)},env:{value:texture('sky.webp')},sun:{value:direction},cloudiness:{value:c.number===2?.18:c.number===4?.39:1}},
+    uniforms:{seventh:{value:Number(c.number===7)},eighth:{value:Number(c.number===8)},establishing:{value:Number(c.number>100)},env:{value:texture('sky.webp')},sun:{value:direction},cloudiness:{value:c.number===2?.18:c.number===4?.39:1}},
     vertexShader:`
       varying vec3 ray;
       void main(){
@@ -34,6 +34,7 @@ export function lighting(scene,c) {
       uniform float cloudiness;
       uniform float establishing;
       uniform float seventh;
+      uniform float eighth;
       uniform vec3 sun;
       void main(){
         vec3 dir=normalize(ray);
@@ -52,6 +53,11 @@ export function lighting(scene,c) {
           float density=smoothstep(.27,.52,bank.r-.19*bank.b)*smoothstep(.002,.079,dir.y);
           col=mix(sky,vec3(.44,.43,.414)*(.56+.74*bank.r),density*.81);
           col*=vec3(.94,.95,.91);
+        }
+        if(eighth>.5&&dir.z>.18){
+          vec3 textureCloud=texture2D(env,vec2(.756+.142*atan(dir.x,dir.z),.533+.41*asin(dir.y))).rgb;
+          float mask=smoothstep(.34,.63,textureCloud.r)*smoothstep(.016,.092,dir.y);
+          col=mix(sky,vec3(.57,.535,.479)*(.38+.81*textureCloud.r),mask);
         }
         float r=distance(dir,sun);
         float glow=1.-smoothstep(.68,1.58,r);
@@ -101,6 +107,10 @@ export function lighting(scene,c) {
 export function updateLight(light,c,origin){
   const direction=light.userData.direction.copy(c.sun)
   if(c.number===7)light.intensity=8.37
+  if(c.number===8){
+    direction.set(-.78,.19,.58).normalize()
+    light.intensity=7.82
+  }
   if(c.number===6){
     const tee=smooth(110,40,-origin.z)
     light.intensity=6.7-3.16*tee
@@ -186,6 +196,12 @@ export function forest(scene,c,shade) {
   const forest=[]
   function plant(x,d,h,w,type) {
     if(c.shore(x,d)<3 || c.green(x,d)<6 || Math.abs(x-c.path(d))<2)return
+    if(c.number===8){
+      if(d>319&&d<392&&x>0&&x<c.turn-10)return
+      if(d<40||d>210&&d<357&&x>c.center(d)-88)return
+      if(d>c.length+16 && d<c.length+44&&x>c.turn-25)return
+      if(d>c.length+12 && d<c.length+50){h*=.65;w*=.7}
+    }
     if(c.number===6 && (d>c.length-65||d>172&&x>c.center(d)-65))return
     if(c.number===5 && x>0 && d<140)return
     if(c.number===5 && x<0 && d>c.length-54){
@@ -258,6 +274,24 @@ export function forest(scene,c,shade) {
       const x=c.center(Math.min(c.length,d))+side*(margin+Math.pow(rng(),1.4)*85)
       const h=8+rng()*13
       plant(x,d,h,h*(.78+.68*rng()),Math.floor(rng()*3))
+    }
+  }
+  if(c.number===8){
+    for(let i=0;i<161;i++){
+      const d=423+rng()*18,h=12.4+rng()*9.86
+      forest.push({x:69+i*.91,d,h,w:h*1.18,type:i%3,y:-5,light:.94})
+    }
+    for(let i=0;i<73;i++){
+      const x=-55-i*1.95,d=265+rng()*193,h=7.1+rng()*8
+      forest.push({x,d,h,w:h*1.3,type:i%3,y:3.3,light:.83})
+    }
+    for(let i=0;i<208;i++){
+      const x=c.turn-165+i*1.42,d=c.length+43+rng()*41,h=9+rng()*16
+      plant(x,d,h,h*(.74+rng()*.39),i%3)
+    }
+    for(let i=0;i<46;i++){
+      const x=c.turn-56+rng()*54,d=c.length+24+rng()*16,h=9.6+rng()*3.72
+      plant(x,d,h,h,i%3)
     }
   }
   if(c.number===6){

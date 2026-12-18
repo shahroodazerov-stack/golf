@@ -32,6 +32,7 @@ export class Round {
   get score(){return this.scores.reduce((n,v,i)=>n+(v?v-scorecard[i].par:0),0)}
   get distance(){return horizontal(this.origin,this.course.pin)}
   get putt(){return this.type==='Putt'}
+  get tapIn(){return this.putt&&this.distance<FOOT}
   get target(){return this.putt?this.distance/FOOT:this.distance/YARD}
   get aimPoint(){return this.origin.clone().add(new Vector3(Math.sin(this.aim),0,-Math.cos(this.aim)).multiplyScalar(this.range*this.power))}
   get range(){
@@ -71,10 +72,11 @@ export class Round {
     this.type=this.lie==='Green' || (this.lie==='Fringe' && yards<11)?'Putt':
       this.lie==='Bunker' && yards<35?'Splash':yards<21?'Chip':yards<62?'Pitch':'Full'
     let index=clubs.slice(0,-1).findLastIndex(club=>club.yards>=yards/(lieFactor[this.lie]||1))
-    if(!this.strokes)index=c.club
+    if(!this.strokes || this.hole===8&&this.lie==='Tee Box')index=c.club
     else if(this.hole===1 && yards>108 && yards<117)index=11
     if(this.type!=='Full')index=this.putt?13:12
     this.club=clubs[Math.max(0,index)]
+    if(this.hole===8&&this.lie==='Tee Box')this.loft=1.43645
     this.setAim()
     this.suggest()
   }
@@ -95,7 +97,9 @@ export class Round {
 
   suggest() {
     this.power=1
-    if(!this.strokes&&this.hole===1) this.power=.97
+    // Leave room for rollout before the edge, including on a re-tee.
+    if(this.hole===8&&this.lie==='Tee Box'&&this.club.index===1)this.power=.94
+    else if(!this.strokes&&this.hole===1) this.power=.97
     else if(this.hole===1&&this.strokes===1&&this.club.index===11)this.power=1
     else if(this.distance<this.range*1.16){
       let lo=.001,hi=1

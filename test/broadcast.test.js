@@ -60,3 +60,20 @@ test('the crane view over seventeen precedes the sixth tee without changing the 
   assert.equal(broadcastAt(11835).brightness,0)
   assert.equal(broadcastAt(11895).name,null)
 })
+
+test('the green between two stands gives way to the reverse view of the eighth tee',async()=>{
+  const {groveCamera}=await import('../src/render/broadcast.js')
+  const camera=new PerspectiveCamera(36,16/9,.04,3000)
+  for(const [frame,x,y] of [[15450,400,224],[15690,384,259]]){
+    const cue=broadcastAt(frame)
+    assert.equal(cue.name,'grove')
+    assert.equal(cue.through,7)
+    groveCamera(camera,cue.age)
+    camera.updateProjectionMatrix()
+    camera.updateMatrixWorld()
+    const p=new Vector3(0,0,-50).project(camera)
+    assert.ok(Math.hypot((1+p.x)*320-x,(1-p.y)*180-y)<1)
+  }
+  assert.equal(broadcastAt(15730).brightness,0)
+  assert.equal(broadcastAt(15751).name,null)
+})

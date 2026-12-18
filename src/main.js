@@ -11,7 +11,8 @@ import { lighting, updateLight, forest, preloadForest, ocean } from './render/la
 import { PinFlag } from './render/flag.js'
 import { mesh,disposeScene } from './render/common.js'
 import { loadPlayer, Golfer } from './render/golfer.js'
-import { walkIn, fourthWalk, Caddie } from './render/opening.js'
+import { walkIn, fourthWalk, eighthWalk, handoff, Caddie } from './render/opening.js'
+import { swingPose } from './render/swing.js'
 import { eagleWalk } from './render/highlight.js'
 import { Tracer } from './render/guide.js'
 import { cameraPose } from './render/director.js'
@@ -75,7 +76,7 @@ function build(){
   const c=course=round.course
   light=lighting(scene,c)
   golfer=new Golfer(scene,asset)
-  caddie=game.replay && [1,4,6].includes(c.number) ? new Caddie(scene,asset) : null
+  caddie=game.replay && [1,4,6,8].includes(c.number) ? new Caddie(scene,asset) : null
   shade=shadeMap(c)
   forest(scene,c,shade)
   foreground(scene,c,trunk)
@@ -129,7 +130,14 @@ function renderView(showOverlay){
   golfer.root.visible=player
   const frame=r.replay?.frame
   caddie?.update(r,frame)
-  const pose=clip?.scene==='walk'?eagleWalk(r,clip.age):frame<152 ? walkIn(r,frame) : frame>=8312&&frame<8486 ? fourthWalk(r,frame) : undefined
+  const exchange=frame>=17209&&frame<17365
+  let pose
+  if(exchange)pose=handoff(r,frame)
+  else if(frame>=15739&&frame<15952)pose=eighthWalk(r,frame)
+  else if(r.tapIn)pose=swingPose(r.swingTime,r.club,r.type,r.power,r.origin.y-height,true)
+  else if(clip?.scene==='walk')pose=eagleWalk(r,clip.age)
+  else if(frame<152)pose=walkIn(r,frame)
+  else if(frame>=8312&&frame<8486)pose=fourthWalk(r,frame)
   if(player)golfer.update(r.origin,r.aim,r.club,r.type,r.swingTime,r.power,height,pose)
   if(player){
     const u=r.origin.x-c.pin.x,v=c.pin.z-r.origin.z
@@ -147,17 +155,17 @@ function renderView(showOverlay){
   }
   ground.lightDir.value.copy(light.userData.direction)
   ball.position.copy(r.current)
-  ball.visible=r.ball?.phase!=='holed'
+  ball.visible=!exchange&&r.ball?.phase!=='holed'
   ball.scale.setScalar(clamp(camera.position.distanceTo(ball.position)*.086,1,4))
   ground.ball.value.copy(ball.position)
   ground.showGrid.value=!clip&&r.address&&(r.scout&&r.distance<225||r.distance<28)?1:0
   ground.clock.value=r.time
-  flag.update(r.time,!r.putt&&cue?.name!=='bluff'&&(clip?.scene!=='walk'||clip.reverse))
+  flag.update(r.time,!exchange&&!r.putt&&cue?.name!=='bluff'&&(clip?.scene!=='walk'||clip.reverse))
   if(waves)waves.value=r.time
   crowd.time.value=r.time
   crowd.cheer.value=clip?.scene==='walk'||r.ball&&r.ball.time<3?1:0
   tracer.update(r,camera)
-  if(cue?.name||clip&&!r.ball)tracer.mesh.visible=false
+  if(exchange||cue?.name||frame>=15739&&frame<16053||clip&&!r.ball)tracer.mesh.visible=false
   if(showOverlay)hud.update(r,camera,cue)
   renderer.render(scene,camera)
 }

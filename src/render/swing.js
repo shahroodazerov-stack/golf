@@ -61,7 +61,7 @@ function interpolate(f) {
   })
 }
 
-export function swingPose(time, club, type, power=1, height=.054) {
+export function swingPose(time, club, type, power=1, height=.054, tapIn=false) {
   const putt=type==='Putt', short=putt||type==='Chip'
   const t=time*30
   const iron=clamp((club.index-1)/10)
@@ -75,7 +75,7 @@ export function swingPose(time, club, type, power=1, height=.054) {
   const back=smooth(0,-9,t)*smooth(-25,-14,t)
   const through=smooth(0,11,t)
   if (short) {
-    const arc=putt ? .106+.29*power : .28+.57*power
+    const arc=tapIn?.034:putt ? .106+.29*power : .28+.57*power
     const takeaway=putt ? smooth(-21,-9,t) : smooth(-16,-4.3,t)
     const down=putt ? smooth(-9,0,t) : smooth(-4.3,0,t)
     const follow=putt ? smooth(0,8,t) : smooth(0,9,t)
@@ -121,6 +121,14 @@ export function swingPose(time, club, type, power=1, height=.054) {
   const headQ=rotation((putt?53:47+pitch)*(1-looking)+looking*19,looking*94-back*9,0)
   const neckQ=torsoQ.clone().slerp(headQ,.51)
   return {pelvis,hipQ,torsoQ,neckQ,headQ,grip,shaft,shaftLength,reach,
+    // A tap-in is played off the lead leg, with the other foot stepped
+    // away from the ball so the knee stays clear of the putting stroke.
+    step:tapIn?(sign,ankle,q)=>{
+      if(sign>0)return
+      ankle.z-=.304
+      ankle.x+=.08
+      q.multiply(rotation(.6,-15,0))
+    }:undefined,
     stance:offset*(.305-.06*iron),heel:short?0:.58*smooth(-4,0,t)+.42*smooth(0,10,t),
     release:short?0:smooth(155,178,t),chest,follow:through,back}
 }
