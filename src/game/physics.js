@@ -52,6 +52,8 @@ export const surfaces = {
 // the default ball model takes over. The wood and spinning wedge also have
 // distinct spin transfer on contact with the turf.
 const flights={
+  highDrive:{center:45,width:30,drag:[.26036,-.008495],lift:[.23306,-.49992,-.08357],rpm:2166,max:1.5},
+  fiveIron:{center:34,width:21,drag:[.218633,-.07129],lift:[.379872,.142505,-.5],rpm:4899,max:1.5},
   driver:{center:45,width:30,drag:[.27681,-.13136],lift:[.21095,-.09268,.06721],rpm:2290,max:1.12},
   lowIron:{center:34,width:20,drag:[.32566,-.03155],lift:[.25671,-.19329,.30],rpm:5525,max:1.5},
   sixIron:{center:32,width:20,drag:[.34092,-.15],lift:[.38378,-.11634,-.31],rpm:5525,max:1.12},
@@ -61,6 +63,8 @@ const flights={
 
 function calibratedFlight(index,loft){
   if(!loft)return null
+  if(index===0 && loft>0)return {curve:flights.highDrive,mix:smooth(0,.58,loft),velocity:6.95251513,fairway:.077372392}
+  if(index===4 && loft>0)return {curve:flights.fiveIron,mix:smooth(0,1.24,loft),velocity:-.973,green:-.00115983768,rebound:1.87}
   if(index===0 && loft<0)return {curve:flights.driver,mix:smooth(0,-5.8,loft),velocity:-1.757,fairway:-.015}
   if(index===5 && loft<0)return {curve:flights.lowIron,mix:smooth(0,-1.28,loft),velocity:2.39,green:-.001036847}
   if(index===5 && loft>0)return {curve:flights.sixIron,mix:smooth(0,8.5,loft),velocity:1.225,green:-.0218125}
@@ -217,7 +221,8 @@ export class BallFlight {
     this.bounces++
     if (impact > .6) this.event('bounce',impact)
     const [e,,mu]=surfaces[this.lie]
-    const rebound = impact * e / (1 + impact*.095)
+    const spring = this.bounces===1 && this.lie==='Green' ? 1+((this.flight?.rebound??1)-1)*(this.flight?.mix??0) : 1
+    const rebound = impact * e * spring / (1 + impact*.095)
     v.addScaledVector(n,impact)
     if(this.high && this.bounces===1 && this.lie==='Green'){
       // The pitch mark absorbs forward momentum. Keep a signed rim

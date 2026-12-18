@@ -41,3 +41,22 @@ test('the timecode controls exposure, panels and cuts on both sides of a seek',(
     for(const key of ['brightness','panel','quest','player','aim'])assert.ok(cue[key]>=0&&cue[key]<=1)
   }
 })
+
+test('the crane view over seventeen precedes the sixth tee without changing the score',async()=>{
+  const {Course}=await import('../src/game/course.js')
+  const {peninsulaCamera}=await import('../src/render/broadcast.js')
+  const c=new Course(17)
+  const camera=new PerspectiveCamera(36,16/9,.04,3000)
+  for(const [frame,x,y] of [[11565,338,176],[11640,350,192],[11760,368,220]]){
+    const cue=broadcastAt(frame)
+    assert.equal(cue.name,'peninsula')
+    assert.equal(cue.through,5)
+    peninsulaCamera(camera,c,cue.age)
+    camera.updateProjectionMatrix()
+    camera.updateMatrixWorld()
+    const p=c.pin.clone().project(camera)
+    assert.ok(Math.hypot((1+p.x)*320-x,(1-p.y)*180-y)<2)
+  }
+  assert.equal(broadcastAt(11835).brightness,0)
+  assert.equal(broadcastAt(11895).name,null)
+})

@@ -14,6 +14,7 @@ export function coast(scene,c,model){
   geo.setIndex(model.f)
   geo.computeVertexNormals()
   const stones=new T.MeshStandardMaterial({map:mat,roughness:.78})
+  if(c.number===17)stones.color.setScalar(.47)
   const transforms=[]
   const obj=new T.Object3D()
   const reef=(x,d,w,h,angle)=>{
@@ -30,12 +31,19 @@ export function coast(scene,c,model){
       reef(x+side*rng()*6,d,.32+rng()*.27,.5+rng()*.83,1.55+rng()*.41)
     }
   }
-  if(c.coast===2){
+  if(c.coast===2&&c.number!==17){
     for(let j=0;j<6;j++)reef(c.turn+60*rng()-30,c.length+35+rng()*15,.36+rng()*.24,.44+rng()*.65,rng()*2)
+  }
+  if(c.number===17){
+    for(let i=0;i<34;i++){
+      const a=rng()*6.283,r=7+5*rng()
+      reef(-34+r*Math.sin(a),c.length+36+r*Math.cos(a),.27+rng()*.27,.32+rng()*.53,a)
+    }
   }
   const outcrops=new T.InstancedMesh(geo,stones,transforms.length)
   transforms.forEach((m,i)=>outcrops.setMatrixAt(i,m))
   scene.add(outcrops)
+  if(c.number===17)return
   // Far headland around Monterey Bay. Fade to the atmospheric horizon.
   const land=new T.PlaneGeometry(3100,360,260,18)
   land.rotateX(-Math.PI/2)

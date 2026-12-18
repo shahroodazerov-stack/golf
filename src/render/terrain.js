@@ -60,6 +60,8 @@ uniform float secondHole;
 uniform float thirdHole;
 uniform float fourthHole;
 uniform float fifthHole;
+uniform float sixthHole;
+uniform float peninsula;
 uniform vec3 lightDir;
 uniform vec3 cup;
 uniform vec2 shadeSize;
@@ -239,6 +241,26 @@ const terrainColor = `
     base*=mix(vec3(.85,1.,.91),vec3(.53,.65,.5),putting+.39*apron);
     base*=1.-.31*(1.-smoothstep(7.,15.,dTee));
   }
+  if(sixthHole>.5){
+    float firstPad=1.-smoothstep(18.,21.,dTee+noise*4.+q.x*.4);
+    float sideShade=1.-smoothstep(5.,63.,dTee);
+    canopy=mix(canopy,.105+.14*smoothstep(-3.,.5,q.x)*(1.-smoothstep(5.,12.,dTee)),firstPad);
+    base*=mix(vec3(1.),vec3(.62,1.15,1.05),firstPad);
+    float secondPad=smoothstep(9.,10.,dTee)*(1.-smoothstep(17.,18.,dTee))*(1.-smoothstep(2.6,2.8,abs(q.x)));
+    base=mix(base,vec3(.155,.195,.048),secondPad);
+    float sunlit=1.-smoothstep(9.,18.,abs(q.x-.14*dTee));
+    canopy=max(canopy,sunlit*(1.-sideShade)*.82);
+    base*=1.-.44*putting;
+    float face=1.-smoothstep(1.3,4.2,vShore.x+noise*1.75);
+    vec3 granite=texture2D(rocks,vec2(q.x*.14-q.y*.061,vTerrain.y*.101)).rgb;
+    float ledge=clamp(1.+4.35*(granite.g-.375)+1.8*noise+3.1*broad,.12,1.78);
+    base=mix(base,vec3(.54,.477,.372)*ledge,face);
+  }
+  if(peninsula>.5){
+    base*=.92-.31*putting;
+    float shore=1.-smoothstep(.18,4.6,vShore.x+9.*noise);
+    base=mix(base,stone*stone*1.49,shore);
+  }
   float grazing=smoothstep(.14,.39,normalize(cameraPosition-vTerrain).y);
   base*=1.-tee*.12*grazing;
   base*=mix(vec3(.14,.165,.27),vec3(1.),clamp(canopy,0.,1.));
@@ -278,6 +300,7 @@ export function terrain(scene,c,shade) {
     rocks:{value:texture('rock.webp',false)},shade:{value:shade.map},
     shadeSize:{value:shade.size},shadeOffset:{value:shade.offset},
     fourthHole:{value:Number(c.number===4)},fifthHole:{value:Number(c.number===5)},
+    sixthHole:{value:Number(c.number===6)},peninsula:{value:Number(c.number===17)},
     thirdHole:{value:Number(c.number===3)},
     firstHole:{value:Number(c.number===1)},secondHole:{value:Number(c.number===2)},lightDir:{value:c.sun.clone()},
     cup:{value:c.pin},ball:{value:c.tee.clone()},showGrid:{value:0},clock:{value:0}

@@ -50,10 +50,19 @@ export const shots=[
   {start:10376,scout:[10725,10845],contact:10886.5,cut:11048,power:.98,aim:.0085793304,loft:-1.285502,club:5,target:197,addressPower:100,
     meter:{face:54.64,path:0,power:98,transition:'UNDERSWING'}},
   {start:11320,contact:11461.625,power:.062062163,offset:.07018648,target:7,addressPower:44,
-    meter:{face:-21.59,path:0,power:49,transition:'OVERSWING'}}
+    meter:{face:-21.59,path:0,power:49,transition:'OVERSWING'}},
+
+  // Sixth hole. Driver down the bank, 5 iron over the cliff and an eagle
+  // from the first cut behind the flag. The highlight reuses this chip.
+  {start:11536,scout:[11924,12044],contact:12081.375,cut:12240,power:.92,aim:.0844256254,loft:.76730524,club:0,target:313,addressPower:98,
+    meter:{face:0,path:0,power:92,transition:'UNDERSWING'}},
+  {start:12569,scout:[12603,12749],contact:12787.5,cut:12929,power:.97,offset:-.0052158421,loft:1.24756139,club:4,target:184,addressPower:97,
+    meter:{face:5.28,path:0,power:97,transition:'PERFECT'}},
+  {start:13111,contact:13271.5,power:.298468496,offset:.01233296,target:3,addressPower:79,
+    meter:{face:-4.81,path:-3.99,power:74,transition:'UNDERSWING'}}
 ]
 export const FPS=30
-export const lastFrame=11535
+export const lastFrame=13362
 
 function setShot(r,shot){
   if(shot.club!==undefined)r.club=clubs[shot.club]

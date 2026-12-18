@@ -92,6 +92,11 @@ export function lighting(scene,c) {
 
 export function updateLight(light,c,origin){
   const direction=light.userData.direction.copy(c.sun)
+  if(c.number===6){
+    const tee=smooth(110,40,-origin.z)
+    light.intensity=6.7-3.16*tee
+    direction.set(.86,.24+.11*tee,-.42).normalize()
+  }
   if(c.number===1){
     // The local hole plan straightens the terrain beyond the dogleg.
     // Turn the lighting basis with it, matching the long shadows on the green.
@@ -117,7 +122,7 @@ export function ocean(scene,c) {
   if(!c.coast)return
   const time={value:0}
   const mat=new T.ShaderMaterial({
-    uniforms:{sun:{value:c.sun},time,noise:{value:texture('turf.webp',false)}},
+    uniforms:{sun:{value:c.sun},time,reef:{value:new T.Vector2(c.turn-34,-c.length-36)},noise:{value:texture('turf.webp',false)}},
     vertexShader:`
       varying vec3 oceanPos;
       void main(){
@@ -129,6 +134,7 @@ export function ocean(scene,c) {
       uniform vec3 sun;
       uniform float time;
       uniform sampler2D noise;
+      uniform vec2 reef;
       void main(){
         vec2 p=oceanPos.xz;
         vec3 eye=normalize(cameraPosition-oceanPos);
@@ -140,7 +146,24 @@ export function ocean(scene,c) {
         float haze=smoothstep(50.,1100.,distance(cameraPosition,oceanPos));
         vec3 sea=mix(vec3(.037,.091,.135),vec3(.56,.665,.695),fr*.87);
         sea+=vec3(1.,.83,.54)*(pow(glint,230.)*.63+pow(glint,1800.));
-        gl_FragColor=vec4(mix(sea,vec3(.57,.68,.73),haze),1.);
+        // A grazing view catches sky and the sun. From above, the wind
+        // reveals bands of dark water, broken specular highlights and foam.
+        float above=smoothstep(.17,.64,eye.y);
+        vec3 chop=texture2D(noise,p*vec2(.034,.13)+time*.007).rgb-.4;
+        vec3 wake=texture2D(noise,p*vec2(.067,.297)-time*.013).rgb-.4;
+        vec3 ripple=texture2D(noise,p*.006+time*.002).rgb-.4;
+        float slope=chop.g+.63*wake.r+.22*ripple.b;
+        float coarse=texture2D(noise,p*.015+wave.xz*.04).g-.42;
+        vec3 depth=vec3(.014,.024,.037)*(1.+3.9*slope+2.3*coarse);
+        float path=dot(normalize(eye.xz+vec2(.001)),normalize(-sun.xz));
+        float skyLight=smoothstep(.66,1.,path+.24*slope);
+        depth+=vec3(.084,.077,.053)*skyLight*max(0.,1.-1.2*eye.y+1.21*slope);
+        vec2 local=(p-reef)*vec2(.73,1.);
+        float ledge=1.-smoothstep(14.,22.,length(local)+8.*coarse);
+        float breaker=abs(length(local)+7.5*ripple.r+3.*slope-12.-1.4*sin(time*.67));
+        depth+=vec3(.44,.46,.43)*ledge*smoothstep(.13,.27,slope+.83*coarse)/(1.+breaker*.43);
+        sea=mix(sea,max(depth,vec3(.003)),above);
+        gl_FragColor=vec4(mix(sea,vec3(.57,.68,.73),haze*(1.-above*.79)),1.);
         #include <colorspace_fragment>
       }`
   })
@@ -154,6 +177,7 @@ export function forest(scene,c,shade) {
   const forest=[]
   function plant(x,d,h,w,type) {
     if(c.shore(x,d)<3 || c.green(x,d)<6 || Math.abs(x-c.path(d))<2)return
+    if(c.number===6 && (d>c.length-65||d>172&&x>c.center(d)-65))return
     if(c.number===5 && x>0 && d<140)return
     if(c.number===5 && x<0 && d>c.length-54){
       if(x>-54)return
@@ -225,6 +249,17 @@ export function forest(scene,c,shade) {
       const x=c.center(Math.min(c.length,d))+side*(margin+Math.pow(rng(),1.4)*85)
       const h=8+rng()*13
       plant(x,d,h,h*(.78+.68*rng()),Math.floor(rng()*3))
+    }
+  }
+  if(c.number===6){
+    for(let i=0;i<116;i++){
+      const x=c.turn-120+1.81*i
+      const d=c.length-104-rng()*60,h=12+rng()*13
+      if(c.shore(x,d)>8&&x<8)forest.push({x,d,h,w:h*1.26,type:i%3,y:4.25,light:.85})
+    }
+    for(let i=0;i<65;i++){
+      const x=c.turn-55+rng()*26,d=c.length-50+rng()*65,h=6.3+rng()*5.46
+      if(c.shore(x,d)>4)forest.push({x,d,h,w:h*1.22,type:i%3,y:c.height(x,-d),light:.77})
     }
   }
   if(!c.coast)for(let j=0;j<240;j++){

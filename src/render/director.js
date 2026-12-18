@@ -155,11 +155,35 @@ const fifthIron=[
   [11250,-.234,-.21,7.21,143,281],[11265,-.179,-.205,6.72,127,291],
   [11280,-.154,-.2,6.47,117,296],[11295,-.143,-.2,6.42,113,299]
 ]
+// The camera swings from the incoming drive to a low view uphill. The
+// heading changes most quickly as the ball runs past the camera operator.
+const sixthDrive=[
+  [12240,-2.74,.345,55,320,196],[12255,-2.702,.324,43,322,203],
+  [12270,-2.63,.293,31,330,210],[12285,-2.47,.221,19,339,225],
+  [12293,-2.32,.011,13.5,342,246],[12300,-2.155,-.112,10.8,344,225],
+  [12315,-1.79,-.134,7.9,357,219],[12330,-1.27,-.128,7.2,372,206],
+  [12345,-.83,-.092,7.7,356,246],[12360,-.52,-.079,9.6,338,251],
+  [12375,-.33,-.065,11.9,331,247],[12390,-.224,-.054,14.5,327,245],
+  [12405,-.15,-.052,16.7,323,244],[12420,-.094,-.051,18.9,320,243],
+  [12435,-.055,-.05,20.9,320,243],[12450,-.024,-.05,22.4,320,242],
+  [12480,.02,-.05,25.2,320,241],[12510,.041,-.05,26.7,320,240],
+  [12535,.048,-.05,27.1,320,240]
+]
+const sixthIron=[
+  [12929,-2.77,.24,12.07,486,378],[12930,-2.768,.238,12.1,481,371],
+  [12945,-2.722,.2,12.5,458,351],[12960,-2.621,.049,13.6,414,287],
+  [12975,-2.513,-.075,14.2,371,234],[12990,-2.43,-.091,14.3,338,229],
+  [13005,-2.334,-.099,14.3,300,227],[13020,-2.267,-.091,14.2,272,227],
+  [13035,-2.203,-.092,14.1,247,227],[13050,-2.14,-.093,13.9,222,227],
+  [13065,-2.091,-.094,13.7,201,227],[13080,-2.061,-.097,13.6,189,227],
+  [13095,-2.06,-.097,13.55,189,227]
+]
+
 function landingCamera(camera,r,path){
   const frame=clamp(r.replay.frame,path[0][0],path.at(-1)[0])
   const [,yaw,pitch,depth,x,y]=samplePath(path,frame)
-  const approach=path===thirdWedge||path===fourthPitch||path===fifthIron
-  camera.fov=path===fourthPitch?39.598:approach?36:43.16
+  const approach=path===thirdWedge||path===fourthPitch||path===fifthIron||path===sixthIron
+  camera.fov=path===sixthIron?50.13:path===fourthPitch?39.598:approach?36:43.16
   camera.rotation.set(pitch,-yaw-(approach?0:r.aim),0)
   const focal=180/Math.tan(camera.fov*Math.PI/360)
   const ray=v((x-320)/focal,(180-y)/focal,-1).applyQuaternion(camera.quaternion)
@@ -177,6 +201,8 @@ function chase(camera,r,elapsed){
   if(shot===13)return landingCamera(camera,r,fourthDrive)
   if(shot===14)return landingCamera(camera,r,fourthPitch)
   if(shot===17)return landingCamera(camera,r,fifthIron)
+  if(shot===19)return landingCamera(camera,r,sixthDrive)
+  if(shot===20)return landingCamera(camera,r,sixthIron)
   const wedge=r.ball.high>.5
   const path=wedge?approach:follow
   const bounce=r.ball.firstBounce??r.predicted.firstBounce??r.predicted.time
@@ -284,6 +310,10 @@ export function cameraPose(camera,round) {
       camera.rotation.set(-.446,.061,0)
       const ray=v(12/506,-5/506,-1).applyQuaternion(camera.quaternion)
       camera.position.copy(c.pin).addScaledVector(ray,-52)
+    }else if(r.replay?.index===20){
+      framing(at(c.pin,-36,-1.4,17.1),at(c.pin,4.4,-1.4,0),38.7)
+    }else if(r.replay?.index===19){
+      framing(at(center,-43,0,21.6),at(center,9,0,0),39)
     }else if(r.replay?.index===13){
       framing(at(center,-42,0,25),at(center,6,.18,0),40)
     }else if(r.replay?.index===5){
@@ -298,7 +328,7 @@ export function cameraPose(camera,round) {
     showPlayer=progress<(chip?.72:.05)
   }else if(r.ball){
     const ball=r.ball.position
-    if(chip && r.replay){
+    if(chip && r.replay?.index===2){
       const push=smooth(.36,2.89,t)
       camera.position.addScaledVector(forward,3.12*push)
       camera.position.y+=.032*push

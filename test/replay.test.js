@@ -221,3 +221,44 @@ test('the descending camera follows the fifth green from scout to rollout',async
     }
   }
 })
+
+test('sixth hole leaves the drive on the bank and holes the third from light rough',()=>{
+  const r=new Round(),replay=new Replay(r)
+  for(const [first,samples,tolerance,lie,contact] of [
+    [12090,[24,59,89,116,141,162,182,201,218,234,249,263,277,290,300,304,308,312,
+      316,320,323,326,329,331,333,335,336,336,337,337,337,337],1.65,'Tee Box',12295],
+    [12795,[13,37,58,77,93,108,122,135,147,159,170,181,186,189,191,193,194,195,195,196,196],1.1,'Fairway',12964],
+    [13275,[.667,2,3,4,5,6,6],.86,'Light Rough',13287]
+  ]){
+    for(const [j,d] of samples.entries()){
+      replay.seek(first+j*15)
+      assert.equal(r.lie,lie)
+      const dist=r.ball.distance/.9144
+      assert.ok(Math.abs(dist-d)<tolerance,'frame '+replay.frame+' distance '+dist+' vs '+d)
+    }
+    assert.ok(Math.abs(replay.shot.contact+r.ball.firstBounce*30-contact)<1.1)
+  }
+  assert.equal(r.resultName,'Eagle')
+  assert.equal(r.ball.phase,'holed')
+  assert.equal(r.score,-3)
+  assert.deepEqual(r.scores,[4,6,3,4,2,3])
+})
+
+test('sixth-hole landing cameras cut on the drive and the uphill 5 iron',async()=>{
+  const {PerspectiveCamera}=await import('three')
+  const {cameraPose,toScreen}=await import('../src/render/director.js')
+  const r=new Round(),replay=new Replay(r),camera=new PerspectiveCamera(36,16/9,.04,3000)
+  for(const frame of [12240,12929]){
+    replay.seek(frame-1)
+    assert.equal(cameraPose(camera,r),true)
+    replay.seek(frame)
+    assert.equal(cameraPose(camera,r),false)
+  }
+  for(const [frame,x,y] of [[12300,344,225],[12330,372,206],[12360,338,251],
+    [12960,414,287],[12990,338,229],[13095,189,227]]){
+    replay.seek(frame)
+    cameraPose(camera,r)
+    const p=toScreen(frame<12929?r.current:r.course.pin,camera)
+    assert.ok(Math.hypot(p.x*6.4-x,p.y*3.6-y)<2)
+  }
+})

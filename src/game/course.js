@@ -11,7 +11,7 @@ const holes = [
   [4,385,-101,  4, 11,13,   96,2,0],
   [4,345,  25, -3, 10,14, -150,0,1],
   [3,203,   0, -7,  9,15,  148,5,1],
-  [5,527,  53, 16, 13,15,  115,0,1],
+  [5,527,  53, 16, 10,15,   78,0,1],
   [3,112,   0,-13, 10,14,  105,12,2],
   [4,443, 145, -4, 10,13,  133,1,1],
   [4,488,  21,-14, 11,14,  -76,0,1],
@@ -63,7 +63,7 @@ const traps = [
   [[-8,-17,12,7],[17,-6,6,9],[-16,9,5,6]],
   [[-16,-2,6,10],[15,10,6,7]],
   [[-13,9,6,6],[14,-4,5,9],[4,16,6,4]],
-  [[-8,-16,12,6],[-21,-8,5,10],[12,13,9,4],[-13,12,7,4],[22,2,4,6],[19,-9,6,5]],
+  [],
   [[-17,-1,5,17],[17,0,6,11],[-2,20,10,4]]
 ]
 
@@ -106,6 +106,27 @@ const fifthTraps=sections([
   [[4.25,-4.14,1.16],[5.73,-3.02,1.49]],
   [[7.53,2.97,1.33],[7.71,4.73,1.42],[8.57,6.8,1.29]],
   [[3.57,20.86,2.58],[2.47,23.33,2.1],[1.72,25.8,3.1],[3.21,27.53,2.14]]
+])
+
+// The two lobes of the seventeenth and the sprawling front-left sand
+// complex are visible in both the crane shot and the scout from the tee.
+const peninsulaGreen=sections([
+  [[-19.63,-6.44,3.66],[-15.7,-6.32,5.12],[-11.3,-5.12,4.36],
+    [-5.11,-1.3,4.39],[-1,1.59,5.09],[-.22,5.56,5.55]]
+])
+const peninsulaSand=sections([
+  [[-26.38,-10.26,1.47],[-20.76,-14.06,1.12]],
+  [[-15.66,-14.88,1.76],[-13.6,-13.71,1.45],[-9.57,-12.67,1.39]],
+  [[-8.1,-9.06,1.43],[-8.12,-7.21,1.3]],
+  [[-5.65,-5.92,1.24],[-4.62,-6.96,1.05]],
+  [[1.18,-5.56,1.61],[4.09,-4.18,1.44],[6.64,-3.2,1.15]],
+  [[7.51,.18,1.51],[8.62,3.53,1.97]],
+  [[-26,-4.65,1.4],[-25.7,.12,1.46],[-24.7,3.15,2.65],[-22,6.1,3.61],
+   [-18.33,6.46,3.7],[-14.87,4.94,3.5],[-11.63,6.05,2.33],[-9.91,9.53,2.2],[-7.33,14.31,2.81]],
+  [[-21.6,7.72,3.43],[-20.57,12.57,1.66],[-19.27,16.05,2.41]],
+  [[-17.38,8.83,1.94],[-14.63,15.3,1.2]],
+  [[-10,6.51,1.43],[-8.49,5.02,.58]],
+  [[-14.22,7.28,2.5],[-11.02,12.87,1.11]]
 ])
 
 // Local green coordinates are measured from the downhill putt and the
@@ -152,11 +173,12 @@ export class Course {
     if (number===1) this.wind.set(.1,0,-.09)
     if (number===4) this.wind.set(-.55,0,.42)
     if (number===5) this.wind.z=.71
+    if (number===6) this.wind.set(.12,0,-.47)
     if (number===17) this.wind.set(0,0,-2.6)
   }
 
   center(d) {
-    const bend = this.number===1 ? .64 : this.number===8 ? .50 : this.number===14 ? .39 : .47
+    const bend = this.number===1 ? .64 : this.number===6 ? .16 : this.number===8 ? .50 : this.number===14 ? .39 : .47
     const t = Math.max(0,d/this.length-bend)/(1-bend)
     return this.turn * (Math.sqrt(t*t+.008)-.08944)/.9146
   }
@@ -181,11 +203,23 @@ export class Course {
     const t = d/this.length
     const offset = x-this.center(d)
     const ripple = Math.sin(d*.153)*1.8+Math.sin(d*.52)*.64+Math.sin(x*.37)*1.35
+    if (this.number===17){
+      const z=this.length-d
+      const tip=12.1-Math.hypot(.87*(x+10),1.05*(z+23))
+      const corner=5.1*smooth(-2,-19,z)+4.89*smooth(6,24,z)
+      const side=x+32.34-corner+31*smooth(17,114,z)
+      const back=z+18.12-.251*x+3.54*smooth(17,36,x)
+      return Math.max(tip,Math.min(side,back))+.51*ripple
+    }
     if (this.coast === 2) {
-      const extra = this.number===17 ? 12 : 0
-      return Math.min(this.length+26-d, 26+extra+32*smooth(.96,.3,t)-Math.abs(offset)) + ripple
+      return Math.min(this.length+26-d, 26+32*smooth(.96,.3,t)-Math.abs(offset)) + ripple
     }
     let edge = 29 + 45*smooth(.75,.16,t)+5*Math.sin(d*.047)
+    if (this.number===6){
+      const face=37-44*smooth(282,365,d)+44*smooth(371,430,d)
+      const point=this.length+25-d-.22*offset
+      return Math.min(face-offset,point)+ripple*.62
+    }
     if (this.number===8) edge = 37 - 86*smooth(.57,.73,t)*smooth(.91,.75,t)
     if (this.number===18) edge = 28+9*Math.sin(t*6)+14*smooth(.85,1,t)
     if (this.number===9 || this.number===10) edge = 30+14*smooth(.66,.15,t)
@@ -231,10 +265,13 @@ export class Course {
       const width=5.3+2.12*smooth(-15,-7,along)
       return (Math.hypot((across-.51-.78*Math.sin(.35*along))/width,(along+10.63)/14.9)-1)*7.7
     }
-    if(this.number===17) {
+    if(this.number===6){
       const X=x-this.turn,D=d-this.length
-      u=(X*.83-D*.56)/18
-      v=(D*.83+X*.56)/9.5
+      const across=.994*X-.11*D,along=.11*X+.994*D
+      return (Math.hypot((across-.45)/8.81,(along+9.63)/13.47)+.051*Math.sin(.46*along)*Math.sin(.28*across)-1)*9.6
+    }
+    if(this.number===17 && Math.abs(d-this.length)<33 && Math.abs(x)<37) {
+      return contourSand(peninsulaGreen,x,this.length-d)
     }
     return (Math.hypot(u+.17*v,v)+.065*Math.sin(4*u+this.number)*Math.sin(4*v)-1)*Math.min(this.rx,this.rz)
   }
@@ -255,6 +292,9 @@ export class Course {
     }
     if(this.number===5 && d>this.length-34 && d<this.length+10 && x>-21 && x<15){
       best=contourSand(fifthTraps,x,this.length-d)
+    }
+    if(this.number===17 && Math.abs(d-this.length)<24 && x>-34 && x<15){
+      best=contourSand(peninsulaSand,x,this.length-d)
     }
     for(const [cx,cd,rx,rd] of this.bunkers) {
       if(this.number===1 && cd===230){
@@ -288,6 +328,7 @@ export class Course {
   }
 
   path(d) {
+    if(this.number===6)return this.center(d)-42-11*smooth(52,243,d)
     if(this.number===4)return this.center(d)-6.08-28*smooth(8,68,d)+1.4*Math.sin(.067*d)
     if(this.number===2)return this.center(d)-5.76-24*smooth(7,66,d)-.24*Math.sin(.17*d)
     if(this.number===1)return this.center(d)+5.08+25*smooth(15,72,d)+.95*Math.sin(.132*d)
@@ -303,6 +344,7 @@ export class Course {
     if (this.green(x,d)<1.2) return 'Fringe'
     if (this.teeEdge(x,d)<0) return 'Tee Box'
     if (Math.abs(x-this.path(d)) < 1.5 && d < this.length-28) return 'Path'
+    if(this.number===6 && d>this.length && this.green(x,d)<2.38)return 'Light Rough'
     const cut=this.cut(x,d)
     return cut<0 ? 'Fairway' : cut<2.1 ? 'Light Rough' : 'Rough'
   }
@@ -315,7 +357,7 @@ export class Course {
     const g = smooth(0,8,this.green(x,d))
     const grain = Math.sin(x*.085+d*.034)+Math.cos(d*.122+x*.023)*.57 + Math.sin(x*.045-d*.051)*.81
     let rise = this.rise*smooth(.06,.97,t)
-    if(this.number===6)rise=19*smooth(.58,.87,t)-3*smooth(.23,.42,t)
+    if(this.number===6)rise=21*smooth(369,454,d)-5*smooth(.23,.42,t)
     if(this.number===8)rise=9*smooth(.02,.45,t)-13*smooth(.52,.92,t)
     const detail = .14+.86*smooth(50,140,d)
     const fairwayDip=this.number===1 ? .32*smooth(4,9,d)*smooth(45,14,d) : 0
@@ -366,8 +408,32 @@ export class Course {
       const ledge=-6.73+.26*Math.cos(.21*u+.42*v)+.004*v+.44*smooth(7,15,Math.abs(u))
       surround+=(ledge-surround)*edge
     }
+    if(this.number===6){
+      const lead=smooth(211,245,d)*smooth(410,383,d)
+      const margin=x-this.center(d)
+      const fair=-5.18+.021*(d-307)-.021*margin+.26*grain
+      surround+=(fair-surround)*lead
+      const headland=smooth(331,373,d)
+      const wall=1.7+.073*(d-368)-.11*margin+.56*grain+.48*Math.sin(.41*x)
+      surround+=(wall-surround)*headland*smooth(441,401,d)*smooth(48,24,Math.abs(margin))
+      const shelf=smooth(206,248,d)*smooth(335,312,d)*smooth(25,14,Math.abs(x-this.center(d)))
+      const offset=Math.max(-24,d-275)
+      const grade=-2.93-.12985373*offset+.001838063*offset**2
+      surround+=(grade-surround)*shelf
+      const edge=smooth(45,19,Math.hypot(u,v))
+      const crown=16.04+.19*Math.sin(.21*u+.16*v)+.126*Math.sin(.24*v)
+      surround+=(crown-surround)*edge
+    }
+    if(this.number===17){
+      const grounds=smooth(55,28,Math.hypot(u,v))
+      const bank=-2.79+.22*Math.sin(.36*u+.19*v)+.09*Math.cos(.52*v)
+      surround+=(bank-surround)*grounds
+    }
     let putting = this.rise + .063*Math.sin(u*.21+this.number)*Math.cos(v*.29)
       + u*.004*Math.cos(this.number) + v*(.004+.006*Math.sin(this.number*2))
+    if(this.number===6 && g<1){
+      putting=this.rise+.006*v-.004*u
+    }
     if(this.number===5 && g<1){
       putting=this.rise+.017*v+.002*u+.00045*u*u
     }
@@ -396,6 +462,11 @@ export class Course {
       const beach=this.sea+1.22+.11*Math.sin(1.11*x+.27*d)-.176*(-edge-4.8)
       const texture=Math.sin(1.61*d+Math.sin(x))*.68+.28*Math.sin(5.6*d+3*x)
       return grass+(beach-grass)*face+texture*face*(1-face)*3
+    }
+    if(this.number===6){
+      const face=smooth(2,-8,edge)
+      const vein=Math.sin(.82*x-.34*d)+.62*Math.cos(.43*x+.69*d)+.42*Math.sin(2.53*x+.96*d)
+      return grass+(this.sea-1.3-grass)*face+vein*face*(1-face)*5.71
     }
     const cliff=smooth(2,-6,edge)
     return grass*(1-cliff)+cliff*(this.sea-1.3+.68*Math.sin(1.3*d)*Math.cos(.9*x))

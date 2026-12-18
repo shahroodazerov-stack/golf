@@ -1,13 +1,15 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { random } from '../game/course.js'
+import { Course, random } from '../game/course.js'
 import { smooth } from '../game/physics.js'
 import { mesh, box, disposeScene } from './common.js'
-import { lighting, treeBatches } from './landscape.js'
+import { lighting, treeBatches, ocean } from './landscape.js'
 import { terrain, shadeMap } from './terrain.js'
 import { cypress } from './cypress.js'
 import { PinFlag } from './flag.js'
-import { people, signage, emblem } from './gallery.js'
+import { people, signage, emblem, peninsula } from './gallery.js'
+
+import { coast } from './coast.js'
 
 const V=(x,y,z)=>new T.Vector3(x,y,z)
 const cream=0xece9df,slate=0x283237,rail=0x8a9094
@@ -217,11 +219,39 @@ function clubhouse({scene,objects,place,tree,rng,sign,c,shade}){
   lake.rotation.x=-Math.PI/2
 }
 
+export function peninsulaCamera(camera,c,age){
+  const t=(age-29)/195
+  const f=773,depth=143.4-17.2*t
+  const x=338+30*t,y=176+44*t
+  camera.rotation.set(-.763-.052*t,-.258+.326*t,0,'YXZ')
+  camera.fov=2*Math.atan(180/f)*180/Math.PI
+  const ray=V((x-320)/f,(180-y)/f,-1).applyQuaternion(camera.quaternion)
+  camera.position.copy(c.pin).addScaledVector(ray,-depth)
+}
+
 export class Broadcast {
-  constructor(name,models){
+  constructor(name,models,rocks){
     const lodge=name==='lodge'
     const scene=this.scene=new T.Scene()
     const objects=new T.Group(),trees=[],fans=[]
+    if(name==='peninsula'){
+      const c=new Course(17)
+      this.name=name
+      this.pose=(camera,age)=>peninsulaCamera(camera,c,age)
+      const light=lighting(scene,c)
+      light.target.position.copy(c.pin)
+      light.position.add(c.pin)
+      Object.assign(light.shadow.camera,{top:35,bottom:-35,left:-41,right:41})
+      light.shadow.camera.updateProjectionMatrix()
+      this.shade=shadeMap(c)
+      this.time=ocean(scene,c)
+      coast(scene,c,rocks)
+      peninsula(scene,c,fans,random(8192))
+      people(scene,fans,models[0],random(19287),this.time,{value:0})
+      terrain(scene,c,this.shade)
+      this.flag=new PinFlag(scene,c)
+      return
+    }
     const c=landscape(lodge),rng=random(c.number)
     const shade=this.shade=shadeMap(c)
     this.name=name

@@ -203,6 +203,7 @@ export function gallery(scene,c,models,shade){
   function fan(x,d,yaw){
     const y=c.height(x,-d)
     if(c.shore(x,d)<1.2||c.sand(x,d)<.45||c.green(x,d)<2.1)return
+    if(c.number===6 && (x>0&&d<120||d>180&&d<405&&x>c.center(d)-24||d>c.length-47))return
     if(c.number===5 && (x>0 || d<33 || d>c.length-36 && x>-19 && d<c.length+5))return
     if(c.number===4 && (x>0&&d<135||d>c.length-10||d>170&&x>c.center(d)-28))return
     if(c.number===2 && d<121 && x>0)return
@@ -275,6 +276,24 @@ export function gallery(scene,c,models,shade){
         fan(x,d,.13)
       }
     }
+  }else if(c.number===6){
+    for(let row=0;row<3;row++){
+      for(let i=0;i<91;i++){
+        const d=4+i*.61,x=-3.74-.074*d-row*.72
+        fan(x,d,1.31)
+      }
+      for(let i=0;i<88;i++){
+        const d=201+i*1.21
+        fan(c.center(d)-25.8-row*.77-rng(),d,1.49)
+      }
+      for(let i=0;i<100;i++){
+        const v=-44+i*.58,x=c.turn-16.8-row*.63+rng()*.43+6.5*Math.min(1,Math.max(0,(v-5)/8))
+        const d=c.length+v
+        if(c.sand(x,d)<.5||c.green(x,d)<2||rng()<.18)continue
+        far.push({x,y:c.height(x,-d),z:-d,yaw:1.21})
+        shade.shadow(x,-d,1.66,.48)
+      }
+    }
   }else if(c.number===5){
     for(let row=0;row<3;row++){
       for(let j=0;j<26;j++){
@@ -312,13 +331,20 @@ export function gallery(scene,c,models,shade){
     }
     for(let j=0;j<17;j++)far.push({x:6.6+rng()*1.5,y:3.43,z:-1+.68*j,yaw:-1.33})
   }
-  if(c.number===17)grandstand(scene,c,far,rng)
+  if(c.number===17)peninsula(scene,c,far,rng)
   people(scene,near,models[1],rng,time,cheer)
   people(scene,far,models[0],rng,time,cheer)
-  const sign=c.number===3||c.number===5?null:signTexture(c),cube=signTexture(c,true)
+  const sign=[3,5,6,17].includes(c.number)?null:signTexture(c),cube=signTexture(c,true)
   for(const x of [-1.72,1.665]){
     const marker=box(scene,cube,x,.094,0,.188,.188,.188)
     marker.rotation.y=x<0?.53:-.47
+  }
+  if(c.number===6){
+    sixthGallery(scene,c,cube)
+    return {time,cheer}
+  }
+  if(c.number===17){
+    return {time,cheer}
   }
   if(c.number===3){
     thirdGallery(scene,c,cube)
@@ -355,10 +381,10 @@ export function gallery(scene,c,models,shade){
     return {time,cheer}
   }
   if([11,15,16,18].includes(c.number))hospitality(scene,c,c.turn+9,c.length+42,39,2)
-  if([6,8,14].includes(c.number))hospitality(scene,c,-18,34,19,2)
+  if([8,14].includes(c.number))hospitality(scene,c,-18,34,19,2)
   if(c.number===7 || c.number===1)return {time,cheer}
   const side=c.coast===1?-1:1
-  const towerX=c.turn+(c.number===17?-15:side*5),towerD=c.length+c.rz+5
+  const towerX=c.turn+side*5,towerD=c.length+c.rz+5
   const y=c.height(towerX,-towerD)
   const wall=0xfffcf6
   box(scene,wall,towerX,y+2.75,-towerD,3.5,5.7,3.5)
@@ -369,23 +395,61 @@ export function gallery(scene,c,models,shade){
   return {time,cheer}
 }
 
-function grandstand(scene,c,far,rng){
-  const x=23,d=c.length-4,y=c.rise
-  const gray=0x919aa3,white=0xe9eff6
-  box(scene,white,x,y+.17,-d,.17,2.4,44)
-  for(let row=0;row<7;row++){
-    const level=y+1.4+.41*row
-    const edge=x+.38+.92*row
-    box(scene,gray,edge,level-.20,-d,1,.44,44)
-    box(scene,0x35425a,edge+.1,level+.18,-d,.38,.37,44)
-    for(let j=-27;j<=27;j++){
-      if(j%12===0||rng()<.18)continue
-      far.push({x:edge,y:level+.09,z:-d+.78*j,yaw:-Math.PI*.5})
+// The long open bleachers run diagonally above the two green-side
+// bunkers. The covered stand faces the approach from across the fairway.
+export function peninsula(scene,c,far,rng){
+  const structures=new T.Group()
+  const white=0xe1e4df,metal=0x81858c,chair=0x343f4d
+  const y=c.rise+.21,z=-c.length
+  scoringTower(scene,c,-20.71,c.length+17.81,.19,17,.81)
+  scoringTower(scene,c,-17.81,c.length+17.98,.19,0,.81)
+  function bleachers(x,v,a,length,rows,roof){
+    const tier=new T.Group()
+    tier.position.set(x,y,z+v)
+    tier.rotation.y=a
+    structures.add(tier)
+    const depth=rows*.87,height=1.6+rows*.425
+    box(tier,white,depth*.5,.15,0,depth,2.67,length)
+    for(let j=0;j<rows;j++){
+      const h=1.54+j*.425,edge=j*.87+.43
+      box(tier,metal,edge,h-.22,0,.89,.44,length)
+      box(tier,chair,edge+.12,h+.18,0,.4,.36,length-.11)
+      for(let k=-length*.5+.55;k<length*.5;k+=.695){
+        if(Math.floor((k+length)*1.42)%12===1||rng()<.1)continue
+        far.push({x:x+edge*Math.cos(a)+k*Math.sin(a),y:y+h+.01,z:z+v+k*Math.cos(a)-edge*Math.sin(a),yaw:-Math.PI*.5+a})
+      }
+    }
+    box(tier,white,depth,height*.5,0,.13,height,length)
+    for(let k=0;k<=length;k+=2){
+      box(tier,metal,depth,height+.55,k-length*.5,.05,1.19,.05)
+      if(roof&&k%6===0)box(tier,white,0,height*.5+2,k-length*.5,.15,height+2.6,.15)
+    }
+    box(tier,metal,depth,height+1.12,0,.08,.075,length)
+    if(roof){
+      box(tier,white,depth*.5,height+3.09,0,depth+1.52,.23,length+.38)
+      const sign=signage(1024,256,(g,w,h)=>{
+        g.fillStyle='#e2e8e8'
+        g.fillRect(0,0,w,h)
+        emblem(g,136,128,112)
+        g.fillStyle='#192129'
+        g.font='bold 207px Arial'
+        g.fillText('AT&T',631,145)
+      })
+      sign.color.setScalar(.66)
+      const top=mesh(scene,new T.PlaneGeometry(length*.85,depth*.62),sign,
+        x+depth*.5*Math.cos(a),y+height+3.23,z+v-depth*.5*Math.sin(a))
+      top.rotation.set(-Math.PI*.5,a-Math.PI*.5,0,'YXZ')
     }
   }
-  box(scene,white,x+6.58,y+2.3,-d,.2,5.7,44)
-  for(let j=-22;j<=22;j+=2)box(scene,gray,x+6.58,y+5.51,-d+j,.052,1.3,.052)
-  box(scene,gray,x+6.58,y+6.12,-d,.061,.061,44)
+  bleachers(15.69,1.25,.88,35,7,false)
+  bleachers(24.63,20.76,-.034,22,10,true)
+  // The narrow next tee sits on the point beyond the towers.
+  for(const side of [-1,1]){
+    const marker=box(structures,0x277baa,-11+side*1.8,c.rise+.42,z-24,.22,.21,.22)
+    marker.rotation.y=.32
+    box(structures,0x1662a2,-11+side*3,c.rise+.59,z-21,2.96,.48,.094)
+  }
+  mergeStructures(scene,structures)
 }
 
 function scoringTower(scene,c,x,d,angle,number,scale=1){
@@ -682,4 +746,48 @@ function fifthGallery(scene,c){
     for(let j=-2;j<=2;j++)box(pieces,0x253637,x+3.96,y+1.66,-d+j*2.6,.08,1.62,1.9)
   }
   mergeStructures(scene,pieces)
+}
+
+
+function sixthGallery(scene,c,cube){
+  const pieces=new T.Group()
+  for(const side of [-1,1]){
+    const banner=tournamentBanner()
+    const face=mesh(scene,new T.PlaneGeometry(3.83,1.07),banner,side*3.21,.47,-2.61)
+    face.rotation.set(-.235,-side*1.092,0,'YXZ')
+    banner.color.setScalar(side>0?.25:.32)
+    box(scene,cube,side*1.24,c.height(side*1.24,-14.5)+.09,-14.5,.18,.18,.18)
+  }
+  const frost=0xdfe6e6,rail=0x949799
+  // A run of canvas hospitality suites is visible across the drive.
+  for(let j=0;j<4;j++){
+    const d=234+j*6.66,x=c.center(d)-36,y=c.height(x,-d)-1.31
+    box(pieces,frost,x,y+2.27,-d,12.2,4.73,6.62)
+    for(const s of [-1,1]){
+      const top=box(pieces,frost,x,y+5.24,-d+s*1.71,12.66,.18,3.74)
+      top.rotation.x=s*.388
+    }
+  }
+  // Terrace and access ramp beyond the green, behind the flag.
+  const z=-c.length-18.38
+  const base=c.rise+.47
+  for(const [x,w] of [[-6.45,3.55],[5.15,15.7]]){
+    const wall=box(pieces,frost,c.turn+x,base+.9,z,w,4.16,3.1)
+    wall.rotation.y=.21
+    for(let j=0;j<w;j++){
+      box(pieces,rail,c.turn+x-w*.5+j,base+3.51,z+.83,.038,1.11,.038)
+    }
+    box(pieces,rail,c.turn+x,base+4.04,z+.83,w,.052,.055)
+  }
+  for(let j=0;j<18;j++){
+    const y=base+j*.093,d=z+5.91-j*.312
+    box(pieces,rail,c.turn-3.46,y,d,1.55,.103,.32)
+    for(const side of [-1,1])box(pieces,frost,c.turn-3.46+side*.75,y+.52,d,.03,1.04,.03)
+  }
+  for(const side of [-1,1]){
+    const bar=box(pieces,frost,c.turn-3.46+side*.75,base+1.84,z+3.27,.048,.048,5.82)
+    bar.rotation.x=.289
+  }
+  mergeStructures(scene,pieces)
+  hospitality(scene,c,c.turn-22,c.length+18.25,12,2)
 }
