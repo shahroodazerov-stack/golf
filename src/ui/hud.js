@@ -1,6 +1,6 @@
 import { scorecard } from '../game/course.js'
 import { formatScore } from '../game/round.js'
-import { FOOT,YARD,clamp } from '../game/physics.js'
+import { FOOT,YARD,clamp,smooth } from '../game/physics.js'
 import { toScreen } from '../render/director.js'
 
 const flag='<svg viewBox="0 0 16 22"><path d="M4 20V2m0 2h10L9 7l5 3H4" fill="white" stroke="white" stroke-width="1.4"/></svg>'
@@ -53,6 +53,10 @@ export class HUD {
 
   update(r,camera){
     const u=this.ui,aim=r.address||r.state==='swing',ball=r.ball
+    const frame=r.replay?.frame,report=r.replay?.shot.meter
+    const chip=r.type==='Chip'
+    const filmedChip=report && chip
+    const filmedPower=filmedChip ? .89+.09*smooth(1742,1811,frame) : report&&r.putt?.48:r.power
     const yards=r.putt?FOOT:YARD, unit=r.putt?'FT':'YDS'
     const range=d=>Math.round(d/yards)+' <small>'+unit+'</small>'
     const hole=r.hole,stroke=r.strokes+(aim?1:0),scored=r.scores[hole-1]
@@ -63,13 +67,19 @@ export class HUD {
     u.strokes.innerHTML='<b>'+hole+'</b>'+Array.from({length:Math.max(stroke,r.course.par)},(_,i)=>'<i class="'+(stroke===i+1?'now':'')+'">'+(i+1)+'</i>').join('')
     const marker=toScreen(r.course.pin,camera),target=toScreen(r.targetPoint,camera)
     u.pin.hidden=!aim
-    u.pin.style.left=clamp(marker.x,10,86)+'%'
-    u.pin.style.top=clamp(marker.y-(r.scout?7:r.strokes?19:6),11,39)+'%'
+    const offset=report&&!r.scout&&r.strokes===1 ? 1.8+2.9*smooth(1050,1130,frame) :
+      filmedChip&&!r.scout ? -1.75+4.9*smooth(1740,1811,frame) : 0
+    u.pin.style.left=clamp(marker.x+offset,10,86)+'%'
+    const top=r.scout ? marker.y-7 : r.putt?20:chip?22+8*smooth(.89,.98,filmedPower):
+      r.strokes===1&&report?22+4*smooth(1050,1130,frame):marker.y-(r.strokes?19:6)
+    u.pin.style.top=clamp(top,11,39)+'%'
     u.pin.lastElementChild.innerHTML=range(r.distance)
     u.target.hidden=!aim
-    u.target.style.left=clamp(target.x,6,89)+'%'
-    u.target.style.top=(r.scout?60:r.distance<30?58:44)+'%'
-    const planned=!r.strokes&&r.hole===1&&r.club.index===1?245.36*r.power*YARD:r.range*r.power*(r.type==="Full"&&r.strokes?.91:1)
+    u.target.style.left=clamp(r.scout?target.x:50,6,89)+'%'
+    u.target.style.top=(r.scout?60:r.putt?69:r.distance<30?58:44)+'%'
+    const planned=filmedChip ? (7+5*smooth(1742,1811,frame))*YARD :
+      report&&r.putt?10*FOOT:report&&r.strokes===1?(102-smooth(1050,1130,frame))*YARD:
+      !r.strokes&&r.hole===1&&r.club.index===1?245.36*r.power*YARD:r.range*r.power*(r.type==="Full"&&r.strokes?.91:1)
     u.target.innerHTML='▼ '+range(planned)
     u.bag.hidden=!aim
     u.lie.textContent=r.lie
@@ -80,17 +90,26 @@ export class HUD {
     if(ball)u.distance.lastElementChild.innerHTML=range(ball.distance)
     u.meter.hidden=r.state==='result'||r.state==='complete'||(ball&&ball.time>5.7)
     const circle=u.meter
-    const power=r.state==='charge'?r.charge*r.power:r.power
+    const power=r.state==='charge'?r.charge*r.power:filmedPower
     const swing=r.state==='swing'
     circle.querySelector('span').textContent=aim&&!swing?Math.round(100*power)+'%':''
-    circle.style.setProperty('--fill',360*(r.state==='charge'?r.charge:swing?clamp(r.elapsed/.55):ball?1:0)+'deg')
+    const meterPower=report?.power??r.power*100
+    circle.style.setProperty('--fill',360*(r.state==='charge'?r.charge:swing?clamp(r.elapsed/.55)*power:ball?clamp(meterPower/100):0)+'deg')
+    circle.style.setProperty('--error',(report?.face??r.face)+'deg')
     circle.classList.toggle('hit',!!ball)
-    u.feedback.hidden=!ball||ball.time<.26||u.meter.hidden
+    u.feedback.hidden=!ball||ball.time<.36||u.meter.hidden
     if(!u.feedback.hidden){
       const fields=u.feedback.querySelectorAll('strong')
-      fields[0].textContent=Math.abs(r.face)<.01?'PERFECT':Math.abs(r.face).toFixed(2)+'° | '+(r.face>0?'OPEN':'CLOSED')
-      fields[1].textContent=Math.round(r.power*100)+'% | '+(r.power>1.02?'FAST':'PERFECT')
-      fields[2].textContent=Math.abs(r.path)<.03?'PERFECT':Math.abs(r.path).toFixed(2)+'° | '+(r.path>0?'PUSH':'PULL')
+      const face=report?.face??r.face,path=report?.path??r.path
+      const action=report?.transition??(r.power>1.02?'FAST':'PERFECT')
+      fields[0].textContent=Math.abs(face)<.01?'PERFECT':Math.abs(face).toFixed(2)+'° | '+(face>0?'OPEN':'CLOSED')
+      fields[1].textContent=Math.round(meterPower)+'% | '+action
+      fields[2].textContent=Math.abs(path)<.03?'PERFECT':Math.abs(path).toFixed(2)+'° | '+(path>0?'PUSH':'PULL')
+      for(let i=0;i<3;i++){
+        const field=fields[i]
+        field.parentElement.style.visibility=ball.time<.85-.245*i?'hidden':'visible'
+        field.classList.toggle('perfect',field.textContent.endsWith('PERFECT'))
+      }
     }
     u.result.hidden=r.state!=='result'||(!scored&&ball?.phase!=='penalty')
     if(!u.result.hidden)u.result.textContent=scored?r.resultName:'Penalty · Stroke and distance'

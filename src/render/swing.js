@@ -65,7 +65,7 @@ export function swingPose(time, club, type, power=1, height=.054) {
   const putt=type==='Putt', short=putt||type==='Chip'
   const t=time*30
   const iron=clamp((club.index-1)/10)
-  const reach=putt?.57:.94-.264*iron
+  const reach=putt?.47:.94-.264*iron-.131*smooth(.65,1,iron)
   const offset=putt?.79:1
   const behind=t<=0 ? smooth(0,-24,t) : smooth(0,20,t)
   const f=short ? 0 : t*(1-.4*behind*Math.max(0,.97-power))
@@ -75,22 +75,26 @@ export function swingPose(time, club, type, power=1, height=.054) {
   const back=smooth(0,-9,t)*smooth(-25,-14,t)
   const through=smooth(0,11,t)
   if (short) {
-    const arc=(putt?.15+.32*power:.35+.66*power)
-    const travel=t<0 ? -Math.sin(clamp(-t/13)*Math.PI/2)*smooth(-26,-14,t) : Math.sin(clamp(t/15)*Math.PI/2)
+    const arc=putt ? .106+.29*power : .28+.57*power
+    const takeaway=putt ? smooth(-21,-9,t) : smooth(-16,-4.3,t)
+    const down=putt ? smooth(-9,0,t) : smooth(-4.3,0,t)
+    const follow=putt ? smooth(0,8,t) : smooth(0,9,t)
+    const travel=follow-takeaway*(1-down)
     const phase=travel*arc
-    x=phase*.034
+    x=phase*.028
     y=.941
     z=-.05
-    hip=phase*6
-    chest=phase*16
-    tilt=putt?39:33
-    roll=phase*35
-    gx=.61*Math.sin(phase)
-    gy=.726+.56*(1-Math.cos(phase))
-    gz=.315
-    sx=Math.sin(phase)*(putt?.92:1.12)
-    sy=-Math.cos(phase)
-    sz=putt?.36:.51
+    hip=phase*(putt?3:22)
+    chest=phase*(putt?8:42)
+    tilt=putt?37:34
+    roll=phase*(putt?21:17)
+    gx=(putt?.57:.46)*Math.sin(phase)
+    gy=.726+.52*(1-Math.cos(phase))
+    gz=.28-.084*(1-Math.cos(phase))
+    const hinge=phase*(putt?1:1.76)
+    sx=Math.sin(hinge)
+    sy=-Math.cos(hinge)
+    sz=(putt?.26:.37)-.31*phase*phase
   }
   // Side bend is sustained through the finish as the player watches the ball.
   if(!short){
@@ -104,8 +108,8 @@ export function swingPose(time, club, type, power=1, height=.054) {
   const address=vector(neutral[8],neutral[9],neutral[10])
   const target=vector(0,height/.906,reach)
   const shaft=vector(sx,sy,sz).normalize()
-  const shaftLength=short ? vector(0,.726,.315).distanceTo(target) : address.distanceTo(target)
-  const contact=1-smooth(0,short?4:.28,Math.abs(t))
+  const shaftLength=short ? vector(0,.726,.28).distanceTo(target) : address.distanceTo(target)
+  const contact=1-smooth(0,short?1.5:.28,Math.abs(t))
   if (t<-19&&!short)shaft.lerp(target.clone().sub(address).normalize(),smooth(-19,-26,t)).normalize()
 
   shaft.lerp(target.clone().sub(grip).normalize(),contact).normalize()
@@ -113,7 +117,7 @@ export function swingPose(time, club, type, power=1, height=.054) {
   const pelvis=vector(x,y-.018,z-.012)
   const torsoQ=rotation(tilt+pitch+1,chest,roll+2*back)
   const hipQ=rotation(7,hip,0)
-  const looking=short ? 0 : smooth(3,15,t)
+  const looking=putt ? .28*smooth(4,19,t) : smooth(3,15,t)
   const headQ=rotation((putt?53:47+pitch)*(1-looking)+looking*19,looking*94-back*9,0)
   const neckQ=torsoQ.clone().slerp(headQ,.51)
   return {pelvis,hipQ,torsoQ,neckQ,headQ,grip,shaft,shaftLength,reach,

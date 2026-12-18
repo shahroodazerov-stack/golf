@@ -22,17 +22,33 @@ const follow=[
   [5.2,7.5,3.35,341,278,.19],
   [6,7.3,3.38,320,278,.2]
 ]
+// The wedge stays in the air through a much steeper descent, then checks
+// and rolls back. The landing camera swings around to the player's right.
+const approach=[
+  [-1.65,24,25,320,244,-.21],
+  [-1.04,19,26,321,232,-.21],
+  [-.55,14,25,321,221,-.225],
+  [-.045,11,20,321,215,-.25],
+  [.45,8,8.2,318,218,-.28],
+  [.95,7.25,3.45,300,268,-.32],
+  [1.45,7.1,3.02,286,287,-.34],
+  [2.45,7.25,3.13,286,292,-.317],
+  [3.45,7.8,3.2,315,292,-.30],
+  [4.1,8,3.3,320,290,-.29]
+]
 function chase(camera,r,elapsed){
+  const wedge=r.ball.high>.5
+  const path=wedge?approach:follow
   const bounce=r.ball.firstBounce??r.predicted.firstBounce??r.predicted.time
-  const sec=clamp(elapsed-bounce,follow[0][0],follow.at(-1)[0])
-  const i=Math.max(1,follow.findIndex(k=>k[0]>=sec))
-  const a=follow[Math.max(0,i-2)],b=follow[i-1],c=follow[i],d=follow[Math.min(follow.length-1,i+1)]
+  const sec=clamp(elapsed-bounce,path[0][0],path.at(-1)[0])
+  const i=Math.max(1,path.findIndex(k=>k[0]>=sec))
+  const a=path[Math.max(0,i-2)],b=path[i-1],c=path[i],d=path[Math.min(path.length-1,i+1)]
   const dt=c[0]-b[0],u=(sec-b[0])/dt
   const [,back,height,x,y,pan]=b.map((v,j)=>{
     const left=dt*(c[j]-a[j])/(c[0]-a[0]),right=dt*(d[j]-v)/(d[0]-b[0])
     return v+(c[j]-v)*u*u*(3-2*u)+u*(1-u)*((1-u)*left-u*right)
   })
-  const scale=clamp(r.distance/180,.58,1)
+  const scale=wedge?1:clamp(r.distance/180,.58,1)
   const ball=r.current
   camera.fov=34.4+1.6*smooth(-1.5,-.1,sec)
   // Offset the camera along the inverse projection ray through the target
@@ -48,6 +64,10 @@ function chase(camera,r,elapsed){
 }
 
 export function cutTime(r){
+  if(r.replay){
+    const {cut,contact}=r.replay.shot
+    return cut ? (cut-contact)/30-1e-8 : Infinity
+  }
   return Math.min(5.35,(r.predicted.firstBounce??r.predicted.time)*.78,r.distance*.036)
 }
 
@@ -57,9 +77,10 @@ export function cameraPose(camera,round) {
   const t=r.ball?.time??0
   const elapsed=t+(r.state==='result'?r.elapsed:0)
   const portrait=Math.max(1,1.47/camera.aspect)
-  const distance=r.putt?4.66:4.34
+  const chip=r.type==='Chip',wedge=r.club.index===11
+  const distance=r.putt?4.5:chip||wedge?4.55:4.34
   const fov=36
-  const pitch=-.045+smooth(0,1.04,t)*(r.putt?.01:r.type==='Full'?.071:.063)+.008*smooth(1,4,t)
+  const pitch=-.045+smooth(0,1.04,t)*(r.putt?.017:wedge?.161:chip?.056:.071)+.008*smooth(1,4,t)
   const height=c.height(p.x,p.z)
   const at=(point,along,across,up)=>point.clone().addScaledVector(forward,along).addScaledVector(right,across).add(v(0,up,0))
   const framing=(position,look,angle)=>{
@@ -71,7 +92,7 @@ export function cameraPose(camera,round) {
   tee.y=height+1.34
   camera.position.copy(tee)
   camera.rotation.order='YXZ'
-  const pan=.012*smooth(.1,1.1,t)
+  const pan=(wedge?.055:.012)*smooth(.1,1.1,t)
   camera.rotation.set(pitch,-aim-.02165+pan,0)
   camera.fov=fov
   let showPlayer=true
@@ -80,11 +101,25 @@ export function cameraPose(camera,round) {
     const span=clamp(r.distance*.27,4,32)
     const pos=at(center,-span*1.3,0,span*.81)
     pos.y=Math.max(pos.y,c.height(pos.x,pos.z)+3)
-    framing(pos,at(center,span*.32,0,0),43)
-    showPlayer=false
+    const initial=camera.quaternion.clone()
+    const progress=r.replay ? smooth(0,chip?73:66,r.replay.frame-r.replay.shot.scout[0]) : 1
+    if(chip || wedge){
+      const front=chip?9.6:23
+      const dest=at(center,-front,0,chip?5.25:15)
+      framing(dest,at(center,chip?1:5.1,0,0),chip?40:42)
+    }else framing(pos,at(center,span*.32,0,0),43)
+    camera.position.lerp(tee,1-progress)
+    camera.quaternion.slerp(initial,1-progress)
+    camera.fov=fov+(camera.fov-fov)*progress
+    showPlayer=progress<(chip?.72:.05)
   }else if(r.ball){
     const ball=r.ball.position
-    if(r.putt && t>.44){
+    if(chip && r.replay){
+      const push=smooth(.36,2.89,t)
+      camera.position.addScaledVector(forward,3.12*push)
+      camera.position.y+=.032*push
+      camera.rotation.x-=.081*push
+    }else if(r.putt && t>.44 && !r.replay){
       const d=clamp(r.distance*.56,1.65,4.1)
       const behind=at(ball,-d,d*.48,1.19)
       behind.y=Math.max(behind.y,c.height(behind.x,behind.z)+.9)

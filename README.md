@@ -21,14 +21,20 @@ Use Node 22.12 or later and run `npm ci`, then `npm run dev`. Open the Vite addr
 | Space during flight | Speed up |
 | H or Escape | Toggle controls |
 
+## Replay
+
+Open `/?replay` to watch the first hole from the tee shot. The player takes a 3 wood, a high 56° wedge that spins back to the fairway, a chip past the flag and a 12-foot putt for par. The replay uses the live shot solver. It stores the controls for each stroke and uses the resulting lie for the next one. The recorded swing meter readings and the estimated launch angles use separate scales.
+
+Tap the course or press Space to pause or resume. Use Left and Right to step one frame, or hold Shift to step a second. Escape returns to interactive play. For a static view at a specific frame, open `/?still&frame=1469` at 640 × 360. With this route loaded, `window.golf.seek(1590)` advances to the rollback. The current replay covers the opening four strokes. Presentation sequences and the remaining filmed holes are in progress.
+
 ## Implementation
 
 The ball advances at 240 Hz in metres. The preview and live shot use the same equations for launch, aerodynamic drag, spin lift, impact, rolling friction, terrain slope and cup capture. The golfer uses a skinned mesh with a two-link solver for each limb. The terrain's height and distance fields drive both ball response and shading.
 
-For repeatable camera comparisons, open `/?still&frame=465` at 640 × 360. The reference drive starts at frame 473 and strikes at 499. Use `/?hole=7` to start from a different hole, or `/?still&hole=7&scout` for its landing view.
+For repeatable camera comparisons, open `/?still&frame=465` at 640 × 360. The reference drive starts at frame 473. Impact falls between frames 498 and 499. Use `/?hole=7` to start from a different hole, or `/?still&hole=7&scout` for its landing view.
 
 The original course survey, animation and physics data are unavailable. The models, materials and mechanics are estimates. See [asset credits](CREDITS.md).
 
 ## Development handoff
 
-Read [HANDOFF.md](HANDOFF.md) for the current build, known issues, test results, reference timing, screenshots and recommended next steps. The [offline tools](tools/offline/README.md) preserve the original mesh export, tree baking and frame analysis workflows. The game runs with the assets already in this repository.
+[HANDOFF.md](HANDOFF.md) describes the earlier 85930a9 baseline, with its test results, timing notes and screenshots. The [offline tools](tools/offline/README.md) preserve the original mesh export, tree baking and frame analysis workflows. The game runs with the assets already in this repository.

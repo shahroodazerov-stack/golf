@@ -1,6 +1,7 @@
 import * as T from 'three'
 import './style.css'
 import { Round } from './game/round.js'
+import { Replay } from './game/replay.js'
 import { RADIUS,clamp } from './game/physics.js'
 import { controls } from './game/input.js'
 import { terrain, shadeMap } from './render/terrain.js'
@@ -26,6 +27,16 @@ const game={round,scene,camera,renderer,hud,help:false,draw,
     this.help=!this.help
     hud.ui.instructions.hidden=!this.help
     if(this.help && round.state==='charge')round.setState('aim')
+  }
+}
+const playback=params.has('replay') || (params.has('frame') && round.hole===1)
+if(playback){
+  game.replay=new Replay(round)
+  game.replay.seek(params.has('frame') ? Number(params.get('frame'))||0 : 450)
+  game.seek=frame=>{
+    if(!Number.isFinite(frame))return
+    game.replay.seek(frame)
+    draw()
   }
 }
 const input=controls(game)
@@ -100,13 +111,14 @@ function animate(now) {
   last=now
   if(game.help)return
   input(dt)
-  round.tick(dt)
+  if(game.replay)game.replay.tick(dt)
+  else round.tick(dt)
   draw()
 }
 function ready(){
   T.DefaultLoadingManager.onLoad=undefined
   document.querySelector('#loading').hidden=true
-  if(params.has('frame')){
+  if(!playback && params.has('frame')){
     round.fire()
     round.tick(Math.max(0,(Number(params.get('frame'))-473)/30))
   }

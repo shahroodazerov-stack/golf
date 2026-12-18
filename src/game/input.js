@@ -1,6 +1,40 @@
+import { lastFrame } from './replay.js'
 import {clamp} from './physics.js'
 export function controls(game) {
   const r=game.round
+  if(game.replay){
+    const replay=game.replay
+    const toggle=()=>{
+      if(game.help)return
+      game.sound?.resume()
+      if(replay.paused && replay.frame===lastFrame)game.seek(450)
+      replay.paused=!replay.paused
+    }
+    const exit=()=>{location.href=location.pathname}
+    window.addEventListener('keydown',e=>{
+      if(e.metaKey||e.ctrlKey||e.altKey)return
+      if(e.code==='Escape'&&!game.help){exit();return}
+      if(['Escape','KeyH','Slash'].includes(e.code)){game.toggleHelp();return}
+      if(game.help)return
+      if(e.code==='ArrowLeft'||e.code==='ArrowRight'){
+        e.preventDefault()
+        replay.paused=true
+        game.seek(replay.frame+(e.code==='ArrowLeft'?-1:1)*(e.shiftKey?30:1))
+      }
+      if(e.code==='Space'&&!e.repeat){e.preventDefault();toggle()}
+      if(e.code==='KeyM')game.sound?.toggle()
+    })
+    for(const id of ['course','meter'])document.getElementById(id).addEventListener('click',toggle)
+    for(const id of ['help','resume'])document.getElementById(id).addEventListener('click',()=>game.toggleHelp())
+    document.querySelector('#instructions dl').innerHTML=`
+      <dt>Tap or press Space</dt><dd>Pause or resume</dd>
+      <dt>Left / right</dt><dd>Step one frame</dd>
+      <dt>Shift + left / right</dt><dd>Step one second</dd>
+      <dt>Escape</dt><dd>Return to live play</dd>`
+    document.querySelector('#instructions p').textContent='Replay · Hole 1'
+    document.getElementById('resume').textContent='Return to replay'
+    return ()=>{}
+  }
   const keys=new Set()
   let drag=null
   function start() {

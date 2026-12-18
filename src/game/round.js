@@ -218,8 +218,8 @@ export class Round {
       this.charge=this.elapsed<.86?this.elapsed/.86:1+Math.sin((this.elapsed-.86)*5)*.073
     }
     if(this.state==='swing'){
-      if(this.elapsed>=this.windup){
-        const over=this.elapsed-this.windup
+      if(this.elapsed+1e-10>=this.windup){
+        const over=Math.max(0,this.elapsed-this.windup)
         this.impact()
         dt=over
       }

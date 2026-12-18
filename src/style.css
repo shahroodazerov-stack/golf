@@ -39,7 +39,7 @@ button:focus-visible{outline:2px solid #5dd9ff;outline-offset:3px}
 .dial{position:absolute;inset:17%;border-radius:50%;display:grid;place-items:center;border:1px solid #0002}
 .dial span{font-style:italic;font-weight:700;font-size:1.15em;text-shadow:0 0 .6em #000}
 .hit .dial{border-color:#48dbff77}
-.hit .dial i{display:block;position:absolute;left:48%;height:112%;width:2%;background:linear-gradient(#fff,#ec7354,transparent);transform:rotate(5deg)}
+.hit .dial i{display:block;position:absolute;left:48%;height:112%;width:2%;background:linear-gradient(#fff,#ec7354,transparent);transform:rotate(var(--error))}
 #bag,#distance{right:4.12%;bottom:2.2%;text-align:center}
 #bag{width:12.2em;display:grid;grid-template-columns:4.54em 1fr;grid-template-rows:4.5em 2.29em 2.1em;gap:.12em}
 #bag>*,#distance,#help,#feedback div{background:linear-gradient(110deg,#0e131863,#1a2228c4);backdrop-filter:blur(.35em)}
@@ -57,7 +57,9 @@ button:focus-visible{outline:2px solid #5dd9ff;outline-offset:3px}
 #help b{border-radius:50%;border:1px solid #8c9ca9;padding:.1em .23em;color:#acbed4;margin-right:.57em}
 #feedback{top:56.2%;right:16.8%;width:11.6em;font-style:italic}
 #feedback div{font-size:.64em;padding:.38em 1.3em .38em .81em;margin:.39em 0}
-#feedback strong{display:block;font-size:1.26em;color:#5ed9fd;padding-top:.2em}
+#feedback strong{display:block;font-size:1.26em;color:white;padding-top:.2em}
+#feedback strong.perfect{color:#5ed9fd}
+#feedback strong.perfect:after{content:"★";position:absolute;right:.5em;color:#ffe59b;font-size:1.25em;text-shadow:0 0 .3em #efa229}
 #feedback div:first-child strong{color:white}
 #result{top:11%;left:50%;transform:translateX(-50%);font-size:2.5em;background:linear-gradient(100deg,#072a4eee,#0c4775ee);padding:.45em 2.7em;font-style:italic}
 #instructions,#roundEnd{inset:0;display:grid;place-items:center;background:#01172caf;backdrop-filter:blur(7px);font-size:clamp(13px,1.1vw,24px);z-index:3}
