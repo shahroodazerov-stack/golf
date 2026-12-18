@@ -47,7 +47,7 @@ const drives = [
   [[213,24,5,12],[270,24,11,8],[340,-22,4,26],[386,-20,5,25],[371,19,9,10]]
 ]
 const traps = [
-  [[-17,5,5,15],[-16,-9,6,7],[16,-8,6,6],[17,4,5,7]],
+  [[-17,-2,5,13],[-20,-11,5,8],[9,-13,6,6],[16,-4,5,7]],
   [[-18,-5,7,16],[17,-12,7,5],[17,2,6,8]],
   [[-15,-8,6,10],[15,6,5,9],[-5,17,10,4]],
   [[-14,-6,6,9],[14,0,5,9],[1,18,9,4]],
@@ -131,6 +131,12 @@ export class Course {
 
   green(x,d) {
     let u=(x-this.turn)/this.rx, v=(d-this.length)/this.rz
+    if(this.number===1){
+      const X=x-this.turn,D=d-this.length
+      // The long axis faces the approach. Pin is beyond the waist.
+      u=(X*.844-D*.537+2)/10.3
+      v=(X*.537+D*.844+.65)/13.26
+    }
     if(this.number===17) {
       const X=x-this.turn,D=d-this.length
       u=(X*.83-D*.56)/18

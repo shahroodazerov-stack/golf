@@ -51,17 +51,20 @@ export function launch({ club, power = 1, aim = 0, face = 0, path = 0,
   loft = 0, shape = 0, lie = 1, type = 'Full', wind = new Vector3() }) {
   const putt = club.name === 'Putter'
   const chip = type === 'Chip', pitch = type === 'Pitch', splash = type === 'Splash'
-  const angle = RAD * (chip ? 17 : splash ? 47 : pitch ? 37 : club.angle + loft)
+  const angle = RAD * (chip ? 30.41 : splash ? 47 : pitch ? 37 : club.angle + loft)
   const heading = aim + RAD * (face * .8 + path * .2)
   const wood = club.index === 1 && type === 'Full'
+  // Opening the loft on a sand wedge produces a higher, spinning approach.
+  // Keep the stock club calibration at neutral loft.
+  const high = type==='Full' && club.index===11 ? smooth(0,9.8,loft) : 0
   const scale = Math.pow(clamp(power, 0, 1.1), wood ? .80 : .67) * Math.sqrt(lie)
   const speed = putt ? Math.sqrt(surfaces.Green[1] * Math.expm1(2 * .013 * club.yards * YARD * power) / .013) :
-    (chip ? 10.35 : splash ? 17 : pitch ? 24 : club.speed) * scale
+    (chip ? 11.182 : splash ? 17 : pitch ? 24 : club.speed + 4.94*high) * scale
   const v = new Vector3(Math.sin(heading), 0, -Math.cos(heading))
   v.multiplyScalar(speed * Math.cos(angle))
   v.y = speed * Math.sin(angle)
   const rpm = (chip ? 1500 : pitch || splash ? 4700 : club.rpm) * scale
-  return { v, wood, spin: rpm * Math.PI / 30, tilt: RAD * (shape + (face-path)*2.4), wind, putt }
+  return { v, wood, high, chip, spin: rpm * Math.PI / 30, tilt: RAD * (shape + (face-path)*2.4), wind, putt }
 }
 
 // Each step is independent of render rate. Coordinates use Y up and -Z downrange.
@@ -74,6 +77,8 @@ export class BallFlight {
     this.velocity = shot.v.clone()
     this.wind = shot.wind.clone()
     this.wood = shot.wood
+    this.high = shot.high || 0
+    this.chip = shot.chip
     this.spin = shot.spin
     this.tilt = shot.tilt
     this.phase = shot.putt ? 'roll' : 'flight'
@@ -145,6 +150,15 @@ export class BallFlight {
       lift=clamp(.338-.334*u+.0325*u*u,0,.53)*Math.sqrt(spin/.98)
       drag=.3313-.09884*u
     }
+    if(this.high && !this.bounces){
+      // Fit to the 56° approach. At the apex, the high spin-to-speed
+      // ratio increases both drag and lift. The independent variable
+      // is airspeed, so the same coefficients also work in wind.
+      const u=clamp((speed-24)/14,-1,1.5)
+      const spin=clamp(this.spin*Math.exp(this.time/23)/(10200*Math.PI/30))
+      lift+=this.high*(clamp(.48-.21025*u-.05292*u*u,0,.65)*Math.sqrt(spin)-lift)
+      drag+=this.high*(.52293-.12392*u-drag)
+    }
     const horizontal = Math.hypot(a.x,a.z) || 1
     const dx = a.x / horizontal, dz = a.z / horizontal
     const up = Math.cos(this.tilt) * lift
@@ -170,15 +184,40 @@ export class BallFlight {
     const [e,,mu]=surfaces[this.lie]
     const rebound = impact * e / (1 + impact*.095)
     v.addScaledVector(n,impact)
-    const speed = v.length()
-    const grip = Math.min((speed + RADIUS*this.spin)*2/7, mu*(impact+rebound))
-    const fairwayLoss=this.wood ? .05842 : .048
-    const loss=this.lie==='Green' ? .054 : this.lie==='Fairway' ? fairwayLoss : mu*.52
-    const turf=Math.exp(-impact*loss)
-    v.multiplyScalar((speed-grip) * turf / Math.max(.001,speed))
-    this.spin = Math.max(0, this.spin - 2.5*grip/RADIUS) * .66
+    if(this.high && this.bounces===1 && this.lie==='Green'){
+      // The pitch mark absorbs forward momentum. Keep a signed rim
+      // velocity through the hop so grip can check and reverse the ball.
+      const bite=this.high*smooth(10,19,impact)*smooth(8,15,this.spin*RADIUS)
+      if(bite>0){
+        this.rim=v.clone().setLength(this.spin*RADIUS)
+        v.multiplyScalar(1-.629*bite)
+      }
+    }
+    if(this.rim){
+      this.grip(n,mu*.76*(impact+rebound))
+    }else{
+      const speed = v.length()
+      const grip = Math.min((speed + RADIUS*this.spin)*2/7, mu*(impact+rebound))
+      const fairwayLoss=this.wood ? .05842 : .048
+      const loss=this.lie==='Green' ? .054 : this.lie==='Fairway' ? fairwayLoss : mu*.52
+      const turf=Math.exp(-impact*loss*(this.chip?1.80:1))
+      v.multiplyScalar((speed-grip) * turf / Math.max(.001,speed))
+      this.spin = Math.max(0, this.spin - 2.5*grip/RADIUS) * .66
+    }
     if (rebound > .52 && this.bounces < 9) v.addScaledVector(n,rebound)
     else this.phase = 'roll'
+  }
+
+  grip(n,limit){
+    // For a solid sphere, a tangential impulse changes the rim speed
+    // by 5/2 times the change in centre velocity (I = 2 m r² / 5).
+    const slip=this.tmp.copy(this.velocity).add(this.rim)
+    slip.addScaledVector(n,-slip.dot(n)).multiplyScalar(2/7)
+    slip.clampLength(0,limit)
+    this.velocity.sub(slip)
+    this.rim.addScaledVector(slip,-2.5)
+    this.spin=this.rim.length()/RADIUS
+    if(slip.length()<limit-1e-6)this.rim=null
   }
 
   roll() {
@@ -188,6 +227,10 @@ export class BallFlight {
     const slope = this.tmp.set(0,-GRAVITY,0).addScaledVector(n, GRAVITY*n.y)
     const friction=surfaces[this.lie][1]
     v.addScaledVector(slope, DT*5/7)
+    if(this.rim){
+      this.grip(n,surfaces[this.lie][2]*.44*GRAVITY*DT)
+      return
+    }
     const speed=v.length()
     if (speed <= friction*DT + .007) v.set(0,0,0)
     else v.multiplyScalar(1-(friction + .013*speed*speed)*DT/speed)
