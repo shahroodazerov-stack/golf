@@ -52,7 +52,7 @@ At frame 13362 the golfer walks back to the caddie. Frame 13608 starts a second 
 
 ## Sound
 
-A click, tap or key press enables browser audio. Press M to mute or use the Sound button in Help. A worker generates stereo ambience, wind, club swishes and impacts, ground contacts, cup rattles and applause. The game contains no audio from the recording or broadcast commentary.
+A click, tap or key press enables browser audio. Press M to mute or use the Sound button in Help. A worker generates stereo ambience, wind, club swishes and impacts, ground contacts, cup rattles and applause. After the last stroke a synthesized string cue, reward sounds and a 132 BPM lobby beat follow the replay clock. There is no recorded soundtrack or spoken commentary.
 
 ## Implementation
 

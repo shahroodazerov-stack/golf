@@ -148,15 +148,112 @@ function gallery(out,rng){
   for(let i=0;i<sample(.4);i++)out[out.length-1-i]*=i/sample(.4)
 }
 
+// Closing music, reward effects and lobby groove on one sample clock.
+// Times here are seconds from frame 40890, just before the last putt.
+function closing(out,rng,side){
+  const pan=side?1:-1
+  function strings(t,len,notes,level){
+    for(const [j,hz] of notes.entries()){
+      const k=sample(t+.019*rng())
+      const count=sample(len)
+      const f=hz*(1+.0029*pan*(j%2?-1:1))
+      const amplitude=level/(1+j*.41)
+      const phase=rng()*tau
+      for(let i=0;i<count;i++){
+        const u=i/rate
+        const p=phase+tau*f*u+.045*Math.sin(33*u+phase)
+        const bow=Math.sin(p)+.38*Math.sin(2*p)+.23*Math.sin(3*p)+.14*Math.sin(5*p)
+        const envelope=fade(u/.34)*fade((len-u)/.57)
+        out[k+i]+=amplitude*bow*envelope*(.89+.11*Math.sin(u*5.1+phase))
+      }
+    }
+  }
+  function drum(t,hz,level,decay){
+    const k=sample(t)
+    let phase=0
+    for(let i=0;i<sample(decay*6)&&i+k<out.length;i++){
+      const u=i/rate
+      phase+=tau*hz/rate*(1+2.04*Math.exp(-u*69))
+      out[k+i]+=level*Math.exp(-u/decay)*Math.sin(phase)
+    }
+  }
+  function sweep(t,len,hz,level){
+    const noise=band(rng,hz,.72)
+    const k=sample(t)
+    for(let i=0;i<sample(len);i++){
+      const p=i/(len*rate)
+      out[k+i]+=noise()*level*Math.sin(Math.PI*p)**3
+    }
+  }
+  const d=[73.42,146.83,220,293.66,349.23,440]
+  strings(2.34,4.31,d,.0075)
+  strings(6.11,3.07,[73.42,110,220,293.66,439.99],.0093)
+  strings(8.66,3.47,[73.42,146.83,220,349.23,440,587.33],.0097)
+  strings(11.6,2.36,[61.74,123.47,164.81,220,246.94,369.99],.0108)
+  strings(13.47,2.66,[82.41,164.81,220,329.63,493.88],.0114)
+  strings(15.47,2.76,[97.99,146.83,196,293.66,392],.0116)
+  strings(17.71,1.95,[110,164.81,220,329.63,440],.0157)
+  strings(18.79,2.8,d,.024)
+  for(let i=0;i<28;i++){
+    const t=3.22+i*.602
+    drum(t,52+.8*pan,i%4?.013:.023,.128)
+    const note=[146.83,220,293.66,220][i%4]
+    ring(out,t,note,.136,.013)
+    ring(out,t+.29,note*2,.099,.006)
+  }
+  sweep(17.81,1.71,2980,.011)
+  sweep(18.48,1.54,6010,.005)
+  for(let i=0;i<4;i++)ring(out,18.99+.13*i,[294,349,440,587][i],.37,.008+.0013*i)
+  drum(20.12,58,.066,.32)
+  ring(out,20.15,117,.37,.028)
+  burst(out,rng,20.125,3250,.52,.05,.042)
+  // Two progressive swells resolve into the pack reveal.
+  sweep(22.22,1.6,1500,.006)
+  burst(out,rng,23.08,5810,.68,.56,.019)
+  drum(23.08,48,.045,.46)
+  sweep(24.52,1.44,1508,.008)
+  let phase=0
+  for(let i=0;i<sample(1.72);i++){
+    const t=i/rate
+    phase+=tau/rate*(31+45*Math.exp(-t*1.9))
+    out[sample(25.13)+i]+=.079*Math.sin(phase)*fade(t/.19)*fade((1.72-t)/1.12)
+  }
+  for(const [i,hz] of [1046.5,1374,2093,4562,2184].entries()){
+    ring(out,25.43+.067*i,hz+pan*1.1,i===0?1.51:.74,.0058-i*.00053)
+  }
+  for(const t of [28.06,29.6]){
+    drum(t,58,.06,.088)
+    ring(out,t,349,.126,.01)
+    burst(out,rng,t,3600,.61,.017,.036)
+  }
+  const pulse=30/132
+  for(let i=0;i<21;i++){
+    const t=30.161+pulse*i
+    if(i%4===0||i%8===5)drum(t,44,.102,.087)
+    if(i%4===2){
+      burst(out,rng,t,3520,.56,.026,.056)
+      ring(out,t,1090,.072,.021)
+      ring(out,t+.007,1291,.049,.014)
+    }
+    burst(out,rng,t,7182,1.1,.022,i%2?.019:.007)
+    const bass=[87.31,87.31,77.78,87.31,87.31,87.31,65.41,49,98,87.31,77.78,87.31,98,98,98,65.41][i%16]
+    ring(out,t,bass,.163,.059)
+    ring(out,t,bass*3,.095,.013)
+    if(i%2===1)ring(out,t,1046.5*(i%4===3?1.5:1),.076,.006)
+  }
+  for(let i=0;i<sample(.044);i++)out[out.length-1-i]*=i/sample(.044)
+}
+
 export function synthesize(name,seed=731){
   const ambient=name==='wind'||name==='coast'
   const applause=name==='gallery'
-  const duration=ambient?13:applause?5.7:name==='splash'?1.6:name==='swing'?.32:.48
+  const duration=name==='closing'?1046/30:ambient?13:applause?5.7:name==='splash'?1.6:name==='swing'?.32:.48
   const stereo=[]
   for(let side=0;side<2;side++){
     const rng=random(seed+side*821)
     const out=new Float32Array(sample(duration))
-    if(ambient)ambience(out,rng,name==='coast')
+    if(name==='closing')closing(out,rng,side)
+    else if(ambient)ambience(out,rng,name==='coast')
     else if(applause)gallery(out,rng)
     else if(name==='swing')swing(out,rng)
     else impact(out,rng,name)

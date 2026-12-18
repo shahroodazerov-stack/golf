@@ -44,3 +44,55 @@ test('each round event is consumed once, with separate windup, contact and delay
   assert.ok(events.some(e=>e[0]==='bounce'))
   assert.equal(r.events.length,0)
 })
+
+test('closing cue starts under the applause, swells on the pack and resolves to the lobby beat',()=>{
+  const stereo=synthesize('closing')
+  for(const samples of stereo){
+    assert.equal(samples.length,Math.round(1046*rate/30))
+    assert.ok(samples.every(x=>Number.isFinite(x)&&Math.abs(x)<1))
+    const part=(a,b)=>level(samples.subarray(Math.round(a*rate),Math.round(b*rate)))
+    assert.equal(part(0,2),0)
+    assert.ok(part(18.9,20)>part(4,5))
+    assert.ok(part(25.3,26)>part(26.9,27.2)*4)
+    assert.ok(part(31,34)>.017)
+  }
+})
+
+test('a late replay entry schedules only one music source at the matching sample',()=>{
+  const calls=[]
+  const source={stop(){calls.push('stop')}}
+  const s=Object.assign(Object.create(Sound.prototype),{
+    enabled:true,context:{},coastal:true,environment(){},
+    play(...args){calls.push(args);return source}
+  })
+  const r={events:[],replay:{frame:41685},hole:18,strokes:5,course:{coast:-1}}
+  s.tick(r)
+  r.replay.frame++
+  s.tick(r)
+  assert.deepEqual(calls,[['closing',1,0,1,false,26.5]])
+  r.replay.frame=40912
+  s.tick(r)
+  assert.equal(calls[1],'stop')
+})
+
+test('mute during a pending resume wins when the context becomes ready',async t=>{
+  const doc=globalThis.document
+  globalThis.document={hidden:false}
+  t.after(()=>{if(doc)globalThis.document=doc;else delete globalThis.document})
+  let resume
+  const context={
+    state:'suspended',
+    resume(){return new Promise(resolve=>{resume=()=>{this.state='running';resolve()}})},
+    async suspend(){this.state='suspended'}
+  }
+  const sound=Object.assign(Object.create(Sound.prototype),{context,enabled:true,playing:new Set()})
+  sound.sync()
+  const pending=sound.pending
+  sound.toggle()
+  assert.equal(sound.enabled,false)
+  resume()
+  await pending
+  await sound.pending
+  assert.equal(context.state,'suspended')
+  assert.equal(sound.pending,null)
+})

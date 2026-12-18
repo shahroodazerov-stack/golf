@@ -33,9 +33,16 @@ export class Sound {
 
   sync(){
     const ctx=this.context
-    if(!ctx)return
-    if(!this.enabled||this.paused||document.hidden)ctx.suspend()
-    else if(ctx.state!=='running')ctx.resume()
+    if(!ctx||ctx.state==='closed'||this.pending)return
+    const quiet=!this.enabled||this.paused||document.hidden
+    if(quiet?ctx.state==='suspended':ctx.state==='running')return
+    // A second input can arrive before the AudioContext settles. Apply
+    // the most recent intent after that asynchronous transition.
+    this.pending=quiet?ctx.suspend():ctx.resume()
+    this.pending.then(()=>{
+      this.pending=null
+      this.sync()
+    },()=>{this.pending=null})
   }
 
   pause(value){
@@ -56,9 +63,10 @@ export class Sound {
   clear(){
     for(const source of this.playing)source.stop()
     this.playing.clear()
+    this.music=null
   }
 
-  play(name,volume=1,delay=0,speed=1,loop=false){
+  play(name,volume=1,delay=0,speed=1,loop=false,offset=0){
     const ctx=this.context
     if(!ctx||!this.enabled||!this.samples.has(name))return
     if(!this.buffers.has(name)){
@@ -79,12 +87,17 @@ export class Sound {
       source.disconnect()
     }
     if(!loop)this.playing.add(source)
-    source.start(ctx.currentTime+delay)
+    source.start(ctx.currentTime+delay,offset)
     return source
   }
 
   environment(){
     if(!this.context||!this.enabled)return
+    if(this.afterPlay){
+      this.bed?.stop()
+      this.bed=null
+      return
+    }
     const name=this.coastal?'coast':'wind'
     if(this.bed?.buffer===this.buffers.get(name)&&this.bed)return
     const next=this.play(name,this.coastal?.74:1,0,1,true)
@@ -97,11 +110,22 @@ export class Sound {
   tick(round){
     const events=round.events.splice(0)
     const coastal=!!round.course.coast
-    if(coastal!==this.coastal){
+    const frame=round.replay?.frame
+    const afterPlay=frame>=40964
+    if(coastal!==this.coastal||!!this.afterPlay!==afterPlay){
+      this.afterPlay=afterPlay
       this.coastal=coastal
       this.environment()
     }
     if(!this.context||!this.enabled)return
+    // A seek clears one-shot sources. Begin at the sample belonging to
+    // the requested replay frame, even after entering through a deep link.
+    if(frame>=40960){
+      if(!this.music)this.music=this.play('closing',1,0,1,false,(frame-40890)/30)
+    }else if(this.music){
+      this.music.stop()
+      this.music=null
+    }
     const variation=1+.018*Math.sin(7*round.hole+12.03*round.strokes)
     for(const event of events){
       switch(event.type){
