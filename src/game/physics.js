@@ -215,7 +215,7 @@ export class BallFlight {
       const speed = v.length()
       const grip = Math.min((speed + RADIUS*this.spin)*2/7, mu*(impact+rebound))
       const fairwayLoss=this.wood ? .05842 : .048-.015*this.lowDrive
-      const loss=this.lie==='Green' ? .054+.00075*this.highIron : this.lie==='Fairway' ? fairwayLoss : mu*.52
+      const loss=this.lie==='Green' ? .054-.0218125*this.highIron : this.lie==='Fairway' ? fairwayLoss : mu*.52
       const turf=Math.exp(-impact*loss*(this.chip?1.80:1))
       v.multiplyScalar((speed-grip) * turf / Math.max(.001,speed))
       this.spin = Math.max(0, this.spin - 2.5*grip/RADIUS) * .66

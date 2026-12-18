@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { random } from '../game/course.js'
+import { random, secondPoint, GREEN_TURN } from '../game/course.js'
 import { mesh, box } from './common.js'
 
 const clothes=[0x132f57,0x244069,0xffffff,0xe7ecf3,0xb5cede,0x202028,0xc8443a,0xe9b5a4,0x1d795f,0x2382ad,0x808aa4,0x652746,0xddd6b1,0xf1f1ec]
@@ -202,6 +202,7 @@ export function gallery(scene,c,models,shade){
   function fan(x,d,yaw){
     const y=c.height(x,-d)
     if(c.shore(x,d)<1.2||c.sand(x,d)<.45||c.green(x,d)<2.1)return
+    if(c.number===2 && d<121 && x>0)return
     const target=d<31?near:far
     target.push({x,y,z:-d,yaw})
     shade.shadow(x,-d,1.62,.45)
@@ -211,7 +212,7 @@ export function gallery(scene,c,models,shade){
     for(let j=0;j<2;j++){
       for(let d=11.7;d<111;d+=.63+rng()*.34){
         if(c.number===1&&d<(side<0?14:37)||c.number===7&&d>33||c.number===17&&side===-1||side===1&&d<28||rng()<.23||d>58&&d<72)continue
-        const margin=c.number===1?(side<0?7.84:5.9):6.4
+        const margin=c.number===1?(side<0?7.84:5.9):c.number===2?4.66:6.4
         const row=c.number===1?Math.min(1,d/91)*12:Math.min(1,d/81)*14.5
         const x=side*(margin+row+j*.69+rng()*.28)
         fan(x,d,-side*.86)
@@ -220,7 +221,7 @@ export function gallery(scene,c,models,shade){
   }
   for(let d=126;d<c.length-10;d+=.71+rng()*.37){
     if(rng()<.27)continue
-    if(c.number===1 && d>c.length-30)break
+    if((c.number===1||c.number===2) && d>c.length-30)break
     const side=c.coast===1 || c.number===13?-1:1
     const x=c.center(d)+side*(c.width(d)+(c.number===1?8:4.9)+rng()*1.8)
     fan(x,d,-side*1.73)
@@ -243,6 +244,15 @@ export function gallery(scene,c,models,shade){
         a+=.036+rng()*.018+(rng()<.026?.132:0)
       }
     }
+  }else if(c.number===2){
+    for(let row=0;row<3;row++){
+      for(let i=0;i<68;i++){
+        const u=-23+i*.69
+        const v=22+row*.81+rng()*.42-.007*u*u
+        const [dx,dd]=secondPoint(u,v)
+        if(rng()>.14)fan(c.turn+dx,c.length+dd,-Math.atan2(u,v)-GREEN_TURN)
+      }
+    }
   }else if(c.number!==7 && c.number!==17){
     for(let j=0;j<2;j++){
       for(let a=-1.9;a<1.88;a+=.029+rng()*.012){
@@ -261,11 +271,16 @@ export function gallery(scene,c,models,shade){
     const marker=box(scene,cube,x,.094,0,.188,.188,.188)
     marker.rotation.y=x<0?.53:-.47
   }
-  const sx=4.84,sd=5.77
+  const sx=c.number===2?2.32:4.84,sd=c.number===2?3.46:5.77
   const panel=mesh(scene,new T.PlaneGeometry(.81,1.58),sign,sx,c.height(sx,-sd)+(c.number===1?.573:.784),-sd)
   panel.rotation.y=-.34
+  if(c.number===2){
+    panel.scale.set(1,1.29,1)
+    panel.position.y=1.02
+    sign.color.setScalar(.65)
+  }
   for(let i=0;i<3;i++)for(let side of [-1,1]){
-    const d=(c.number===1?26:14)+i*9,x=side*1.46
+    const d=(c.number===1?26:c.number===2?33:14)+i*9,x=side*1.46
     box(scene,cube,x,c.height(x,-d)+.09,-d,.18,.18,.18)
   }
   if(c.number===1){
@@ -274,7 +289,11 @@ export function gallery(scene,c,models,shade){
     hospitality(scene,c,-32,101,9)
     hospitality(scene,c,29,89,9)
   }
-  if([2,11,15,16,18].includes(c.number))hospitality(scene,c,c.turn+9,c.length+42,39,2)
+  if(c.number===2){
+    secondGreen(scene,c)
+    return {time,cheer}
+  }
+  if([11,15,16,18].includes(c.number))hospitality(scene,c,c.turn+9,c.length+42,39,2)
   if([3,6,8,14].includes(c.number))hospitality(scene,c,-18,34,19,2)
   if(c.number===7 || c.number===1)return {time,cheer}
   const side=c.coast===1?-1:1
@@ -306,4 +325,101 @@ function grandstand(scene,c,far,rng){
   box(scene,white,x+6.58,y+2.3,-d,.2,5.7,44)
   for(let j=-22;j<=22;j+=2)box(scene,gray,x+6.58,y+5.51,-d+j,.052,1.3,.052)
   box(scene,gray,x+6.58,y+6.12,-d,.061,.061,44)
+}
+
+// The striped ball, scoring tower and fence are visible from both sides of
+// the second green. Position them in course space so they parallax on the cut.
+function secondGreen(parent,course){
+  const scene=new T.Group()
+  parent.add(scene)
+  scene.position.set(course.turn,0,-course.length)
+  scene.rotation.y=-GREEN_TURN
+  const c={turn:0,length:0,height(x,z){
+    const [dx,dd]=secondPoint(x,-z)
+    return course.height(course.turn+dx,-course.length-dd)
+  }}
+  const tower=new T.Group()
+  const x=c.turn-24.2,d=c.length+15.4
+  tower.rotation.y=1.06
+  tower.position.set(x,c.height(x,-d)-.08,-d)
+  scene.add(tower)
+  const offWhite=0xdad6cc,rail=0x414347
+  box(tower,offWhite,0,2.96,0,2.75,5.99,2.75)
+  const board=signage(384,768,(g,w,h)=>{
+    g.fillStyle='#fffef7'
+    g.fillRect(0,0,w,h)
+    g.font='bold 150px Arial'
+    g.fillStyle='#59a5b0'
+    g.fillText('2',290,143)
+    g.beginPath()
+    g.arc(192,395,117,0,Math.PI*2)
+    g.clip()
+    g.fillStyle='#64bdd9'
+    g.fillRect(0,0,w,h)
+    g.fillStyle='#ece1a9'
+    g.beginPath()
+    g.ellipse(205,509,125,45,-.21,0,2*Math.PI)
+    g.fill()
+    g.fillStyle='#234038'
+    g.fillRect(179,386,13,86)
+    for(const [x,y,r] of [[141,389,50],[211,391,72],[192,370,50],[162,373,39]]){
+      g.beginPath()
+      g.ellipse(x,y,r,22,.11,0,Math.PI*2)
+      g.fill()
+    }
+  })
+  board.color.setScalar(.53)
+  const face=mesh(tower,new T.PlaneGeometry(2.76,5.64),board,0,3.07,1.381)
+  face.castShadow=false
+  box(tower,rail,0,5.99,0,2.91,.11,2.83)
+  box(tower,offWhite,0,7.42,0,3.14,.12,3.14)
+  const roof=mesh(tower,new T.ConeGeometry(2.21,.36,4),offWhite,0,7.65,0)
+  roof.rotation.y=Math.PI/4
+  for(const sx of [-1.33,1.33])for(const z of [-1.33,1.33]){
+    box(tower,rail,sx,6.72,z,.062,1.59,.062)
+  }
+  for(const h of [6.31,6.73])box(tower,rail,0,h,1.32,2.66,.041,.041)
+  box(tower,rail,1.47,7.1,1.47,.03,2.54,.03)
+  const logo=signage(1024,300,g=>{
+    g.fillStyle='#fffcf4'
+    for(let i=-3;i<=3;i++){
+      const w=Math.sqrt(141**2-(i*39)**2)
+      g.beginPath()
+      g.ellipse(146,150+i*39,w,13,-.045,0,Math.PI*2)
+      g.fill()
+    }
+    g.font='bold 246px Arial'
+    g.fillText('AT&T',656,163)
+  })
+  logo.alphaTest=.56
+  logo.color.setScalar(.47)
+  const bx=c.turn-26.1,bd=c.length-1.52
+  const letters=mesh(scene,new T.PlaneGeometry(10.68,3.12),logo,bx,c.height(bx,-bd)+1.98,-bd)
+  letters.rotation.y=1.61
+  const fence=signage(1024,256,(g,w,h)=>{
+    for(let i=0;i<w;i+=16){
+      g.fillStyle='hsl(35,19%,'+(33+11*Math.sin(i*1.34))+'%)'
+      g.fillRect(i,0,16,h)
+      g.fillStyle='rgba(0,0,0,.42)'
+      g.fillRect(i,0,2,h)
+    }
+  })
+  fence.map.wrapS=T.RepeatWrapping
+  fence.map.repeat.x=5.6
+  const wall=mesh(scene,new T.PlaneGeometry(53,1.82),fence,c.turn-31.6,-6.52,-c.length-2.9)
+  wall.rotation.y=Math.PI/2
+  // Low houses along the fairway beyond the putting surface.
+  for(const [u,v,angle] of [[-40,4,1.57],[-46,-7,1.51],[7,-50,-2.53],[-6,-48,-2.83]]){
+    const house=new T.Group()
+    const x=c.turn+u,d=c.length+v
+    house.position.set(x,c.height(x,-d)-.54,-d)
+    house.rotation.y=angle
+    scene.add(house)
+    box(house,0xd1c8af,0,1.82,0,13.9,3.8,8.2)
+    for(const sign of [-1,1]){
+      const roof=box(house,v< -20?0x844e3c:0x414349,0,4.22,sign*2.24,14.8,.26,4.98)
+      roof.rotation.x=.26*sign
+    }
+    for(let i=-2;i<=2;i++)box(house,0x25343a,i*2.6,2.11,4.12,1.71,1.56,.07)
+  }
 }

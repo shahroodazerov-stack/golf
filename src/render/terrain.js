@@ -177,7 +177,12 @@ const terrainColor = `
   if(secondHole>.5){
     float clear=1.-smoothstep(11.,22.,length(rel)+broad*5.);
     canopy=mix(canopy,1.,clear);
-    base*=1.-.06*clear;
+    base*=1.-.13*clear;
+    float approachGrass=smoothstep(12.,26.,rel.y)*(1.-smoothstep(42.,88.,rel.y));
+    float dapple=.52+.38*sin(rel.x*.4+rel.y*.16+9.*broad);
+    canopy=max(canopy,approachGrass*dapple);
+    float row=1.-smoothstep(0.,1.9,abs(rel.y-34.)+.23*abs(rel.x+22.));
+    base=mix(base,vec3(.19,.19,.077),row);
   }
   float grazing=smoothstep(.14,.39,normalize(cameraPosition-vTerrain).y);
   base*=1.-tee*.12*grazing;

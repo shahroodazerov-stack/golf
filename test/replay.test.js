@@ -112,3 +112,21 @@ test('downhill reverse angle follows the putt past the cup into the overhead vie
     assert.ok(camera.position.y>r.course.height(camera.position.x,camera.position.z)+.5)
   }
 })
+
+test('the 6 iron cuts behind the cup and pans across the flag',async()=>{
+  const {PerspectiveCamera}=await import('three')
+  const {cameraPose,toScreen}=await import('../src/render/director.js')
+  const r=new Round(),replay=new Replay(r),camera=new PerspectiveCamera(36,16/9,.04,3000)
+  replay.seek(4009)
+  assert.equal(cameraPose(camera,r),true)
+  replay.seek(4010)
+  assert.equal(cameraPose(camera,r),false)
+  for(const [f,x,y] of [[4065,490,268],[4095,417,257],[4140,331,246],[4200,245,237]]){
+    replay.seek(f)
+    cameraPose(camera,r)
+    const cup=toScreen(r.course.pin,camera)
+    assert.ok(Math.hypot(cup.x*6.4-x,cup.y*3.6-y)<14,'pin at frame '+f)
+  }
+  const ball=toScreen(r.current,camera)
+  assert.ok(Math.hypot(ball.x*6.4-323,ball.y*3.6-286)<12)
+})

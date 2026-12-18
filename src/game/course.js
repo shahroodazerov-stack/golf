@@ -48,7 +48,7 @@ const drives = [
 ]
 const traps = [
   [],
-  [[-18,-5,7,16],[17,-12,7,5],[17,2,6,8]],
+  [],
   [[-15,-8,6,10],[15,6,5,9],[-5,17,10,4]],
   [[-14,-6,6,9],[14,0,5,9],[1,18,9,4]],
   [[-13,4,4,7],[11,9,3,5],[12,-10,5,8]],
@@ -69,19 +69,35 @@ const traps = [
 
 // Local metres across and along the first approach, with the pin at zero.
 // Each pair of stations defines a tapered section of the sand trap.
-const firstTraps=[
-  [[-14.7,-19,2.5],[-14.6,-15.1,3.35],[-14.9,-11,3.13],[-15.1,-7.2,1.65],
-   [-14.,-3.7,2.6],[-11.4,-1.9,1.61],[-10.1,1.7,2.78],[-9.4,4.4,2.1],[-7.1,8.6,1.3]],
-  [[8.2,-2,1.55],[9.6,-4.4,2.8],[9.55,-7.3,2.8],[11.3,-10,1.7]],
-  [[5.93,-12.46,1.83],[7.63,-15.3,3.4],[9.9,-18.35,2.69]]
-].flatMap(points=>points.slice(1).map(([x,z,r],i)=>{
+const sections=groups=>groups.flatMap(points=>points.slice(1).map(([x,z,r],i)=>{
   const [a,b,r0]=points[i]
   return [a,b,r0,x-a,z-b,r-r0,1/((x-a)**2+(z-b)**2)]
 }))
 
-function firstSand(x,z){
+const firstTraps=sections([
+  [[-14.7,-19,2.5],[-14.6,-15.1,3.35],[-14.9,-11,3.13],[-15.1,-7.2,1.65],
+   [-14.,-3.7,2.6],[-11.4,-1.9,1.61],[-10.1,1.7,2.78],[-9.4,4.4,2.1],[-7.1,8.6,1.3]],
+  [[8.2,-2,1.55],[9.6,-4.4,2.8],[9.55,-7.3,2.8],[11.3,-10,1.7]],
+  [[5.93,-12.46,1.83],[7.63,-15.3,3.4],[9.9,-18.35,2.69]]
+])
+
+const secondTraps=sections([
+  [[-8,10,3.3],[-8,6,2.36],[-9.9,2.9,3.09],[-10.8,-2,3.3],
+   [-9.8,-4.2,3.3],[-12.36,-7.1,3.85],[-16.2,-10.2,4.2],
+   [-11.1,-10.7,3.26],[-7,-11.75,3.06],[-6.6,-15.7,2.5]],
+  [[9.8,6.2,3.52],[11.9,3.9,3.28],[9.74,1.6,3.4],[10.59,-2.1,4.1],[12.67,-6.2,3.8]],
+  [[6.75,-12.38,2.1],[9.37,-14.62,2.33],[13.55,-16.7,2.9]]
+])
+
+// Local green coordinates are measured from the downhill putt and the
+// tower. Register that survey to the course using the 6 iron's approach.
+export const GREEN_TURN=1
+const ca=Math.cos(GREEN_TURN),sa=Math.sin(GREEN_TURN)
+export const secondPoint=(u,v)=>[ca*u+sa*v,ca*v-sa*u]
+
+function contourSand(traps,x,z){
   let best=50
-  for(const [a,b,r,dx,dz,dr,inv] of firstTraps){
+  for(const [a,b,r,dx,dz,dr,inv] of traps){
     const t=clamp(((x-a)*dx+(z-b)*dz)*inv)
     const dist=Math.hypot(x-a-t*dx,z-b-t*dz)-r-t*dr
     const blend=Math.max(.72-Math.abs(dist-best),0)
@@ -168,6 +184,13 @@ export class Course {
       const blend=Math.max(edge,smooth(-8,-3,along))
       return front+(body-front)*blend
     }
+    if(this.number===2){
+      const X=x-this.turn,D=d-this.length
+      const across=.993*X+.12*D,along=.993*D-.12*X
+      const width=5.01+2.01*smooth(1,8,along)+.58*smooth(-4,-10,along)
+      const center=.26+1.7*smooth(1,8,along)
+      return (Math.hypot((across-center)/width,(along-.23)/12.31)-1)*7
+    }
     if(this.number===17) {
       const X=x-this.turn,D=d-this.length
       u=(X*.83-D*.56)/18
@@ -181,7 +204,11 @@ export class Course {
     if(this.number===1 && d>this.length-37 && Math.abs(x-this.turn)<34){
       const X=x-this.turn,D=d-this.length
       const across=.844*X-.537*D,along=.537*X+.844*D
-      if(along<14 && along>-26 && Math.abs(across)<24)best=firstSand(across,along)
+      if(along<14 && along>-26 && Math.abs(across)<24)best=contourSand(firstTraps,across,along)
+    }
+    if(this.number===2 && Math.abs(d-this.length)<26 && Math.abs(x-this.turn)<29){
+      const X=x-this.turn,D=d-this.length
+      best=contourSand(secondTraps,.993*X+.12*D,.993*D-.12*X)
     }
     for(const [cx,cd,rx,rd] of this.bunkers) {
       if(this.number===1 && cd===230){
@@ -215,6 +242,7 @@ export class Course {
   }
 
   path(d) {
+    if(this.number===2)return this.center(d)-5.76-24*smooth(7,66,d)-.24*Math.sin(.17*d)
     if(this.number===1)return this.center(d)+5.08+25*smooth(15,72,d)+.95*Math.sin(.132*d)
     return this.center(d)+(this.coast===1 ? -1 : 1)*(6+23*smooth(2,68,d)+1.05*Math.sin(.108*d))
   }
@@ -254,6 +282,9 @@ export class Course {
     if(this.number===2){
       const bench=smooth(252,272,d)*(1-smooth(308,356,d))*(1-smooth(17,32,Math.abs(x-this.center(d))))
       surround+=(-3.38-.009*(d-271)-surround)*bench
+      const edge=smooth(55,22,Math.abs(v))*smooth(86,32,Math.abs(u))
+      const bank=-8.47+.47*Math.cos(.11*u+.065*v)+.035*v+.043*Math.abs(u)
+      surround+=(bank-surround)*edge
     }
     let putting = this.rise + .063*Math.sin(u*.21+this.number)*Math.cos(v*.29)
       + u*.004*Math.cos(this.number) + v*(.004+.006*Math.sin(this.number*2))
@@ -261,10 +292,11 @@ export class Course {
       // A shoulder on the right side carries a missed putt away from
       // the pin. Integrating the slope keeps the surface and normals
       // continuous across the two changes in grade.
-      const ramp=(a,k)=>Math.log1p(Math.exp(k*(a+u)))/k
-      const bend=clamp(v,-3.5,3.5)
-      putting=this.rise-.06903*(ramp(1.24,.5)-ramp(-6.74,7))-.00094*u
-        +.01635*bend*(v-.5*bend)+.01253*v
+      const across=ca*u-sa*v,along=sa*u+ca*v
+      const ramp=(a,k)=>Math.log1p(Math.exp(k*(a+across)))/k
+      const bend=clamp(along,-3.5,3.5)
+      putting=this.rise-.06903*(ramp(1.24,.5)-ramp(-6.74,7))-.00094*across
+        +.01635*bend*(along-.5*bend)+.01253*along
     }
     const bunker = this.sand(x,d)
     const grass = tee*(putting*(1-g)+g*surround) - .76*smooth(1.9,-1.7,bunker) + .10*smooth(1.6,.25,Math.abs(bunker))

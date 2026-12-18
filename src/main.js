@@ -6,7 +6,8 @@ import { RADIUS,clamp } from './game/physics.js'
 import { controls } from './game/input.js'
 import { terrain, shadeMap } from './render/terrain.js'
 import { lighting, updateLight, forest, ocean } from './render/landscape.js'
-import { mesh,box,disposeScene } from './render/common.js'
+import { PinFlag } from './render/flag.js'
+import { mesh,disposeScene } from './render/common.js'
 import { loadPlayer, Golfer } from './render/golfer.js'
 import { walkIn, Caddie } from './render/opening.js'
 import { Tracer } from './render/guide.js'
@@ -68,11 +69,7 @@ function build(){
   tracer=new Tracer(scene)
   ball=mesh(scene,new T.SphereGeometry(RADIUS,32,20),0xfffef9)
 
-  flag=new T.Group()
-  flag.position.copy(c.pin)
-  scene.add(flag)
-  for(let i=0;i<5;i++)mesh(flag,new T.CylinderGeometry(.012,.012,.45,10),i%2?0x289eb2:0xffffff,0,i*.45+.225,0)
-  box(flag,0xffffff,.236,2.09,0,.471,.312,.01)
+  flag=new PinFlag(scene,c)
   Object.assign(game,{golfer,c})
 }
 
@@ -107,7 +104,8 @@ function renderView(showOverlay){
     const shade=c.number===1&&r.distance<22&&edge<0
     golfer.setExposure(shade?.072:1)
   }
-  updateLight(light,c,r.origin)
+  const onGreen=r.replay?.index===5 && (r.replay.frame>=4010||r.scout)
+  updateLight(light,c,onGreen?c.pin:r.origin)
   ground.lightDir.value.copy(light.userData.direction)
   ball.position.copy(r.current)
   ball.visible=r.ball?.phase!=='holed'
@@ -115,7 +113,7 @@ function renderView(showOverlay){
   ground.ball.value.copy(ball.position)
   ground.showGrid.value=r.address&&(r.scout||r.distance<28)?1:0
   ground.clock.value=r.time
-  flag.visible=!r.putt
+  flag.update(r.time,!r.putt)
   if(waves)waves.value=r.time
   crowd.time.value=r.time
   crowd.cheer.value=r.ball&&r.ball.time<3?1:0

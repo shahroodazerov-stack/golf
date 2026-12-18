@@ -17,7 +17,7 @@ export const shots=[
   // Second hole. The eagle putt misses low and keeps running down the shelf.
   {start:2600,scout:[3024,3120],contact:3166.125,cut:3330,power:1,aim:-.055,loft:-5.8,club:0,target:287,
     meter:{face:0,path:0,power:100,transition:'PERFECT'}},
-  {start:3622,scout:[3649,3807],contact:3847.625,cut:4010,power:.98,offset:-.01772395833,loft:8.5,club:5,target:186,addressPower:100,
+  {start:3622,scout:[3649,3807],contact:3847.625,cut:4010,power:.98,offset:.0070625,loft:8.5,club:5,target:186,addressPower:100,
     meter:{face:0,path:0,power:98,transition:'UNDERSWING'}},
   {start:4276,contact:4737.5,cut:4776,power:.08254,offset:.08484375,target:10,addressPower:48,
     meter:{face:-15.40,path:3.39,power:58,transition:'OVERSWING'}},

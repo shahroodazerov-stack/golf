@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { mesh, texture } from './common.js'
-import { random } from '../game/course.js'
+import { random, secondPoint, GREEN_TURN } from '../game/course.js'
 import { smooth } from '../game/physics.js'
 
 export function lighting(scene,c) {
@@ -20,7 +20,7 @@ export function lighting(scene,c) {
   sun.userData.direction=direction
   const sky=new T.ShaderMaterial({
     side:T.BackSide,depthWrite:false,
-    uniforms:{env:{value:texture('sky.webp')},sun:{value:direction}},
+    uniforms:{env:{value:texture('sky.webp')},sun:{value:direction},cloudiness:{value:c.number===2?.18:1}},
     vertexShader:`
       varying vec3 ray;
       void main(){
@@ -31,14 +31,17 @@ export function lighting(scene,c) {
     fragmentShader:`
       varying vec3 ray;
       uniform sampler2D env;
+      uniform float cloudiness;
       uniform vec3 sun;
       void main(){
         vec3 dir=normalize(ray);
-        vec2 uv=vec2(.595+(atan(dir.x,-dir.z)-atan(sun.x,-sun.z))*.159155,.5+asin(dir.y)*.31831);
+        vec2 radial=normalize(sun.xz);
+        float angle=atan(dir.z*radial.x-dir.x*radial.y,dot(dir.xz,radial));
+        vec2 uv=vec2(.595+angle*.159155,.5+asin(dir.y)*.31831);
         vec3 clouds=texture2D(env,uv).rgb;
         float f=clamp(dir.y*2.68,0.,1.);
         vec3 sky=mix(vec3(.64,.789,.852),vec3(.06,.233,.416),pow(f,.39));
-        float cloud=smoothstep(.13,.8,clouds.r-clouds.b*.4);
+        float cloud=cloudiness*smoothstep(.13,.8,clouds.r-clouds.b*.4);
         vec3 col=mix(sky,vec3(.83,.852,.84)*(.62+.45*clouds.r),cloud*.22);
         float r=distance(dir,sun);
         float glow=1.-smoothstep(.68,1.58,r);
@@ -96,7 +99,7 @@ export function updateLight(light,c,origin){
   }
   if(c.number===2){
     const blend=smooth(60,27,origin.distanceTo(c.pin))
-    direction.lerp(new T.Vector3(.721,.15,.671),blend).normalize()
+    direction.lerp(new T.Vector3(.721,.15,.671).applyAxisAngle(new T.Vector3(0,1,0),-GREEN_TURN),blend).normalize()
     light.intensity=6.7+2.7*blend
   }
   light.target.position.copy(origin)
@@ -144,6 +147,30 @@ export function forest(scene,c,shade) {
   const forest=[]
   function plant(x,d,h,w,type) {
     if(c.shore(x,d)<3 || c.green(x,d)<6 || Math.abs(x-c.path(d))<2)return
+    let shadeFactor=1
+    if(c.number===2){
+      const u=x-c.turn,v=d-c.length
+      if(v>5 && Math.abs(u)<36 && v<49)return
+      if(v<0 && Math.abs(u-.18*v)<12+.16*Math.abs(v)){
+        // Keep sky above the low tree line visible from the putting green.
+        const ceiling=c.pin.y+1.38-.101*v-c.height(x,-d)
+        if(ceiling<2.9)return
+        const scale=Math.min(1,ceiling/h)
+        h*=scale
+        w*=scale
+        shadeFactor*=.74
+      }
+      if(v<0 && v>-80 && Math.abs(u)<60){
+        shadeFactor=.34
+        if(u>-.1*Math.abs(v)-8 && u<10 && v>-55)return
+        h=Math.min(h,6.2+.047*Math.abs(v))
+      }
+      if(v>20 && Math.abs(u)<78){
+        h*=.54
+        w*=.66
+      }
+      if(v>39 && Math.abs(u)<53)h*=.62
+    }
     if(c.number===1 && d>130 && d<c.length+30 && x<c.center(d)){
       if(x>c.center(d)-29)return
       h*=.73
@@ -161,7 +188,7 @@ export function forest(scene,c,shade) {
         w*=.82
       }
     }
-    forest.push({x,d,y:c.height(x,-d),h,w,type,light:.74+rng()*.55})
+    forest.push({x,d,y:c.height(x,-d),h,w,type,light:shadeFactor*(.74+rng()*.55)})
     shade.shadow(x,-d,h,w*.44)
   }
   for(let side of [-1,1]){
@@ -187,6 +214,23 @@ export function forest(scene,c,shade) {
       const h=8+rng()*7
       plant(18+3*rng()+d*.09,d,h,h*1.3,Math.floor(rng()*3))
       plant(-21-9*rng(),d+3,h*.88,h*1.1,Math.floor(rng()*3))
+    }
+    if(c.number===2){
+      for(let i=0;i<22;i++){
+        const d=6+i*2.28
+        plant(6.5+.21*d+2*rng(),d,6+rng()*4,9+rng()*5,i%3)
+      }
+      for(let i=0;i<12;i++){
+        const u=6+i*2.29
+        const [dx,dd]=secondPoint(u,-26-rng()*12)
+        plant(c.turn+dx,c.length+dd,4+rng()*3,7+rng()*4,i%3)
+      }
+      for(let i=0;i<35;i++){
+        const u=-42+i*2.5
+        const v=-62-rng()*14
+        const h=5+rng()*4
+        plant(c.turn+u,c.length+v,h,h*1.3,i%3)
+      }
     }
     if(c.number===1){
       plant(26,208,13,15,0)

@@ -1,0 +1,95 @@
+import * as T from 'three'
+import { mesh } from './common.js'
+
+const across=24,down=12
+const width=.493,height=.327
+
+// Integrate tangents along the weft rather than stretching a plane. Each
+// horizontal edge keeps its length as a gust travels away from the luff.
+// The phase is absolute, so winding the replay back restores every fold.
+export function waveCloth(geometry,time,breeze){
+  const data=geometry.attributes.position
+  const gust=.7*Math.sin(2.63*time)+.3*Math.sin(4.52*time+.82)
+  const slack=.55/(.56+breeze)*(1-.29*gust)
+  for(let row=0;row<=down;row++){
+    const v=row/down
+    let x=0,y=-v*height,z=0
+    let index=row*(across+1)
+    data.setXYZ(index++,x,y,z)
+    for(let col=1;col<=across;col++){
+      const u=(col-.5)/across
+      const ripple=9.86*u+1.04*v-6.77*time
+      const curl=1.73*ripple+.8*Math.sin(11*u-2.6*time)-4.1*v
+      const twist=(.26+.23*u)*Math.sin(ripple)+.19*Math.sin(curl)
+      const fall=slack*(.61+.71*u-.49*v)+.09*Math.sin(ripple+.51)+.064*Math.sin(curl+1)
+      const reach=width/across*Math.cos(fall)
+      x+=reach*Math.cos(twist)
+      y-=width/across*Math.sin(fall)
+      z+=reach*Math.sin(twist)
+      data.setXYZ(index++,x,y,z)
+    }
+  }
+  data.needsUpdate=true
+  geometry.computeVertexNormals()
+}
+
+function fabric(){
+  const canvas=document.createElement('canvas')
+  canvas.width=384
+  canvas.height=256
+  const ctx=canvas.getContext('2d')
+  ctx.fillStyle='#fffffa'
+  ctx.fillRect(0,0,384,256)
+  ctx.strokeStyle='#dbcdb4'
+  ctx.lineWidth=3
+  ctx.strokeRect(6,6,372,244)
+  ctx.beginPath()
+  ctx.arc(196,126,83,0,Math.PI*2)
+  ctx.fillStyle='#63afcc'
+  ctx.fill()
+  ctx.clip()
+  ctx.fillStyle='#284734'
+  ctx.fillRect(178,109,12,78)
+  for(const [x,y,r] of [[165,117,42],[201,106,58],[191,128,25]]){
+    ctx.beginPath()
+    ctx.ellipse(x,y,r,17,-.095,0,Math.PI*2)
+    ctx.fill()
+  }
+  ctx.fillStyle='#e7d2a0'
+  ctx.beginPath()
+  ctx.ellipse(209,207,89,36,-.16,0,Math.PI*2)
+  ctx.fill()
+  const map=new T.CanvasTexture(canvas)
+  map.colorSpace=T.SRGBColorSpace
+  return new T.MeshStandardMaterial({map,side:T.DoubleSide,roughness:.89,emissiveMap:map,emissive:0x454545})
+}
+
+export class PinFlag {
+  constructor(scene,c){
+    this.root=new T.Group()
+    this.root.position.copy(c.pin)
+    scene.add(this.root)
+    const tube=new T.CylinderGeometry(.011,.013,2.31,10,10)
+    const colors=[],stripe=new T.Color()
+    for(let i=0;i<tube.attributes.position.count;i++){
+      const y=tube.attributes.position.getY(i)+1.155
+      stripe.set(Math.floor(y/.462)%2 ? 0x177c85 : 0xfaf6e9)
+      colors.push(stripe.r,stripe.g,stripe.b)
+    }
+    tube.setAttribute('color',new T.Float32BufferAttribute(colors,3))
+    mesh(this.root,tube,new T.MeshStandardMaterial({vertexColors:true}),0,1.155,0)
+    mesh(this.root,new T.SphereGeometry(.017,10,6),0xdad9d5,0,2.31,0)
+    const cloth=new T.PlaneGeometry(width,height,across,down)
+    cloth.attributes.position.setUsage(T.DynamicDrawUsage)
+    this.flag=mesh(this.root,cloth,fabric(),0,2.275,0)
+    this.flag.frustumCulled=false
+    this.breeze=c.wind.length()
+    this.bearing=c.number===2?-.49:Math.atan2(-c.wind.z,c.wind.x)
+  }
+  update(time,visible){
+    this.root.visible=visible
+    if(!visible)return
+    this.flag.rotation.y=this.bearing+.17*Math.sin(time*1.82)+.081*Math.sin(time*4.16)
+    waveCloth(this.flag.geometry,time,this.breeze)
+  }
+}

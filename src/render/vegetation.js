@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { texture } from './common.js'
-import { random } from '../game/course.js'
+import { random,secondPoint } from '../game/course.js'
 
 // Three-dimensional foreground trunks and leaf clusters complement distant
 // Cycles tree renders. Keep the nearby trees in world space during camera moves.
@@ -48,6 +48,16 @@ export function foreground(scene,c,model){
     tree(14.1,19,14.7,-.4)
     tree(9.3,32,10.6,2.45)
     if(c.number!==1)tree(-19.9,34,9.3,.86)
+    if(c.number===2){
+      tree(6.93,7.62,8.1,.87)
+      tree(7.81,10.42,9,1.43)
+      tree(8.66,14.7,12,-.21)
+      tree(10.5,22,10,-.94)
+      for(const [u,v,h,yaw] of [[-32,29,13,1.14],[-29,-9,9,-.42],[-34,4,8.9,1.7],[5,-34,6.8,.51]]){
+        const [dx,dd]=secondPoint(u,v)
+        tree(c.turn+dx,c.length+dd,h,yaw)
+      }
+    }
     if(c.number===1){
       tree(8.5,24,9.8,.7)
       tree(10,28.6,9.2,1.87)
@@ -56,7 +66,7 @@ export function foreground(scene,c,model){
       tree(25.7,199,12.1,.9)
     }else tree(-18.3,43,10,.55)
     for(let d=6;d<=(c.number===1?37:24);d+=.62){
-      const x=c.path(d)+2.15+randomize()*.35
+      const x=(c.number===2?5.4+.18*d:c.path(d)+2.15)+randomize()*.35
       if(c.shore(x,d)>2)bush(x,c.height(x,-d)+.34,-d,.75,.49+randomize()*.43,94)
     }
   }

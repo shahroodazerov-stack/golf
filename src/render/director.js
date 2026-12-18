@@ -1,4 +1,5 @@
 import { Vector3 } from 'three'
+import { GREEN_TURN } from '../game/course.js'
 import { openingCamera } from './opening.js'
 import { clamp, smooth } from '../game/physics.js'
 
@@ -70,13 +71,30 @@ const downhill=[
 ]
 function puttingCamera(camera,r){
   const [,yaw,pitch,depth,x,y]=samplePath(downhill,Math.min(5305,r.replay.frame))
-  camera.rotation.set(pitch,-yaw,0)
+  camera.rotation.set(pitch,-yaw-GREEN_TURN,0)
   const focal=180/Math.tan(camera.fov*Math.PI/360)
   const ray=v((x-320)/focal,(180-y)/focal,-1).applyQuaternion(camera.quaternion)
   camera.position.copy(r.current).addScaledVector(ray,-depth)
 }
 
+// The iron is filmed from behind the cup. The first pan starts in the sky,
+// turns through the low sun, and settles with the pin left of the ball.
+const reverseIron=[
+  [4010,3.101,.424],[4020,3.125,.398],[4035,3.18,.334],
+  [4050,3.293,.172],[4060,3.395,-.06],[4065,3.437,-.089],
+  [4095,3.589,-.1],[4110,3.658,-.109],[4140,3.784,-.124],
+  [4185,3.921,-.129],[4200,3.945,-.129],[4245,3.968,-.133]
+]
+
+function ironCamera(camera,r){
+  const [,pan,pitch]=samplePath(reverseIron,clamp(r.replay.frame,4010,4245))
+  camera.fov=43.16
+  camera.position.copy(r.course.pin).add(v(5.44,2.32,-7.2))
+  camera.rotation.set(pitch,-pan,0)
+}
+
 function chase(camera,r,elapsed){
+  if(r.replay?.index===5)return ironCamera(camera,r)
   const wedge=r.ball.high>.5
   const path=wedge?approach:follow
   const bounce=r.ball.firstBounce??r.predicted.firstBounce??r.predicted.time
@@ -107,7 +125,8 @@ export function cutTime(r){
 
 export function cameraPose(camera,round) {
   const r=round,c=r.course,aim=r.aim,p=r.origin
-  const forward=v(Math.sin(aim),0,-Math.cos(aim)),right=v(-forward.z,0,forward.x)
+  const axis=aim+(r.replay?.index===7?.19:0)
+  const forward=v(Math.sin(axis),0,-Math.cos(axis)),right=v(-forward.z,0,forward.x)
   const t=r.ball?.time??0
   const elapsed=t+(r.state==='result'?r.elapsed:0)
   const portrait=Math.max(1,1.47/camera.aspect)
@@ -127,7 +146,7 @@ export function cameraPose(camera,round) {
   camera.position.copy(tee)
   camera.rotation.order='YXZ'
   const pan=(wedge?.055:.012)*smooth(.1,1.1,t)
-  camera.rotation.set(pitch,-aim-.02165+pan,0)
+  camera.rotation.set(pitch,-axis-.02165+pan,0)
   camera.fov=fov
   let showPlayer=true
   if(r.replay?.frame<292){
@@ -146,6 +165,9 @@ export function cameraPose(camera,round) {
       const front=chip?9.6:23
       const dest=at(center,-front,0,chip?5.25:15)
       framing(dest,at(center,chip?1:5.1,0,0),chip?40:42)
+    }else if(r.replay?.index===5){
+      const dest=at(c.pin,-42,-1.1,21.5)
+      framing(dest,at(c.pin,0,-1.1,0),39.6)
     }else framing(pos,at(center,span*.32,0,0),43)
     const elevation=tee.y+(camera.position.y-tee.y)*progress
     camera.position.lerp(tee,1-(dolly?progress*progress:progress))
