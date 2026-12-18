@@ -9,7 +9,7 @@ const holes = [
   [4,357,  66, -2, 11,16, -117,1,0],
   [5,508, -34, -8, 12,17, -141,0,0],
   [4,385,-101,  4, 11,13,   96,2,0],
-  [4,345,  25, -3, 10,14,   69,0,1],
+  [4,345,  25, -3, 10,14, -150,0,1],
   [3,203,   0, -7,  9,15,   64,5,1],
   [5,527,  53, 16, 13,15,  115,0,1],
   [3,112,   0,-13, 10,14,  105,12,2],
@@ -30,7 +30,7 @@ const drives = [
   [[186,-16,9,6],[230,-17,8.8,9],[273,-18,5.5,8]],
   [[220,18,8,8],[246,19,6,7],[275,-21,9,7],[325,20,5,12]],
   [[160,21,6,9],[182,17,8,10],[202,20,5,11],[217,16,6,9]],
-  [[164,-9,9,6],[185,18,5,14],[222,-17,9,7],[249,14,6,12]],
+  [[164,-9,9,6],[185,18,5,14],[222,-17,9,7]],
   [],
   [[199,-19,10,16],[232,-24,8,11],[257,-21,7,14],[285,-14,7,7]],
   [],
@@ -50,7 +50,7 @@ const traps = [
   [],
   [],
   [[-15,-8,6,10],[15,6,5,9],[-5,17,10,4]],
-  [[-14,-6,6,9],[14,0,5,9],[1,18,9,4]],
+  [],
   [[-13,4,4,7],[11,9,3,5],[12,-10,5,8]],
   [[-16,-6,6,9],[17,2,5,12],[-2,19,10,5]],
   [[-15,-3,5,10],[-12,-13,4,4],[-8,15,5,3],[-1,18,4,3],[9,14,6,3],[14,4,3,5]],
@@ -87,6 +87,18 @@ const secondTraps=sections([
    [-11.1,-10.7,3.26],[-7,-11.75,3.06],[-6.6,-15.7,2.5]],
   [[9.8,6.2,3.52],[11.9,3.9,3.28],[9.74,1.6,3.4],[10.59,-2.1,4.1],[12.67,-6.2,3.8]],
   [[6.75,-12.38,2.1],[9.37,-14.62,2.33],[13.55,-16.7,2.9]]
+])
+
+// Shoreline bunkers traced from the fourth scout. These stations are
+// absolute metres along the landing area. The beach starts beyond the lip.
+const fourthTraps=sections([
+  [[-13,242,4.2],[-8,247,4.7],[-3,251,4.1]],
+  [[-11.8,258,2.8],[-7.9,261,3.3]],
+  [[-5.9,269,3.6],[-4,273,2.1],[-2.7,277,3.47]],
+  [[3.1,288,4.32],[7.7,289,4.6],[4.1,295.7,3.8],[8,300,2.5],[10.8,303.4,3.21],[8.7,306.3,3.86],[6.54,308.7,3.38]],
+  [[32.8,266,3.9],[31.4,273.3,3.4],[30.1,280.4,3.1],[30.7,285.4,3.8],[31.1,291.5,2.7]],
+  [[32.8,299,2.64],[34.2,303.7,2.5],[36,309.2,1.83]],
+  [[18.6,324.7,1.47],[23.5,324.4,2.25],[31.4,322.2,1.63],[37.3,321,1.94]]
 ])
 
 // Local green coordinates are measured from the downhill putt and the
@@ -131,6 +143,7 @@ export class Course {
     this.tee = new Vector3(0,this.height(0,0)+RADIUS+.033,0)
     this.wind = new Vector3(.58*Math.cos(number*4),0,1.3*Math.sin(number*2))
     if (number===1) this.wind.set(.1,0,-.09)
+    if (number===4) this.wind.set(-.55,0,.42)
     if (number===17) this.wind.set(0,0,-2.6)
   }
 
@@ -141,6 +154,10 @@ export class Course {
   }
 
   width(d) {
+    if(this.number===4){
+      const land=smooth(56,146,d)
+      return 6.41+(13.3+1.54*Math.sin(.079*d))*land-11*smooth(221,291,d)
+    }
     const landing = smooth(48,132,d)
     const approach = smooth(this.length-75,this.length-8,d)
     if(this.number===1){
@@ -191,6 +208,11 @@ export class Course {
       const center=.26+1.7*smooth(1,8,along)
       return (Math.hypot((across-center)/width,(along-.23)/12.31)-1)*7
     }
+    if(this.number===4){
+      const X=x-this.turn,D=d-this.length
+      const across=.957*X-.29*D,along=.29*X+.957*D
+      return 8*(Math.hypot((across-.57)/8.54,(along+6.1)/12.93)+.038*Math.sin(.39*along)-1)
+    }
     if(this.number===17) {
       const X=x-this.turn,D=d-this.length
       u=(X*.83-D*.56)/18
@@ -209,6 +231,9 @@ export class Course {
     if(this.number===2 && Math.abs(d-this.length)<26 && Math.abs(x-this.turn)<29){
       const X=x-this.turn,D=d-this.length
       best=contourSand(secondTraps,.993*X+.12*D,.993*D-.12*X)
+    }
+    if(this.number===4 && d>229 && d<336 && x>-23 && x<46){
+      best=contourSand(fourthTraps,x,d)
     }
     for(const [cx,cd,rx,rd] of this.bunkers) {
       if(this.number===1 && cd===230){
@@ -242,6 +267,7 @@ export class Course {
   }
 
   path(d) {
+    if(this.number===4)return this.center(d)-6.08-28*smooth(8,68,d)+1.4*Math.sin(.067*d)
     if(this.number===2)return this.center(d)-5.76-24*smooth(7,66,d)-.24*Math.sin(.17*d)
     if(this.number===1)return this.center(d)+5.08+25*smooth(15,72,d)+.95*Math.sin(.132*d)
     return this.center(d)+(this.coast===1 ? -1 : 1)*(6+23*smooth(2,68,d)+1.05*Math.sin(.108*d))
@@ -297,8 +323,29 @@ export class Course {
       const grade=3.47-.031*(d-220)
       surround+=(grade-surround)*shelf
     }
+    if(this.number===4){
+      const start=smooth(45,21,d)*smooth(2,8,d)
+      surround+=(-.18+.1*grain-surround)*start
+      const shelf=smooth(208,235,d)*smooth(306,285,d)*smooth(24,13,Math.abs(x-this.center(d)))
+      const grade=-3.7-.007*(d-270)
+      surround+=(grade-surround)*shelf
+      const low=smooth(8,18,v)
+      const ridge=-3.3+.44*Math.sin(.175*u+.115*v)+.03*v+.21*Math.cos(.43*v)
+      const headland=-.5+.009*v+1.2*Math.sin(.043*v+.05*u)
+      const distant=smooth(31,60,v)
+      const cuts=smooth(23,30,v)*smooth(53,44,v)*smooth(20,8,Math.abs(u+7))
+      const approach=ridge+(headland-ridge)*distant
+      surround+=(approach-surround)*low
+      surround+=(-2.56-surround)*cuts
+    }
     let putting = this.rise + .063*Math.sin(u*.21+this.number)*Math.cos(v*.29)
       + u*.004*Math.cos(this.number) + v*(.004+.006*Math.sin(this.number*2))
+    if(this.number===4 && g<1){
+      // The pin is on the raised back section. Putts from the approach
+      // cross the upslope and turn slightly toward the water.
+      const across=.957*u-.29*v,along=.29*u+.957*v
+      putting=this.rise+.025*along-.003*across-.00083*across*across
+    }
     if(this.number===2 && g<1){
       // A shoulder on the right side carries a missed putt away from
       // the pin. Integrating the slope keeps the surface and normals
@@ -313,6 +360,12 @@ export class Course {
     const grass = tee*(putting*(1-g)+g*surround) - .76*smooth(1.9,-1.7,bunker) + .10*smooth(1.6,.25,Math.abs(bunker))
     const edge=this.shore(x,d)
     if(edge>2)return grass
+    if(this.number===4){
+      const face=smooth(1.4,-4.8,edge)
+      const beach=this.sea+1.22+.11*Math.sin(1.11*x+.27*d)-.176*(-edge-4.8)
+      const texture=Math.sin(1.61*d+Math.sin(x))*.68+.28*Math.sin(5.6*d+3*x)
+      return grass+(beach-grass)*face+texture*face*(1-face)*3
+    }
     const cliff=smooth(2,-6,edge)
     return grass*(1-cliff)+cliff*(this.sea-1.3+.68*Math.sin(1.3*d)*Math.cos(.9*x))
   }

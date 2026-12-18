@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { random, secondPoint, GREEN_TURN } from '../game/course.js'
+import { cypress } from './cypress.js'
 import { mesh, box } from './common.js'
 
 const clothes=[0x132f57,0x244069,0xffffff,0xe7ecf3,0xb5cede,0x202028,0xc8443a,0xe9b5a4,0x1d795f,0x2382ad,0x808aa4,0x652746,0xddd6b1,0xf1f1ec]
@@ -202,6 +203,7 @@ export function gallery(scene,c,models,shade){
   function fan(x,d,yaw){
     const y=c.height(x,-d)
     if(c.shore(x,d)<1.2||c.sand(x,d)<.45||c.green(x,d)<2.1)return
+    if(c.number===4 && (x>0&&d<135||d>c.length-10||d>170&&x>c.center(d)-28))return
     if(c.number===2 && d<121 && x>0)return
     if(c.number===3 && (d<115 && x<0 || d>115 && d<285 && x>-60))return
     const target=d<31?near:far
@@ -272,7 +274,7 @@ export function gallery(scene,c,models,shade){
         fan(x,d,.13)
       }
     }
-  }else if(c.number!==7 && c.number!==17){
+  }else if(c.number!==7 && c.number!==17 && c.number!==4){
     for(let j=0;j<2;j++){
       for(let a=-1.9;a<1.88;a+=.029+rng()*.012){
         const x=c.turn+(c.rx+11+j*.72+rng()*.4)*Math.sin(a)
@@ -281,6 +283,22 @@ export function gallery(scene,c,models,shade){
         fan(x,d,-a)
       }
     }
+  }
+  if(c.number===4){
+    for(let row=0;row<4;row++){
+      for(let i=0;i<125;i++){
+        const d=-3+i*.78
+        const x=c.path(d)-.18-row*.72-rng()*.28
+        if(rng()>.08)fan(x,d,1.27)
+      }
+    }
+    for(let j=0;j<135;j++){
+      const d=201+j*.76
+      const x=c.center(d)-32-rng()*1.6
+      fan(x,d,1.6)
+      fan(x-.68,d+.18,1.6)
+    }
+    for(let j=0;j<17;j++)far.push({x:6.6+rng()*1.5,y:3.43,z:-1+.68*j,yaw:-1.33})
   }
   if(c.number===17)grandstand(scene,c,far,rng)
   people(scene,near,models[1],rng,time,cheer)
@@ -292,6 +310,10 @@ export function gallery(scene,c,models,shade){
   }
   if(c.number===3){
     thirdGallery(scene,c,cube)
+    return {time,cheer}
+  }
+  if(c.number===4){
+    fourthGallery(scene,c,cube,sign)
     return {time,cheer}
   }
   const sx=c.number===2?2.32:4.84,sd=c.number===2?3.46:5.77
@@ -449,10 +471,8 @@ function secondGreen(parent,course){
 
 // The white canvas roofs are visible from the short dogleg and again at
 // the green. Batch the static architecture by material for the wide shots.
-function thirdGallery(scene,c,cube){
-  const structures=new T.Group()
-  const cream=0xfffbed,dark=0x26333a,gray=0x888b87
-  const banner=signage(930,252,(g,w,h)=>{
+function tournamentBanner(){
+  return signage(930,252,(g,w,h)=>{
     g.fillStyle='#127bbb'
     g.fillRect(0,0,w,h)
     g.fillStyle='#f7f2e2'
@@ -471,6 +491,12 @@ function thirdGallery(scene,c,cube){
     g.fillText('PEBBLE BEACH',685,119)
     g.fillText('PRO-AM',649,154)
   })
+}
+
+function thirdGallery(scene,c,cube){
+  const structures=new T.Group()
+  const cream=0xfffbed,dark=0x26333a,gray=0x888b87
+  const banner=tournamentBanner()
   const board=mesh(scene,new T.PlaneGeometry(4.12,1.05),banner,-3.71,.487,-1.68)
   board.rotation.y=1.09
   board.rotation.x=-.1
@@ -511,6 +537,10 @@ function thirdGallery(scene,c,cube){
   box(structures,0xc9cabe,x,y+1.34,-d,11,3.5,25)
   box(structures,dark,x,y+3.24,-d,12.3,.34,26)
   for(let i=-4;i<=4;i++)box(structures,dark,x-5.51,y+1.56,-d+i*2.6,.081,1.93,1.91)
+  mergeStructures(scene,structures)
+}
+
+function mergeStructures(scene,structures){
   structures.updateMatrixWorld(true)
   const batches=new Map()
   structures.traverse(o=>{
@@ -523,5 +553,54 @@ function thirdGallery(scene,c,cube){
   for(const [color,pieces] of batches){
     mesh(scene,mergeGeometries(pieces),color)
     for(const geometry of pieces)geometry.dispose()
+  }
+}
+
+function fourthGallery(scene,c,cube,sign){
+  const pieces=new T.Group()
+  const cream=0x979998,rail=0x909397
+  const panel=mesh(scene,new T.PlaneGeometry(.66,1.68),sign,-2.46,.804,-8.85)
+  panel.rotation.y=.26
+  for(const [d,dist] of [[14.5,1.31],[19.8,1.24]])for(const side of [-1,1]){
+    const x=dist*side
+    box(scene,cube,x,c.height(x,-d)+.09,-d,.186,.18,.18)
+  }
+  for(const s of [-1,1]){
+    const banner=tournamentBanner()
+    const board=mesh(scene,new T.PlaneGeometry(3.38,1.05),banner,s*3.48,.475,-2.55)
+    board.rotation.set(-.21,-s*1.21,0,'YXZ')
+    banner.color.setScalar(s>0?.31:.84)
+    const support=box(pieces,0x1888ba,s*3.74,.46,-2.7,3.38,1.05,.11)
+    support.rotation.set(.39,-s*1.21,0,'YXZ')
+  }
+  // Concrete stair and its two runs of steel balustrade on the right.
+  box(pieces,cream,8.83,1.45,4.11,5.89,3.92,12)
+  for(let j=0;j<19;j++){
+    const h=3.4*(1-j/19),z=-2.01-j*.241
+    box(pieces,cream,8.83,.5*h-.16,z,5.89,h+.32,.249)
+    box(pieces,rail,5.92,h+.54,z,.033,1.08,.037)
+  }
+  const slope=box(pieces,rail,5.92,2.84,-4.14,.065,.051,5.74)
+  slope.rotation.x=-.639
+  for(let j=0;j<=48;j++)box(pieces,rail,5.92,3.98,-1.91+j*.245,.033,1.09,.033)
+  for(const h of [3.56,4.48])box(pieces,rail,5.92,h,4.12,.062,.061,12.11)
+  // Slatted wood boundary follows the trees beyond the tee.
+  const rng=random(19461)
+  for(let j=0;j<340;j++){
+    const d=25+j*.22,x=7.71+d*.14,h=1.64+rng()*.09
+    box(pieces,j%3===1?0x746751:0x655644,x,c.height(x,-d)+h*.45,-d,.083,h,.214)
+  }
+  mergeStructures(scene,pieces)
+
+  // The tee for five, its marshals' sign and the houses across the cove
+  // are visible again from the putting line.
+  const next=signTexture({number:5,par:3,yards:203})
+  mesh(scene,new T.PlaneGeometry(.94,2.23),next,6.02,-1.28,-344)
+  for(const [x,d] of [[14,349],[17,349]])box(scene,cube,x,c.height(x,-d)+.096,-d,.18,.194,.18)
+  for(const [x,d,width] of [[-3,385,17],[11,394,23],[34,398,11],[81,435,19],[-27,209,16]]){
+    hospitality(scene,c,x,d,width)
+  }
+  for(const [x,d,h,w] of [[33,356,8.17,5.9],[36,361,6.74,6.3],[3,345,5.42,4.59]]){
+    cypress(scene,x,c.height(x,-d),-d,h,w,d,.082)
   }
 }

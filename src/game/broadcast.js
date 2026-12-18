@@ -4,7 +4,8 @@ import { clamp, smooth } from './physics.js'
 // They share the replay clock, independently of the address checkpoint.
 const views=[
   {name:'fairway',through:1,start:2600,end:2930,in:2630,out:2888,black:2912,tee:2930,card:2651,clear:2839,player:2965,aim:2942},
-  {name:'lodge',through:2,start:6129,end:6428,in:6144,out:6396,black:6421,tee:6436,card:6150,clear:6354,player:6461,aim:6451}
+  {name:'lodge',through:2,start:6129,end:6428,in:6144,out:6396,black:6421,tee:6436,card:6150,clear:6354,player:6461,aim:6451},
+  {name:'coast',through:3,start:8010,end:8312,in:8024,out:8271,black:8295,tee:8314,card:8023,clear:8234,player:8353,aim:8634}
 ]
 
 export function broadcastAt(frame){
@@ -13,13 +14,13 @@ export function broadcastAt(frame){
   if(!cue)return
   const {name,start,end,through,card,clear,aim,player}=cue
   const before=frame<start,after=frame>=end
-  const dissolve=name==='lodge'
+  const dissolve=name!=='fairway'
   // A linear change of exposure gives a square-root curve in display space.
   const ramp=(a,b)=>Math.sqrt(clamp((frame-a)/(b-a)))
   const brightness=before ? (dissolve?1:ramp(start-7,start-28)) :
     after?ramp(cue.tee,cue.tee+24):(dissolve?1:ramp(start,cue.in))*ramp(cue.black,cue.out)
   return {
-    name:before||after?null:name,through,age:frame-start,brightness,
+    name:before||after?null:name,course:name==='coast',through,age:frame-start,brightness,
     panel:smooth(card,card+16,frame)*(1-smooth(clear,clear+19,frame)),
     quest:name==='fairway'?1-smooth(2795,2813,frame):0,
     player:before?1:smooth(player,player+34,frame),

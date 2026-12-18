@@ -58,6 +58,7 @@ uniform float showGrid;
 uniform float firstHole;
 uniform float secondHole;
 uniform float thirdHole;
+uniform float fourthHole;
 uniform vec3 lightDir;
 uniform vec3 cup;
 uniform vec2 shadeSize;
@@ -204,6 +205,29 @@ const terrainColor = `
     float shaded=max(max(teeShade,landing),greenShade);
     base*=mix(vec3(1.),vec3(.79,1.38,1.15),shaded*(1.-canopy));
   }
+  if(fourthHole>.5){
+    float shadow=smoothstep(-.55,.21,q.x+.25*dTee-.75+noise);
+    float canopyEdge=1.-smoothstep(4.,20.,dTee);
+    canopy=mix(canopy,1.-shadow*.94,canopyEdge);
+    float edge=smoothstep(195.,239.,dTee)*(1.-smoothstep(318.,338.,dTee));
+    canopy=mix(canopy,1.,edge*.93);
+    float riser=smoothstep(12.,13.,dTee)*(1.-smoothstep(21.,22.,dTee));
+    float pad=riser*(1.-smoothstep(3.8,4.1,abs(q.x)));
+    base=mix(base,vec3(.148,.187,.044)*(1.+broad),pad);
+    float track=(1.-smoothstep(1.5,2.,abs(q.x-1.25*sin(dTee*.084))))*smoothstep(19.,25.,dTee)*(1.-smoothstep(62.,111.,dTee));
+    base=mix(base,vec3(.213,.192,.056)*(1.+mottling),track*.71);
+    float nextTee=smoothstep(28.,29.,-rel.y)*(1.-smoothstep(38.,39.,-rel.y))*(1.-smoothstep(5.,5.5,abs(rel.x+9.)));
+    base=mix(base,vec3(.167,.196,.047),nextTee);
+    float bank=smoothstep(-.64,1.9,vShore.x)*(1.-smoothstep(3.2,6.8,vShore.x+13.*broad));
+    base=mix(base,vec3(.24,.212,.045)*(1.+1.4*noise),bank*.8);
+    float cliff=1.-smoothstep(-1.45,1.44,vShore.x);
+    vec3 ledge=vec3(.31,.253,.172)*(1.+3.4*(stone.g-.35)+.41*grain);
+    base=mix(base,ledge,cliff);
+    float beachSand=1.-smoothstep(-5.4,-4.8,vShore.x);
+    base=mix(base,vec3(.611,.555,.411)*(1.+.55*grain),beachSand);
+    base*=1.-.51*(1.-smoothstep(-11.2,-8.,vShore.x+mottling*2.));
+    base*=1.13+.19*putting+.41*(1.-band(trap,0.));
+  }
   float grazing=smoothstep(.14,.39,normalize(cameraPosition-vTerrain).y);
   base*=1.-tee*.12*grazing;
   base*=mix(vec3(.14,.165,.27),vec3(1.),clamp(canopy,0.,1.));
@@ -242,6 +266,7 @@ export function terrain(scene,c,shade) {
     turf:{value:texture('turf.webp',false)},sand:{value:texture('sand.webp',false)},
     rocks:{value:texture('rock.webp',false)},shade:{value:shade.map},
     shadeSize:{value:shade.size},shadeOffset:{value:shade.offset},
+    fourthHole:{value:Number(c.number===4)},
     thirdHole:{value:Number(c.number===3)},
     firstHole:{value:Number(c.number===1)},secondHole:{value:Number(c.number===2)},lightDir:{value:c.sun.clone()},
     cup:{value:c.pin},ball:{value:c.tee.clone()},showGrid:{value:0},clock:{value:0}

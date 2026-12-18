@@ -34,10 +34,20 @@ export const shots=[
   {start:7114,scout:[7132,7287],contact:7319.5,cut:7452,power:.97,offset:-.00413260864,loft:1.6923,club:11,target:119,
     meter:{face:-5.23,path:0,power:97,transition:'PERFECT'}},
   {start:7767,contact:7958.5,power:.05215811584,offset:.0573702912,target:4,addressPower:37,
-    meter:{face:-7.22,path:-8.45,power:44,transition:'OVERSWING'}}
+    meter:{face:-7.22,path:-8.45,power:44,transition:'OVERSWING'}},
+
+  // Fourth hole. A low driver leaves a 41-yard pitch on the coast.
+  {start:8010,scout:[8692,8801],contact:8829.25,cut:8988,power:1,aim:.06173969,loft:-7.759,club:0,target:280,
+    meter:{face:4.63,path:0,power:100,transition:'PERFECT'}},
+  {start:9247,scout:[9273,9419],contact:9455.875,cut:9503,power:.53191901,offset:.0064087,club:12,target:36,addressPower:93,
+    meter:{face:10.34,path:4.06,power:87,transition:'UNDERSWING'}},
+  {start:9723,contact:9989.5,power:.14048806,offset:.03776226,target:22,addressPower:60,
+    meter:{face:-7.57,path:0,power:61,transition:'OVERSWING'}},
+  {start:10151,contact:10328.625,power:.08324564,offset:.02483601,target:5,addressPower:40,
+    meter:{face:-5.45,path:-8.48,power:52,transition:'OVERSWING'}}
 ]
 export const FPS=30
-export const lastFrame=8009
+export const lastFrame=10379
 
 function setShot(r,shot){
   if(shot.club!==undefined)r.club=clubs[shot.club]

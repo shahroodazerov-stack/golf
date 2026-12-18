@@ -1,6 +1,6 @@
 import { Vector3 } from 'three'
 import { GREEN_TURN } from '../game/course.js'
-import { openingCamera } from './opening.js'
+import { openingCamera, fourthCamera } from './opening.js'
 import { clamp, smooth } from '../game/physics.js'
 
 const v=(...args)=>new Vector3(...args)
@@ -123,11 +123,30 @@ const thirdWedge=[
   [7575,1.959,-.115,8.96,408,247]
 ]
 
+const fourthDrive=[
+  [8988,-2.55,.223,51,320,186],[9000,-2.525,.206,45,320,186],
+  [9015,-2.48,.15,37,321,192],[9030,-2.416,.037,28,322,203],
+  [9045,-2.36,-.079,23,322,205],[9075,-2.286,-.084,18,324,217],
+  [9105,-2.204,-.091,14,327,232],[9135,-2.105,-.1,12,329,246],
+  [9165,-2.008,-.105,11,326,253],[9195,-1.95,-.109,10.69,321,256],
+  [9210,-1.945,-.109,10.67,320,256]
+]
+// Solve from the apparent flag height and separation of cup and ball
+// during the descending crane move. The pin is the optical anchor here.
+const fourthPitch=[
+  [9503,.211,-.485,43.38,334,181],[9510,.207,-.470,39.84,334,159],
+  [9525,.172,-.439,36.71,335,114],[9540,.116,-.373,32.78,343,128],
+  [9555,.079,-.314,29.56,350,142],[9570,.031,-.285,27.43,356,154],
+  [9585,-.006,-.250,25.09,362,164],[9600,-.056,-.234,23.55,368,171],
+  [9615,-.085,-.218,21.79,372,177],[9630,-.113,-.204,20.64,375,182],
+  [9645,-.149,-.197,19.92,380,186],[9660,-.177,-.187,19.26,385,189]
+]
+
 function landingCamera(camera,r,path){
   const frame=clamp(r.replay.frame,path[0][0],path.at(-1)[0])
   const [,yaw,pitch,depth,x,y]=samplePath(path,frame)
-  const approach=path===thirdWedge
-  camera.fov=approach?36:43.16
+  const approach=path===thirdWedge||path===fourthPitch
+  camera.fov=path===fourthPitch?39.598:approach?36:43.16
   camera.rotation.set(pitch,-yaw-(approach?0:r.aim),0)
   const focal=180/Math.tan(camera.fov*Math.PI/360)
   const ray=v((x-320)/focal,(180-y)/focal,-1).applyQuaternion(camera.quaternion)
@@ -142,6 +161,8 @@ function chase(camera,r,elapsed){
   if(shot===5)return ironCamera(camera,r)
   if(shot===10)return landingCamera(camera,r,thirdDrive)
   if(shot===11)return landingCamera(camera,r,thirdWedge)
+  if(shot===13)return landingCamera(camera,r,fourthDrive)
+  if(shot===14)return landingCamera(camera,r,fourthPitch)
   const wedge=r.ball.high>.5
   const path=wedge?approach:follow
   const bounce=r.ball.firstBounce??r.predicted.firstBounce??r.predicted.time
@@ -170,6 +191,18 @@ export function cutTime(r){
   return Math.min(5.35,(r.predicted.firstBounce??r.predicted.time)*.78,r.distance*.036)
 }
 
+// Pan from the large bunker on the inland side of the fourth green
+// toward the next tee. Orbit the pin while using the measured pixel path.
+function fourthGreen(camera,c,frame){
+  const t=(frame-8040)/180
+  const x=247+43*t-23*t*t,y=182+26*t
+  const focal=892,depth=40.84-5.31*t
+  camera.fov=2*Math.atan(180/focal)*180/Math.PI
+  camera.rotation.set(-.076+.021*t, -1.093+.222*t,0,'YXZ')
+  const ray=v((x-320)/focal,(180-y)/focal,-1).applyQuaternion(camera.quaternion)
+  camera.position.copy(c.pin).addScaledVector(ray,-depth)
+}
+
 export function cameraPose(camera,round) {
   const r=round,c=r.course,aim=r.aim,p=r.origin
   const axis=aim+(r.replay?.index===7?.19:0)
@@ -177,10 +210,11 @@ export function cameraPose(camera,round) {
   const t=r.ball?.time??0
   const elapsed=t+(r.state==='result'?r.elapsed:0)
   const portrait=Math.max(1,1.47/camera.aspect)
+  const pitchShot=r.type==='Pitch'
   const chip=r.type==='Chip',wedge=r.club.index===11
   const distance=r.putt?4.5:chip||wedge?4.55:4.34
   const fov=36
-  const pitch=-.045+smooth(0,1.04,t)*(r.putt?.017:wedge?.161:chip?.056:.071)+.008*smooth(1,4,t)
+  const pitch=-.045+smooth(0,1.04,t)*(r.putt?.017:wedge||pitchShot?.161:chip?.056:.071)+.008*smooth(1,4,t)
   const height=c.height(p.x,p.z)
   const at=(point,along,across,up)=>point.clone().addScaledVector(forward,along).addScaledVector(right,across).add(v(0,up,0))
   const framing=(position,look,angle)=>{
@@ -198,6 +232,11 @@ export function cameraPose(camera,round) {
   let showPlayer=true
   if(r.replay?.frame<292){
     openingCamera(camera,r.replay.frame)
+  }else if(r.replay?.frame>=8010&&r.replay.frame<8312){
+    fourthGreen(camera,c,r.replay.frame)
+    showPlayer=false
+  }else if(r.replay?.frame>=8312&&r.replay.frame<8634){
+    fourthCamera(camera,r.replay.frame)
   }else if(r.scout && r.address){
     const center=r.targetPoint
     const span=clamp(r.distance*.27,4,32)
@@ -208,10 +247,12 @@ export function cameraPose(camera,round) {
     const age=r.replay ? r.replay.frame-r.replay.shot.scout[0] : 0
     const progress=r.replay ? smooth(0,chip?73:66,age) : 1
     const tilt=dolly ? smooth(33,68,age) : progress
-    if(chip || wedge){
-      const front=chip?9.6:23
-      const dest=at(center,-front,0,chip?5.25:15)
-      framing(dest,at(center,chip?1:5.1,0,0),chip?40:42)
+    if(chip || wedge || pitchShot){
+      const front=chip?9.6:pitchShot?15.25:23
+      const dest=at(center,-front,0,chip?5.25:pitchShot?10:15)
+      framing(dest,at(center,chip?1:pitchShot?2.9:5.1,0,0),chip?40:42)
+    }else if(r.replay?.index===13){
+      framing(at(center,-42,0,25),at(center,6,.18,0),40)
     }else if(r.replay?.index===5){
       const dest=at(c.pin,-42,-1.1,21.5)
       framing(dest,at(c.pin,0,-1.1,0),39.6)

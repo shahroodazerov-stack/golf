@@ -150,3 +150,39 @@ test('third-hole carry, roll and birdie match the footage at half-second interva
   assert.equal(r.resultName,'Birdie')
   assert.equal(r.score,0)
 })
+
+test('fourth-hole physics reproduce the coastal pitch and two putts',()=>{
+  const r=new Round(),replay=new Replay(r)
+  for(const [first,samples,tolerance] of [
+    [8835,[17,54,86,113,138,159,178,195,211,226,240,252,264,275,281,285,289,292,295,298,300,302,303,304,305,305,305],1.9],
+    [9465,[4,10,16,21,25,27,29,30,31,32,33,34,34,34,34,34,34],1.1],
+    [9990,[0,4,7,9,11,13,14,14,14,14],.75],
+    [10335,[1,4,6],.5]
+  ]){
+    for(const [j,d] of samples.entries()){
+      replay.seek(first+j*15)
+      const dist=r.ball.distance/(r.putt?.3048:.9144)
+      assert.ok(Math.abs(dist-d)<tolerance,'frame '+replay.frame+' distance '+dist+' vs '+d)
+    }
+  }
+  replay.seek(10377)
+  assert.deepEqual(r.scores,[4,6,3,4])
+  assert.equal(r.resultName,'Par')
+  assert.equal(r.score,0)
+})
+
+test('fourth green orbit and pitch use the flag as a fixed reference',async()=>{
+  const {PerspectiveCamera}=await import('three')
+  const {cameraPose,toScreen}=await import('../src/render/director.js')
+  const r=new Round(),replay=new Replay(r),camera=new PerspectiveCamera(36,16/9,.04,3000)
+  for(const [frame,x,y,u,v] of [[8040,247,182],[8220,267,207],[9510,334,159,320,282],[9525,335,114,315,201],[9600,368,171,318,222],[9690,385,189,320,235]]){
+    replay.seek(frame)
+    assert.equal(cameraPose(camera,r),false)
+    const pin=toScreen(r.course.pin,camera)
+    assert.ok(Math.hypot(pin.x*6.4-x,pin.y*3.6-y)<3)
+    if(u){
+      const b=toScreen(r.current,camera)
+      assert.ok(Math.hypot(b.x*6.4-u,b.y*3.6-v)<3,'ball at '+frame)
+    }
+  }
+})

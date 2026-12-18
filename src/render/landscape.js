@@ -20,7 +20,7 @@ export function lighting(scene,c) {
   sun.userData.direction=direction
   const sky=new T.ShaderMaterial({
     side:T.BackSide,depthWrite:false,
-    uniforms:{establishing:{value:Number(c.number>100)},env:{value:texture('sky.webp')},sun:{value:direction},cloudiness:{value:c.number===2?.18:1}},
+    uniforms:{establishing:{value:Number(c.number>100)},env:{value:texture('sky.webp')},sun:{value:direction},cloudiness:{value:c.number===2?.18:c.number===4?.39:1}},
     vertexShader:`
       varying vec3 ray;
       void main(){
@@ -103,6 +103,11 @@ export function updateLight(light,c,origin){
     const blend=smooth(60,27,origin.distanceTo(c.pin))
     direction.lerp(new T.Vector3(.721,.15,.671).applyAxisAngle(new T.Vector3(0,1,0),-GREEN_TURN),blend).normalize()
     light.intensity=6.7+2.7*blend
+  }
+  if(c.number===4){
+    const blend=smooth(36,11,origin.distanceTo(c.pin))
+    direction.set(-.49+.94*blend,.192,.85).normalize()
+    light.intensity=7.1
   }
   light.target.position.copy(origin)
   light.position.copy(direction).multiplyScalar(72).add(origin)
@@ -226,6 +231,31 @@ export function forest(scene,c,shade) {
       const h=8+rng()*7
       plant(18+3*rng()+d*.09,d,h,h*1.3,Math.floor(rng()*3))
       plant(-21-9*rng(),d+3,h*.88,h*1.1,Math.floor(rng()*3))
+    }
+    if(c.number===4){
+      for(let j=0;j<43;j++){
+        const d=22+j*2.13
+        const h=7.7+rng()*8.6
+        plant(9.22+.135*d+rng()*3,d,h,h*1.19,j%3)
+      }
+      for(let j=0;j<65;j++){
+        const d=173+j*2.6
+        const h=7.7+rng()*9
+        plant(c.center(d)-39-rng()*14,d,h,h*1.18,j%3)
+      }
+      for(let j=0;j<64;j++){
+        const d=326+rng()*80,h=6.42+rng()*7.41
+        plant(8-rng()*47,d,h,h*1.18,j%3)
+      }
+      for(let j=0;j<14;j++){
+        const h=3.3+rng()*4.2
+        plant(26+rng()*5,353+rng()*21,h,h*.81,j%3)
+      }
+      for(let j=0;j<88;j++){
+        const d=375+rng()*54
+        const h=3.2+rng()*3.6
+        plant(7+rng()*38,d,h,h*1.33,j%3)
+      }
     }
     if(c.number===2){
       for(let i=0;i<22;i++){

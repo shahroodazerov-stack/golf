@@ -4,6 +4,7 @@ import { mesh, texture } from './common.js'
 
 export function coast(scene,c,model){
   if(!c.coast)return
+  if(c.number===4){cove(scene,c);verge(scene,c)}
   const rng=random(332*c.number)
   const mat=texture('outcrop.webp')
   mat.flipY=false
@@ -47,4 +48,126 @@ export function coast(scene,c,model){
   land.computeVertexNormals()
   const headland=mesh(scene,land,new T.MeshLambertMaterial({color:0x314329}),0,c.sea,-c.length-800,false)
   headland.rotation.y=c.coast===2?.12:-.24*c.coast
+}
+
+// Across the fourth green, the skyline and the near bluff move at different
+// rates. A low cliff face leads up to a grass shelf, then a wooded ridge.
+function cove(scene,c){
+  const rng=random(86142)
+  const base=c.pin
+  const stone=texture('rock.webp',false),grass=texture('turf.webp',false)
+  const color=new T.Color()
+  const point=new T.Vector3()
+  function flank(a){
+    return 146+11*Math.sin(a*7)+9*Math.cos(a*12)+3*Math.sin(a*27)
+  }
+  function top(a){
+    return 3.2+1.4*Math.sin(5.6*a)+.43*Math.cos(33*a)
+  }
+  const cols=433,rows=53
+  const geometry=new T.PlaneGeometry(1,1,cols,rows)
+  const pos=geometry.attributes.position
+  const tint=[],type=[],pine=new T.Color(.011,.058,.035)
+  for(let row=0;row<=rows;row++){
+    for(let i=0;i<=cols;i++){
+      const a=-.22+2.18*i/cols
+      const radius=flank(a)
+      const angle=a+.002*(rng()-.5)
+      const bench=row<16
+      const t=Math.min(row/16,1)
+      let r=radius+(t-1)*12+1.92*Math.sin(i*.49)+1.33*rng()
+      let y=c.sea-3+t*(top(a)-c.sea+3)+rng()*.82
+      if(!bench){
+        const depth=(row-16)**1.65
+        r+=depth
+        const ridge=Math.exp(-(((depth-253)/117)**2))
+        y+=ridge*(12.3+6.61*Math.sin(2.1*a-.58)+3.8*Math.sin(8*a)+rng()*1.71)+Math.sin(.054*depth)*1.65
+        if(depth>360)y-=(depth-360)*.88
+        color.setRGB(.09,.122,.025).lerp(pine,ridge).multiplyScalar(.85+.3*rng())
+      }else{
+        color.setRGB(.43,.353,.251).multiplyScalar(.46+.58*rng())
+      }
+      y+=base.y
+      point.set(base.x+Math.sin(angle)*r,y,base.z-Math.cos(angle)*r)
+      pos.setXYZ(row*(cols+1)+i,...point.toArray())
+      tint.push(...color.toArray())
+      type.push(bench?1:0)
+    }
+  }
+  geometry.setAttribute('color',new T.Float32BufferAttribute(tint,3))
+  geometry.setAttribute('rockFace',new T.Float32BufferAttribute(type,1))
+  geometry.computeVertexNormals()
+  const mat=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide})
+  mat.onBeforeCompile=s=>{
+    s.uniforms.stone={value:stone}
+    s.uniforms.grass={value:grass}
+    s.vertexShader='attribute float rockFace; varying vec4 region;\n'+s.vertexShader.replace('#include <begin_vertex>',`
+      #include <begin_vertex>
+      region=vec4(position,rockFace);
+    `)
+    s.fragmentShader='uniform sampler2D stone,grass; varying vec4 region;\n'+s.fragmentShader.replace('#include <color_fragment>',`
+      #include <color_fragment>
+      vec2 uv=vec2(region.x*.41+region.z,region.y);
+      vec3 rock=texture2D(stone,uv*vec2(.107,.067)).rgb;
+      float seam=texture2D(stone,uv*.032+.38).g;
+      float grain=texture2D(stone,uv*.213).r;
+      vec3 normal=normalize(cross(dFdx(region.xyz),dFdy(region.xyz)));
+      float ridge=normal.x*.45+normal.y*.3;
+      float cliff=clamp(.69+ridge+2.3*(rock.g-.371)+1.8*(seam-.38)+1.4*(grain-.45),.17,1.35);
+      float forest=texture2D(grass,region.xz*.053).g;
+      float canopy=texture2D(grass,region.xz*.035).g;
+      float shade=mix(.78+forest+canopy*.72,cliff,region.w);
+      float noise=texture2D(stone,region.xz*.081).r;
+      shade*=1.+2.27*(noise-.42)*(1.-region.w);
+      diffuseColor.rgb*=shade;
+    `)
+  }
+  mesh(scene,geometry,mat,0,0,0,false)
+  for(const [a,width] of [[.84,7],[1.337,7],[1.388,6],[.241,9]]){
+    const r=flank(a)+7
+    const x=base.x+Math.sin(a)*r,z=base.z-Math.cos(a)*r
+    const y=base.y+top(a)
+    const wall=mesh(scene,new T.BoxGeometry(width,3.16,6),0xe4e5dc,x,y+1.97,z,false)
+    wall.rotation.y=-a
+    const roof=mesh(scene,new T.BoxGeometry(width+.48,.42,6.21),0x353938,x,y+3.66,z,false)
+    roof.rotation.y=-a
+    for(const side of [-1,1]){
+      const window=mesh(scene,new T.BoxGeometry(width*.32,1.57,.12),0x364139,
+        x+side*width*.22*Math.cos(a)-Math.sin(a)*3.06,y+2.16,z+side*width*.22*Math.sin(a)+3.06*Math.cos(a),false)
+      window.rotation.y=-a
+    }
+  }
+}
+
+// Tall, broken tufts along the sand cap. One draw call, with the roots
+// embedded in the same surface as the ball collision model.
+function verge(scene,c){
+  const rng=random(4156),xyz=[],color=[],indices=[]
+  function clump(x,d,radius,height){
+    for(let j=0;j<55;j++){
+      const a=rng()*6.283,s=Math.sqrt(rng())*radius
+      const u=x+Math.cos(a)*s,v=d+Math.sin(a)*s
+      const y=c.height(u,-v)-.048
+      const h=height*(.44+.56*rng()),w=.018+rng()*.037
+      const dx=Math.cos(5*a)*w,dz=Math.sin(5*a)*w
+      const idx=xyz.length/3
+      xyz.push(u-dx,y,-v-dz,u+dx,y,-v+dz,u+dx+.08+h*.25*Math.cos(a),y+h,-v+dz+.16*h*Math.sin(a))
+      const dry=rng(),light=.7+rng()*.43
+      for(const value of [.27,.47,1.53])color.push(light*value*(.07+dry*.14),light*value*(.099+dry*.106),light*value*(.015+.03*dry))
+      indices.push(idx,idx+1,idx+2)
+    }
+  }
+  for(let j=0;j<430;j++){
+    const d=257+j*.173,x=c.center(d)
+    let edge=x
+    while(c.shore(edge,d)>2.7&&edge<x+65)edge+=.55
+    if(c.shore(edge,d)>4.5)continue
+    clump(edge-rng()*1.65,d,.62,.31+rng()*.64)
+  }
+  for(let j=0;j<198;j++)clump(9+j*.152,327.1+rng()*1.61,.59,.22+rng()*.36)
+  const geometry=new T.BufferGeometry()
+  geometry.setAttribute('position',new T.Float32BufferAttribute(xyz,3))
+  geometry.setAttribute('color',new T.Float32BufferAttribute(color,3))
+  geometry.setIndex(indices)
+  mesh(scene,geometry,new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide}),0,0,0,false)
 }

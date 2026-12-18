@@ -150,12 +150,14 @@ export class Caddie {
     bib(this.actor.bones.torso)
   }
   update(r,frame){
-    const show=frame!=null && frame<292
+    const fourth=frame>=8312&&frame<8634
+    const show=frame!=null && (frame<292||fourth)
     this.actor.root.visible=this.bag.visible=show
     if(!show)return
-    const p=walkIn(r,frame,true)
+    const p=fourth?fourthWalk(r,frame,true):walkIn(r,frame,true)
     this.actor.update(r.origin,r.aim,r.club,r.type,-1,r.power,0,p)
     this.actor.club.visible=false
+    if(fourth)frame=(frame-8320)*.84
     const t=smooth(24,66,frame),carry=smooth(21,48,frame)*(1-smooth(53,73,frame))
     this.bag.position.copy(p.origin)
     this.bag.position.x+=.022+.485*carry
@@ -163,4 +165,37 @@ export class Caddie {
     this.bag.position.y+=.102*carry
     this.bag.rotation.z=.422*carry
   }
+}
+
+// Repeat the walk-in from the raised camera by the fourth tee. The
+// gestures and footfalls use local time, starting on the fade out of black.
+export function fourthWalk(r,frame,caddie=false){
+  const age=frame-8320
+  const t=caddie?smooth(20,79,age):smooth(41,157,age)
+  const clock=caddie?Math.min(91,age*.84):age<51?age*.98:50+(age-51)*.87
+  const pose=walkIn(r,Math.max(0,clock),caddie)
+  const address=V(-pose.reach*Math.cos(r.aim),0,-pose.reach*Math.sin(r.aim))
+  if(caddie){
+    pose.origin.set(.61+1.63*t,0,1.04+.57*t)
+    pose.yaw=Math.PI-.88*Math.sin(Math.PI*t)+.51*t
+  }else{
+    const turn=smooth(116,163,age)
+    pose.origin.lerpVectors(V(-.13,0,1.02),address,t)
+    pose.yaw=mix(Math.PI+.58*(1-turn),Math.PI/2-r.aim,turn)
+    const wave=smooth(7,26,age)*(1-smooth(29,55,age))+smooth(77,94,age)*(1-smooth(98,118,age))
+    const step=pose.palm
+    pose.palm=(sign,point)=>{
+      const hand=step(sign,point)
+      if(sign>0)hand.lerp(V(.69,1.26,.19),wave)
+      return hand
+    }
+  }
+  return pose
+}
+
+export function fourthCamera(camera,frame){
+  const t=smooth(8325,8639,frame)
+  camera.position.set(-6.17+.75*t,5.94+.34*t,9.31+.61*t)
+  camera.rotation.set(-.28+.012*t,-.425+.004*t,0,'YXZ')
+  camera.fov=2*Math.atan(180/621)*180/Math.PI
 }

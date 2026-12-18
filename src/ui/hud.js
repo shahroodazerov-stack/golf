@@ -64,7 +64,7 @@ export class HUD {
     const u=this.ui,aim=r.address||r.state==='swing',ball=r.ball
     const frame=r.replay?.frame,shot=r.replay?.shot,report=shot?.meter
     const chip=r.type==='Chip'
-    const filmedTee=r.replay?.index===0,filmedChip=report && chip
+    const filmedTee=r.replay?.index===0,filmedChip=r.replay?.index===2
     const filmedPower=filmedTee ? 1-.03*smooth(416,450,frame) : filmedChip ? .89+.09*smooth(1742,1811,frame) : (shot?.addressPower??100*r.power)/100
     const yards=r.putt?FOOT:YARD, unit=r.putt?'FT':'YDS'
     const range=d=>Math.round(d/yards)+' <small>'+unit+'</small>'
@@ -93,7 +93,7 @@ export class HUD {
     u.target.innerHTML='▼ '+range(planned)
     u.bag.hidden=!aim
     u.lie.textContent=r.lie
-    u.yards.innerHTML=range(r.range)
+    u.yards.innerHTML=range(r.type==='Pitch'?55*YARD:r.range)
     u.club.innerHTML=club+r.club.name+' <i>⊕</i>'
     u.style.innerHTML='♟  '+(r.type==='Full'?(r.strokes?'Approach':'Tee Shot'):r.type)
     u.distance.hidden=!ball||!!scored
@@ -123,7 +123,8 @@ export class HUD {
     }
     u.result.hidden=r.state!=='result'||(!scored&&ball?.phase!=='penalty')
     if(!u.result.hidden)u.result.textContent=scored?r.resultName:'Penalty · Stroke and distance'
-    if(frame<292){
+    const walk=frame>=8312&&frame<8634
+    if(frame<292||walk){
       u.meter.hidden=u.pin.hidden=u.target.hidden=u.bag.hidden=true
     }
     if(report){
@@ -137,14 +138,14 @@ export class HUD {
       u.quest.hidden=!cue?.quest
       if(!u.quest.hidden)u.quest.style.opacity=cue.quest
       u.bonus.hidden=frame<2959||frame>=3070
-      u.help.hidden=frame<292||!!cue?.name
-      const identity=cue?.player??1
+      u.help.hidden=frame<292||walk||!!cue?.name
+      const identity=walk?smooth(8353,8385,frame):cue?.player??1
       u.player.hidden||=!!cue?.name
       u.player.classList.toggle('intro',frame<20)
       u.player.style.clipPath=identity<1?'inset(0 '+(100-identity*100)+'% 0 0)':''
       for(const field of [u.meter,u.pin,u.bag,u.target]){
         field.hidden||=!!cue?.name
-        field.style.opacity=cue?.aim??smooth(292,305,frame)
+        field.style.opacity=r.replay.index===13?smooth(8634,8648,frame):cue?.aim??smooth(292,305,frame)
       }
       if(cue?.name)u.result.hidden=u.feedback.hidden=u.distance.hidden=true
       const fade=cue?.brightness??smooth(8,21,frame)

@@ -72,7 +72,7 @@ export function foreground(scene,c,model){
       tree(-19.8,222,10.7,-.4)
       tree(25.7,199,12.1,.9)
     }else tree(-18.3,43,10,.55)
-    for(let d=6;d<=(c.number===1?37:24);d+=.62){
+    if(c.number!==4)for(let d=6;d<=(c.number===1?37:24);d+=.62){
       const x=(c.number===2?5.4+.18*d:c.path(d)+2.15)+randomize()*.35
       if(c.shore(x,d)>2)bush(x,c.height(x,-d)+.34,-d,.75,.49+randomize()*.43,94)
     }

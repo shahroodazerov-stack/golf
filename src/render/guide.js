@@ -22,7 +22,7 @@ export class Tracer {
     const points=live?r.trail:r.line
     const count=Math.min(4095,points.length)
     this.mesh.visible=!(r.type==="Chip" && live && r.ball.bounces) && r.state!=='result' && !r.scout && !r.putt && count>1
-    if(r.replay?.frame<292)this.mesh.visible=false
+    if(r.replay?.frame<292||r.replay?.frame>=8312&&r.replay.frame<8634)this.mesh.visible=false
     if(!this.mesh.visible)return
     const chase=live && r.ball.time>=cutTime(r)
     const start=chase?Math.max(0,count-12):0
