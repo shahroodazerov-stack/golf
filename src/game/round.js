@@ -76,6 +76,9 @@ export class Round {
     else if(this.hole===1 && yards>108 && yards<117)index=11
     if(this.type!=='Full')index=this.putt?13:12
     this.club=clubs[Math.max(0,index)]
+    // The opening three-wood starts left of its landing line and fades
+    // through the apex. The spin-axis tilt is in degrees.
+    if(this.hole===1&&!this.strokes)this.shape=2.12137901
     if(this.hole===8&&this.lie==='Tee Box')this.loft=1.43645
     this.setAim()
     this.suggest()
@@ -85,7 +88,7 @@ export class Round {
     const c=this.course
     const d=Math.min(c.length,-this.origin.z+this.range*.93)
     const point=this.distance>this.range*1.12 ? new Vector3(c.center(d),0,-d) : c.pin
-    this.aim=!this.strokes&&this.hole===1 ? .035 : bearing(this.origin,point)
+    this.aim=!this.strokes&&this.hole===1 ? 0.011909291215 : bearing(this.origin,point)
   }
 
   shot(power=this.power,face=this.face,path=this.path) {

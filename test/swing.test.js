@@ -125,3 +125,27 @@ test('three-wood shoulders, elbows, hips and knees follow the recorded swing',as
     assert.ok((errors[3]+errors[4])/2<9&&errors[7]<21,'joint projection at '+frame)
   }
 })
+
+test('three-wood tracer bends right over the apex before the landing cut',()=>{
+  const r=new Round()
+  const camera=new PerspectiveCamera(36,16/9,.04,3000)
+  r.fire()
+  let last=473
+  for(const [f,x,y,tipX,tipY] of [
+    [473,312,79],[510,313,131],[530,320,130],[550,320,128],
+    [580,319,128,320,130],[610,316,123,320,136],
+    [635,314,117,320,141],[658,313,109,320,147]
+  ]){
+    r.tick((f-last)/30)
+    last=f
+    cameraPose(camera,r)
+    const line=(r.ball?r.trail:r.line).map(p=>p.clone().project(camera))
+    const peak=line.reduce((a,b)=>a.y>b.y?a:b)
+    const error=(p,u,v)=>Math.hypot(320*(1+p.x)-u,180*(1-p.y)-v)
+    assert.ok(error(peak,x,y)<3,'top at '+f)
+    if(tipX){
+      assert.ok(error(line.at(-1),tipX,tipY)<4,'tip at '+f)
+      assert.ok(error(r.current.clone().project(camera),tipX,tipY)<4,'ball at '+f)
+    }
+  }
+})

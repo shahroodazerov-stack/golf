@@ -47,6 +47,17 @@ export const surfaces = {
   Rocks: [.55, 3, .3],
 }
 
+// Neutral three-wood wind-relative speed samples from 20 to 70 m/s,
+// spaced 6.25 m/s apart. Derived jointly from the tracer and yardages.
+// In particular, lift falls rapidly as the ball crosses 60 m/s.
+const woodDrag=[.48991054,.40422739,.33414756,.30306858,.29827248,.30040173,.29455554,.27172932,.22757355]
+const woodLift=[.59983065,.58380212,.35950712,.24956903,.24054613,.23716592,.1975487,.09210444,.08045584]
+function coefficient(table,speed){
+  const u=clamp((speed-20)/6.25,0,table.length-1)
+  const i=Math.min(Math.floor(u),table.length-2)
+  return table[i]+(u-i)*(table[i+1]-table[i])
+}
+
 // Curves fitted to the changing yardage display. A normalized airspeed
 // drives the lift (quadratic) and drag (linear) coefficients. At stock loft
 // the default ball model takes over. The wood and spinning wedge also have
@@ -286,10 +297,9 @@ export class BallFlight {
     // distance readouts and projected arc. Spin is relative to the nominal
     // spin after decay. After a bounce use the residual spin model above.
     if(this.wood && !this.bounces){
-      const u=clamp((speed-40)/30,-1,1)
       const spin=clamp(this.spin/(3200*Math.PI/30)*Math.exp(this.time/23))
-      lift=clamp(.338-.334*u+.0325*u*u,0,.53)*Math.sqrt(spin/.98)
-      drag=.3313-.09884*u
+      lift=coefficient(woodLift,speed)*Math.sqrt(spin/.98)
+      drag=coefficient(woodDrag,speed)
     }
     if(this.high && !this.bounces){
       // Fit to the 56° approach. At the apex, the high spin-to-speed
@@ -348,7 +358,9 @@ export class BallFlight {
     }else{
       const speed = v.length()
       const grip = Math.min((speed + RADIUS*this.spin)*2/7, mu*(impact+rebound))
-      const fairwayLoss=(this.wood ? .05842 : .048)+(this.flight?.fairway||0)*(this.flight?.mix||0)
+      const mix=this.flight?.mix??0
+      const woodLoss=0.056815057729*(1-mix)+.05842*mix
+      const fairwayLoss=(this.wood?woodLoss:.048)+(this.flight?.fairway||0)*mix
       const loss=this.lie==='Green' ? .054+(this.flight?.green||0)*(this.flight?.mix||0) : this.lie==='Fairway' ? fairwayLoss : mu*.52
       const turf=Math.exp(-impact*loss*(this.chip?1.80:1))
       v.multiplyScalar((speed-grip) * turf / Math.max(.001,speed))

@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { smooth } from '../game/physics.js'
 import { cutTime } from './director.js'
 import { mesh } from './common.js'
 
@@ -61,15 +62,29 @@ export class Tracer {
     }
     let offset=0
     const dir=new T.Vector3(),eye=new T.Vector3()
+    const full=!chase&&r.type==='Full'
+    const afterImpact=live?smooth(0,1.8,r.ball.time):0
     for(let j=start;j<count;j++) {
       const p=points[j]
       const f=(j-start)/Math.max(1,count-start)
       eye.subVectors(camera.position,p)
-      const w=eye.length()*(chase?.00096:.0025-.0016*f)
+      // Taper with optical distance. An index along the trail would
+      // change the apparent width of a fixed segment as the ball flies.
+      const depth=eye.length()
+      const near=full?1-smooth(6,72,depth):0
+      const w=depth*(full?.00068+.00225*near:chase?.00096:.0025-.0016*f)
+      let alpha=chase?.66*f:live?.33+.38*f:.63-.43*f
+      if(full){
+        // The prediction fades beyond the apex. The live ribbon fades
+        // back from the tee and retains its colour against the sky.
+        alpha=live?(.5+.24*near)*(1-afterImpact*(1-smooth(3,12,depth))):
+          (.23+.33*near)*(1-smooth(.16,.49,f))
+      }
       dir.subVectors(points[Math.min(j+1,count-1)],points[Math.max(j-1,0)]).cross(eye).setLength(w)
       for(let sign of [-1,1]){
         this.vertices.set([p.x+dir.x*sign,p.y+dir.y*sign,p.z+dir.z*sign],offset*3)
-        this.colors.set([.018,.38,.67,chase?.66*f:live?.33+.38*f:.63-.43*f],offset*4)
+        this.colors.set(full?[.007,.157+.134*near,.225+.238*near,alpha]:
+          [.018,.38,.67,alpha],offset*4)
         offset++
       }
     }
