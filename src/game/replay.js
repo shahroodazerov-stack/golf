@@ -5,7 +5,7 @@ import { clamp, clubs } from './physics.js'
 // the filmed input device, not club-face angles in the launch solver. The
 // heading corrections below are radians relative to the line to the cup.
 export const shots=[
-  {start:0,scout:[343,449],contact:CONTACT,cut:659,power:.97,
+  {start:0,scout:[343,451],contact:CONTACT,cut:659,power:.97,
     meter:{face:8.15,path:-5.2,power:97,transition:'PERFECT'}},
   {start:920,scout:[946,1273],contact:1319.25,cut:1469,power:1,offset:0,loft:9.82,
     meter:{face:15.84,path:0,power:100,transition:'PERFECT'}},

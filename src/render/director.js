@@ -98,6 +98,35 @@ const firstDrive=[
   [161,.0025,.047,.208,.076]
 ]
 
+// The first survey rises almost vertically before it accelerates over
+// the gallery. Time and attitude estimated from 571 feature tracks.
+// Frame, station, altitude, downward tilt, bearing, focal length and
+// target label row at the reference height of 360 pixels.
+const survey=[
+  [342,-4.339,1.340,0.04500,0.03356,554.00,161],
+  [346,-4.502,2.317,-0.00118,0.03557,483.04,171],
+  [350,-4.456,3.946,-0.01963,0.03537,483.26,183],
+  [356,-3.632,7.264,-0.02773,0.03508,482.37,195],
+  [363,6.879,12.032,-0.01249,0.03403,481.15,199],
+  [370,26.850,15.578,0.01283,0.03288,482.70,197],
+  [378,60.870,18.293,0.04643,0.03202,486.61,195],
+  [385,96.978,19.768,0.08001,0.03026,490.53,199],
+  [392,131.489,20.040,0.11618,0.02338,495.33,210],
+  [397,151.652,20.235,0.15042,0.02154,499.02,224],
+  [402,166.805,20.317,0.20093,0.02016,498.28,238],
+  [407,176.177,20.503,0.28206,0.01820,497.64,240],
+  [412,179.372,20.600,0.35210,0.01700,500.17,223],
+  [416,179.866,20.684,0.36567,0.01752,499.24,215],
+  [421,179.126,20.75,0.36950,0.01559,498.68,216],
+  [428,178.859,20.758,0.37464,0.01841,503.49,216],
+  [438,178.519,20.738,0.38914,0.00835,496.94,216],
+  [448,178.088,20.734,0.39149,0.00028,490.26,215],
+]
+
+export function openingSurvey(frame){
+  return samplePath(survey,clamp(frame,342,448))
+}
+
 // Reverse angle from the far side of the second cup. During the long roll
 // the operator cranes down, then looks straight down and turns with the break.
 // Frame, yaw, pitch, optical depth (metres), ball X/Y (640 x 360).
@@ -846,13 +875,22 @@ export function cameraPose(camera,round) {
     camera.position.copy(c.pin).add(v(-.43+1.37*t,.974,5.56-4.17*t).applyAxisAngle(v(0,1,0),1.24))
     camera.rotation.set(.006,1.24-.151+.297*t,0)
     camera.fov=2*Math.atan(180/1177)*180/Math.PI
+  }else if(r.scout&&r.address&&r.replay?.index===0){
+    // The film returns to the tee one frame before the survey HUD clears.
+    if(r.replay.frame<450){
+      const [,station,altitude,tilt,bearing,focal]=openingSurvey(r.replay.frame)
+      camera.position.set(.033*station,altitude,-station)
+      camera.rotation.set(-tilt,-bearing,0)
+      camera.fov=2*Math.atan(180/focal)*180/Math.PI
+      showPlayer=r.replay.frame<352
+    }
   }else if(r.scout && r.address){
     const center=r.targetPoint
     const span=clamp(r.distance*.27,4,32)
     const pos=at(center,-span*1.3,0,span*.81)
     pos.y=Math.max(pos.y,c.height(pos.x,pos.z)+3)
     const initial=camera.quaternion.clone()
-    const dolly=[0,48,49,53,57,61,62,63].includes(r.replay?.index)
+    const dolly=[48,49,53,57,61,62,63].includes(r.replay?.index)
     const age=r.replay ? r.replay.frame-r.replay.shot.scout[0] : 0
     const progress=r.replay ? smooth(0,chip?73:66,age) : 1
     const tilt=dolly ? smooth(33,68,age) : progress

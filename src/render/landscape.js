@@ -636,12 +636,11 @@ export function forest(scene,c,shade) {
     else {
       plant(-16.6,21.6,6.05,8.03,0)
       plant(-8.7,18.78,5.76,4.92,1)
-      plant(-10.4,118,10.4,13,0)
       for(const [x,d,h,w,type] of [
         [-14.15,23,4.43,6.1,0],[-15.14,39.1,4.2,7.11,0],[-13.61,47,4.38,5.1,0],
         [9.44,44.1,7.61,8.31,0],[9.97,55.69,6.11,8,0],[11.5,60,6.11,6.9,0],
-        [-8.26,109,8.47,12,0],[-12,107,9,14,0],[-1.16,112,8.1,11,1],[13.44,111.11,9.4,14,0],
-        [22,124,8.1,11,1],[9.2,114,8.9,11,0]
+        [-37,109,8.47,12,0],[-38,107,9,14,0],[-41,112,8.1,11,1],[23.44,111.11,9.4,14,0],
+        [22,124,8.1,11,1],[22.2,114,8.9,11,0]
       ])plant(x,d,h,w,type)
     }
   }
@@ -657,22 +656,39 @@ export function forest(scene,c,shade) {
     // Keep the terrace clear. The two oaks in front of the roofs have
     // detailed branches in the foreground pass.
     for(const tree of forest){
-      if(tree.d<235||tree.d>318||tree.x< -31||tree.x>21)continue
+      const pavilion=tree.x< -14&&tree.x> -59&&tree.d>66&&tree.d<226
+      const terrace=tree.d>=235&&tree.d<=318&&tree.x>=-31&&tree.x<=21
+      if(!pavilion&&!terrace)continue
       tree.x-=39
       tree.y=c.height(tree.x,-tree.d)
     }
     for(const [x,d,h,w,type,light] of [
-      [-27,233,14,15,0,.42],[-21,241,13,14,0,.46],[-15.5,249,12,15,1,.42],
+      [-28,239,14,15,0,.42],[-21,241,13,14,0,.46],[-15.5,249,12,15,1,.42],
       [-11,257,13,18,1,.35],[-7.4,263,13,19,2,.38],[-5.3,261.5,12,15,1,.38],
       [-19,264,14,19,1,.33],[-3.5,285,11,14,0,.33],[3,297,10.2,14,2,.35],
       [17.1,285,11.3,16,0,.48],[18,289,9,14,1,.55],[22.1,290,8.4,9,0,.47],
-      [19,209,13,10.6,2,.92],[22,209,13.1,10.2,0,1.06],[21,215,10.7,11,0,.84],
-      [24,203,12,10,0,.75]
+      [21,212,15,11.6,2,1.07],[22,211,17.1,10.2,0,1.46],[21,215,10.7,11,0,.84],
+      [24,203,12,10,0,.75],[-23,241,15,13,0,.51],[-7,246,11.6,14,0,.77],
+      [19.1,99,15.5,13,1,1.24],[22,121,16,13,0,1.11],[20,136,16.3,15,0,1.19],
+      [16.1,154,17.7,15,0,1.52],[14.81,166,18.5,15.6,0,1.48],
+      [15.31,181,19.5,14.4,0,1.41],[15.1,193,16,13,0,1.18]
     ])forest.push({x,d,y:c.height(x,-d),h,w,type,light})
+    // High crowns on the ridge and the sunlit upper edge of the woods
+    // that runs along the back of the dogleg.
+    for(let k=0;k<19;k++){
+      const x=-64+k*2.6,d=263+rng()*18
+      const h=23+rng()*9
+      forest.push({x,d,y:1,h,w:h*1.15,type:k%3,light:1.24+rng()*.55})
+    }
     for(let k=0;k<64;k++){
-      const x=24+k*2.38,d=387+rng()*8.5
-      const h=11.4+rng()*3.76
-      forest.push({x,d,y:-4.18,h,w:h*1.22,type:k%3,light:.65+rng()*.26})
+      const x=-126+1.87*k,d=287+rng()*31
+      const h=24.8+rng()*7.6
+      forest.push({x,d,y:1,h,w:h*1.12,type:k%3,light:.76+rng()*.57})
+    }
+    for(let k=0;k<64;k++){
+      const x=4+k*3.4,d=435+rng()*9.5
+      const h=12.4+rng()*3.76+6*smooth(72,15,x)
+      forest.push({x,d,y:-4.18,h,w:h*1.48,type:k%3,light:1.48+rng()*.46})
     }
   }
   return treeBatches(scene,forest,c.sun)

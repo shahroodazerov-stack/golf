@@ -27,7 +27,7 @@ const holes = [
 ]
 
 const drives = [
-  [[186,-16,9,6],[230,-18.47,8.8,9],[271,-21.81,3.73,6.04]],
+  [[230,-18.47,8.8,9],[271,-21.81,3.73,6.04]],
   [[220,18,8,8],[246,19,6,7],[275,-21,9,7],[325,20,5,12]],
   [[160,21,6,9],[182,17,8,10],[202,20,5,11],[217,16,6,9]],
   [[164,-9,9,6],[185,18,5,14],[222,-17,9,7]],
@@ -566,11 +566,13 @@ export class Course {
   }
 
   cut(x,d) {
-    if(this.number===1&&d>147&&d<278){
+    if(this.number===1&&d>51&&d<278){
       // The mower turns on the right before the centre of the dogleg.
       const margin=this.center(d)+this.width(d)
       const neck=9.42+.18*(d-206)+.097*(d-215+Math.hypot(d-215,4))
-      const edge=margin+(neck-margin)*smooth(147,191,d)*smooth(278,251,d)
+      const inner=4.75+.034*(d-107)+.94*Math.cos(.051*d)
+      const lane=margin+(inner-margin)*smooth(51,104,d)
+      const edge=lane+(neck-lane)*smooth(146,190,d)+(margin-neck)*smooth(251,278,d)
       return Math.max(this.center(d)-this.width(d)-x,x-edge)
     }
     return Math.min(this.teeEdge(x,d),Math.max(12-d,d-this.length,
@@ -596,7 +598,8 @@ export class Course {
     if(this.number===2)return this.center(d)-5.76-24*smooth(7,66,d)-.24*Math.sin(.17*d)
     if(this.number===1){
       const back=4.73+3.37*smooth(10,-.2,d)+.21*smooth(9,18,d)
-      const forward=this.center(d)+5.08+25*smooth(15,72,d)+.95*Math.sin(.132*d)
+      const lane=15.25+6.41*smooth(96,197,d)+8.47*smooth(220,271,d)
+      const forward=this.center(d)+5.08+(lane-5.08)*smooth(15,48,d)+.95*Math.sin(.132*d)
       return back+(forward-back)*smooth(17,33,d)
     }
     return this.center(d)+(this.coast===1 ? -1 : 1)*(6+23*smooth(2,68,d)+1.05*Math.sin(.108*d))

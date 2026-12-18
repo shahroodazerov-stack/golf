@@ -404,14 +404,20 @@ export function gallery(scene,c,models,shade){
     if((c.number===1||c.number===2) && d>c.length-30)break
     const side=c.coast===1 || c.number===13?-1:1
     const x=c.center(d)+side*(c.width(d)+(c.number===1?8:4.9)+rng()*1.8)
-    fan(x,d,-side*1.73)
+    const rope=c.number===1&&d<226?c.path(d)-2.3-rng()*.89:x
+    fan(rope,d,-side*1.73)
     if(c.number===1 && d>190){
-      if(rng()>.19)fan(x+.64,d+.34,-1.32)
-      if(rng()>.42)fan(x+1.27,d+.13,-1.18)
+      if(rng()>.19)fan(rope-.64,d+.34,-1.32)
+      if(rng()>.42)fan(rope-1.27,d+.13,-1.18)
     }
   }
   if(c.number===1){
     villa(scene,c)
+    for(let d=56;d<126;d+=.65+rng()*.3){
+      if(rng()>.13)fan(c.path(d)-2.1-rng()*.46,d,-1.4)
+      const x=-10.7-22*smooth(56,113,d)
+      if(rng()>.23)fan(x+rng()*.55,d,.93)
+    }
     // Leave the open left bank clear. The gallery follows the ridge
     // behind the flag in small groups, then wraps down the right side.
     for(let row=0;row<4;row++){
@@ -950,6 +956,8 @@ export function gallery(scene,c,models,shade){
     cup.emissive.setScalar(.096)
     const board=mesh(scene,new T.PlaneGeometry(3.05,.54),cup,-5.3,.925,-77)
     board.rotation.y=.22
+    const letters=mesh(scene,new T.PlaneGeometry(14.5,2.58),cup,-34.5,c.height(-34.5,-229)+1.42,-229)
+    letters.rotation.y=.41
     const wall=box(scene,0x62665e,-6.74,-.92,-9.1,.19,2.08,5.08)
     wall.rotation.y=.055
     // Shaded terrace behind the gallery on the left of the opening tee.
@@ -965,8 +973,9 @@ export function gallery(scene,c,models,shade){
     }
     box(terrace,trim,-9.74,.93,-59.97,.098,.059,11.75)
     mergeStructures(scene,terrace)
-    hospitality(scene,c,-32,101,9)
-    hospitality(scene,c,29,89,9)
+    const suites=new T.Group()
+    for(let i=0;i<5;i++)hospitality(suites,c,-31-i*3.37,93+i*10,9)
+    mergeStructures(scene,suites)
   }
   if(c.number===2){
     secondGreen(scene,c)

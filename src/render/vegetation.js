@@ -165,6 +165,10 @@ export function foreground(scene,c,model){
         const x=-4.3+randomize()*6,d=271.42+randomize()*2.7
         bush(x,c.height(x,-d)+.61,-d,.52+randomize()*.85,.72+randomize()*.85,95)
       }
+      tree(17.5,92,19.8,1.57)
+      tree(20.4,111,21.8,-.51)
+      tree(16.6,141,24.8,2.42)
+      tree(16.01,174,25.7,.7)
     }else tree(-18.3,43,10,.55)
     if(c.number!==4)for(let d=6;d<=(c.number===1?37:24);d+=.62){
       const x=(c.number===2?5.4+.18*d:c.path(d)+2.15)+randomize()*.35
@@ -174,7 +178,7 @@ export function foreground(scene,c,model){
   const wood=new T.InstancedMesh(geo,new T.MeshLambertMaterial({map:bark}),trunks.length)
   trunks.forEach((m,i)=>{
     wood.setMatrixAt(i,m)
-    if(c.number===1&&m.elements[14]>-55)wood.setColorAt(i,new T.Color().setRGB(2.49,2.79,2.41))
+    if(c.number===1&&m.elements[14]>-200)wood.setColorAt(i,new T.Color().setRGB(2.49,2.79,2.41))
   })
   wood.castShadow=wood.receiveShadow=true
   scene.add(wood)
@@ -199,6 +203,9 @@ export function foreground(scene,c,model){
     }else if(c.number===1&&m.elements[14]>-55&&m.elements[13]>1.28){
       const light=.045+.69*Math.max(.03,l)
       leaves.setColorAt(i,shade.setRGB(.49*light,.57*light,.41*light))
+    }else if(c.number===1&&m.elements[12]>7&&m.elements[14]<-78&&m.elements[14]>-221){
+      const light=.074+.43*Math.max(.01,l)
+      leaves.setColorAt(i,shade.setRGB(.86*light,.88*light,.69*light))
     }else leaves.setColorAt(i,shade.setRGB(.54*l,.51*l,.38*l))
   })
   leaves.castShadow=true
