@@ -89,6 +89,35 @@ const woodFinish=[
   [655,.4117,.9266,-.0596,.2852,-.9281,-.2395],
   [658,.4031,.8775,-.0723,-.0263,-.9644,-.2631],
 ]
+// Body-space adjustment from the two shoulder, hip, knee and elbow
+// tracks. Frame, pelvis offset, chest rotation vector, neck pitch and
+// twist of the two arm and two leg bend planes. Angles are radians.
+const woodBody=[
+  [473,0.009,-0.001,0.05,-0.13,0.138,-0.042,0.08,0.27,-0.204,0.127,0.347],
+  [477,0.008,-0.002,0.056,-0.147,0.179,-0.036,0.067,0.17,-0.227,0.128,0.411],
+  [482,0,-0.002,0.061,-0.207,0.066,-0.056,0.053,0.037,0.152,0.076,0.383],
+  [487,0.028,-0.008,0.057,-0.235,-0.172,-0.119,0.087,-0.114,0.128,0.056,0.188],
+  [491,0.038,-0.013,0.051,-0.235,-0.213,-0.148,0.139,-0.266,0.254,0.045,0.174],
+  [494,0.038,-0.006,0.035,-0.219,-0.173,-0.103,0.192,-0.221,0.598,0.09,0.22],
+  [496,0.036,0.01,0.012,-0.162,-0.111,-0.061,0.247,0.092,0.688,0.277,0.184],
+  [498,0.021,0.005,0.016,-0.191,-0.195,-0.046,0.294,0.406,0.541,0.438,0.112],
+  [500,0.02,-0.013,0.026,-0.22,-0.275,-0.009,0.243,0.398,0.172,0.299,0.127],
+  [502,0.039,-0.039,0.04,-0.148,-0.154,-0.015,0.174,0.114,0.048,0.182,0.017],
+  [504,0.036,-0.052,0.062,-0.032,0.103,-0.042,0.138,-0.376,0.069,0.122,-0.183],
+  [506,0.031,-0.05,0.053,0.05,0.187,-0.03,0.079,-0.517,0.08,0.1,-0.238],
+  [510,0.035,-0.035,0.018,0.071,0.243,0.015,-0.004,-0.468,0.154,0.066,-0.142],
+  [516,0.029,-0.028,0.006,0.051,0.301,0.032,-0.035,-0.445,0.01,0.057,-0.072],
+  [530,0.019,-0.018,0.008,0.01,0.245,0.057,-0.049,-0.483,-0.246,0.101,-0.059],
+  [550,0.02,-0.013,0.006,-0.007,0.22,0.059,-0.054,-0.509,-0.261,0.112,-0.087],
+  [570,0.026,-0.013,0,-0.022,0.219,0.051,-0.051,-0.554,-0.214,0.089,-0.128],
+  [580,0.031,-0.015,-0.006,-0.03,0.247,0.031,-0.041,-0.589,-0.081,0.054,-0.155],
+  [590,0.025,-0.012,-0.013,-0.012,0.277,0.016,-0.024,-0.636,0.261,0.025,-0.172],
+  [600,0.02,-0.005,-0.014,0.006,0.039,0.031,0.004,-0.732,0.335,0.02,-0.157],
+  [610,0.018,-0.003,-0.009,0.001,-0.063,0.042,0.015,-0.75,0.389,0.013,-0.163],
+  [630,0.012,-0.005,-0.001,-0.011,-0.114,0.06,0.023,-0.77,0.461,0.001,-0.174],
+  [650,-0.003,-0.012,0.004,-0.02,-0.131,0.084,0.024,-0.791,0.412,0.012,-0.185],
+  [658,-0.007,-0.017,0.001,-0.022,-0.126,0.089,0.018,-0.795,0.299,0.032,-0.183]
+]
 const rad=Math.PI/180
 const vector=(...args)=>new Vector3(...args)
 const rotation=(x,y,z)=>new Quaternion().setFromEuler(new Euler(x*rad,y*rad,z*rad,'XYZ'))
@@ -283,7 +312,17 @@ export function swingPose(time, club, type, power=1, height=.054, tapIn=false) {
   const headQ=rotation((putt?53:47+pitch)*(1-looking)+looking*19,looking*94-back*9,0)
   if(nineIron)headQ.slerp(rotation(5,86,0),smooth(45,86,t))
   const neckQ=torsoQ.clone().slerp(headQ,.51)
-  return {pelvis,hipQ,torsoQ,neckQ,headQ,grip,shaft,shaftLength,reach,
+  let bends
+  if(!short&&club.index===1){
+    const [,px,py,pz,rx,ry,rz,pitch,...planes]=interpolate(CONTACT+t,woodBody)
+    const delta=vector(rx,ry,rz)
+    const angle=delta.length()
+    pelvis.add(vector(px,py,pz))
+    torsoQ.premultiply(new Quaternion().setFromAxisAngle(delta.normalize(),angle))
+    neckQ.premultiply(new Quaternion().setFromAxisAngle(vector(1,0,0),pitch))
+    bends=planes
+  }
+  return {pelvis,hipQ,torsoQ,neckQ,headQ,grip,shaft,shaftLength,reach,bends,
     // A tap-in is played off the lead leg, with the other foot stepped
     // away from the ball so the knee stays clear of the putting stroke.
     step:tapIn?(sign,ankle,q)=>{
@@ -297,12 +336,14 @@ export function swingPose(time, club, type, power=1, height=.054, tapIn=false) {
 }
 
 // A two-link chain with an explicit bend plane prevents elbow/knee flipping.
-export function jointBetween(start,end,pole,a,b) {
+export function jointBetween(start,end,pole,a,b,twist=0) {
   const dir=end.clone().sub(start)
   const d=Math.max(.001,dir.length())
   dir.divideScalar(d)
   const along=clamp((d*d+a*a-b*b)/(2*d),0,d)
   const height=Math.sqrt(Math.max(.00009,a*a-along*along))
-  return pole.addScaledVector(dir,-dir.dot(pole)).normalize().multiplyScalar(height)
+  pole.addScaledVector(dir,-dir.dot(pole)).normalize()
+  if(twist)pole.applyAxisAngle(dir,twist)
+  return pole.multiplyScalar(height)
     .addScaledVector(dir,along).add(start)
 }

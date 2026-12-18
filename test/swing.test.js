@@ -89,3 +89,39 @@ test('three-wood shaft clears the head and neck between follow-through frames',a
     }
   }
 })
+
+test('three-wood shoulders, elbows, hips and knees follow the recorded swing',async()=>{
+  const {readFileSync}=await import('node:fs')
+  const {Scene}=await import('three')
+  const {Golfer}=await import('../src/render/golfer.js')
+  const {Replay}=await import('../src/game/replay.js')
+  const rig=JSON.parse(readFileSync(new URL('../public/assets/player.json',import.meta.url)))
+  const model=new Golfer(new Scene(),{rig,geometry:{}},true)
+  const round=new Round(), replay=new Replay(round)
+  const camera=new PerspectiveCamera(36,16/9,.04,3000)
+  // Image coordinates estimated from the 640 x 360 clip, left then right.
+  const tracks=[
+    [485,242,177,211,158,222,191,196,178,212,225,194,221,226,263,202,267],
+    [491,241,178,223,167,217,162,198,160,212,224,196,222,229,262,203,267],
+    [498,233,170,222,168,238,198,220,202,211,217,203,220,222,260,221,265],
+    [505,218,170,250,180,193,167,231,167,207,226,226,230,215,270,225,274],
+    [520,224,198,254,200,193,201,230,199,219,252,238,253,222,297,238,298],
+    [650,200,224,242,232,191,252,230,252,203,281,222,283,212,328,225,331]
+  ]
+  for(const [frame,...xy] of tracks){
+    replay.seek(frame)
+    cameraPose(camera,round)
+    const r=replay.view
+    model.update(r.origin,r.aim,r.club,r.type,r.swingTime,r.power,0)
+    model.root.updateMatrixWorld(true)
+    const errors=[]
+    for(const joint of ['upper','lower','thigh','shin'])for(const side of ['L','R']){
+      const point=model.bones[joint+side].getWorldPosition(new Vector3())
+      const {x,y}=toScreen(point,camera)
+      errors.push(Math.hypot(x*6.4-xy.shift(),y*3.6-xy.shift()))
+    }
+    // Occluded limbs are less reliable, especially at the top of the swing.
+    errors.sort((a,b)=>a-b)
+    assert.ok((errors[3]+errors[4])/2<9&&errors[7]<21,'joint projection at '+frame)
+  }
+})

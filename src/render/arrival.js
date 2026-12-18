@@ -52,6 +52,7 @@ export function firstCaddie(r,f){
   const still=smooth(105,243,f)
   const shift=.1*smooth(13,32,f)+.108*travel+.223*set+.034*rest-.058*check
   p.frame=f
+  p.bends=undefined
   p.carrying=true
   p.origin=V(.625+shift,0,2.11+.247*smooth(19,37,f)+.816*travel)
   p.yaw=Math.PI+.29*hoist-.09*rest
@@ -142,6 +143,7 @@ export function firstPlayer(r,f){
   p.yaw=yaw*(1-ready)+(Math.PI/2-r.aim)*ready
   p.scale=V(.887+.113*ready,.88+.026*smooth(81,157,f),.93+.07*ready)
   p.pelvis.lerp(V(0,h,0),1-ready)
+  if(p.bends)p.bends=p.bends.map(angle=>angle*ready)
   p.hipQ.slerp(rotation(.052,.068*Math.sin((f-75)*.17),roll*.4),1-ready)
   p.torsoQ.slerp(rotation(lean-.09*smooth(111,124,f)*(1-smooth(141,160,f)),-.12*smooth(69,94,f),roll),1-ready)
   p.neckQ.slerp(rotation(lean+.053-.123*smooth(111,124,f)*(1-smooth(141,160,f)),-.11,roll),1-ready)
