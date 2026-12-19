@@ -284,9 +284,11 @@ function animate(now) {
   const dt=last?Math.min(.25,(now-last)/1000):0
   last=now
   if(game.help)return
-  input(dt)
   if(game.replay)game.replay.tick(dt)
-  else round.tick(dt)
+  else {
+    round.tick(dt)
+    input(dt,now)
+  }
   game.syncSound()
   sound.tick(round)
   draw()

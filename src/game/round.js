@@ -66,6 +66,8 @@ export class Round {
   get tapIn(){return this.putt&&this.distance<FOOT}
   get target(){return this.putt?this.distance/FOOT:this.distance/YARD}
   get aimPoint(){return this.origin.clone().add(new Vector3(Math.sin(this.aim),0,-Math.cos(this.aim)).multiplyScalar(this.range*this.power))}
+  get releaseFactor(){return this.state==='charge'&&this.elapsed>=.2 ? clamp(this.charge,.06,1.075) : 1}
+  get releasePower(){return clamp(this.power*this.releaseFactor,.001,1.075)}
   get range(){
     if(this.type==='Chip')return 13*YARD
     if(this.type==='Pitch')return 54*YARD
@@ -214,11 +216,16 @@ export class Round {
     this.setState('charge')
   }
 
+  // Input events can supply the exact hold time between rendered frames.
+  updateCharge(seconds) {
+    if(this.state!=='charge')return
+    this.elapsed=seconds
+    this.charge=seconds<.86 ? seconds/.86 : 1+Math.sin((seconds-.86)*5)*.073
+  }
+
   release(accuracy=0,path=0) {
     if(this.state!=='charge')return
-    const quick=this.elapsed<.2
-    const factor=quick ? 1 : clamp(this.charge,.06,1.075)
-    this.fire(this.power*factor,accuracy,path)
+    this.fire(this.releasePower,accuracy,path)
   }
 
   fire(power=this.power,face=0,path=0) {
@@ -279,9 +286,7 @@ export class Round {
   tick(dt) {
     this.time+=dt
     this.elapsed+=dt
-    if(this.state==='charge'){
-      this.charge=this.elapsed<.86?this.elapsed/.86:1+Math.sin((this.elapsed-.86)*5)*.073
-    }
+    if(this.state==='charge')this.updateCharge(this.elapsed)
     if(this.state==='swing'){
       if(this.elapsed+1e-10>=this.windup){
         const over=Math.max(0,this.elapsed-this.windup)

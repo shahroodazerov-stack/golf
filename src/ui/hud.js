@@ -138,7 +138,7 @@ export class HUD {
     if(r.replay?.index===43&&frame>26071)u.meter.hidden=true
     if(r.replay?.index===41&&frame>=25591)u.meter.hidden=true
     const circle=u.meter
-    const power=r.state==='charge'?r.charge*r.power:filmedPower
+    const power=r.state==='charge'?r.releasePower:filmedPower
     const swing=r.state==='swing'
     circle.querySelector('span').textContent=aim&&!swing?Math.round(100*power)+'%':''
     const meterPower=report?.power??r.power*100

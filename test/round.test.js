@@ -99,3 +99,36 @@ test('an unchanged tap reuses its forecast and a face-only miss gets a new one',
     assert.ok(r.current.equals(r.predicted.position))
   }
 })
+
+test('the displayed release power matches taps, held shots and overswings',()=>{
+  for(const [seconds,factor] of [[.199,1],[.2,.2/.86],[.43,.5],[.86,1],[.86+Math.PI/10,1.073]]){
+    const r=new Round()
+    r.begin()
+    r.tick(seconds)
+    const expected=r.releasePower
+    assert.ok(Math.abs(r.releaseFactor-factor)<1e-12)
+    assert.ok(Math.abs(expected-r.power*factor)<1e-12)
+    r.release()
+    assert.equal(r.power,expected)
+  }
+})
+
+test('release timestamps can correct a missed frame without advancing the swing',()=>{
+  for(const [tick,event,factor] of [[.34,.12,1],[.1,.43,.5]]){
+    const r=new Round()
+    r.updateCharge(.5)
+    assert.equal(r.elapsed,0)
+    const target=r.power*factor
+    r.begin()
+    r.tick(tick)
+    r.updateCharge(event)
+    assert.equal(r.time,tick)
+    assert.equal(r.elapsed,event)
+    assert.equal(r.charge,event/.86)
+    assert.equal(r.releasePower,target)
+    r.release()
+    r.updateCharge(1)
+    assert.equal(r.elapsed,0)
+    assert.equal(r.power,target)
+  }
+})

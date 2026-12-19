@@ -1,5 +1,5 @@
 import { lastFrame, highlightRange } from './replay.js'
-import {clamp} from './physics.js'
+import { AimDrag, SwingPress } from './gesture.js'
 export function controls(game) {
   const r=game.round
   document.getElementById('sound').addEventListener('click',()=>game.toggleSound())
@@ -88,26 +88,37 @@ export function controls(game) {
     document.getElementById('resume').textContent='Return to replay'
     return ()=>{}
   }
-  const keys=new Set()
+  const keys=new Set(),press=new SwingPress(r)
   let drag=null
-  function start() {
-    if(game.help){game.toggleHelp();return}
+  function start(source,time) {
+    if(game.help||drag||press.source)return
     game.sound?.resume()
-    if(r.address)r.begin()
+    if(r.state==='aim')press.begin(source,time)
     else r.advance()
   }
-  function release(face=0,path=0) {
-    if(!game.help)r.release(face,path)
+  function reset() {
+    keys.clear()
+    drag=null
+    press.cancel()
+  }
+  function help(){
+    reset()
+    game.toggleHelp()
   }
   window.addEventListener('keydown',e=>{
     if(e.metaKey||e.ctrlKey||e.altKey)return
-    if(e.code==='Space'||e.code.startsWith('Arrow'))e.preventDefault()
+    if(e.code==='Enter'&&e.target instanceof HTMLButtonElement&&e.target.id!=='meter')return
+    if(e.code==='Space'||e.code==='Enter'||e.code.startsWith('Arrow'))e.preventDefault()
     if(e.repeat)return
+    if(['Escape','KeyH','Slash'].includes(e.code)){help();return}
+    if(game.help){
+      if(e.code==='Space'||e.code==='Enter')help()
+      return
+    }
     keys.add(e.code)
-    if(['Escape','KeyH','Slash'].includes(e.code))game.toggleHelp()
-    else if(!game.help){
+    if(!drag){
       switch(e.code){
-        case 'Space':case 'Enter':start();break
+        case 'Space':case 'Enter':start(e.code,e.timeStamp);break
         case 'KeyQ':r.changeClub(-1);break
         case 'KeyE':r.changeClub(1);break
         case 'KeyC':r.changeType();break
@@ -118,51 +129,60 @@ export function controls(game) {
   })
   window.addEventListener('keyup',e=>{
     keys.delete(e.code)
-    if(e.code==='Space'||e.code==='Enter')release()
+    if(e.code==='Space'||e.code==='Enter')press.end(e.code,e.timeStamp)
   })
-  window.addEventListener('blur',()=>{
-    keys.clear()
-    drag=null
-    if(r.state==='charge')r.setState('aim')
-  })
+  window.addEventListener('blur',reset)
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)reset()})
   const canvas=document.querySelector('#course')
   canvas.addEventListener('wheel',e=>{
     e.preventDefault()
-    if(!game.help)r.changeClub(Math.sign(e.deltaY))
+    if(!game.help&&!drag&&e.deltaY)r.changeClub(Math.sign(e.deltaY))
   },{passive:false})
   canvas.addEventListener('pointerdown',e=>{
-    if(game.help||drag||e.button!==0)return
+    if(game.help||drag||press.source||e.button!==0||!e.isPrimary)return
+    game.sound?.resume()
+    if(r.state!=='aim'){r.advance();return}
     canvas.setPointerCapture(e.pointerId)
-    if(!r.address){r.advance();return}
-    drag={id:e.pointerId,x:e.clientX,y:e.clientY,aim:r.aim,power:r.power}
+    drag=new AimDrag(e,r,canvas.clientWidth,canvas.clientHeight)
   })
-  canvas.addEventListener('pointermove',e=>{
-    if(!drag||e.pointerId!==drag.id)return
-    const dx=(e.clientX-drag.x)/innerWidth,dy=(e.clientY-drag.y)/innerHeight
-    if(!drag.moved&&Math.abs(dx)+Math.abs(dy)<.009)return
-    drag.moved=true
-    r.adjust(drag.aim+dx*(r.putt?.44:1.1)-r.aim,clamp(drag.power-dy,.002,1)-r.power)
-  })
+  canvas.addEventListener('pointermove',e=>drag?.apply(e,r))
   canvas.addEventListener('pointerup',e=>{
     if(drag?.id!==e.pointerId)return
-    if(!drag.moved){start();release()}
+    // A final coalesced move can arrive with pointerup on mobile.
+    drag.apply(e,r)
+    const tap=!drag.moved
     drag=null
+    if(tap){
+      start('tap',e.timeStamp)
+      press.end('tap',e.timeStamp)
+    }
   })
-  canvas.addEventListener('pointercancel',()=>drag=null)
+  const cancelDrag=e=>{if(drag?.id===e.pointerId)drag=null}
+  canvas.addEventListener('pointercancel',cancelDrag)
+  canvas.addEventListener('lostpointercapture',cancelDrag)
   const button=(id,action)=>document.querySelector('#'+id).addEventListener('click',action)
-  button('help',()=>game.toggleHelp())
-  button('resume',()=>game.toggleHelp())
+  button('help',help)
+  button('resume',help)
   button('pin',()=>{if(r.address)r.scout=!r.scout})
   button('club',()=>r.changeClub(r.club.index===13?-13:1))
   button('style',()=>r.changeType())
   const meter=document.querySelector('#meter')
-  meter.addEventListener('pointerdown',e=>{meter.setPointerCapture(e.pointerId);start()})
-  meter.addEventListener('pointerup',()=>release())
-  meter.addEventListener('pointercancel',()=>{if(r.state==='charge')r.setState('aim')})
+  const source=e=>'meter-'+e.pointerId
+  meter.addEventListener('pointerdown',e=>{
+    if(e.button!==0||!e.isPrimary||press.source||drag||game.help)return
+    meter.setPointerCapture(e.pointerId)
+    start(source(e),e.timeStamp)
+  })
+  meter.addEventListener('pointerup',e=>press.end(source(e),e.timeStamp))
+  const cancelPress=e=>{if(press.source===source(e))press.cancel()}
+  meter.addEventListener('pointercancel',cancelPress)
+  meter.addEventListener('lostpointercapture',cancelPress)
   const axis=(a,b)=>Number(keys.has(a))-Number(keys.has(b))
-  return dt=>{
-    if(game.help||r.state!=='aim')return
-    const s=dt*(keys.has('ShiftLeft')?.23:1)
+  return (dt,now)=>{
+    press.sync(now)
+    if(game.help||drag||r.state!=='aim')return
+    const fine=keys.has('ShiftLeft')||keys.has('ShiftRight')
+    const s=dt*(fine?.23:1)
     const yaw=axis('ArrowRight','ArrowLeft')||axis('KeyD','KeyA')
     const power=axis('ArrowUp','ArrowDown')||axis('KeyW','KeyS')
     const shape=axis('KeyL','KeyJ'),loft=axis('KeyI','KeyK')
