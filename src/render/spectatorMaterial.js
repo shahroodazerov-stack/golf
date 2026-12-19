@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {surface} from './spectatorGeometry.js'
-import {spectatorsPerRow,texelsPerPose} from './spectatorMotion.js'
+import {seatDrop,spectatorsPerRow,texelsPerPose} from './spectatorMotion.js'
 
 const parts=Object.entries(surface).map(([name,id])=>'#define fan_'+name+' '+id+'.').join('\n')
 
@@ -33,29 +33,50 @@ const rig=/* glsl */`
     p.xz+=wardrobe.x*detail.yz;
     // Shift the pelvis over a planted foot. The unloaded leg can then
     // bend forward and step out, with both soles at ground level.
-    float load=smoothstep(.14,.94,abs(wardrobe.y));
-    float support=sign(wardrobe.y);
+    bool seated=wardrobe.y>=2.;
+    float stance=seated?wardrobe.y-3.:wardrobe.y;
+    float load=seated?0.:smoothstep(.14,.94,abs(stance));
+    float support=sign(stance);
     if(trousers.a>=2.)load*=.73;
     float pelvis=1.;
     if(region==fan_leg || region==fan_thigh || region==fan_shoe){
       float side=sign(position.x);
-      float foot=1.-smoothstep(.11,.905,position.y);
-      float freeLeg=load*max(0.,-support*side);
-      float knee=smoothstep(.114,.49,p.y)*(1.-smoothstep(.56,.913,p.y));
-      pelvis=1.-foot;
-      p.x+=side*((.038*motion.x-.018*wardrobe.x-.017*load)*foot+.038*freeLeg*knee);
-      p.z+=.064*side*motion.x*foot+freeLeg*(.063*foot+.101*knee);
       if(trousers.a==0. && region==fan_leg){
         p.xz+=n.xz*(.015+.003*sin(129.*position.y))*(1.-smoothstep(.26,.56,p.y));
       }
+      if(seated){
+        // Bend the shared knee ring by 45 degrees and carry the thigh
+        // horizontally back into the belt. Keep ankles on this tier.
+        float ankle=1.-smoothstep(.115,.532,p.y);
+        p.x+=side*(.023*motion.x-.026*wardrobe.x+.035*stance*ankle)*(1.-smoothstep(.768,.924,p.y));
+        if(p.y<.92){
+          pelvis=0.;
+          float bend=smoothstep(.452,.672,p.y);
+          vec2 tilt=normalize(vec2(1.-bend,bend));
+          vec2 center=vec2(mix(p.y,.551,bend),min(.354,.924-p.y));
+          p.yz=center+tilt.yx*p.z;
+          p.z+=ankle*(.065*side*stance-.061);
+          n.yz=mat2(tilt.x,-tilt.y,tilt.y,tilt.x)*n.yz;
+        }
+      }else{
+        float foot=1.-smoothstep(.11,.905,position.y);
+        float freeLeg=load*max(0.,-support*side);
+        float knee=smoothstep(.114,.49,p.y)*(1.-smoothstep(.56,.913,p.y));
+        pelvis=1.-foot;
+        p.x+=side*((.038*motion.x-.018*wardrobe.x-.017*load)*foot+.038*freeLeg*knee);
+        p.z+=.064*side*motion.x*foot+freeLeg*(.063*foot+.101*knee);
+      }
     }
+    if(seated && (region==fan_thigh || region==fan_hip) && p.y>.92 && p.y<.93)p.y+=.57*p.z;
     if(region==fan_skirt){
       float hem=load*(1.-smoothstep(.62,.895,position.y));
       p.x-=support*.049*hem;
       p.z+=.066*hem*smoothstep(-.16,.16,-support*p.x);
     }
-    if(region==fan_sleeve && wardrobe.z<.14)p-=n*.008;
-    if(region==fan_forearm && wardrobe.z>.84)p+=n*(.009*smoothstep(.89,.97,position.y));
+    if(region==fan_sleeve && wardrobe.z<.14)p-=n*(.008*smoothstep(1.259,1.38,position.y));
+    if(region==fan_forearm && wardrobe.z>.84){
+      p+=n*(.009*smoothstep(.89,.97,position.y)*(1.-smoothstep(1.22,1.259,position.y)));
+    }
     if(rig.x>=0. || rig.z>0.){
       mat3x4 m=bone(rig.z==1.?rig.y:rig.x);
       if(rig.z>0. && rig.z<1.)m=m*(1.-rig.z)+bone(rig.y)*rig.z;
@@ -63,7 +84,7 @@ const rig=/* glsl */`
       n=vec4(n,0.)*m;
     }
     p.x+=.084*support*load*pelvis;
-    p.y-=.036*load*pelvis;
+    p.y-=(seated?${seatDrop}:.036*load)*pelvis;
   }
 `
 

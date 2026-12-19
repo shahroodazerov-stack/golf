@@ -5,6 +5,7 @@ import {clamp,smooth} from '../game/physics.js'
 // wrist at the centre of the cuff. Lengths and pivots are in metres.
 export const shoulderX=.193, shoulderY=1.458, armZ=.019
 export const elbowY=1.154, wristY=.884
+export const seatDrop=.408
 const upper=shoulderY-elbowY, lower=elbowY-wristY
 const bones=8
 export const spectatorsPerRow=16, texelsPerPose=3*bones
@@ -23,6 +24,7 @@ export function spectatorMotion(mesh,time,cheer){
   const chest=new T.Matrix4(),joint=new T.Matrix4(),inverse=new T.Matrix4()
   const angles=new T.Euler(0,0,0,'YXZ')
   const motion=mesh.geometry.attributes.motion.array
+  const wardrobe=mesh.geometry.attributes.wardrobe.array
   const actors=mesh.instanceMatrix.array
   let offset=0
 
@@ -48,7 +50,7 @@ export function spectatorMotion(mesh,time,cheer){
     store(joint.premultiply(chest))
   }
 
-  function arm(side,phase,stance,gesture,pace,energy,sway){
+  function arm(side,phase,stance,gesture,pace,energy,sway,seated){
     const s=side
     shoulder.set(s*shoulderX,shoulderY,armZ)
     pole.set(s*.54,-1,-.44)
@@ -59,6 +61,13 @@ export function spectatorMotion(mesh,time,cheer){
       pole.set(s*.99,-1,.14)
       fingers.set(-s,.12,-.49)
       palm.set(0,0,s)
+    }else if(seated && stance<=.93){
+      // Rest both palms on the lap or leave one arm supported by a knee.
+      const apart=stance>.52 && (s*phase>0 || stance>.73)
+      wrist.set(s*(apart?.159:.058),1.117+.017*s*phase,apart?.314:.252)
+      pole.set(s*.41,-.94,-.61)
+      fingers.set(-s*(apart?.22:.47),-.28,1)
+      palm.set(0,s,0)
     }else if(stance<.44){
       // Hands loosely clasped just below the belt.
       wrist.set(s*.073,.999+s*.016,.231)
@@ -129,12 +138,13 @@ export function spectatorMotion(mesh,time,cheer){
   function pose(i,t,energy,watch){
     const j=i*4,a=i*16
     const phase=motion[j],stance=motion[j+1],gesture=motion[j+2],pace=motion[j+3]
+    const seated=wardrobe[j+1]>=2
     const slow=Math.PI*phase+t*(.64+.54*pace)
     const sway=Math.sin(slow)
     let yaw=0,pitch=.03
     if(watch){
       const dx=target.x-actors[a+12],dz=target.z-actors[a+14]
-      const dy=target.y-actors[a+13]-1.69*actors[a+5]
+      const dy=target.y-actors[a+13]-(seated?1.69-seatDrop:1.69)*actors[a+5]
       const range=Math.max(.1,Math.sqrt(dx*dx+dz*dz))
       const scale=1/Math.sqrt(actors[a]**2+actors[a+2]**2)
       const right=(dx*actors[a]+dz*actors[a+2])*scale
@@ -144,7 +154,7 @@ export function spectatorMotion(mesh,time,cheer){
       pitch=clamp(-Math.atan2(dy,range),-.62,.43)
     }
     const glance=.157*sway*smooth(.74,1,Math.cos((.42+.29*stance)*t+Math.PI*phase))
-    const lean=.021+.023*phase+.016*Math.cos(.87*slow)
+    const lean=.021+.023*phase+.016*Math.cos(.87*slow)+(seated?.134*stance-.046:0)
     chest.makeRotationFromEuler(angles.set(lean,.215*yaw+.028*sway,.034*phase+.021*sway))
     temp.set(0,.99,0).applyMatrix4(chest).negate()
     temp.y+=.99+.005*Math.sin(2.1*slow)+.014*energy*Math.sin(6*t+phase)
@@ -156,8 +166,8 @@ export function spectatorMotion(mesh,time,cheer){
     temp.z+=.021
     joint.setPosition(temp)
     store(joint.premultiply(chest))
-    arm(1,phase,stance,gesture,pace,energy,sway)
-    arm(-1,phase,stance,gesture,pace,energy,sway)
+    arm(1,phase,stance,gesture,pace,energy,sway,seated)
+    arm(-1,phase,stance,gesture,pace,energy,sway,seated)
   }
 
   // cullInstances compacts attributes in its frustum test. Evaluate that

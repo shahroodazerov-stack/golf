@@ -9,6 +9,7 @@ import { mesh, box } from './common.js'
 import { spectatorGeometry } from './spectatorGeometry.js'
 import { spectatorMotion } from './spectatorMotion.js'
 import { dressSpectators } from './spectatorMaterial.js'
+import { backBank, seatedStand, teeSeats, fifteenthSeats } from './spectatorStands.js'
 
 const clothes=[0x132f57,0x244069,0xffffff,0xe7ecf3,0xb5cede,0x202028,0xc8443a,0xe9b5a4,0x1d795f,0x2382ad,0x808aa4,0x652746,0xddd6b1,0xf1f1ec]
 const pants=[0x404956,0x968d74,0xe3d2b2,0xc9ad7d,0x30323a,0x18191b,0x7d8798,0xffffff]
@@ -28,7 +29,7 @@ export function people(scene,items,model,rng,time,cheer,castShadow=false){
   const audience=new T.InstancedMesh(geometry,new T.MeshLambertMaterial(),items.length)
   const attributes={trousers:[],complexion:[],hat:[],wardrobe:[],motion:[]}
   const dummy=new T.Object3D(),color=new T.Color()
-  items.forEach(({x,y,z,yaw,exposure=1},i)=>{
+  items.forEach(({x,y,z,yaw,exposure=1,seated=false,style},i)=>{
     // Keep the course generator on the same 13 samples per person. Draw
     // extra wardrobe choices from the spectator's own stream.
     const width=rng(),height=rng(),turn=rng(),stance=rng()
@@ -36,25 +37,28 @@ export function people(scene,items,model,rng,time,cheer,castShadow=false){
     const capped=rng()<.47,hat=pick(caps,rng)
     const phase=rng(),rest=rng(),reaction=rng(),pace=rng()
     const detail=random(Math.imul((phase*4294967296)^0x73a46fb1,0x9e3779b1))
-    const fitted=detail()<.36
+    const fitted=style?.fitted??detail()<.36
     const shape=fitted?.72+detail()*.28:detail()*.82-.59
-    const hem=fitted && detail()<.56?(detail()<.52?2:3):detail()<.41?1:0
+    const hem=style?.hem??(fitted && !seated && detail()<.56?(detail()<.52?2:3):detail()<.41?1:0)
     const sleeve=fitted?detail():.16+detail()*.84
     const w=(.872+.282*width)*(1-.105*shape)
-    const h=(.863+.201*height)*(1-.055*Math.max(0,shape))
+    const h=style?.height??(seated?.89+.11*height:(.863+.201*height)*(1-.055*Math.max(0,shape)))
     dummy.position.set(x,y-.017,z)
     dummy.scale.set(w,h,w)
-    dummy.rotation.set(0,yaw+.52*(turn-.5),0)
+    dummy.rotation.set(0,yaw+(seated?.22:.52)*(turn-.5),0)
     dummy.updateMatrix()
     audience.setMatrixAt(i,dummy.matrix)
-    audience.setColorAt(i,color.set(fitted && detail()<.68?pick(summer,detail):shirt))
+    audience.setColorAt(i,color.set(style?.shirt??(fitted && detail()<.68?pick(summer,detail):shirt)))
     // Fourth channels carry hem style, hair shade, exposure and shirt
     // pattern. Their signs select sunglasses, a cap and dark shoes.
-    attributes.trousers.push(...color.set(hem===2?pick(summer,detail):bottom).toArray(),hem)
-    attributes.complexion.push(...color.set(skin).toArray(),detail()*(detail()<.26?-1:1))
-    attributes.hat.push(...color.set(hat).toArray(),capped?exposure:-exposure)
-    attributes.wardrobe.push(shape,stance*2-1,sleeve,detail()*(detail()<.31?-1:1))
-    attributes.motion.push(phase*2-1,rest,reaction,pace)
+    attributes.trousers.push(...color.set(style?.trousers??(hem===2?pick(summer,detail):bottom)).toArray(),hem)
+    attributes.complexion.push(...color.set(style?.skin??skin).toArray(),detail()*(detail()<.26?-1:1))
+    const wearsCap=style?.cap===undefined?capped:style.cap!==null
+    attributes.hat.push(...color.set(style?.cap??hat).toArray(),wearsCap?exposure:-exposure)
+    // Values 2–4 encode the seated version of the -1 to 1 stance.
+    const pattern=style?.shirt===undefined?detail():.6
+    attributes.wardrobe.push(shape,stance*2-1+(seated?3:0),sleeve,pattern*(detail()<.31?-1:1))
+    attributes.motion.push(phase*2-1,style?.rest??rest,style?.reaction??reaction,pace)
   })
   for(const [key,value] of Object.entries(attributes)){
     geometry.setAttribute(key,new T.InstancedBufferAttribute(new Float32Array(value),4))
@@ -147,26 +151,24 @@ function hospitality(scene,c,x,d,width,levels=1) {
 
 // Spectators form two ropes behind the green. Limit dynamic shadows to
 // this group so the low sun reaches the turf between the spectators.
-function fifteenthGallery(scene,c,models,rng,far,time,cheer){
-  const crowd=[]
+function fifteenthGallery(scene,c,models,rng,far,time,cheer,shade){
+  const crowd=backBank(c,rng)
+  function addFan(x,d,yaw){
+    far.push({x,y:c.height(x,-d),z:-d,yaw,exposure:.72})
+    shade.shadow(x,-d,1.64,.42)
+  }
   for(let j=0;j<3;j++){
-    for(let i=0;i<45;i++){
-      const u=-13.05+.653*i+rng()*.11
-      const x=c.turn+u,d=c.length+10.33+.287*u-.014*u*u+.797*j+rng()*.34+2.16*smooth(2.62,.16,Math.abs(u-2.23))
-      if(rng()<.09+j*.18||c.sand(x,d)<.8)continue
-      crowd.push({x,y:c.height(x,-d),z:-d,yaw:-.125*u+.17})
-    }
     for(let i=0;i<54;i++){
       const x=c.turn+19.29+j*.71+.44*rng(),d=c.length-27.7+.65*i
-      if(rng()>.27)far.push({x,y:c.height(x,-d),z:-d,yaw:-1.46})
+      if(rng()>.27)addFan(x,d,-1.46)
     }
     for(let i=0;i<92;i++){
       const x=c.turn-24.8-j*.71-rng()*.28,d=246+.664*i
-      if(rng()>.21)far.push({x,y:c.height(x,-d),z:-d,yaw:1.4})
+      if(rng()>.21)addFan(x,d,1.4)
     }
     for(let i=0;i<75;i++){
       const x=c.turn-19.2+i*.64,d=c.length+29.28+j*.82+rng()*.57
-      if(rng()>.17)far.push({x,y:c.height(x,-d),z:-d,yaw:.17})
+      if(rng()>.17)addFan(x,d,.17)
     }
   }
   people(scene,crowd,models[1],rng,time,cheer,true)
@@ -199,17 +201,8 @@ function fifteenthGallery(scene,c,models,rng,far,time,cheer){
   }
   pavilion(c.turn-22.7,319.1,32,-7.43)
   pavilion(c.turn-26.6,229.1,36,-6.77)
-  grandstand(scene,far,rng,c.turn-17.71,c.rise-.54,-c.length+6.69,1.674,33.78,7,board)
+  structures.add(seatedStand(scene,far,rng,fifteenthSeats(c),board))
   cypress(scene,c.turn+18.96,c.height(c.turn+18.96,-355.21),-355.21,14.3,6.2,151)
-  for(const [u,v,w,k] of [[-12,40,9,0],[2,47,12,0],[14,41,17,1],[27,43,18,1],[-34,39,12,0]]){
-    const x=c.turn+u,d=c.length+v,y=c.height(x,-d)
-    box(structures,white,x,y+1,-d,w,3.81,7)
-    for(const side of [-1,1]){
-      const roof=box(structures,k?0x854838:0x4a545e,x,y+3.31,-d+1.87*side,w+.49,.27,4.08)
-      roof.rotation.x=.26*side
-    }
-    for(let i=1;i<w;i+=2.9)box(structures,glass,x+i-w*.5,y+1.35,-d+3.53,1.53,1.46,.076)
-  }
   mergeStructures(scene,structures)
 }
 
@@ -625,7 +618,7 @@ export function gallery(scene,c,models,shade){
   }
   if(c.number===18)finalGallery(scene,c,far,rng)
   if(c.number===16)sixteenthGallery(scene,c,far,rng)
-  if(c.number===15)fifteenthGallery(scene,c,models,rng,far,time,cheer)
+  if(c.number===15)fifteenthGallery(scene,c,models,rng,far,time,cheer,shade)
   let teeStand,greenStand
   if(c.number===17){
     const seated=[]
@@ -635,11 +628,8 @@ export function gallery(scene,c,models,shade){
     const rows=[]
     peninsula(greenStand,c,rows,rng)
     people(greenStand,rows,models[0],rng,time,cheer)
-    grandstand(teeStand,seated,rng,1.24,-.48,10.13,Math.PI,16.26,7,standBoard())
-    people(teeStand,seated.filter(p=>Math.abs(p.x-1.2)>2.72||p.z>13.1),models[1],rng,time,cheer)
-    const stair=new T.Group()
-    for(let i=0;i<9;i++)box(stair,0x374255,1.2,1.37+i*.201,9.88+i*.396,5.31,.205,.38)
-    mergeStructures(teeStand,stair)
+    mergeStructures(teeStand,seatedStand(teeStand,seated,rng,teeSeats,standBoard()))
+    people(teeStand,seated,models[1],rng,time,cheer)
     for(let row=0;row<3;row++){
       for(let i=0;i<56;i++){
         const d=8.27+i*.71,x=9.23+row*.63+d*.053+.23*rng()

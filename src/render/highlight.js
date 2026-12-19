@@ -99,10 +99,13 @@ export function grandstandCamera(camera,r){
     return
   }
   if(frame<38233){
-    const t=smooth(38058,38149,frame),drift=smooth(38123,38233,frame)
-    camera.position.set(-.89-.61*t,5.75+.72*t,14.2+2.91*t+.3*drift)
-    camera.fov=2*Math.atan(180/(424-20*t))*180/Math.PI
-    camera.rotation.set(-.041-.01*t-.038*drift,-.134+.013*t,0,'YXZ')
+    // The replay holds on the same tee markers through impact. Track
+    // their separation as the lens widens over the upper landing.
+    const t=Math.min(1,Math.max(0,(frame-38117)/71))
+    const zoom=t*(1.55-.55*t)-.082*smooth(38210,38233,frame)
+    camera.position.set(5.59,4.82,16.03)
+    camera.fov=2*Math.atan(180/(523-65*zoom))*180/Math.PI
+    camera.rotation.set(.0042,.199,0,'YXZ')
     return
   }
   const drop=smooth(38261,38307,frame)
