@@ -75,13 +75,15 @@ test('first green checks the high wedge, then accepts a chip and a downhill putt
   assert.equal(r.lie,'Fairway')
   assert.equal(r.type,'Chip')
   assert.equal(Math.round(r.target),16)
-  r.power=.97
+  // This manual wedge was aimed straight at the pin. From its lie the
+  // chip needs one more percent than the recorded shot on the left.
+  r.power=.98
   r.aim=towardPin()-.0422
   play(1857.25,1875,[6,11,13,15,16,17,18,19,19,20,20,20,20])
   r.advance()
   assert.equal(r.lie,'Green')
   assert.equal(Math.round(r.target),12)
-  r.aim=towardPin()-.028
+  r.aim=towardPin()+.068
   r.power=.11
   play(2408,2415,[2,5,7,10,12],.3048)
   assert.equal(r.ball.phase,'holed')

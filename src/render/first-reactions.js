@@ -244,7 +244,7 @@ function afterPutt(r,frame){
   const focal=2150*(1-.24*Math.min(1,Math.max(0,(frame-2511)/74)))
   p.origin=r.origin.clone().addScaledVector(V(Math.cos(r.aim),0,Math.sin(r.aim)),-.47)
   const heading=Math.atan2(r.course.pin.x-p.origin.x,r.course.pin.z-p.origin.z)
-  p.yaw=heading-.12+1.05*pan/focal
+  p.yaw=heading+.245+1.05*pan/focal
   p.pitch=.022+tilt/focal
   p.focal=focal
   // The long lens is nearly level with the bank. Pitch the actor out

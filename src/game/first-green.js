@@ -93,7 +93,12 @@ export function firstApproach(x,z,putting,ground,edge){
   // under the long left bunker tapers away behind the pin.
   const back=smooth(4,15,z)
   const left=smooth(-1.8,-9.8,x)
-  const green=putting+.34*back+.12*left-.088*smooth(1.1,5.8,x)
+  // The return putt grid shows a fall to the right of the approach.
+  // Ease into it above the wedge rollback on the front collar. The
+  // extra grade flattens where the steeper side banks take over.
+  const line=clamp(x,-2,1)
+  const tilt=.0225*(line+Math.tanh(x-line))*smooth(-9,-4,z)*smooth(16,5,z)*smooth(10,5.5,Math.abs(x))
+  const green=putting+.34*back+.12*left-.088*smooth(1.1,5.8,x)-tilt
   const shoulder=(.66+1.64*smooth(4,-16,z))*smooth(-3,-12,x)
   const fall=(.4+1.27*smooth(-18,1,z))*smooth(4.6,17,x)
   const rear=smooth(9,20,z)*(.5+.84*smooth(2,9,x)+.3*smooth(-4,-11,x))

@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { PerspectiveCamera, Vector3 } from 'three'
 import { Course } from '../src/game/course.js'
+import { FOOT, YARD } from '../src/game/physics.js'
 import { Round } from '../src/game/round.js'
 import { Replay } from '../src/game/replay.js'
 import { cameraPose } from '../src/render/director.js'
@@ -42,6 +43,68 @@ test('the rise behind the oak tapers into the left bank',()=>{
     const p=onApproach(c,-23-i/4,-53)
     assert.ok(Math.abs(p.y-prev.y)<.09)
     prev=p
+  }
+})
+
+test('the first green falls across the cup and blends into both banks and collars',()=>{
+  const c=new Course(1)
+  const h=(x,z)=>onApproach(c,x,z).y
+  const across=(x,z)=>(h(x+.1,z)-h(x-.1,z))/.2
+  // The transverse grid lines on the return putt show a 1.6–2% fall.
+  for(const [x,z] of [[0,0],[-.24,3.69]]){
+    const slope=across(x,z)
+    assert.ok(slope<-.015&&slope>-.021)
+  }
+  // Compare one-sided grades over a millimetre at each blend boundary.
+  function continuous(f,t){
+    const left=(f(t)-f(t-.001))*1000,right=(f(t+.001)-f(t))*1000
+    assert.ok(Math.abs(left-right)<.001,'change of grade at '+t)
+  }
+  for(const x of [-10,-5.5,-2,1,5.5,10])continuous(a=>h(a,0),x)
+  for(const z of [-9,-4,5,16])continuous(a=>h(-1.5,a),z)
+  for(let x=-4;x<=4;x+=.25){
+    const p=onApproach(c,x,0)
+    assert.ok(c.normal(p.x,p.z).y>.99875,'excess grade at '+x)
+  }
+})
+
+test('the chip passes left, breaks toward the flag and leaves the filmed par putt',()=>{
+  const r=new Round(),replay=new Replay(r)
+  function check(frame,x,z){
+    replay.seek(frame)
+    const p=onApproach(r.course,x,z)
+    assert.ok(Math.hypot(r.current.x-p.x,r.current.z-p.z)<.04,'ball at '+frame)
+  }
+  function counter(first,unit,readings){
+    for(const [i,value] of readings.entries()){
+      replay.seek(first+15*i)
+      assert.equal(Math.round(r.ball.distance/unit),value,'counter at '+replay.frame)
+    }
+  }
+  counter(1875,YARD,[6,11,13,15,16,17,18,19,19,20,20,20,20])
+  check(1940,-1.11,.13)
+  assert.ok(Math.abs(r.ball.firstBounce*30+1857.25-1892)<.3)
+  check(1970,-.84,1.82)
+  check(2058,-.235,3.69)
+  assert.equal(r.ball.phase,'rest')
+  const stop=r.current.clone()
+  replay.seek(2273)
+  assert.ok(r.origin.distanceTo(stop)<1e-7)
+  assert.ok(Math.abs(r.target-12.13)<.03)
+  const pin=r.course.pin
+  const heading=Math.atan2(pin.x-r.origin.x,r.origin.z-pin.z)
+  assert.ok(Math.abs(r.aim-heading-.068)<.002)
+  counter(2415,FOOT,[2,5,7,10,12])
+  check(2445,-.16,1.42)
+  replay.seek(2484.875)
+  assert.equal(r.ball.phase,'sink')
+  assert.deepEqual(r.scores,[])
+  for(const frame of [2485,2599,2600,2485]){
+    replay.seek(frame)
+    assert.deepEqual(r.scores,[4])
+    assert.equal(r.history.length,4)
+    assert.equal(r.hole,frame===2600?2:1)
+    if(frame===2485)assert.equal(r.ball.phase,'holed')
   }
 })
 

@@ -197,7 +197,7 @@ function renderView(showOverlay){
     if(openingReaction){
       const direction=light.userData.direction
       if(inShade)direction.set(.72,.61,.38)
-      else direction.set(-.87,.22,.35)
+      else direction.set(-.68,.22,.642)
       light.target.position.copy(pose.origin)
       light.position.copy(direction.normalize()).multiplyScalar(72).add(light.target.position)
       light.intensity=inShade?2.55:7.9
