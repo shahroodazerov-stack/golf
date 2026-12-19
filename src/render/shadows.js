@@ -23,7 +23,12 @@ export function courseLight(light,r,cue,player){
     // The cap's shadow at address and the pole's shadow on the green
     // determine nearly the same bearing. Keep the lower, backlit sun
     // for the reverse putt angle.
-    if(approach>0&&!r.putt){
+    if(r.putt){
+      // The reverse lens sees the sun just above the right villa. Match
+      // its bearing to the disc at (512,64) when the putter settles.
+      direction.set(-.76672,.19871,.61045).normalize()
+      light.position.copy(direction).multiplyScalar(72).add(light.target.position)
+    }else if(approach>0){
       const green=!player||r.distance<26
       const slope=direction.y
       direction.lerp(green?flagSun:approachSun,approach).normalize()

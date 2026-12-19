@@ -1,3 +1,5 @@
+import { samplePath } from './camera-path.js'
+import { firstChipCamera, firstPuttCamera } from './first-short-game.js'
 import { Vector3 } from 'three'
 import { firstReactionCamera, isFirstReaction } from './first-reactions.js'
 import { GREEN_TURN } from '../game/course.js'
@@ -75,15 +77,7 @@ const approach=[
   [3.45,7.8,3.2,315,292,-.30],
   [4.1,8,3.3,320,290,-.29]
 ]
-function samplePath(path,sec){
-  const i=Math.max(1,path.findIndex(k=>k[0]>=sec))
-  const a=path[Math.max(0,i-2)],b=path[i-1],c=path[i],d=path[Math.min(path.length-1,i+1)]
-  const dt=c[0]-b[0],u=(sec-b[0])/dt
-  return b.map((v,j)=>{
-    const left=dt*(c[j]-a[j])/(c[0]-a[0]),right=dt*(d[j]-v)/(d[0]-b[0])
-    return v+(c[j]-v)*u*u*(3-2*u)+u*(1-u)*((1-u)*left-u*right)
-  })
-}
+
 
 // The background peaks before the player lowers his hands. Parallax
 // against the tee markers and sign reveals the crane lift at the finish.
@@ -961,6 +955,10 @@ export function cameraPose(camera,round) {
     else highlightCamera(camera,r,r.replay.highlight)
   }else if(isFirstReaction(r.replay?.frame)){
     firstReactionCamera(camera,r,r.replay.frame)
+  }else if(r.replay?.index===2){
+    showPlayer=firstChipCamera(camera,c,r.replay.frame)
+  }else if(r.replay?.index===3){
+    firstPuttCamera(camera,r,r.replay.frame)
   }else if(r.replay?.frame>=41520){
     const t=(r.replay.frame-41520)/305
     camera.position.copy(c.pin).add(v(-9.76+5.4*t,4.85+.39*t,18.74-.19*t))
@@ -1142,11 +1140,6 @@ export function cameraPose(camera,round) {
       camera.position.y-=.19*push
       camera.rotation.x-=.014*push
       showPlayer=r.replay.frame<20065
-    }else if(chip && r.replay?.index===2){
-      const push=smooth(.36,2.89,t)
-      camera.position.addScaledVector(forward,3.12*push)
-      camera.position.y+=.032*push
-      camera.rotation.x-=.081*push
     }else if(r.putt && r.replay && t>=cutTime(r)){
       puttingCamera(camera,r)
       showPlayer=r.replay.frame<5070

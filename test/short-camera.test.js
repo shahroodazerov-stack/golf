@@ -1,0 +1,74 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { DirectionalLight, PerspectiveCamera, Vector3 } from 'three'
+import { Round } from '../src/game/round.js'
+import { Replay } from '../src/game/replay.js'
+import { cameraPose } from '../src/render/director.js'
+import { courseLight } from '../src/render/shadows.js'
+import { chipLabels } from '../src/render/first-short-game.js'
+
+const r=new Round(), replay=new Replay(r)
+const camera=new PerspectiveCamera(36,16/9,.04,3000)
+function view(frame){
+  replay.seek(frame)
+  return cameraPose(camera,r)
+}
+function at(p,x,y,tolerance=2.5){
+  const uv=p.clone().project(camera)
+  const col=320*(1+uv.x),row=180*(1-uv.y)
+  assert.ok(Math.abs(col-x)<=tolerance&&Math.abs(row-y)<=tolerance,
+    `frame ${replay.frame} projected ${col},${row} instead of ${x},${y}`)
+}
+
+test('the survey rises past the cap and leaves the landing readout up through the return cut',()=>{
+  assert.equal(view(1704),true)
+  assert.equal(r.scout,false)
+  at(r.current,320,315)
+  assert.equal(view(1705),true)
+  assert.equal(r.scout,true)
+  at(r.course.pin,319,198)
+  assert.equal(view(1750),false)
+  assert.equal(view(1816),false)
+  at(r.course.pin,379,144)
+  assert.equal(view(1817),true)
+  assert.equal(r.scout,false)
+  at(r.current,320,316)
+  at(r.course.pin,355,204)
+  assert.deepEqual(chipLabels(1817),{pinColumn:383,pinRow:37,targetColumn:320,targetRow:213,power:.98,yards:12})
+  assert.equal(chipLabels(1818).pinColumn,355)
+  assert.equal(chipLabels(1745).yards,8)
+  assert.equal(chipLabels(1695).power,.89)
+})
+
+test('the moving chip camera follows the physical bounce and roll all the way to the reaction cut',()=>{
+  for(const [frame,x,y] of [
+    [1917,320.3,208.8],[1940,324,211.4],[1960,322.2,212.8],[1985,323.2,213.2],
+    [2015,323.8,213.7],[2040,323.5,215.3],[2070,321.8,217.8],[2100,320.3,220.7],[2123,320,222.8]
+  ]){
+    assert.equal(view(frame),frame<1948)
+    at(r.current,x,y)
+  }
+  assert.equal(view(2124),true)
+})
+
+test('the putt circles the ball until impact, then pans about a stationary eye',()=>{
+  for(const frame of [2300,2315,2325,2350,2375,2408]){
+    view(frame)
+    at(r.origin,320,316.2,.02)
+    if(frame===2300)at(r.course.pin,321,259)
+    if(frame===2350){
+      at(r.course.pin,304,259)
+      const sun=new DirectionalLight()
+      sun.userData={direction:new Vector3(),chipExposure:{value:1}}
+      courseLight(sun,r,null,true)
+      at(camera.position.clone().add(sun.userData.direction),512,64)
+    }
+  }
+  const eye=camera.position.clone()
+  for(const frame of [2410,2425,2440,2460,2484.99]){
+    view(frame)
+    assert.ok(eye.distanceTo(camera.position)<1e-9)
+  }
+  view(2485)
+  assert.ok(eye.distanceTo(camera.position)>1)
+})

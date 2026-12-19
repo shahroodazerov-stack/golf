@@ -199,14 +199,23 @@ export const approachColor=`
 `
 
 export const firstGrid=`
-      // The grid is laid out in the approach direction. Integrating the
-      // fine lines over the pixel footprint keeps them thin in the flyover.
-      vec2 cells=vec2(local.x-.02*local.y,local.y+.006*local.x)/vec2(1.026,1.103)+vec2(.466,.32);
+      // Use the ball-to-cup axis throughout the read, including the
+      // backswing. Aiming changes the camera without moving the grid.
+      vec2 forward=dot(gridForward,gridForward)>.5?gridForward:vec2(.537,-.844);
+      vec2 right=vec2(-forward.y,forward.x);
+      vec2 axisUV=vec2(dot(rel,right),dot(rel,forward));
+      // One yard across and 1.25 yards along the short-game grid.
+      // The distant approach survey uses a coarser lateral spacing.
+      vec2 cells=axisUV/vec2(.9144,1.143)+vec2(.519,.256);
+      if(distance(ball.xz,cup.xz)>32.){
+        cells=(axisUV+axisUV.yx*vec2(-.02,.006))/vec2(1.026,1.103)+vec2(.466,.32);
+      }
+      // Integrate each line over the pixel footprint in the flyover.
       vec2 footprint=max(fwidth(cells),vec2(.00001));
       vec2 reach=abs(fract(cells+.5)-.5);
       vec2 aa=1.-smoothstep(vec2(.01),vec2(.97),reach/footprint);
       float stroke=max(aa.x,aa.y);
-      vec2 fall=vec2(dot(slope,vec2(.844,.537)),dot(slope,vec2(.537,-.844)));
+      vec2 fall=vec2(dot(slope,right),dot(slope,forward));
       vec2 bead=abs(fract(cells-sign(fall)*fract(clock*.49))-.5);
       float dotDist=min(length(vec2(reach.x,bead.y)),length(vec2(reach.y,bead.x)));
       float point=1.-smoothstep(.006,.024+length(footprint)*.34,dotDist);

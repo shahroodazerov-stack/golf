@@ -79,6 +79,7 @@ uniform float peninsula;
 uniform float aerial;
 uniform vec3 lightDir;
 uniform vec3 cup;
+uniform vec2 gridForward;
 uniform vec2 shadeSize;
 uniform vec2 shadeOffset;
 uniform float clock;
@@ -523,6 +524,7 @@ export function terrain(scene,c,shade) {
     fifteenthHole:{value:Number(c.number===15)},sixteenthHole:{value:Number(c.number===16)},eighteenthHole:{value:Number(c.number===18)},
     firstHole:{value:Number(c.number===1)},secondHole:{value:Number(c.number===2)},lightDir:{value:c.sun.clone()},
     chipExposure:scene.userData.chipExposure??{value:1},
+    gridForward:{value:new T.Vector2(.537,-.844).normalize()},
     cup:{value:c.pin},ball:{value:c.tee.clone()},showGrid:{value:0},clock:{value:0}
   }
   mat.onBeforeCompile=shader=>{

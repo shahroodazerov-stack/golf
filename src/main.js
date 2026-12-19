@@ -258,8 +258,10 @@ function renderView(showOverlay){
   const readGreen=!(frame>=24143&&frame<24422||frame>=31018&&frame<31296)&&!clip
   const grid=r.address&&(r.scout&&r.distance<225||r.distance<28)
   const windingUp=r.state==='swing'&&r.distance<28
+  ground.gridForward.value.set(c.pin.x-r.origin.x,c.pin.z-r.origin.z).normalize()
   ground.showGrid.value=!readGreen?0:grid?1:windingUp?clamp(-30*r.swingTime,0,1):0
   ground.clock.value=r.time
+  flag.root.scale.y=frame>=1686&&frame<2124?2.027/2.275:1
   flag.update(r.time,!openingReaction&&!exchange&&!r.putt&&cue?.name!=='bluff'&&cue?.name!=='lastGreen'&&(clip?.scene!=='walk'||clip.reverse))
   if(waves)waves.value=r.time
   crowd.time.value=r.time
