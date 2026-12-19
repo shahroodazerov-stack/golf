@@ -1,20 +1,22 @@
+import {portraitFace,portraitHand} from './spectatorPortrait.js'
 import * as T from 'three'
 import {smooth} from '../game/physics.js'
 import {shoulderX,shoulderY,elbowY,wristY,armZ} from './spectatorMotion.js'
 
 export const surface={
   shirt:0,hip:1,skin:2,shoe:3,hair:4,leg:5,cap:6,face:7,neck:8,
-  forearm:9,sleeve:10,skirt:11,thigh:12,tail:13,collar:14,phone:15
+  forearm:9,sleeve:10,skirt:11,thigh:12,tail:13,collar:14,phone:15,
+  mouth:16,eye:17,glasses:18,locks:19,band:20
 }
 const fixed=[-1,-1,0],chest=[0,0,0],head=[1,1,0]
 const templates=new WeakMap()
 
-// Use the original MakeHuman facial geometry at both resolutions. Build
+// Use the MakeHuman facial geometry at all three resolutions. Build
 // continuous clothing panels and arm rings in the bind pose so sleeve,
 // shorts and belt edges stay on a seam as the elbows and wrists move.
 export function spectatorGeometry(data){
   if(templates.has(data))return templates.get(data).clone()
-  const close=data.f.length>3000
+  const portrait=!!data.vertices,close=portrait || data.f.length>3000
   const points=[],bind=[],regions=[],details=[],faces=[]
   function vertex(part,joint,x,y,z,ao=1,dx=0,dz=0){
     const id=regions.length
@@ -44,39 +46,74 @@ export function spectatorGeometry(data){
       }
     }
   }
-  const sides=close?12:6,limb=close?8:5
+  const sides=portrait?16:close?12:6,limb=close?8:5
 
-  // On the distant mesh collapse details smaller than one pixel at a
-  // typical 40 px spectator height. Preserve nose, cheek and jaw contours.
-  const ids=new Map()
-  for(let i=0;i<data.f.length;i+=3){
-    const tri=data.f.slice(i,i+3)
-    if(tri.some(k=>data.v[k*3+1]<1.548))continue
-    const face=tri.map(k=>{
-      const [x,y,z]=data.v.slice(k*3,k*3+3)
-      const id=close?k:[x,y,z].map(v=>Math.round(v/.038)).join(',')
-      if(!ids.has(id))ids.set(id,vertex(surface.face,head,x,y,z,.76+.24*smooth(1.565,1.678,y)))
-      return ids.get(id)
-    })
-    if(new Set(face).size===3)faces.push(...face)
+  if(portrait){
+    portraitFace(surface,head,data,vertex,faces)
+  }else{
+    // On the distant mesh collapse details smaller than one pixel at a
+    // typical 40 px spectator height. Preserve nose, cheek and jaw contours.
+    const ids=new Map()
+    for(let i=0;i<data.f.length;i+=3){
+      const tri=data.f.slice(i,i+3)
+      if(tri.some(k=>data.v[k*3+1]<1.548))continue
+      const face=tri.map(k=>{
+        const [x,y,z]=data.v.slice(k*3,k*3+3)
+        const id=close?k:[x,y,z].map(v=>Math.round(v/.038)).join(',')
+        if(!ids.has(id))ids.set(id,vertex(surface.face,head,x,y,z,.76+.24*smooth(1.565,1.678,y)))
+        return ids.get(id)
+      })
+      if(new Set(face).size===3)faces.push(...face)
+    }
   }
   panel(surface.neck,limb,[
     [1.478,.081,.077,0,.02,.42],
     [1.568,.056,.065,0,.024,.74],
     [1.642,.061,.083,0,.041,.67]
   ],y=>[0,1,smooth(1.505,1.613,y)])
-  panel(surface.hair,sides,[
+  panel(surface.hair,sides,portrait?[
+    [1.668,.077,.095,0,.04,.66],
+    [1.7,.085,.118,0,.052,.84],
+    [1.768,.09,.121,0,.053,.97],
+    [1.799,.08,.103,0,.052,1.02],
+    [1.831,.054,.068,0,.057,1.04],
+    [1.845,.001,.001,0,.05]
+  ]:[
     [1.673,.086,.103,0,.035,.61],
     [1.756,.095,.124,0,.047,.95],
     [1.804,.073,.088,0,.047,1.08],
     ...(close?[[1.826,.042,.054,0,.047,1.04]]:[]),
     [1.833,.001,.001,0,.039]
   ],head,(p,s,c,j)=>{
-    if(j===0){
+    if(portrait && j<2){
+      const front=smooth(.17,.89,c),rear=Math.max(0,-c)
+      p[1]+=(j===0?.078:.055)*front-.045*rear
+      p[2]+=j===0?.018*front:.006*front
+      p[0]+=.004*s
+    }else if(j===0){
       p[1]+=.073*Math.max(c,0)-.061*Math.max(-c,0)
       p[2]+=.023*Math.max(c,0)
     }
   })
+  if(portrait){
+    // The ends dip over the nape. The smaller panels frame the temples
+    // and meet the back panel under the crown.
+    panel(surface.locks,14,[
+      [1.421,.079,.031,0,-.113,.77],
+      [1.467,.106,.049,0,-.102,.85],
+      [1.578,.097,.058,0,-.068,.92],
+      [1.676,.089,.061,0,-.023,.88],
+      [1.744,.078,.068,0,-.002]
+    ],head,(p,s,c,j)=>{
+      p[1]+=j===0?.015*Math.sin(15*s):0
+      p[2]+=.026*s*s
+    })
+    for(const side of [-1,1])panel(surface.hair,6,[
+      [1.672,.004,.012,side*.079,.063,.7],
+      [1.726,.011,.048,side*.081,.063,.9],
+      [1.763,.014,.048,side*.073,.064]
+    ],head)
+  }
   panel(surface.tail,close?8:5,[
     [1.456,.025,.018,0,-.134,.62],
     [1.548,.057,.036,0,-.126,.81],
@@ -114,7 +151,20 @@ export function spectatorGeometry(data){
     [1.504,.189,.103,0,.014,1],
     [1.544,.059,.071,0,.015,.75]
   ],spine,folds)
-  if(close)panel(surface.collar,sides,[
+  if(portrait)panel(surface.collar,sides,[
+    [1.519,.136,.116,0,.022,.8],
+    [1.526,.117,.108,0,.023,.98],
+    [1.548,.078,.089,0,.02,1.11],
+    [1.556,.071,.082,0,.02,.95],
+    [1.554,.054,.067,0,.022,.58]
+  ],chest,(p,s,c,j)=>{
+    // The front panels fold out over the chest, framing the placket.
+    const front=smooth(.13,.9,c)
+    const tip=smooth(.64,.92,c)*(1-smooth(.92,1,c))
+    p[1]-=front*[.024,.021,.017,.014,.013][j]+tip*.024*(1-.23*j)
+    p[2]+=front*[.008,.011,.016,.013,.009][j]+.004*tip-.041*smooth(.94,1,c)
+  })
+  else if(close)panel(surface.collar,sides,[
     [1.506,.113,.118,0,.013,.7],
     [1.527,.093,.101,0,.017,1.05],
     [1.565,.075,.083,0,.016,.8]
@@ -193,7 +243,9 @@ export function spectatorGeometry(data){
     if(close && !data.footwear)for(let k=1;k<limb-1;k++)faces.push(sole,sole+k+1,sole+k)
 
     const cx=side*shoulderX,upper=side>0?2:5
-    const arm=y=>[upper,upper+1,smooth(elbowY+.071,elbowY-.066,y)]
+    const arm=y=>portrait && y>shoulderY
+      ?[upper,0,.53*smooth(shoulderY,shoulderY+.06,y)]
+      :[upper,upper+1,smooth(elbowY+.071,elbowY-.066,y)]
     const hand=y=>[upper+1,upper+2,smooth(wristY,wristY-.048,y)]
     const cuff=[wristY,.032,.037,cx,armZ,.76,-.004,-.003]
     const seam=[1.259,.057,.061,cx,armZ,.72,-.008,-.007]
@@ -202,7 +254,10 @@ export function spectatorGeometry(data){
       ...(close?[[1.268,.064,.069,cx,armZ,.93,-.008,-.009]]:[]),
       [1.425,.073,.084,cx,armZ,1,-.009,-.008],
       [shoulderY+.018,.061,.071,cx,armZ,1,-.008,-.006],
-      [shoulderY+.052,.024,.029,cx,armZ,.97]
+      ...(portrait?[
+        [shoulderY+.046,.041,.046,cx-.017*side,armZ,.98],
+        [shoulderY+.053,.008,.01,cx-.039*side,armZ]
+      ]:[[shoulderY+.052,.024,.029,cx,armZ,.97]])
     ],arm)
     panel(surface.forearm,limb,[
       cuff,
@@ -212,18 +267,28 @@ export function spectatorGeometry(data){
       ...(close?[[elbowY+.056,.055,.059,cx,armZ,.94,-.006,-.007]]:[]),
       seam
     ],arm)
-    panel(surface.skin,close?8:5,[
-      [wristY-.169,.006,.014,cx-.015*side,armZ,.71],
-      ...(close?[[wristY-.149,.011,.031,cx-.009*side,armZ,.83]]:[]),
-      [wristY-.117,.015,.041,cx-.003*side,armZ,.93],
-      [wristY-.067,.023,.047,cx,armZ,1],
-      cuff
-    ],hand)
-    if(close)panel(surface.skin,5,[
-      [wristY-.107,.005,.009,cx-.024*side,armZ+.051,.82],
-      [wristY-.071,.013,.017,cx-.019*side,armZ+.044,1],
-      [wristY-.014,.013,.012,cx-.013*side,armZ+.021,.91]
-    ],hand)
+    if(portrait){
+      portraitHand(panel,surface.skin,hand,cx,side,cuff)
+      if(side===-1)panel(surface.band,8,[
+        [wristY+.015,.034,.041,cx,armZ],
+        [wristY+.019,.038,.045,cx,armZ],
+        [wristY+.044,.038,.045,cx,armZ],
+        [wristY+.048,.034,.041,cx,armZ]
+      ],arm)
+    }else{
+      panel(surface.skin,close?8:5,[
+        [wristY-.169,.006,.014,cx-.015*side,armZ,.71],
+        ...(close?[[wristY-.149,.011,.031,cx-.009*side,armZ,.83]]:[]),
+        [wristY-.117,.015,.041,cx-.003*side,armZ,.93],
+        [wristY-.067,.023,.047,cx,armZ,1],
+        cuff
+      ],hand)
+      if(close)panel(surface.skin,5,[
+        [wristY-.107,.005,.009,cx-.024*side,armZ+.051,.82],
+        [wristY-.071,.013,.017,cx-.019*side,armZ+.044,1],
+        [wristY-.014,.013,.012,cx-.013*side,armZ+.021,.91]
+      ],hand)
+    }
     if(side===1)panel(surface.phone,4,[
       [wristY-.139,.047,.009,cx-.052,armZ+.019],
       [wristY+.009,.047,.009,cx-.052,armZ+.019]

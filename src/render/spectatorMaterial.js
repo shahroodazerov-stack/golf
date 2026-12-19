@@ -7,6 +7,9 @@ const parts=Object.entries(surface).map(([name,id])=>'#define fan_'+name+' '+id+
 const rig=/* glsl */`
   ${parts}
   uniform highp sampler2D fanPose;
+  #ifdef FAN_PORTRAIT
+    uniform float fanTime;
+  #endif
   attribute float region;
   attribute vec3 rig;
   attribute vec3 detail;
@@ -24,13 +27,71 @@ const rig=/* glsl */`
 
   // Use the same silhouette and transforms in both render passes.
   void poseFan(inout vec3 p,inout vec3 n){
-    if((region==fan_cap && hat.a<0.) || (region==fan_hair && hat.a>=0.) ||
+    bool cover=hat.a>=0.;
+    #ifdef FAN_PORTRAIT
+      // Lower the crown to a visor band, retaining the full brim.
+      if(cover && motion.w<.215){
+        cover=false;
+        if(region==fan_cap && p.y>1.75){
+          p.y=1.75+.33*(p.y-1.75);
+          p.xz+=.004*n.xz;
+        }
+      }
+    #endif
+    if((region==fan_cap && hat.a<0.) || (region==fan_hair && cover) ||
       (region==fan_tail && (wardrobe.x<.6 || motion.x>.55)) ||
       (region==fan_skirt && trousers.a<2.) || (region==fan_phone && motion.y<=.93)){
       p=vec3(0.);
       return;
     }
-    p.xz+=wardrobe.x*detail.yz;
+    #ifdef FAN_PORTRAIT
+      bool locks=wardrobe.x>.61 && motion.x<-.16;
+      if((region==fan_locks && !locks) || (region==fan_tail && locks) ||
+         (region==fan_glasses && complexion.a>=0.) ||
+         (region==fan_band && (wardrobe.z>.84 || motion.x<.1))){
+        p=vec3(0.);
+        return;
+      }
+      // Preserve UVs and the fit between cheeks, eyes, lips and eyewear
+      // while changing the width, nose bridge, jaw and eye separation.
+      if(region==fan_face || region==fan_eye || region==fan_mouth || region==fan_glasses){
+        float jaw=1.-smoothstep(1.606,1.717,p.y);
+        float nose=smoothstep(.142,.173,p.z)*(1.-smoothstep(.012,.039,abs(p.y-1.674)));
+        float eyes=1.-smoothstep(.01,.037,abs(p.y-1.712));
+        float front=smoothstep(.072,.141,p.z);
+        float cycle=abs(fract(fanTime*(.174+.117*motion.w)+motion.x)-.5);
+        if(region!=fan_glasses){
+          float blink=1.-smoothstep(.002,.023,cycle);
+          float closed=.18+.82*blink;
+          p.y+=closed*eyes*front*(1.-smoothstep(.01,.027,abs(abs(p.x)-.0334)))*(1.713-p.y);
+        }
+        p.x*=1.+(.22*(motion.w-.5)-.115*wardrobe.x)*jaw+.071*motion.x*eyes*front;
+        p.y+=(.013*motion.x+.004*wardrobe.x)*jaw;
+        p.z+=(.025*(motion.z-.5)-.004*wardrobe.x)*nose-.007*wardrobe.x*jaw*front;
+        p.y+=.0024*max(0.,1.-abs(abs(p.x)-.021)*68.)*(1.-smoothstep(.004,.014,abs(p.y-1.64)))*front;
+      }else if(region==fan_hair || region==fan_locks){
+        float wave=sin(105.*p.x+41.*p.y+67.*p.z+6.*motion.x);
+        p+=n*(.003+(.003+.003*motion.w)*wave);
+        float fringe=smoothstep(.092,.147,p.z)*(1.-smoothstep(1.748,1.805,p.y));
+        p.y+=fringe*(.014*motion.x+.014*sin(25.*p.x+4.*motion.w));
+        p.x+=.015*motion.x*smoothstep(1.765,1.84,p.y);
+        if(region==fan_locks)p.x+=.013*sin(2.51*fanTime+motion.x)*(1.-smoothstep(1.42,1.61,p.y));
+        p.y+=(.009+.009*motion.x)*smoothstep(1.716,1.82,p.y);
+      }
+    #endif
+    // On the close face these channels store UVs, elsewhere they are
+    // offsets that fit clothing to the wearer's build.
+    if(region!=fan_face)p.xz+=wardrobe.x*detail.yz;
+    #ifdef FAN_PORTRAIT
+      if(rig.x==1. || region==fan_neck){
+        // Body width varies independently of height. Keep the head and
+        // neck in proportion on both slender and broad builds.
+        float head=region==fan_neck?smoothstep(1.48,1.62,p.y):1.;
+        float aspect=instanceMatrix[1].y/length(instanceMatrix[0].xyz);
+        p.xz*=mix(1.,aspect,.72*head);
+        p.y-=.013*head;
+      }
+    #endif
     // Shift the pelvis over a planted foot. The unloaded leg can then
     // bend forward and step out, with both soles at ground level.
     bool seated=wardrobe.y>=2.;
@@ -91,6 +152,10 @@ const rig=/* glsl */`
 const varying=/* glsl */`
   varying vec4 vFanPart;
   varying vec3 vFanTrim;
+  #ifdef FAN_PORTRAIT
+    varying vec4 vPortrait;
+    uniform sampler2D portraitMap;
+  #endif
 `
 const fabric=/* glsl */`
   #include <color_vertex>
@@ -113,9 +178,19 @@ const fabric=/* glsl */`
   if(region==fan_shoe)vColor.rgb=mix(vec3(.027,.027,.032),vec3(.82,.82,.76),step(0.,wardrobe.w));
   if(region==fan_face){
     float fringe=max(smoothstep(1.735,1.777,position.y),smoothstep(1.61,1.726,position.y)*(1.-smoothstep(.036,.122,position.z)));
+    fringe*=1.-smoothstep(.073,.083,abs(position.x));
     vColor.rgb=mix(pigment,hairColor,fringe);
     vColor.rgb*=1.-.47*vFanTrim.z*smoothstep(1.624,1.716,position.y);
   }
+  #ifdef FAN_PORTRAIT
+    vPortrait=vec4(detail.yz,motion.x,wardrobe.x);
+    if(region==fan_sleeve || region==fan_forearm)vPortrait.z=wardrobe.z;
+    if(region==fan_locks)vColor.rgb=hairColor;
+    if(region==fan_band)vColor.rgb=vec3(.021,.026,.034);
+    if(region==fan_eye)vColor.rgb=vec3(.52,.468,.413)*(1.-.49*vFanTrim.z);
+    if(region==fan_glasses)vColor.rgb=vec3(.022,.034,.053);
+    if(region==fan_mouth)vColor.rgb=vec3(.043,.019,.015);
+  #endif
   float sunlit=smoothstep(25.,92.,-instanceMatrix[3].z);
   float exposure=mix(.19+.13*motion.z,.69+.23*motion.y,sunlit)*abs(hat.a);
   vColor.rgb*=detail.x*(.68+.19*position.y)*exposure;
@@ -128,6 +203,21 @@ const details=/* glsl */`
   float style=vFanTrim.x;
   float ax=abs(p.x);
   if(abs(part-fan_face)<.3 && p.z>.096){
+    #ifdef FAN_PORTRAIT
+      vec3 texel=texture2D(portraitMap,vPortrait.xy).rgb;
+      // Use the local skin shading and lip colour without replacing
+      // the complexion of the individual with the source skin tone.
+      vec3 shade=clamp(texel*vec3(5.7,16.,28.),vec3(.115),vec3(1.39));
+      diffuseColor.rgb*=mix(vec3(1.),shade,.79);
+      float brow=abs(p.y-1.732+12.*(ax-.033)*(ax-.033));
+      diffuseColor.rgb*=1.-.51*(1.-smoothstep(.002,.005,brow))*(1.-smoothstep(.021,.031,abs(ax-.033)));
+      if(vPortrait.w<.42 && vPortrait.z>.36){
+        float line=1.636+.016*smoothstep(.023,.058,ax)+.004*sin(p.x*50.);
+        float stubble=1.-smoothstep(line-.012,line+.007,p.y);
+        diffuseColor.rgb*=1.-.49*stubble;
+      }
+      if(vFanTrim.y>.7 && ax<.012 && abs(p.y-1.715)<.0028)diffuseColor.rgb*=.09;
+    #else
     // The eye sockets, lip line, brows and lenses are in bind-pose
     // coordinates, so the detail turns with the head and hat.
     vec2 eye=vec2(ax-.033,p.y-1.709);
@@ -145,6 +235,36 @@ const details=/* glsl */`
       float shade=max(1.-smoothstep(.018,.021,lens),bridge*(1.-smoothstep(.062,.078,ax)));
       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.018,.025,.032)+.036*smoothstep(-.008,.017,eye.y),shade);
     }
+    #endif
+  #ifdef FAN_PORTRAIT
+  }else if(abs(part-fan_eye)<.3){
+    vec2 pupil=vec2(ax-.0334,p.y-1.713);
+    float iris=length(pupil);
+    diffuseColor.rgb*=.1+.9*smoothstep(.0041,.0055,iris);
+    diffuseColor.rgb*=.21+.79*smoothstep(.0018,.0026,iris);
+    diffuseColor.rgb+=vec3(.077)*(1.-smoothstep(.0004,.0014,length(pupil-vec2(.0015,.0016))));
+  }else if(abs(part-fan_glasses)<.3){
+    diffuseColor.rgb+=vec3(.029,.041,.054)*smoothstep(1.708,1.718,p.y);
+    float rim=length(vec2((ax-.034)/.03,(p.y-1.711)/.019));
+    diffuseColor.rgb*=1.-.7*smoothstep(.867,.937,rim);
+  }else if(abs(part-fan_cap)<.3){
+    float azimuth=atan(p.z-.048,p.x);
+    float seam=abs(fract(azimuth*.95493)-.5);
+    diffuseColor.rgb*=.76+.24*smoothstep(.009,.025,seam);
+    if(p.z>.154 && p.y>1.751 && p.y<1.766 && ax<.019){
+      float crest=abs(ax-1.63*(1.765-p.y));
+      if(crest<.0046)diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.45),.71);
+    }
+  }else if(abs(part-fan_hair)<.3 || abs(part-fan_locks)<.3){
+    float strand=sin(p.x*682.+p.y*173.+p.z*432.+sin(311.*p.x+121.*p.y)*3.);
+    diffuseColor.rgb*=.97+.097*strand;
+  }else if((abs(part-fan_sleeve)<.3 && vPortrait.z>=.14) ||
+           (abs(part-fan_forearm)<.3 && vPortrait.z>.84)){
+    if(style<.17){
+      float stripe=1.-smoothstep(.19,.27,abs(fract(p.y*15.6)-.5));
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.64,.65,.62),.66*stripe*(1.-smoothstep(.006,.04,fwidth(p.y))));
+    }else if(style>.84 && vPortrait.z>.84)diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.42,.45,.46),.79);
+  #endif
   }else if(abs(part-fan_skin)<.3 && p.y<.797){
     float seam=abs(fract((p.z-.019)*48.+.5)-.5);
     diffuseColor.rgb*=.71+.29*smoothstep(.032,.16,seam);
@@ -155,6 +275,15 @@ const details=/* glsl */`
       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.64,.65,.62),.68*stripe*fade);
     }else if(style<.29 && abs(p.y-1.345)<.042)diffuseColor.rgb*=.41;
     if(p.z>.07 && p.y>1.388 && ax<.012)diffuseColor.rgb*=.56;
+    #ifdef FAN_PORTRAIT
+      float wrinkles=sin(117.*p.y+19.*ax+sin(56.*ax))*(1.-smoothstep(1.19,1.33,p.y));
+      diffuseColor.rgb*=1.+.068*wrinkles;
+      if(p.z>.08 && p.y>1.386 && ax<.0045){
+        float button=length(vec2(ax,mod(p.y-1.405,.041)-.02));
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.58),1.-smoothstep(.002,.004,button));
+      }
+      if(style>.76 && p.x>.073 && p.x<.099 && p.z>.08 && abs(p.y-1.393)<.006)diffuseColor.rgb=vec3(.4);
+    #endif
   }else if(abs(part-fan_hip)<.3 && p.y>1.003){
     diffuseColor.rgb*=p.z>.079 && ax<.025?.83:.24;
   }else if(abs(part-fan_shoe)<.3){
@@ -171,10 +300,13 @@ const details=/* glsl */`
   else if(abs(part-fan_skirt)<.3 && p.y<.67 && style<.44)diffuseColor.rgb*=.37;
 `
 
-export function dressSpectators(mesh,texture){
+export function dressSpectators(mesh,texture,skin,time){
+  if(skin)mesh.material.defines={FAN_PORTRAIT:1}
   const pose={value:texture}
   mesh.material.onBeforeCompile=shader=>{
     shader.uniforms.fanPose=pose
+    if(skin)shader.uniforms.fanTime=time
+    if(skin)shader.uniforms.portraitMap={value:skin}
     shader.vertexShader=rig+varying+shader.vertexShader
       .replace('#include <color_vertex>',fabric)
       .replace('#include <beginnormal_vertex>',`
@@ -205,8 +337,10 @@ export function dressSpectators(mesh,texture){
   }
   if(!mesh.castShadow)return
   const depth=mesh.customDepthMaterial=new T.MeshDepthMaterial()
+  if(skin)depth.defines={FAN_PORTRAIT:1}
   depth.onBeforeCompile=shader=>{
     shader.uniforms.fanPose=pose
+    if(skin)shader.uniforms.fanTime=time
     shader.vertexShader=rig+shader.vertexShader.replace('#include <begin_vertex>',`
       #include <begin_vertex>
       vec3 unusedNormal=normal;

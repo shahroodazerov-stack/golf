@@ -5,7 +5,9 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { random, secondPoint, GREEN_TURN } from '../game/course.js'
 import { villa } from './villa.js'
 import { cypress } from './cypress.js'
-import { mesh, box } from './common.js'
+import { mesh, box, texture } from './common.js'
+import { galleryLOD,portraitLimit } from './spectatorLOD.js'
+import { readPortrait } from './spectatorPortrait.js'
 import { spectatorGeometry } from './spectatorGeometry.js'
 import { spectatorMotion } from './spectatorMotion.js'
 import { dressSpectators } from './spectatorMaterial.js'
@@ -22,7 +24,15 @@ const pick=(a,rng)=>a[Math.floor(rng()*a.length)]
 
 export async function loadFans(){
   const fetchPart=async name=>(await fetch(import.meta.env.BASE_URL+'assets/'+name+'.json')).json()
-  return Promise.all([fetchPart('fan'),fetchPart('near')])
+  const [far,near,head]=await Promise.all([fetchPart('fan'),fetchPart('near'),
+    fetch(import.meta.env.BASE_URL+'assets/spectatorHead.bin')])
+  if(head.ok){
+    const portrait=readPortrait(await head.arrayBuffer())
+    portrait.footwear=true
+    portrait.map=texture('complexion.webp')
+    near.portrait=far.portrait=portrait
+  }
+  return [far,near]
 }
 
 export function people(scene,items,model,rng,time,cheer,castShadow=false){
@@ -65,11 +75,26 @@ export function people(scene,items,model,rng,time,cheer,castShadow=false){
   for(const [key,value] of Object.entries(attributes)){
     geometry.setAttribute(key,new T.InstancedBufferAttribute(new Float32Array(value),4))
   }
-  audience.castShadow=castShadow
-  audience.receiveShadow=true
-  cullInstances(audience,.57)
-  dressSpectators(audience,spectatorMotion(audience,time,cheer))
-  scene.add(audience)
+  function animate(mesh,skin){
+    mesh.castShadow=castShadow
+    mesh.receiveShadow=true
+    dressSpectators(mesh,spectatorMotion(mesh,time,cheer),skin,time)
+  }
+  animate(audience)
+  if(!model.portrait){
+    cullInstances(audience,.57)
+    scene.add(audience)
+    return
+  }
+  const count=Math.min(portraitLimit,items.length)
+  const precise=spectatorGeometry(model.portrait)
+  for(const name of Object.keys(attributes)){
+    precise.setAttribute(name,new T.InstancedBufferAttribute(new Float32Array(count*4),4))
+  }
+  const front=new T.InstancedMesh(precise,new T.MeshLambertMaterial(),count)
+  front.instanceColor=new T.InstancedBufferAttribute(new Float32Array(count*3),3)
+  animate(front,model.portrait.map)
+  scene.add(galleryLOD(audience,front))
 }
 
 export function signage(w,h,draw) {

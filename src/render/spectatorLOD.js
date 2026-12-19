@@ -1,0 +1,87 @@
+import * as T from 'three'
+
+// A 360-line replay frame is the common reference across pixel ratios.
+// A standard spectator is about 1.8 metres tall. Include a face and
+// separate fingers only when that figure fills a quarter of the frame.
+const portraitHeight=88
+export const portraitLimit=32
+
+function attributes(mesh){
+  return [mesh.instanceMatrix,mesh.instanceColor,
+    ...Object.values(mesh.geometry.attributes).filter(a=>a.isInstancedBufferAttribute)]
+}
+function mark(attribute,count){
+  if(!count)return
+  attribute.clearUpdateRanges()
+  attribute.addUpdateRange(0,count*attribute.itemSize)
+  attribute.needsUpdate=true
+}
+
+// Three updates this LOD before traversing its children and before
+// rendering shadow maps. Each person belongs to at most one draw and is
+// posed exactly once, with the same wardrobe and timing in both tiers.
+export function galleryLOD(base,detail){
+  const group=new T.LOD()
+  const count=base.count
+  const sources=attributes(base).map(a=>a.array.slice())
+  const meshes=[base,detail],destinations=meshes.map(attributes)
+  group.add(...meshes)
+  base.geometry.computeBoundingBox()
+  base.computeBoundingSphere()
+  const matrix=new T.Matrix4()
+  const bounds=Array.from({length:count},(_,i)=>{
+    base.getMatrixAt(i,matrix)
+    return base.geometry.boundingBox.clone().applyMatrix4(matrix).expandByScalar(.59)
+  })
+  for(const mesh of meshes){
+    mesh.boundingSphere=base.boundingSphere.clone()
+    mesh.boundingSphere.radius+=.59
+    for(const a of attributes(mesh))a.setUsage(T.DynamicDrawUsage)
+  }
+  const previous=new Uint8Array(count).fill(255),choice=new Uint8Array(count)
+  const pixels=new Float32Array(count),candidates=[]
+  const modelView=new T.Matrix4(),clip=new T.Matrix4(),frustum=new T.Frustum()
+  const compare=(i,j)=>pixels[j]-pixels[i]
+  group.update=camera=>{
+    modelView.multiplyMatrices(camera.matrixWorldInverse,group.matrixWorld)
+    clip.multiplyMatrices(camera.projectionMatrix,modelView)
+    frustum.setFromProjectionMatrix(clip)
+    const focal=180*camera.projectionMatrix.elements[5]
+    const view=modelView.elements,actors=sources[0]
+    candidates.length=0
+    for(let i=0;i<count;i++){
+      if(!frustum.intersectsBox(bounds[i])){
+        // An out-of-view spectator may still cast a shadow on the green.
+        choice[i]=base.castShadow?1:0
+        continue
+      }
+      choice[i]=1
+      const a=i*16
+      const depth=-(view[2]*actors[a+12]+view[6]*(actors[a+13]+.91)+view[10]*actors[a+14]+view[14])
+      pixels[i]=1.8*actors[a+5]*focal/(camera.isPerspectiveCamera?Math.max(.05,depth):1)
+      if(pixels[i]>=portraitHeight)candidates.push(i)
+    }
+    if(candidates.length>portraitLimit)candidates.sort(compare)
+    for(let i=0;i<Math.min(portraitLimit,candidates.length);i++)choice[candidates[i]]=2
+    let changed=false
+    for(let i=0;i<count;i++)if(choice[i]!==previous[i]){changed=true;break}
+    if(!changed)return
+    previous.set(choice)
+    for(const mesh of meshes)mesh.count=0
+    for(let i=0;i<count;i++){
+      const index=choice[i]-1
+      if(index<0)continue
+      const out=destinations[index],dst=meshes[index].count++
+      for(let k=0;k<out.length;k++){
+        const attr=out[k],size=attr.itemSize
+        for(let j=0;j<size;j++)attr.array[dst*size+j]=sources[k][i*size+j]
+      }
+    }
+    for(let i=0;i<meshes.length;i++){
+      const mesh=meshes[i]
+      mesh.visible=mesh.count>0
+      for(const attr of destinations[i])mark(attr,mesh.count)
+    }
+  }
+  return group
+}

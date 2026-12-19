@@ -76,6 +76,17 @@ export function spectatorMotion(mesh,time,cheer){
       wrist.set(s*.203,1.066,.055)
       pole.set(s*1.4,-.15,-.47)
       fingers.set(-s*.14,-1,.39)
+    }else if(stance>=.72 && stance<.805){
+      // Loosely hold the opposite wrist behind the back.
+      wrist.set(s*.078,1.031+s*.019,-.174)
+      pole.set(s*.68,-1,-.55)
+      fingers.set(-s*.85,-.47,.1)
+    }else if(stance>=.805 && stance<.859 && s*phase>0){
+      // Shield the eyes while looking for the ball.
+      wrist.set(s*.17,1.757+.008*sway,.222)
+      pole.set(s*1.46,-.45,-.29)
+      fingers.set(-s,.036,-.078)
+      palm.set(0,s,0)
     }else if(stance>.93){
       // Hold the phone still even while those nearby applaud.
       wrist.set(s*.065,1.478,.406)
@@ -92,6 +103,8 @@ export function spectatorMotion(mesh,time,cheer){
     let amount=high
       ?clamp((energy-.035-.148*pace)/.803)
       :clamp((energy-.012-.097*pace)/(.423+.167*pace))
+    const rear=!seated && stance>=.72 && stance<.805
+    if(rear)amount=high?energy:clamp((energy-.01*pace)/.64)
     if(stance>.93 || gesture<.17)amount=0
     if(gesture>.76 && amount>0){
       // A wave, a single raised arm, or both hands up for a big finish.
@@ -103,7 +116,7 @@ export function spectatorMotion(mesh,time,cheer){
       // Brief palm contact, then a slower opening. Each person keeps one
       // cadence for both hands. The opposite wrist is slightly staggered.
       const overhead=gesture>.69
-      const beat=(time.value*(2.37+pace*1.29)+phase)*Math.PI
+      const beat=(time.value*(2.37+pace*1.29)+phase+.038*sway)*Math.PI
       const open=Math.max(0,Math.abs(Math.sin(beat))*1.09-.09)
       const spread=.031+(.087+.058*pace)*open
       const lift=overhead?1.938:1.254+.17*pace+.023*Math.sin(phase*2+time.value*3)
@@ -112,6 +125,8 @@ export function spectatorMotion(mesh,time,cheer){
     }
     if(amount>0){
       const arc=amount*(1-amount)
+      // The rear clasp needs a wider path to clear the waistband.
+      if(rear)wrist.x+=s*1.1*arc
       wrist.z+=(high?1.16:.67)*arc
       fingers.z+=2.7*arc
       pole.lerp(temp.set(s*(high?1.18:.58),-.91,-.47),amount)
@@ -154,8 +169,8 @@ export function spectatorMotion(mesh,time,cheer){
       pitch=clamp(-Math.atan2(dy,range),-.62,.43)
     }
     const glance=.157*sway*smooth(.74,1,Math.cos((.42+.29*stance)*t+Math.PI*phase))
-    const lean=.021+.023*phase+.016*Math.cos(.87*slow)+(seated?.134*stance-.046:0)
-    chest.makeRotationFromEuler(angles.set(lean,.215*yaw+.028*sway,.034*phase+.021*sway))
+    const lean=.025+.029*phase+.023*Math.cos(.87*slow)+(seated?.134*stance-.046:0)
+    chest.makeRotationFromEuler(angles.set(lean,.232*yaw+.041*sway,.039*phase+.028*sway))
     temp.set(0,.99,0).applyMatrix4(chest).negate()
     temp.y+=.99+.005*Math.sin(2.1*slow)+.014*energy*Math.sin(6*t+phase)
     chest.setPosition(temp)

@@ -146,6 +146,28 @@ test('heads follow a world-space ball, including a tee at the world origin',()=>
   assert.ok(Math.abs(look().x)<.01)
 })
 
+test('a spectator shades one eye while another releases a rear clasp around the hips',()=>{
+  const {mesh,time,cheer,joint}=spectators(2)
+  const {motion}=mesh.geometry.attributes
+  motion.setXYZW(0,.35,.77,.45,.43)
+  motion.setXYZW(1,.74,.83,.34,.62)
+  const wrist=(i,s)=>new T.Vector3(s*shoulderX,wristY,armZ).applyMatrix4(joint(i,s===1?4:7))
+  mesh.onBeforeRender()
+  assert.ok(wrist(1,1).y>1.65)
+  assert.ok(wrist(1,-1).y<1.1)
+  for(const side of [-1,1])assert.ok(wrist(0,side).z<-.12)
+  for(let f=1;f<=20;f++){
+    time.value=f/30
+    cheer.value=.65*smooth(0,.6,time.value)
+    mesh.onBeforeRender()
+    for(const side of [-1,1]){
+      const hand=wrist(0,side)
+      if(Math.abs(hand.z)<.07)assert.ok(Math.abs(hand.x)>.16)
+    }
+  }
+  for(const side of [-1,1])assert.ok(wrist(0,side).z>.31)
+})
+
 test('culled rows, rewind and animated shadows all use the correct pose',()=>{
   const {mesh,time,matrices}=spectators(25,{spacing:3})
   function pan(x){
