@@ -423,3 +423,31 @@ test('the lead fingers tighten around steel below the rubber grip and reopen for
     assert.equal(gap(0),handle)
   }
 })
+
+test('raising either arm supports its shoulder while the collar and sleeve hem stay in place',()=>{
+  const actor=new Golfer(new Scene(),asset)
+  const club=clubs[12],pose=swingPose(-1,club,'Full',1,RADIUS)
+  pose.torsoQ.identity()
+  const apply=side=>{
+    const palm=(sign,p)=>p.set(sign*(side===sign?.632:.226),side===sign?1.99:.758,.025)
+    actor.update(new Vector3(),0,club,'Full',0,1,0,{...pose,palm})
+  }
+  apply(0)
+  assert.deepEqual(actor.yoke,[0,0])
+  const {attributes:{position},morphAttributes:{position:deltas}}=asset.geometry.polo
+  for(const side of [1,-1]){
+    apply(side)
+    assert.deepEqual(actor.yoke,side>0?[1,0]:[0,1])
+    const delta=deltas[side>0?0:1]
+    let peak=0
+    for(let i=0;i<position.count;i++){
+      const x=side*position.getX(i),y=position.getY(i)
+      const lift=new Vector3().fromBufferAttribute(delta,i)
+      if(x<.078||y<1.331||x>.31)assert.equal(lift.lengthSq(),0)
+      peak=Math.max(peak,lift.y)
+    }
+    assert.ok(peak>.035&&peak<.06)
+  }
+  apply(0)
+  assert.deepEqual(actor.yoke,[0,0])
+})

@@ -1,4 +1,4 @@
-import {BufferAttribute,MathUtils} from 'three'
+import {BufferAttribute,BufferGeometry,MathUtils} from 'three'
 
 const fade=(a,b,t)=>MathUtils.smoothstep(t,a,b)
 
@@ -170,5 +170,41 @@ export function tailor(geo,part){
       }
     }
     position.setXYZ(i,x,y,z)
+  }
+}
+
+// Skinning averages the rotations of the torso and upper arm. At full
+// elevation that pulls the shared cloth between the two pivots inward.
+// Lift the yoke before skinning so it spans the shoulder as a shirt does.
+export function shoulderTargets(geo){
+  const {position,normal,skinIndex,skinWeight}=geo.attributes
+  geo.morphTargetsRelative=true
+  const targets=geo.morphAttributes
+  targets.position=[]
+  targets.normal=[]
+  for(const sign of [1,-1]){
+    const shape=new BufferGeometry()
+    const lifted=position.clone()
+    const upper=sign===1?7:13
+    for(let i=0;i<position.count;i++){
+      const x=position.getX(i)*sign,y=position.getY(i)
+      const side=fade(.094,.16,x)*(1-fade(.22,.305,x))
+      const rise=.049*side*fade(1.344,1.53,y)
+      if(!rise)continue
+      let bend=0
+      for(let j=0;j<4;j++)if(skinIndex.getComponent(i,j)===upper)bend+=skinWeight.getComponent(i,j)
+      const tilt=1.13*bend
+      lifted.setXY(i,sign*(x+rise*Math.sin(tilt)),y+rise*Math.cos(tilt))
+    }
+    shape.setIndex(geo.index)
+    shape.setAttribute('position',lifted)
+    shape.computeVertexNormals()
+    const facing=shape.attributes.normal
+    for(let i=0;i<lifted.array.length;i++){
+      lifted.array[i]-=position.array[i]
+      facing.array[i]-=normal.array[i]
+    }
+    targets.position.push(lifted)
+    targets.normal.push(facing)
   }
 }

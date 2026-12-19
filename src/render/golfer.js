@@ -6,7 +6,7 @@ import { facialTargets, Expression } from './expression.js'
 import { lobBlade, lobHosel, polishedSteel } from './wedgeSteel.js'
 import { Hand, handMaterial } from './hands.js'
 import { shoes, plantFoot } from './footwear.js'
-import { tailor } from './tailor.js'
+import { tailor, shoulderTargets } from './tailor.js'
 import { swingPose, jointBetween } from './swing.js'
 
 const V=(...a)=>new T.Vector3(...a)
@@ -179,6 +179,7 @@ export function buildPlayer(rig,data,skinMap){
       sculptFace(g)
     }
     g.computeVertexNormals()
+    if(name==='polo')shoulderTargets(g)
     if(name==='skin'){
       smoothSkin(g)
       facialTargets(g)
@@ -226,6 +227,7 @@ export class Golfer {
       material.side=T.DoubleSide
       const m=new T.SkinnedMesh(g,material)
       m.bind(skeleton,new T.Matrix4())
+      if(name==='polo')this.yoke=m.morphTargetInfluences
       if(name==='skin')this.expression=new Expression(this.bones.head,m)
       m.frustumCulled=false
       m.castShadow=m.receiveShadow=true
@@ -366,7 +368,9 @@ export class Golfer {
       const elbow=jointBetween(shoulder,wrist,pole,.291,.303,pose.bends?.[left?0:1])
       if(raised){
         const lift=elbow.clone().sub(shoulder).normalize().dot(torsoUp)
-        raised.setComponent(left?0:1,T.MathUtils.smoothstep(lift,-.81,.56))
+        const i=left?0:1
+        raised.setComponent(i,T.MathUtils.smoothstep(lift,-.81,.56))
+        if(this.yoke)this.yoke[i]=T.MathUtils.smoothstep(lift,-.47,.19)
       }
       segment(upper,lower,shoulder,elbow)
       segment(lower,hand,elbow,wrist)

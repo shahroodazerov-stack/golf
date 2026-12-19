@@ -17,6 +17,10 @@ const cloth=`
     float x=d/width;
     return exp(-x*x);
   }
+  // A pressed crease has a shadowed lip and a wider rolled edge.
+  float fold(float d,float width){
+    return ridge(d,width)-.78*ridge(d-.95*width,.58*width);
+  }
   float weave(vec3 p){
     vec2 cell=floor((p.xy+vec2(.61,.23)*p.z)*1180.);
     return fract(52.9829189*fract(dot(cell,vec2(.06711,.00584))))-.5;
@@ -50,14 +54,43 @@ export function poloMaterial(){
     float bunch=ridge(along-.078,.082)*smoothstep(.153,.229,x);
     float crease=ridge(pull-.047,.0087)-.77*ridge(pull-.033,.0058)
       +.56*ridge(pull-.081,.0093)-.63*ridge(pull-.093,.0061);
-    height+=bunch*crease*(.00072+.00336*raised);
+    height+=bunch*crease*(.00072+.00115*raised);
     float armpit=smoothstep(.061,.192,x)*(1.-smoothstep(.193,.24,x));
     float flank=y-.39*x+.015*sin(19.*x+2.*z);
     height+=armpit*(.0017*ridge(flank-1.215,.014)-.002*ridge(flank-1.233,.006)
       +.0022*ridge(flank-1.249,.013))*(.52+.76*front);
-    float acrossBack=y+.17*x+.255*x*x;
-    height+=raised*back*(.0027*ridge(acrossBack-1.406,.014)
-      -.0027*ridge(acrossBack-1.425,.011)+.0021*ridge(acrossBack-1.467,.013));
+    // When both hands rise, the cloth pulls taut across the shoulder
+    // blades. Wrinkles flatten out as the arms come back down.
+    float reach=smoothstep(.36,.76,min(armRaise.x,armRaise.y));
+    float compression=reach*back*(1.-smoothstep(.062,.162,abs(rest.x-.013)))
+      *smoothstep(1.166,1.258,y)*(1.-smoothstep(1.433,1.483,y));
+    if(compression>0.){
+      float level=y+.22*x*x+.0033*sin(16.*rest.x+28.*y);
+      float span=.56+.44*sin(39.*rest.x+14.*y);
+      float folds=fold(level-1.434,.008)+.9*fold(level-1.411,.008)
+        +.57*span*fold(level-1.391,.009)+.21*fold(level-1.378,.007)
+        +.57*fold(level-1.363,.009)+.66*fold(level-1.34,.011)
+        +.97*fold(level-1.319,.009)+.44*span*fold(level-1.274,.016)
+        +.65*span*fold(level-1.249,.01)+.48*fold(level-1.201,.012);
+      height+=compression*.0043*folds;
+      dye*=1.+compression*(.45*folds-.19);
+    }
+    // Radiating folds in the yoke meet tightly bunched short sleeves.
+    float fan=x+.52*(y-1.487)+.003*sin(74.*x+13.*y);
+    float gather=smoothstep(.046,.091,x)*(1.-smoothstep(.151,.224,x))
+      *smoothstep(1.415,1.493,y)*(1.-smoothstep(1.554,1.572,y));
+    float yokeWave=.87*fold(fan-.084,.007)+fold(fan-.108,.009)
+      +.6*fold(fan-.125,.009)+fold(fan-.156,.011)+.47*fold(fan-.174,.005);
+    float turn=along+.073*across+.127*z+.008*sin(32.*across-24.*z+23.*along);
+    float bunchWave=fold(turn-.027,.008)*smoothstep(-.042,.028,across)
+      +.76*fold(turn-.058,.007)+.43*fold(turn-.069,.006)
+      +.71*fold(turn-.098,.012)+fold(turn-.132,.008)*(1.-smoothstep(-.024,.039,across))
+      +.49*fold(turn-.161,.006);
+    float sleeveFold=raised*smoothstep(.174,.23,x)*smoothstep(-.02,.055,along)
+      *(1.-smoothstep(.143,.205,along));
+    float pucker=1.27*gather*yokeWave*raised+.79*sleeveFold*bunchWave;
+    height+=.0037*pucker;
+    dye+=.27*pucker-.07*sleeveFold;
     dye-=.13*armpit*ridge(y-1.344,.048)*(1.-.39*raised);
     dye-=.16*ridge(y-1.061,.018);
     // The throat opens into a narrow double-folded placket. Put the buttons
