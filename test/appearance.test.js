@@ -137,6 +137,33 @@ test('blinking, opening the jaw and smiling deform the face without moving the h
   for(const eye of actor.expression.eyes)assert.ok(eye.quaternion.equals(new Quaternion()))
 })
 
+// Measure the actual metal, including the bent hosel and rounded ends.
+function clubClearance(actor,ball){
+  const p=new Vector3(),nearest=new Vector3(),triangle=new Triangle()
+  let lowest=Infinity,best=Infinity,touch
+  for(const part of actor.club.children){
+    const {index,attributes:{position}}=part.geometry
+    const count=index?.count??position.count
+    function point(target,i){
+      target.fromBufferAttribute(position,index?index.getX(i):i).applyMatrix4(part.matrixWorld)
+      lowest=Math.min(lowest,target.y)
+    }
+    for(let k=0;k<count;k+=3){
+      point(triangle.a,k)
+      point(triangle.b,k+1)
+      point(triangle.c,k+2)
+      triangle.closestPointToPoint(ball,p)
+      const distance=ball.distanceToSquared(p)
+      if(distance<best){
+        best=distance
+        nearest.copy(p)
+        touch=part
+      }
+    }
+  }
+  return {lowest,nearest,touch}
+}
+
 test('the lob wedge touches the bottom half of the ball while its sole clears the turf',()=>{
   const actor=new Golfer(new Scene(),asset)
   // Centre of the ball is the origin in XZ. Apply the measured 60°
@@ -154,19 +181,7 @@ test('the lob wedge touches the bottom half of the ball while its sole clears th
   for(const p of [chip,full,chip]){
     actor.update(ball,Math.PI/2,club,'Chip',0,.97,0,p)
     actor.root.updateMatrixWorld(true)
-    let lowest=Infinity,nearest=new Vector3(1,1,1)
-    for(const part of actor.club.children){
-      const {index,attributes:{position}}=part.geometry
-      const point=i=>new Vector3().fromBufferAttribute(position,index?index.getX(i):i)
-        .applyMatrix4(part.matrixWorld)
-      const count=index?.count??position.count
-      for(let i=0;i<count;i+=3){
-        const triangle=new Triangle(point(i),point(i+1),point(i+2))
-        lowest=Math.min(lowest,triangle.a.y,triangle.b.y,triangle.c.y)
-        const p=triangle.closestPointToPoint(ball,new Vector3())
-        if(p.distanceToSquared(ball)<nearest.distanceToSquared(ball))nearest=p
-      }
-    }
+    const {lowest,nearest}=clubClearance(actor,ball)
     assert.ok(lowest>=0&&lowest<(p===chip?.001:.006))
     assert.ok(Math.abs(nearest.distanceTo(ball)-RADIUS)<.0001)
     assert.ok(nearest.y<RADIUS&&nearest.x<0)
@@ -450,4 +465,37 @@ test('raising either arm supports its shoulder while the collar and sleeve hem s
   }
   apply(0)
   assert.deepEqual(actor.yoke,[0,0])
+})
+
+test('the putter stays square above the turf and meets the equator of the ball',()=>{
+  const actor=new Golfer(new Scene(),asset)
+  const ball=new Vector3(0,RADIUS,0),club=clubs[13]
+  function apply(pose){
+    actor.update(ball,Math.PI/2,club,'Putt',0,.64,0,pose)
+    actor.root.updateMatrixWorld(true)
+    return actor.club.children.find(part=>part.material.customProgramCacheKey()==='putter-head')
+  }
+  for(const tapIn of [false,true]){
+    for(const frame of [-30,-9,-3,-1,0,1,2,6,9]){
+      const pose=swingPose(frame/30,club,'Putt',.64,RADIUS,tapIn)
+      const blade=apply(pose)
+      const face=new Vector3(1,0,0).applyQuaternion(blade.quaternion).applyQuaternion(actor.club.quaternion)
+      const target=new Vector3(1,0,0).addScaledVector(pose.shaft,-pose.shaft.x).normalize()
+      assert.ok(face.dot(target)>.99999)
+      const {lowest,nearest,touch}=clubClearance(actor,ball)
+      assert.ok(lowest>0)
+      if(frame<=0)assert.ok(nearest.distanceTo(ball)>=RADIUS-1e-7)
+      if(frame===0){
+        assert.equal(touch,blade)
+        assert.ok(nearest.distanceTo(new Vector3(-RADIUS,RADIUS,0))<1e-7)
+      }
+    }
+    const carry=swingPose(0,club,'Putt',.64,RADIUS)
+    carry.clubQ=new Quaternion().setFromAxisAngle(new Vector3(0,1,0),1.3)
+    const head=apply(carry)
+    assert.deepEqual(head.position,new Vector3(-.005,.99,0))
+    assert.ok(head.quaternion.equals(new Quaternion()))
+    head.geometry.computeBoundingBox()
+    assert.ok(Math.abs(head.geometry.boundingBox.getSize(new Vector3()).z-.102)<1e-6)
+  }
 })
