@@ -1,5 +1,7 @@
 import * as T from 'three'
 import { mesh, box, texture, disposeScene } from './common.js'
+import { poloMaterial, pantsMaterial, collar, waistband } from './apparel.js'
+import { cap, eyes, complexion, sculptFace, smoothSkin } from './portrait.js'
 import { tailor } from './tailor.js'
 import { swingPose, jointBetween } from './swing.js'
 
@@ -20,28 +22,6 @@ function taper(group,material,a,b,r1,r2,segments=16) {
   obj.position.lerpVectors(a,b,.5)
   obj.quaternion.copy(qBetween(up.clone(),b.clone().sub(a)))
   return obj
-}
-
-function cap(head,dark,white) {
-  const top=mesh(head,new T.SphereGeometry(1,36,18,0,Math.PI*2,0,1.63),dark,0,.069,-.003)
-  top.scale.set(.089,.102,.114)
-  top.position.z=.005
-  // The cap band runs low at the back and clears the ears at the sides.
-  const band=mesh(head,new T.CylinderGeometry(.089,.084,.03,48,1,true),dark,0,.056,.005)
-  band.scale.z=1.28
-  band.rotation.x=-.124
-  const brim=ellipse(head,dark,0,.06,.13,.091,.006,.088)
-  brim.rotation.x=.18
-  for(let i=0;i<brim.geometry.attributes.position.count;i++) {
-    const p=brim.geometry.attributes.position
-    p.setY(i,p.getY(i)-3*p.getX(i)**2)
-  }
-  brim.geometry.computeVertexNormals()
-  ellipse(head,dark,0,.171,-.003,.009,.005,.009)
-  for(let i of [-1,1]){
-    taper(head,white,V(-.012,.096,.119),V(.011,.099+i*.005,.118),.0017,.001)
-    ellipse(head,dark,.055*i,.021,-.057,.012,.041,.036)
-  }
 }
 
 // The club grip is closed through impact. When he acknowledges the
@@ -154,6 +134,10 @@ export async function loadPlayer() {
     return file==='json'?r.json():r.arrayBuffer()
   }
   const [rig,data]=await Promise.all([get('json'),get('bin')])
+  return buildPlayer(rig,data,texture('complexion.webp'))
+}
+
+export function buildPlayer(rig,data,skinMap){
   let offset=0
   function read(type,count,n) {
     const arr=new type(data,offset,count*n)
@@ -195,10 +179,12 @@ export async function loadPlayer() {
       }
     }
     tailor(g,name)
+    if(name==='skin')sculptFace(g)
     g.computeVertexNormals()
+    if(name==='skin')smoothSkin(g)
     geometry[name]=g
   }
-  return {rig,geometry}
+  return {rig,geometry,skinMap}
 }
 
 export class Golfer {
@@ -220,11 +206,10 @@ export class Golfer {
     this.root.updateMatrixWorld(true)
     const skeleton=new T.Skeleton(bones)
     this.skeleton=skeleton
-    const red=mat(caddie?0x7ba3bc:0x891010), slacks=mat(caddie?0xc2c6c8:0x29292a), capMat=mat(caddie?0xefefe9:0x232426)
+    const red=caddie?mat(0x7ba3bc):poloMaterial()
+    const slacks=caddie?mat(0xc2c6c8):pantsMaterial()
     const leather=mat(0x202124,.31),trim=mat(0x555459,.44),glove=mat(0xefefed)
-    const skin=mat(0xfff4e7,.62)
-    if(caddie)skin.color.set(0x9e8879)
-    else skin.map=texture('complexion.webp')
+    const skin=caddie?mat(0x9e8879,.62):complexion(asset.skinMap)
     this.materials={polo:red,pants:slacks,skin}
     for(const [name,g] of Object.entries(geometry)){
       const material=this.materials[name]
@@ -245,17 +230,16 @@ export class Golfer {
       this.root.add(m)
     }
     const {head,torso,pelvis}=this.bones
-    cap(head,capMat,glove)
+    cap(head,caddie)
+    eyes(head)
     if(caddie){
       // The gap above the adjustable strap reveals a patch of dark hair.
       ellipse(head,leather,0,.079,-.102,.038,.026,.013)
-      ellipse(head,capMat,0,.057,-.11,.057,.009,.005)
+      ellipse(head,mat(0xefefe9),0,.057,-.11,.057,.009,.005)
       ellipse(head,leather,0,.012,-.071,.064,.042,.027)
     }
     for(let side of [-1,1]) {
       const tag=side===1?'L':'R'
-      const eye=ellipse(head,mat(0xa48f76),.031*side,.043,.082,.013,.005,.015)
-      ellipse(head,leather,eye.position.x,.043,.096,.006,.005,.002)
       shoes(this.bones['foot'+tag],side,leather,caddie?glove:trim)
       if(caddie)mesh(this.bones['foot'+tag],new T.CylinderGeometry(.047,.043,.066,16),glove,0,.047,.008)
       const hand=this.bones['hand'+tag]
@@ -270,39 +254,9 @@ export class Golfer {
       ellipse(grip,handMat,0,0,0,.038,.052,.036)
       for(let j=0;j<4;j++)ellipse(grip,handMat,-.018*side,-.03+j*.019,.014,.028,.012,.023)
       ellipse(grip,handMat,side*.019,.007,.023,.015,.041,.019).rotation.z=-side*.28
-      // Fold each collar point down over the placket.
-      const tab=new T.BufferGeometry()
-      tab.setAttribute('position',new T.Float32BufferAttribute([
-        .011*side,.585,.102, .086*side,.593,.05,
-        .049*side,.516,.124, .102*side,.548,.089
-      ],3))
-      tab.setIndex(side>0?[0,2,1,1,2,3]:[0,1,2,1,3,2])
-      tab.computeVertexNormals()
-      mesh(torso,tab,red)
     }
-    const band=mesh(torso,new T.CylinderGeometry(.082,.094,.054,36,1,true),red,0,.584,.022)
-    band.scale.z=.991
-    band.rotation.x=-.17
-    // Underlay closes the collar when the player lowers his chin.
-    ellipse(torso,red,0,.539,.069,.061,.057,.043)
-    if(!caddie){
-      // Small embroidered marks beneath the collar and on the chest.
-      const stitch=mat(0xcfccc3)
-      for(const [x,y,z,side] of [[0,.491,-.101,1],[.106,.451,.124,-1]]){
-        const patch=ellipse(torso,stitch,x,y,z,.029,.004,.0024)
-        patch.rotation.set(-.09,.19*(side-1),.11*side)
-        ellipse(torso,stitch,x-.013,y+.007,z,.011,.003,.0023)
-      }
-    }
-    box(torso,red,0,.508,.116,.026,.094,.009)
-    for(let i=0;i<2;i++)ellipse(torso,0x65140f,0,.486+i*.028,.123,.004,.004,.003)
-    const belt=mesh(pelvis,new T.CylinderGeometry(1,1.03,.049,48),leather,0,.07,.025)
-    belt.scale.set(.169,1,.118)
-    box(pelvis,trim,0,.07,.145,.063,.043,.009)
-    for(const a of [-2.35,-1.36,-.65,.65,1.36,2.35]){
-      const loop=box(pelvis,caddie?leather:slacks,.17*Math.sin(a),.07,.025+.12*Math.cos(a),.016,.061,.009)
-      loop.rotation.y=a
-    }
+    collar(torso,caddie)
+    waistband(pelvis,leather,trim,caddie?leather:slacks)
     this.club=new T.Group()
     this.root.add(this.club)
   }
@@ -316,7 +270,11 @@ export class Golfer {
       const m=child.material
       if(!m.userData.sunlight){
         m.userData.sunlight={value}
-        m.onBeforeCompile=shader=>{
+        // Retain the skin and garment programs when exposure changes.
+        const compile=m.onBeforeCompile,key=m.customProgramCacheKey()
+        m.customProgramCacheKey=()=>key+'-exposed'
+        m.onBeforeCompile=(shader,renderer)=>{
+          compile.call(m,shader,renderer)
           shader.uniforms.sunlight=m.userData.sunlight
           shader.fragmentShader='uniform float sunlight;\n'+shader.fragmentShader.replace(
             '#include <opaque_fragment>',
@@ -363,6 +321,8 @@ export class Golfer {
     this.club.position.copy(grip)
     this.club.quaternion.copy(pose.clubQ??qBetween(up.clone(),shaft.clone()))
     this.club.scale.y=shaftLength
+    const raised=this.materials.polo.userData.raised
+    const torsoUp=raised&&up.clone().applyQuaternion(torsoQ)
     for(let sign of [-1,1]) {
       const left=sign===1
       const side=left?'L':'R'
@@ -392,6 +352,10 @@ export class Golfer {
       else pole.lerp(V(-.175,-.48,-1),pose.follow)
       pose.pole?.(sign,pole)
       const elbow=jointBetween(shoulder,wrist,pole,.291,.303,pose.bends?.[left?0:1])
+      if(raised){
+        const lift=elbow.clone().sub(shoulder).normalize().dot(torsoUp)
+        raised.setComponent(left?0:1,T.MathUtils.smoothstep(lift,-.81,.56))
+      }
       segment(upper,lower,shoulder,elbow)
       segment(lower,hand,elbow,wrist)
       place(hand,palm,this.club.quaternion)

@@ -43,8 +43,11 @@ function refine(geo){
 }
 
 // The original sleeve cuts across two rings of the source topology.
-// Bring the open boundary onto one plane per arm before subdividing.
-function sleeveEdges({index,attributes:{position}}){
+// Project the cut onto a common cross section of the upper arm. The two
+// coincident pairs on the outside of the cuff need room for the turnback.
+const shoulderX=.197251,shoulderY=1.457957
+const ax=.65765,ay=.753324
+function poloEdges({index,attributes:{position}}){
   const open=new Set(),count=position.count
   for(let j=0;j<index.count;j++){
     const a=index.getX(j),b=index.getX(j%3===2?j-2:j+1)
@@ -59,19 +62,60 @@ function sleeveEdges({index,attributes:{position}}){
   }
   for(const i of border){
     const x=position.getX(i),y=position.getY(i),z=position.getZ(i)
+    if(y>1.55){
+      // Slip the raw edge under the folded collar and cut the throat lower.
+      position.setXYZ(i,.93*x,1.556,.019+.942*(z-.019))
+      continue
+    }
     if(Math.abs(x)<.21||y>1.43||y<1.2)continue
-    const d=.819*(y-1.307)-.574*(Math.abs(x)-.321)-.03*(z-.02)
-    position.setXYZ(i,x+.574*d*Math.sign(x),y-.819*d,z+.03*d)
+    const dx=Math.abs(x)-shoulderX,dy=y-shoulderY
+    const u=ay*dx+ax*dy,d=ax*dx-ay*dy
+    let a=Math.atan2(z-.017,u)
+    if(d>.207)a+=a<1?.12:-.16
+    const cross=.056*Math.cos(a)-.004
+    const length=.2+.002*Math.sin(2*a)
+    position.setXYZ(i,Math.sign(x)*(shoulderX+ax*length+ay*cross),
+      shoulderY-ay*length+ax*cross,.019+.061*Math.sin(a))
+  }
+}
+
+// Give both sides of the contact between a sleeve and its bicep the same
+// rigid motion at the hem. Blend back to the original elbow weights below.
+function fitSleeve({position,skinIndex,skinWeight},i,skin){
+  const x=position.getX(i),y=position.getY(i),z=position.getZ(i)
+  if(Math.abs(x)<.205||y<1.17||y>1.454)return
+  const dx=Math.abs(x)-shoulderX,dy=y-shoulderY
+  const u=ay*dx+ax*dy,d=ax*dx-ay*dy,w=z-.016
+  const side=x>0?7:13
+  if(Math.hypot(u,w)>.092||d<.08||d>.256)return
+  const rigid=fade(.095,.15,d)*(1-fade(.2,.255,d))
+  for(let j=0;j<4;j++){
+    const bone=skinIndex.getComponent(i,j)
+    const weight=skinWeight.getComponent(i,j)
+    skinWeight.setComponent(i,j,weight*(1-rigid)+(bone===side?rigid:0))
+  }
+  if(skin){
+    // Hide the open upper-arm cut under the sleeve even at full extension.
+    const tuck=1-.28*(1-fade(.087,.167,d))
+    position.setXYZ(i,Math.sign(x)*(shoulderX+ax*d+ay*u*tuck),
+      shoulderY-ay*d+ax*u*tuck,.016+w*tuck)
+  }else{
+    const gather=fade(.081,.126,d)*(1-fade(.164,.19,d))
+    const crush=.019*Math.sin(194*d+21*u+16*w)*gather
+    const width=1-.063*gather+crush
+    position.setXYZ(i,Math.sign(x)*(shoulderX+ax*d+ay*u*width),
+      shoulderY-ay*d+ax*u*width,.016+w*width)
   }
 }
 
 // Taper each leg around its own axis. Above the inseam the two sides
 // share vertices, so narrow the seat around the centre of the pelvis.
 export function tailor(geo,part){
-  if(part==='polo')sleeveEdges(geo)
+  if(part==='polo')poloEdges(geo)
   if(part!=='skin')refine(geo)
   const {position}=geo.attributes
   for(let i=0;i<position.count;i++){
+    if(part==='polo'||part==='skin')fitSleeve(geo.attributes,i,part==='skin')
     let x=position.getX(i),y=position.getY(i),z=position.getZ(i)
     const side=Math.sign(x)
     if(part==='pants'||part==='skin'&&y<.93){
@@ -93,6 +137,9 @@ export function tailor(geo,part){
       }
     }else if(part==='polo'){
       const torso=1-fade(.166,.267,Math.abs(x))
+      const throat=fade(.031,.082,z)*(1-fade(.004,.067,Math.abs(x)))
+      y-=.032*fade(1.49,1.558,y)*throat
+      z-=.006*fade(1.501,1.541,y)*throat
       const waist=1-fade(1.069,1.256,y)
       x*=1-torso*(.023+.076*waist)
       z=.027+(z-.027)*(1-torso*(.115+.038*waist))
