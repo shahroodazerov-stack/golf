@@ -270,8 +270,10 @@ function chipPose(t,height,power){
   const mix=(a,b,w)=>{
     for(let i=1;i<a.length;i++)a[i]+=(b[i]-a[i])*w
   }
-  if(drive<1&&t<14){
-    mix(club,interpolate(t,shortChip),(1-drive)*(1-smooth(10,14,t)))
+  // Keep the lower finish on a three-yard chip while the ball rolls.
+  // Both strokes start to gather the shaft at the same time.
+  if(drive<1&&t<55){
+    mix(club,interpolate(t,shortChip),(1-drive)*(1-smooth(30,55,t)))
     mix(body,chipBody[0],.52*(1-drive)*smooth(-.2,-3.5,t))
   }
   // A feathered shot needs less travel and less speed through impact.
@@ -304,11 +306,13 @@ function chipPose(t,height,power){
   const neckQ=rotation(neck,0,0).multiply(torsoQ.clone().slerp(headQ,.51))
   // As the club comes upright the shaft slides down through both hands.
   // Let the right arm swing clear of the belt before it falls to the side.
-  const slide=(.13*smooth(52,67,t)+.44*smooth(62,86,t)+.09*smooth(87,100,t))*shaftLength/length
+  const slide=(.13*smooth(63,73,t)+.44*smooth(66,81,t)+.09*smooth(87,100,t))*shaftLength/length
+  const loose=smooth(60,68,t)*(1-smooth(79,86,t))
   const release=smooth(86,100,t)
   grip.addScaledVector(shaft,-slide)
   return {pelvis:vector(x,y,z),hipQ:rotation(17-11*smooth(25,88,t),hip,0),torsoQ,headQ,neckQ,
     bends:[el,er,kl,kr],grip,shaft,shaftLength,reach,stance:.158,chest,release,
+    leftRelaxAmount:.23*loose,relaxAmount:.18*loose+release,
     heel:.048*smooth(.1,11,t)+.055*smooth(69,95,t)+.41*smooth(90,107,t),
     back:smooth(-17,-5,t)*(1-smooth(-5,0,t))*(.54+.46*drive)*(1-soft),
     follow:smooth(0,8,t)*(1-soft),relaxed:release>.65,

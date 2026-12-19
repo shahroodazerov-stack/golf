@@ -95,3 +95,67 @@ test('chip follows through without elbow flips, lifting the lead foot or losing 
     }
   }
 })
+
+test('the checked finish turns the blade by the cap before the handle drops past the belt',()=>{
+  const rig=JSON.parse(readFileSync(new URL('../public/assets/player.json',import.meta.url)))
+  const player=new Golfer(new Scene(),{rig,geometry:{}},true)
+  // Measured camera stations relative to the lie. Compare the swing to
+  // those views independently of the current follow camera settings.
+  function view(frame,x,y,z,pitch,yaw,focal){
+    const camera=new PerspectiveCamera(360/Math.PI*Math.atan(180/focal),16/9,.04,3000)
+    camera.position.set(x,y,z)
+    camera.rotation.set(pitch,yaw,0,'YXZ')
+    camera.updateMatrixWorld()
+    const time=(frame-1857.25)/30
+    const p=pose(time*30,.97)
+    player.update(new Vector3(0,RADIUS,0),0,wedge,'Chip',time,.97,0,p)
+    const b=player.bones
+    return {p,b,check(q,u,v,r=6){
+      const pt=new Vector3(q.z-p.reach,q.y*.906,-q.x).project(camera)
+      const d=Math.hypot(320*(1+pt.x)-u,180*(1-pt.y)-v)
+      assert.ok(d<r,'projected error '+d.toFixed(2)+' at frame '+frame)
+    }}
+  }
+  {
+    const {p,b,check}=view(1869,-.0109,1.2071,4.5992,.01798,-.00439,537.24)
+    check(b.handL.position.clone().lerp(b.handR.position,.5),272,205)
+    check(tip(p),282,203)
+    assert.equal(p.leftRelaxAmount,0)
+  }
+  {
+    const {p,b,check}=view(1923,-.0422,1.3778,2.5137,-.01583,-.00918,523.52)
+    check(new Vector3(0,.069,.001).applyQuaternion(p.headQ).add(b.head.position),257,138)
+    check(new Vector3(0,.5265,-.060).applyQuaternion(p.torsoQ).add(p.pelvis),241,179)
+    check(b.lowerL.position,174,228)
+    check(tip(p),244,125)
+    assert.ok(p.leftRelaxAmount>0&&p.leftRelaxAmount<.3)
+    assert.equal(p.release,0)
+  }
+  {
+    const {p,b,check}=view(1929,-.0121,1.4044,1.8752,-.01635,-.00921,522.77)
+    check(b.lowerL.position,121,253,9)
+    check(p.grip.clone().addScaledVector(p.shaft,-.12*p.shaftLength),124,348,12)
+    assert.ok(p.leftRelaxAmount>.2&&p.relaxAmount>.15)
+  }
+})
+
+test('the longer chip checks higher and both strokes keep a fixed arm span limit',()=>{
+  for(const f of [14,19,25]){
+    const long=pose(f,.97),short=pose(f,.29)
+    assert.ok(long.grip.y-short.grip.y>.09)
+    assert.ok(long.grip.x-short.grip.x>.09)
+  }
+  const rig=JSON.parse(readFileSync(new URL('../public/assets/player.json',import.meta.url)))
+  const player=new Golfer(new Scene(),{rig,geometry:{}},true)
+  for(const power of [.01,.19,.29,.61,.97,1]){
+    for(let f=0;f<=110;f+=.5){
+      const p=pose(f,power)
+      player.update(new Vector3(0,RADIUS,0),0,wedge,'Chip',f/30,power,0,p)
+      for(const s of ['L','R']){
+        const b=player.bones
+        assert.ok(b['upper'+s].position.distanceTo(b['hand'+s].position)<.689)
+        assert.ok(b['thigh'+s].position.distanceTo(b['foot'+s].position)<.903)
+      }
+    }
+  }
+})
