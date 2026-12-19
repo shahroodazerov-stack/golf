@@ -499,3 +499,30 @@ test('the putter stays square above the turf and meets the equator of the ball',
     assert.ok(Math.abs(head.geometry.boundingBox.getSize(new Vector3()).z-.102)<1e-6)
   }
 })
+
+test('the three-wood meets the ball on its lofted face on both the tee and fairway',()=>{
+  const actor=new Golfer(new Scene(),asset)
+  const club=clubs[1]
+  const tee=[RADIUS+.033,.9561168363411078,
+    new Quaternion(.9344684221451339,-.034253491727121804,.012981821405968496,.3541566583181339)]
+  const fairway=[RADIUS,.9836164679951889,
+    new Quaternion(.9387899686140017,-.033447342848005074,.012207807173797073,.3426450634842668)]
+  const loft=14*Math.PI/180
+  for(const [h,shaftLength,rotation] of [tee,fairway,tee]){
+    const ball=new Vector3(0,h,0)
+    const pose=swingPose(0,club,'Full',.97,h)
+    const grip=new Vector3(.07,.774,.308)
+    const shaft=new Vector3(0,1,0).applyQuaternion(rotation)
+    for(const clubQ of [rotation,undefined,rotation]){
+      actor.update(ball,Math.PI/2,club,'Full',0,.97,0,{...pose,grip,shaft,shaftLength,clubQ})
+      actor.root.updateMatrixWorld(true)
+      const {lowest,nearest,touch}=clubClearance(actor,ball)
+      const expected=ball.clone().addScaledVector(new Vector3(Math.cos(loft),Math.sin(loft),0),-RADIUS)
+      assert.equal(touch.material.customProgramCacheKey(),'wood-face')
+      assert.ok(nearest.distanceTo(expected)<.00001)
+      assert.ok(h===RADIUS?lowest>0&&lowest<.003:lowest>.015&&lowest<.026)
+      const tip=actor.club.localToWorld(new Vector3(0,1,0))
+      assert.ok(tip.distanceTo(ball)<1e-7)
+    }
+  }
+})
