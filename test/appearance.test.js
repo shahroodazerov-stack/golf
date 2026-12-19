@@ -173,6 +173,31 @@ test('the lob wedge touches the bottom half of the ball while its sole clears th
   }
 })
 
+test('rolling the wedge in the palm leaves the shaft, joints and later poses unchanged',()=>{
+  const actor=new Golfer(new Scene(),asset)
+  const club=clubs[12],pose=swingPose(-1,club,'Full',1,RADIUS)
+  const apply=clubRoll=>{
+    actor.update(new Vector3(0,RADIUS,0),.731,club,'Full',-1,1,0,{...pose,clubRoll})
+    actor.root.updateMatrixWorld(true)
+  }
+  apply()
+  const blade=actor.club.children.find(part=>part.material.customProgramCacheKey()==='lob-face')
+  const shaft=actor.club.matrixWorld.clone()
+  const rest=blade.matrix.clone(),pivot=blade.position.clone()
+  const left=actor.bones.handL.matrixWorld.clone(),right=actor.bones.handR.matrixWorld.clone()
+  apply(2.68)
+  const angle=new Quaternion().setFromAxisAngle(new Vector3(0,1,0),2.68)
+  const expected=pivot.applyQuaternion(angle)
+  assert.ok(blade.position.distanceTo(expected)<1e-8)
+  assert.ok(!blade.matrix.equals(rest))
+  assert.ok(actor.club.matrixWorld.equals(shaft))
+  assert.ok(left.equals(actor.bones.handL.matrixWorld))
+  assert.ok(right.equals(actor.bones.handR.matrixWorld))
+  apply(-1)
+  apply()
+  assert.ok(blade.matrix.equals(rest))
+})
+
 test('the grips follow the handle, remove the glove for putting and release independently',()=>{
   const actor=new Golfer(new Scene(),asset)
   const {L:left,R:right}=actor.hands
@@ -224,4 +249,39 @@ test('the right hand opens continuously when it comes off the wedge',()=>{
     previous=right.closed.quaternion.clone()
   }
   assert.deepEqual(right.palm.morphTargetInfluences,[0,0,1])
+})
+
+test('the sole and cleats support both shoes on a slope, through address, lift and release',()=>{
+  const actor=new Golfer(new Scene(),asset)
+  const course={height:(x,z)=>.041*x-.057*z+.89}
+  const club=clubs[11],origin=new Vector3(-4,0,31)
+  const y=course.height(origin.x,origin.z)
+  origin.y=y+RADIUS
+  const clearance=(side,index)=>{
+    const part=actor.bones['foot'+side].children[index]
+    const position=part.geometry.attributes.position
+    const p=new Vector3()
+    let gap=Infinity
+    for(let i=0;i<position.count;i++){
+      p.fromBufferAttribute(position,i).applyMatrix4(part.matrixWorld)
+      gap=Math.min(gap,p.y-course.height(p.x,p.z))
+    }
+    return gap
+  }
+  const apply=(heel,step)=>{
+    const pose=swingPose(-1,club,'Full',1,RADIUS)
+    actor.update(origin,.73,club,'Full',-1,1,y,{...pose,heel,step},course)
+    actor.root.updateMatrixWorld(true)
+  }
+  for(const heel of [0,.12,.42,.8,1]){
+    apply(heel)
+    for(const side of ['L','R']){
+      const leather=clearance(side,0),sole=clearance(side,2),studs=clearance(side,3)
+      assert.ok(leather>.003)
+      assert.ok(Math.abs(Math.min(sole,studs))<.0001)
+    }
+  }
+  apply(0,(sign,ankle)=>{if(sign<0)ankle.y+=.096})
+  assert.ok(clearance('R',3)>.084)
+  assert.ok(Math.abs(clearance('L',3))<.0001)
 })

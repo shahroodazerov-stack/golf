@@ -4,6 +4,7 @@ import { highlightOverlay } from './highlight.js'
 import { scorecard } from '../game/course.js'
 import { formatScore } from '../game/round.js'
 import { FOOT,YARD,clamp,smooth } from '../game/physics.js'
+import { isFirstReaction, firstReactionBrightness } from '../render/first-reactions.js'
 import { openingSurvey, approachSurvey, toScreen } from '../render/director.js'
 
 const flag='<svg viewBox="0 0 16 22"><path d="M4 20V2m0 2h10L9 7l5 3H4" fill="white" stroke="white" stroke-width="1.4"/></svg>'
@@ -173,10 +174,14 @@ export class HUD {
         u.leader.style.opacity=cue.panel
         u.leader.style.transform='translateX('+((cue.panel-1)*116)+'%)'
       }
-      u.quest.hidden=!cue?.quest
+      const saved=frame>=2543&&frame<2600
+      u.quest.hidden=!(cue?.quest||saved)
+      u.quest.style.transform=saved?'translateX('+(100-100*smooth(2541,2553,frame))+'%)':''
+      u.quest.querySelector('b').style.opacity=saved?smooth(2555,2563,frame):1
+      u.quest.querySelector('div').style.opacity=saved?smooth(2563,2571,frame):1
       if(!u.quest.hidden){
-        u.quest.style.opacity=cue.quest
-        const daily=cue.through===6||cue.through===10
+        u.quest.style.opacity=saved?1:cue.quest
+        const daily=cue?.through===6||cue?.through===10
         u.quest.querySelector('b').textContent=daily?'Daily Quest: Birdies':'Weekly Quest: Par Saves'
         u.quest.querySelector('small').textContent=daily?'':'New Season'
         u.quest.querySelector('div').innerHTML=daily?'Record 5 birdie(s) or better <strong>'+(cue.through===10?4:3)+'/5 ◯</strong>':'Record 20 par saves <strong>10/20 ◯</strong>'
@@ -236,16 +241,18 @@ export class HUD {
       }
       if(r.hole===9&&r.scores[8])u.result.hidden=true
       const pump=frame>=28048&&frame<28199
+      const opening=isFirstReaction(frame)
+      if(opening)u.feedback.hidden=u.help.hidden=u.distance.hidden=u.meter.hidden=u.result.hidden=true
       const look=frame>=33444&&frame<33656
       const reaction=look||frame>=22374&&frame<22521||pump
       if(reaction)u.feedback.hidden=u.help.hidden=u.distance.hidden=u.meter.hidden=true
       if(r.hole===17&&frame>=37694)u.help.hidden=u.distance.hidden=true
       if([10,12,13,14,15,16,17].includes(r.hole)&&r.scores[r.hole-1])u.result.hidden=true
-      const fade=finish?1:look?Math.sqrt(clamp((33654-frame)/24)):frame>=33656&&frame<33682?Math.sqrt(clamp((frame-33655)/24)):
+      const fade=firstReactionBrightness(frame)??(finish?1:look?Math.sqrt(clamp((33654-frame)/24)):frame>=33656&&frame<33682?Math.sqrt(clamp((frame-33655)/24)):
         salute?Math.sqrt(clamp((28899-frame)/22)):pump?Math.sqrt(clamp((28188-frame)/24)):
         frame>=28199&&frame<28224?Math.sqrt(clamp((frame-28198)/22)):reaction?Math.sqrt(clamp((22510-frame)/24)):frame>=22521&&frame<22545?
         Math.sqrt(clamp((frame-22520)/22)):turn?Math.sqrt(clamp((20824-frame)/23)):exchange?Math.sqrt(clamp((17356-frame)/24)):frame>=17365&&frame<17390?
-        Math.sqrt(clamp((frame-17365)/24)):cue?.brightness??smooth(8,21,frame)
+        Math.sqrt(clamp((frame-17365)/24)):cue?.brightness??smooth(8,21,frame))
       document.getElementById('game').style.filter=fade<1?'brightness('+fade+')':''
     }
     const summary=frame>=41542&&frame<41775&&!cue?.reward

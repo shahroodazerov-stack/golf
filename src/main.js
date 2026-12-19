@@ -16,6 +16,7 @@ import { loadPlayer, Golfer } from './render/golfer.js'
 import { walkIn, fourthWalk, seventeenthWalk, eighthWalk, handoff, Caddie } from './render/opening.js'
 import { swingPose } from './render/swing.js'
 import { aceSalute, finishWalk, turnPose, watchPutt, fistPump, salute, pitchReaction } from './render/turn.js'
+import { firstReaction, isFirstReaction } from './render/first-reactions.js'
 import { eagleWalk } from './render/highlight.js'
 import { Tracer } from './render/guide.js'
 import { SandSpray } from './render/sand.js'
@@ -156,9 +157,12 @@ function renderView(showOverlay){
   const exchange=frame>=17209&&frame<17365
   let pose
   const finish=frame>=36372&&frame<36605
+  const openingReaction=isFirstReaction(frame)
+  const inShade=openingReaction&&frame<2273
   const afterPitch=frame>=33444&&frame<33656
   const ace=frame>=37694&&frame<37922
-  if(ace)pose=aceSalute(r,frame)
+  if(openingReaction)pose=firstReaction(r,frame)
+  else if(ace)pose=aceSalute(r,frame)
   else if(frame>=36959&&frame<37222)pose=seventeenthWalk(r,frame)
   else if(finish)pose=finishWalk(r,frame)
   else if(afterPitch)pose=pitchReaction(r,frame-33444)
@@ -174,16 +178,28 @@ function renderView(showOverlay){
   else if(frame<178)pose=walkIn(r,frame)
   else if(frame>=8312&&frame<8486)pose=fourthWalk(r,frame)
   const time=r.swingTime+(r.type==='Splash'&&r.state==='result'?r.elapsed:0)
-  if(player)golfer.update(r.origin,r.aim,r.club,r.type,time,r.power,height,pose)
+  if(player)golfer.update(r.origin,r.aim,r.club,r.type,time,r.power,height,pose,c)
   if(player){
     const u=r.origin.x-c.pin.x,v=c.pin.z-r.origin.z
     const edge=.537*u+.844*v-.54*(.844*u-.537*v)+2.4
     const shade=c.number===1&&r.distance<22&&edge<0
     const backlit=c.number===15&&r.type!=='Chip'&&!afterPitch
     const finalExposure=r.tapIn?1.21:r.putt?(v>0?.23:.186):r.lie==='Tee Box'?.146:.321
-    golfer.setExposure(c.number===18?finalExposure:ace?.94:c.number===17?.57:finish?.94:c.number===16?(r.type==='Chip'?.96:r.lie==='Tee Box'?.49:.26):backlit?.203:c.number===15?(r.type==='Chip'?1.14:1.01):c.number===14?(r.lie==='Tee Box'?.23:.52):c.number===11&&!r.putt?.49:c.number===6&&r.lie==='Tee Box'?.069:c.number===3?.115:shade?.072:1)
+    golfer.setExposure(openingReaction?(inShade?.514:.98):c.number===18?finalExposure:ace?.94:c.number===17?.57:finish?.94:c.number===16?(r.type==='Chip'?.96:r.lie==='Tee Box'?.49:.26):backlit?.203:c.number===15?(r.type==='Chip'?1.14:1.01):c.number===14?(r.lie==='Tee Box'?.23:.52):c.number===11&&!r.putt?.49:c.number===6&&r.lie==='Tee Box'?.069:c.number===3?.115:shade?.072:1)
   }
   courseLight(light,r,cue,player)
+  if(c.number===1){
+    light.color.setHex(inShade?0xb4ceff:openingReaction?0xffddb2:0xffebca)
+    scene.fog.density=inShade?.006:openingReaction?.003:.00085
+    if(openingReaction){
+      const direction=light.userData.direction
+      if(inShade)direction.set(.72,.61,.38)
+      else direction.set(-.87,.22,.35)
+      light.target.position.copy(pose.origin)
+      light.position.copy(direction.normalize()).multiplyScalar(72).add(light.target.position)
+      light.intensity=inShade?2.55:7.9
+    }
+  }
   if(cue?.name==='lastGreen'){
     const direction=light.userData.direction.set(-.46+.04*cue.age/240,.197-.039*cue.age/240,-.868).normalize()
     light.target.position.set(c.turn+22.3,c.rise,c.pin.z-2.2)
@@ -226,7 +242,7 @@ function renderView(showOverlay){
   }
   ground.lightDir.value.copy(light.userData.direction)
   ball.position.copy(r.current)
-  ball.visible=!exchange&&r.ball?.phase!=='holed'
+  ball.visible=!exchange&&!openingReaction&&r.ball?.phase!=='holed'
   if(pose?.retrieved){
     ball.visible=true
     const hand=golfer.bones[pose.ballHand??'handR']
@@ -241,7 +257,7 @@ function renderView(showOverlay){
   const windingUp=r.state==='swing'&&r.distance<28
   ground.showGrid.value=!readGreen?0:grid?1:windingUp?clamp(-30*r.swingTime,0,1):0
   ground.clock.value=r.time
-  flag.update(r.time,!exchange&&!r.putt&&cue?.name!=='bluff'&&cue?.name!=='lastGreen'&&(clip?.scene!=='walk'||clip.reverse))
+  flag.update(r.time,!openingReaction&&!exchange&&!r.putt&&cue?.name!=='bluff'&&cue?.name!=='lastGreen'&&(clip?.scene!=='walk'||clip.reverse))
   if(waves)waves.value=r.time
   crowd.time.value=r.time
   crowd.cheer.target.value.copy(r.current)

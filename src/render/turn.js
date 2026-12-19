@@ -237,11 +237,13 @@ export function pitchReaction(r,age){
   p.stance=.137
   p.follow=p.back=p.heel=p.release=0
   const right=V(-.289,.819,.02).lerp(V(-.342,1.029,.34),shrug)
-  const left=V(.265,.832,.071).lerp(V(.096,1.038,.355),shrug)
+  const left=V(.265,.832,.071).lerp(V(.100,1.095,.387),shrug)
   p.grip.copy(left)
   p.shaft.set(-.065-.103*shrug,.994-.685*shrug,.052+.84*shrug).normalize()
   // He carries the wedge just below the head. Offset its origin
   // along the shaft so the glove stays fixed on the steel.
+  // The polished back of the wedge turns toward the lens as he shrugs.
+  p.clubRoll=shrug*(2.62+.12*smooth(78,103,age))
   p.shaftLength=.838
   p.grip.addScaledVector(p.shaft,-.605)
   p.palm=(sign,hand)=>hand.copy(sign>0?left:right)
@@ -258,7 +260,7 @@ export function pitchReactionCamera(camera,r,age){
   camera.fov=2*Math.atan(180/focal)*180/Math.PI
   camera.rotation.set(.0473,-actor.bearing,0,'YXZ')
   const ray=V((328-3*t-320)/focal,0,-1).applyQuaternion(camera.quaternion)
-  camera.position.copy(actor.origin).add(V(0,1.369,0)).addScaledVector(ray,-6.5)
+  camera.position.copy(actor.origin).add(V(0,1.394,0)).addScaledVector(ray,-6.5)
 }
 
 // The sixteenth closes on the pickup. The putter braces the right

@@ -5,6 +5,7 @@ import { cap, complexion, sculptFace, smoothSkin } from './portrait.js'
 import { facialTargets, Expression } from './expression.js'
 import { lobBlade, lobHosel, polishedSteel } from './wedgeSteel.js'
 import { Hand, handMaterial } from './hands.js'
+import { shoes, plantFoot } from './footwear.js'
 import { tailor } from './tailor.js'
 import { swingPose, jointBetween } from './swing.js'
 
@@ -25,32 +26,6 @@ function taper(group,material,a,b,r1,r2,segments=16) {
   obj.position.lerpVectors(a,b,.5)
   obj.quaternion.copy(qBetween(up.clone(),b.clone().sub(a)))
   return obj
-}
-
-function shoes(bone,side,black,trim) {
-  const g=new T.Group()
-  bone.add(g)
-  g.rotation.y=side*.12
-  g.scale.set(.93,1,.961)
-  const sole=ellipse(g,trim,0,-.061,.063,.064,.018,.157)
-  const top=ellipse(g,black,0,-.031,.07,.06,.054,.147)
-  const instep=ellipse(g,black,0,-.002,.018,.054,.064,.096)
-  for(let part of [sole,top,instep]) {
-    const p=part.geometry.attributes.position
-    for(let j=0;j<p.count;j++){
-      const z=p.getZ(j)
-      p.setX(j,p.getX(j)*(.96+.14*z))
-      if(part===top) p.setY(j,p.getY(j)*(1-.38*z)-.28*z)
-      if(part===sole)p.setY(j,p.getY(j)*.82+.4*z*z)
-    }
-    part.geometry.computeVertexNormals()
-  }
-  for(let j=0;j<8;j++){
-    const z=[-.046,.006,.114,.173][j>>1]
-    const spike=mesh(g,new T.CylinderGeometry(.011,.014,.009,7),0xbebcb3,j%2?.031:-.031,-.075,z)
-    spike.position.y+=.005*((z-.063)/.14)**2
-  }
-  for(let j=0;j<5;j++)taper(g,trim,V(-.023,.046-.008*j,.063+.014*j),V(.023,.046-.008*j,.063+.014*j),.002,.002,6)
 }
 
 // The toe is taller than the heel. Round the sole and topline so a
@@ -264,9 +239,10 @@ export class Golfer {
     }
     const handSkin=handMaterial(caddie),handGlove=handMaterial(false,true)
     this.hands={}
+    this.contacts={}
     for(let side of [-1,1]) {
       const tag=side===1?'L':'R'
-      shoes(this.bones['foot'+tag],side,leather,caddie?glove:trim)
+      this.contacts[tag]=shoes(this.bones['foot'+tag],side,caddie)
       if(caddie)mesh(this.bones['foot'+tag],new T.CylinderGeometry(.047,.043,.066,16),glove,0,.047,.008)
       this.hands[tag]=new Hand(this.root,this.bones['hand'+tag],side,caddie,handSkin,handGlove)
     }
@@ -300,15 +276,30 @@ export class Golfer {
     })
   }
 
-  update(origin,aim,club,type,time,power,groundY,customPose) {
+  update(origin,aim,club,type,time,power,groundY,customPose,course) {
     const pose=customPose??swingPose(time,club,type,power,origin.y-groundY)
     const rotation=pose.clubQ
     const fullWedge=club.index===12&&!rotation
     if(this.index!==club.index||this.fullWedge!==fullWedge) {
       addEquipment(this.club,club,fullWedge)
+      this.parts=this.club.children.map(part=>({
+        part,position:part.position.clone(),rotation:part.quaternion.clone()
+      }))
+      this.clubRoll=0
       this.index=club.index
       this.fullWedge=fullWedge
       this.exposure=null
+    }
+    // During a carry the club can roll independently of the hands. Work
+    // from its fitted position each time so replay seeks never accumulate.
+    const roll=pose.clubRoll??0
+    if(this.clubRoll!==roll){
+      const angle=new T.Quaternion().setFromAxisAngle(up,roll)
+      for(const {part,position,rotation} of this.parts){
+        part.position.copy(position).applyQuaternion(angle)
+        part.quaternion.multiplyQuaternions(angle,rotation)
+      }
+      this.clubRoll=roll
     }
     const {pelvis,hipQ,torsoQ,neckQ,headQ,grip,shaft,shaftLength,reach,stance,heel,release}=pose
     this.expression?.set(pose)
@@ -351,7 +342,9 @@ export class Golfer {
       const toe=V(0,-.075,.207)
       const ankle=V(sign*stance,.078,.03).add(toe.clone().applyAxisAngle(up,yaw))
         .sub(toe.applyQuaternion(footQ))
+      const restY=ankle.y
       pose.step?.(sign,ankle,footQ)
+      if(course)plantFoot(course,this.root,ankle,footQ,this.contacts[side],lift,ankle.y>restY)
       const knee=jointBetween(hip,ankle,V(sign*.12+heel*2.9,0,1-heel*.87),.439,.464,pose.bends?.[left?2:3])
       place(foot,ankle,footQ)
       segment(thigh,shin,hip,knee)

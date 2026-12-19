@@ -1,4 +1,5 @@
 import { Vector3 } from 'three'
+import { firstReactionCamera, isFirstReaction } from './first-reactions.js'
 import { GREEN_TURN } from '../game/course.js'
 import { aceCamera, finishCamera, turnCamera, pumpCamera, saluteCamera, pitchReactionCamera } from './turn.js'
 import { grandstandCamera, highlightCamera } from './highlight.js'
@@ -958,6 +959,8 @@ export function cameraPose(camera,round) {
     if(r.hole===17)grandstandCamera(camera,r)
     else if(splash)bunkerCamera(camera,r)
     else highlightCamera(camera,r,r.replay.highlight)
+  }else if(isFirstReaction(r.replay?.frame)){
+    firstReactionCamera(camera,r,r.replay.frame)
   }else if(r.replay?.frame>=41520){
     const t=(r.replay.frame-41520)/305
     camera.position.copy(c.pin).add(v(-9.76+5.4*t,4.85+.39*t,18.74-.19*t))
