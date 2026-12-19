@@ -158,7 +158,30 @@ export function spectatorGeometry(data){
       p[4]=.017*dx
       p[5]=.008*dz
     })
-    panel(surface.shoe,limb,[
+    const sole=regions.length
+    if(data.footwear){
+      // The replay lens passes just below the front row. Roll the toe
+      // upward from a flat tread into the leather and ankle cuff.
+      const x=side*.131
+      panel(surface.shoe,20,[
+        [.01,.001,.001,x,.072,.44],
+        [.01,.059,.144,x,.072,.55],
+        [.017,.063,.147,x,.072,.82],
+        [.029,.064,.147,x,.072,.91],
+        [.034,.062,.146,x,.072,.71],
+        [.061,.062,.144,x,.072,.88],
+        [.081,.058,.135,x,.063,1.03],
+        [.111,.053,.081,x,.018,.96],
+        [.123,.049,.066,x,.01,.78],
+        [.119,.042,.052,x,.005,.42],
+        [.169,.044,.055,x,.004,.74]
+      ],fixed,(p,s,c,j)=>{
+        p[0]=x+(p[0]-x)*(1+.361*c*c)*(1+.116*c)+side*.214*(p[2]-.04)
+        if(j<=4)p[1]+=.019*Math.max(0,c)**4
+        if(j===6 || j===7)p[1]-=.019*Math.max(0,c)
+        if(j>7)p[1]+=.005*c
+      })
+    }else panel(surface.shoe,limb,[
       [.012,.061,.143,.133*side,.069,.39],
       ...(close?[[.035,.066,.151,.133*side,.069,.8]]:[]),
       [.078,.062,.141,.132*side,.062,.95],
@@ -167,6 +190,7 @@ export function spectatorGeometry(data){
       p[0]+=side*.115*(p[2]-.06)
       if(p[1]===.078)p[1]-=.021*c
     })
+    if(close && !data.footwear)for(let k=1;k<limb-1;k++)faces.push(sole,sole+k+1,sole+k)
 
     const cx=side*shoulderX,upper=side>0?2:5
     const arm=y=>[upper,upper+1,smooth(elbowY+.071,elbowY-.066,y)]

@@ -64,9 +64,10 @@ function teeObserver(section,row,col,rng){
     if(col<=2 && row>=5)return // Upper landing around the replay camera.
     // Stagger the heads along the outside railing in the reverse view.
     if(col===-1 || col===0 || (col===1 && row>=2)){
-      const offsets=[[0,0,0],[0,.025,0],[0,.018,.049],[0,.117,.108],[0,-.062,-.028]]
+      const offsets=[[0,0,0],[0,.025,0],[0,.018,.049],[0,.117,.108],[0,-.062,-.11]]
       const style={height:col===1?.889:.956,reaction:rng()*.54+.064}
       if(row===4 && col===0)Object.assign(style,{shirt:0x192532,cap:0x182331,rest:.46,reaction:.33,height:.948})
+      if(row===4 && col===1)Object.assign(style,{cap:0x20334f,height:.849})
       return {seated:false,style,offset:offsets[row][col+1]}
     }
     if(col===7 && row===1)return {seated:false,style:{height:.896,reaction:.48}}

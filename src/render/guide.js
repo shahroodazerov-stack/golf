@@ -64,6 +64,8 @@ export class Tracer {
     const dir=new T.Vector3(),eye=new T.Vector3()
     const full=!chase&&r.type==='Full'
     const afterImpact=live?smooth(0,1.8,r.ball.time):0
+    const teeReplay=live && r.hole===17 && r.replay?.highlight?.scene==='retake' &&
+      !r.replay.alternate && r.replay.frame<38233
     for(let j=start;j<count;j++) {
       const p=points[j]
       const f=(j-start)/Math.max(1,count-start)
@@ -72,7 +74,7 @@ export class Tracer {
       // change the apparent width of a fixed segment as the ball flies.
       const depth=eye.length()
       const near=full?1-smooth(6,72,depth):0
-      const w=depth*(full?.00068+.00225*near:chase?.00096:.0025-.0016*f)
+      const w=depth*(teeReplay?.00056+.00044*near:full?.00068+.00225*near:chase?.00096:.0025-.0016*f)
       let alpha=chase?.66*f:live?.33+.38*f:.63-.43*f
       if(full){
         // The prediction fades beyond the apex. The live ribbon fades
@@ -80,6 +82,9 @@ export class Tracer {
         alpha=live?(.5+.24*near)*(1-afterImpact*(1-smooth(3,12,depth))):
           (.23+.33*near)*(1-smooth(.16,.49,f))
       }
+      // The reverse angle shows the full arc against a pale sky. Keep
+      // the fine line centred on the same samples as the live drive.
+      if(teeReplay)alpha=.072+.105*smooth(16,56,depth)
       dir.subVectors(points[Math.min(j+1,count-1)],points[Math.max(j-1,0)]).cross(eye).setLength(w)
       for(let sign of [-1,1]){
         this.vertices.set([p.x+dir.x*sign,p.y+dir.y*sign,p.z+dir.z*sign],offset*3)

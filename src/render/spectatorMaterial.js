@@ -157,7 +157,17 @@ const details=/* glsl */`
     if(p.z>.07 && p.y>1.388 && ax<.012)diffuseColor.rgb*=.56;
   }else if(abs(part-fan_hip)<.3 && p.y>1.003){
     diffuseColor.rgb*=p.z>.079 && ax<.025?.83:.24;
-  }else if(abs(part-fan_shoe)<.3 && p.y<.029)diffuseColor.rgb=vec3(.075);
+  }else if(abs(part-fan_shoe)<.3){
+    float sole=.032+.019*pow(max(0.,(p.z-.072)/.147),4.);
+    if(p.y<sole){
+      float tread=abs(fract(89.*p.z+38.*(ax-.131))-.5);
+      diffuseColor.rgb=vec3(.018+.027*smoothstep(.075,.203,tread));
+    }else if(p.y>.117)diffuseColor.rgb*=.285;
+    else if(p.y>.062 && p.z>.066 && abs(ax-.145)<.029){
+      float lace=abs(fract(62.*p.z)-.5);
+      diffuseColor.rgb*=.63+.54*smoothstep(.11,.21,lace);
+    }
+  }
   else if(abs(part-fan_skirt)<.3 && p.y<.67 && style<.44)diffuseColor.rgb*=.37;
 `
 

@@ -9,6 +9,8 @@ import { mesh, box } from './common.js'
 import { spectatorGeometry } from './spectatorGeometry.js'
 import { spectatorMotion } from './spectatorMotion.js'
 import { dressSpectators } from './spectatorMaterial.js'
+import { lowerSeats } from './spectatorChairs.js'
+import { drawTeeWall, drawTeeMat, drawSaluteBoard } from './teeSigns.js'
 import { backBank, seatedStand, teeSeats, fifteenthSeats } from './spectatorStands.js'
 
 const clothes=[0x132f57,0x244069,0xffffff,0xe7ecf3,0xb5cede,0x202028,0xc8443a,0xe9b5a4,0x1d795f,0x2382ad,0x808aa4,0x652746,0xddd6b1,0xf1f1ec]
@@ -202,7 +204,7 @@ function fifteenthGallery(scene,c,models,rng,far,time,cheer,shade){
   pavilion(c.turn-22.7,319.1,32,-7.43)
   pavilion(c.turn-26.6,229.1,36,-6.77)
   structures.add(seatedStand(scene,far,rng,fifteenthSeats(c),board))
-  cypress(scene,c.turn+18.96,c.height(c.turn+18.96,-355.21),-355.21,14.3,6.2,151)
+  cypress(scene,c.turn+18.45,c.height(c.turn+18.45,-355.21),-355.21,11.9,6.2,151)
   mergeStructures(scene,structures)
 }
 
@@ -628,11 +630,12 @@ export function gallery(scene,c,models,shade){
     const rows=[]
     peninsula(greenStand,c,rows,rng)
     people(greenStand,rows,models[0],rng,time,cheer)
-    mergeStructures(teeStand,seatedStand(teeStand,seated,rng,teeSeats,standBoard()))
+    mergeStructures(teeStand,seatedStand(teeStand,seated,rng,teeSeats,signage(2048,292,drawSaluteBoard)))
     people(teeStand,seated,models[1],rng,time,cheer)
     for(let row=0;row<3;row++){
-      for(let i=0;i<56;i++){
-        const d=8.27+i*.71,x=9.23+row*.63+d*.053+.23*rng()
+      for(let i=-18;i<56;i++){
+        const d=8.27+i*.71
+        const x=9.23+row*.65+d*.053+.23*rng()+1.85*smooth(28,5.5,d)
         if(rng()>.14)fan(x,d,-1.35)
       }
     }
@@ -852,25 +855,22 @@ export function gallery(scene,c,models,shade){
     return {time,cheer}
   }
   if(c.number===17){
-    const panel=mesh(scene,new T.PlaneGeometry(.89,1.93),signTexture(c),9.24,.985,-12.18)
+    const panel=mesh(scene,new T.PlaneGeometry(.89,1.93),signTexture(c),10.32,.944,-12.18)
     panel.rotation.y=-.4
     for(const side of [-1,1])for(const d of [3.27,7.37]){
       box(scene,cube,side*1.63,c.height(side*1.63,-d)+.086,-d,.177,.172,.177)
     }
-    const wall=signage(1024,512,(g,w,h)=>{
-      g.fillStyle='#fcfdfc'
-      g.fillRect(0,0,w,h)
-      g.fillStyle='#67a6c7'
-      g.fillRect(0,364,w,148)
-      emblem(g,788,247,216)
-      g.fillStyle='white'
-      g.font='bold 26px Arial'
-      g.fillText('PEBBLE BEACH PRO-AM',795,493)
-    })
-    const board=mesh(scene,new T.PlaneGeometry(14.2,7.1),wall,-15.78,3.52,-6.18)
+    const wall=signage(1536,768,drawTeeWall)
+    wall.color.setRGB(.52,.68,.74)
+    const board=mesh(scene,new T.PlaneGeometry(14.2,7.68),wall,-16.19,3.78,-5.74)
     board.rotation.y=.81
-    const groundSign=mesh(scene,new T.PlaneGeometry(5.15,1.14),tournamentBanner(),-8.22,.51,-4.11)
-    groundSign.rotation.set(-.21,1.14,0,'YXZ')
+    const mat=signage(768,768,(g,w,h)=>drawTeeMat(g,w,h,emblem))
+    const banner=new T.PlaneGeometry(3.64,4.13)
+    for(let i=2;i<4;i++)banner.attributes.position.setX(i,banner.attributes.position.getX(i)+2.49)
+    const welcome=mesh(scene,banner,mat,-1.89,.012,3.56,false)
+    welcome.rotation.set(-Math.PI*.5,.347,0,'YXZ')
+    const groundSign=mesh(scene,new T.PlaneGeometry(2.88,1.14),tournamentBanner(),-11.85,.51,-8.61)
+    groundSign.rotation.set(-.21,.81,0,'YXZ')
     hospitality(scene,c,19.4,73,7.37,2)
     const lodge=new T.Group()
     lodge.rotation.y=2.67
@@ -886,7 +886,7 @@ export function gallery(scene,c,models,shade){
     for(let i=0;i<=19;i++)box(rail,0xaaa891,-27.1-i*1.26,-1.88,-119.35,.078,2.15,.076)
     for(const h of [-.84,-1.33])box(rail,0xc6c1af,-39.1,h,-119.35,24.5,.067,.079)
     mergeStructures(scene,rail)
-    return {time,cheer,teeStand,greenStand,seats:seatDetail(scene,c,rng)}
+    return {time,cheer,teeStand,greenStand,seats:seatDetail(scene,c,rng,models[1],time,cheer)}
   }
   if(c.number===3){
     thirdGallery(scene,c,cube)
@@ -978,53 +978,48 @@ export function gallery(scene,c,models,shade){
 // bunkers. The covered stand faces the approach from across the fairway.
 export function peninsula(scene,c,far,rng){
   const structures=new T.Group()
-  const white=0xe1e4df,metal=0x81858c,chair=0x343f4d
+  const white=0xe1e4df,glass=0x4a5864
   const y=c.rise+.21,z=-c.length
   scoringTower(scene,c,-20.71,c.length+17.81,.19,17,.81)
   scoringTower(scene,c,-17.81,c.length+17.98,.19,0,.81)
-  function bleachers(x,v,a,length,rows,roof){
-    const tier=new T.Group()
-    tier.position.set(x,y,z+v)
-    tier.rotation.y=a
-    structures.add(tier)
-    const depth=rows*.87,height=1.6+rows*.425
-    box(tier,white,depth*.5,.15,0,depth,2.67,length)
-    for(let j=0;j<rows;j++){
-      const h=1.54+j*.425,edge=j*.87+.43
-      box(tier,metal,edge,h-.22,0,.89,.44,length)
-      box(tier,chair,edge+.12,h+.18,0,.4,.36,length-.11)
-      for(let k=-length*.5+.55;k<length*.5;k+=.695){
-        if(Math.floor((k+length)*1.42)%12===1||rng()<.1)continue
-        far.push({x:x+edge*Math.cos(a)+k*Math.sin(a),y:y+h+.01,z:z+v+k*Math.cos(a)-edge*Math.sin(a),yaw:-Math.PI*.5+a})
-      }
-    }
-    box(tier,white,depth,height*.5,0,.13,height,length)
-    for(let k=0;k<=length;k+=2){
-      box(tier,metal,depth,height+.55,k-length*.5,.05,1.19,.05)
-      if(roof&&k%6===0)box(tier,white,0,height*.5+2,k-length*.5,.15,height+2.6,.15)
-    }
-    box(tier,metal,depth,height+1.12,0,.08,.075,length)
-    if(roof){
-      box(tier,white,depth*.5,height+3.09,0,depth+1.52,.23,length+.38)
-      const sign=signage(1024,256,(g,w,h)=>{
-        g.fillStyle='#e2e8e8'
-        g.fillRect(0,0,w,h)
-        emblem(g,136,128,112)
-        g.fillStyle='#192129'
-        g.font='bold 207px Arial'
-        g.fillText('AT&T',631,145)
-      })
-      sign.color.setScalar(c.aerial?.91:.66)
-      const top=mesh(scene,new T.PlaneGeometry(length*.85,depth*.62),sign,
-        x+depth*.5*Math.cos(a),y+height+3.23,z+v-depth*.5*Math.sin(a))
-      top.rotation.set(-Math.PI*.5,a-Math.PI*.5,0,'YXZ')
-    }
+
+  const coast={x:17.61,y:y+1.54,z:z-1.06,yaw:.88-Math.PI*.5,
+    rows:c.aerial?5:7,sections:[11,11,10,10],aisle:2.01,pitch:.686,rise:.405,depth:.87,rail:.99}
+  const suite={x:c.aerial?24.92:24.63,y:y+1.61,z:z+(c.aerial?28.42:20.76),
+    yaw:(c.aerial?-.169:-.034)-Math.PI*.5,rows:4,sections:c.aerial?[12,12,12]:[9,9,9],
+    aisle:1.62,pitch:.685,rise:.31,depth:.863,rail:.978}
+  const board=standBoard()
+  structures.add(seatedStand(scene,far,rng,coast,board))
+  const pavilion=seatedStand(scene,far,rng,suite,board)
+  structures.add(pavilion)
+
+  // Two glass-fronted floors rise behind a four-row hospitality terrace.
+  const width=c.aerial?27.96:21.74,front=-suite.rows*suite.depth,roof=8.55
+  box(pavilion,white,0,2.55,front-3.74,width,10.1,7.5)
+  for(const level of [2.69,5.84]){
+    box(pavilion,glass,0,level,front+.04,width-.53,2.7,.084)
+    for(let col=-8;col<=8;col++)box(pavilion,white,col*width/17.22,level,front+.115,.132,2.78,.131)
+    for(const side of [-1,1])box(pavilion,glass,side*width*.5,level,front-3.62,.075,2.7,6.86)
+    for(const bar of [-.66,.88])box(pavilion,white,0,level+bar,front+.112,width-.12,.08,.103)
   }
-  bleachers(17.61,-1.06,.88,35,c.aerial?5:7,false)
-  const board=mesh(scene,new T.PlaneGeometry(34.8,1.71),standBoard(),17.59,y+.63,z-1.04)
-  board.rotation.y=.88-Math.PI*.5
-  if(c.aerial)bleachers(24.92,28.42,-.169,28.3,12,true)
-  else bleachers(24.63,20.76,-.034,22,10,true)
+  for(const end of [-1,1]){
+    const pane=box(pavilion,white,0,7.995,front-3.735+end*1.98,width+.38,.154,4.15)
+    pane.rotation.x=end*.244
+    for(let i=0;i<=5;i++)box(pavilion,white,end*width*.5,7.65+i*.143,front-3.74,.09,.153,7.43-i*1.12)
+  }
+  const sign=signage(1024,256,(g,w,h)=>{
+    g.fillStyle='#e2e8e8'
+    g.fillRect(0,0,w,h)
+    emblem(g,136,128,112)
+    g.fillStyle='#192129'
+    g.font='bold 207px Arial'
+    g.fillText('AT&T',631,145)
+  })
+  sign.color.setScalar(c.aerial?.91:.66)
+  const top=mesh(scene,new T.PlaneGeometry(width*.75,3.57),sign,
+    suite.x+(front-1.75)*Math.sin(suite.yaw),suite.y+roof-.47,suite.z+(front-1.75)*Math.cos(suite.yaw))
+  top.rotation.set(-Math.PI*.5+.244,suite.yaw,0,'YXZ')
+
   // The narrow next tee sits on the point beyond the towers.
   for(const side of [-1,1]){
     const marker=box(structures,0x277baa,-11+side*1.8,c.rise+.42,z-24,.22,.21,.22)
@@ -1512,53 +1507,10 @@ function eighthGallery(scene,c,cube,sign){
 // The reverse replay camera is below the first rows, which are above
 // its line of sight to the cup. Model the underside of the chairs and
 // rails in place of the solid, distant model of the grandstand.
-function seatDetail(scene,c,rng){
-  const group=new T.Group(),frame=new T.Group()
-  const legs=[],shoes=[],shells=[]
-  const steel=0xaab3b8
-  const make=(list,color,x,y,z,w,h,d,angle=0)=>list.push({color,x,y,z,w,h,d,angle})
-  for(let row=0;row<4;row++){
-    const z=.76+row*.94,y=1.03-.134*row
-    for(let i=-6;i<=6;i++){
-      const x=i*.69+.07
-      const shade=pick([0x24282e,0x383d47,0x505661],rng)
-      const fabric=pick(pants,rng)
-      make(shells,shade,x,y,z,.332,.064,.281)
-      make(shells,shade,x,y+.24,z-.235,.328,.334,.056,-.16)
-      make(shells,pick(clothes,rng),x,y+.41,z,.244,.374,.183)
-      for(const side of [-1,1]){
-        const ankle=x+side*(.118+.048*rng())
-        const foot=.081*rng()
-        make(legs,fabric,ankle,y-.112,z+.32,.081,.265,.079,.1)
-        make(legs,fabric,x+side*.107,y+.104,z+.144,.104,.105,.237)
-        make(shoes,pick([0x312f2d,0x16171c,0xa7a9ac],rng),ankle,y-.342,z+.392,.073,.071,.15,foot)
-        make(shoes,0x131419,ankle,y-.38,z+.392,.076,.034,.15,foot)
-        box(frame,steel,x+.303*side,y-.21,z,.031,.47,.029)
-        box(frame,steel,x+.303*side,y-.422,z,.027,.031,.72)
-      }
-      box(frame,steel,x,y-.422,z-.34,.68,.036,.034)
-      box(frame,steel,x,y-.063,z+.13,.66,.027,.038)
-    }
-  }
-  mergeStructures(group,frame)
-  const dummy=new T.Object3D()
-  for(const list of [shells,shoes,legs]){
-    const geo=new T.SphereGeometry(1,14,10)
-    const batch=new T.InstancedMesh(geo,new T.MeshStandardMaterial({roughness:.81}),list.length)
-    list.forEach(({x,y,z,w,h,d,angle,color},i)=>{
-      dummy.position.set(x,y,z)
-      dummy.rotation.x=angle
-      dummy.scale.set(w,h,d)
-      dummy.updateMatrix()
-      batch.setMatrixAt(i,dummy.matrix)
-      batch.setColorAt(i,new T.Color(color))
-    })
-    group.add(batch)
-  }
-  group.position.copy(c.pin).add(new T.Vector3(1.12,2.27,-17.94))
-  group.rotation.y=-.062
-  group.visible=false
-  scene.add(group)
+function seatDetail(scene,c,rng,model,time,cheer){
+  const fans=[]
+  const group=lowerSeats(scene,c,fans)
+  people(group,fans,{...model,footwear:true},rng,time,cheer)
   return group
 }
 

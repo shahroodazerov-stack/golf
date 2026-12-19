@@ -5,6 +5,8 @@ import * as T from 'three'
 import {Course,random} from '../src/game/course.js'
 import {Round} from '../src/game/round.js'
 import {people} from '../src/render/gallery.js'
+import {lowerSeats} from '../src/render/spectatorChairs.js'
+import {Tracer} from '../src/render/guide.js'
 import {backBank,fifteenthSeats,seatedStand,teeSeats} from '../src/render/spectatorStands.js'
 import {seatDrop} from '../src/render/spectatorMotion.js'
 import {grandstandCamera} from '../src/render/highlight.js'
@@ -104,4 +106,56 @@ test('the reverse tee angle holds through impact and keeps the swing clear of th
       if(top.x>183 && top.x<296 && top.z<1)assert.ok(top.y>333)
     }
   }
+})
+
+test('the under-stand camera clears all three rows of seats above the cup',()=>{
+  const scene=new T.Scene(),course=new Course(17),camera=lens()
+  const fans=[]
+  const group=lowerSeats(scene,course,fans)
+  group.updateMatrixWorld()
+  assert.equal(group.visible,false)
+  assert.ok(fans.every(p=>p.seated))
+  assert.ok(group.children.every(batch=>batch.isInstancedMesh && batch.count===fans.length))
+  const rail=group.children[0]
+  const matrix=new T.Matrix4()
+  const points=[]
+  for(let seat=0;seat<rail.count;seat++){
+    rail.getMatrixAt(seat,matrix)
+    for(let i=0;i<rail.geometry.attributes.position.count;i++){
+      points.push(v().fromBufferAttribute(rail.geometry.attributes.position,i).applyMatrix4(matrix).applyMatrix4(group.matrixWorld))
+    }
+  }
+  for(const frame of [38320,38360,38410]){
+    grandstandCamera(camera,{course,replay:{frame}})
+    const cup=project(camera,course.pin)
+    const projected=points.map(p=>p.clone().project(camera)).filter(q=>Math.abs(q.x)<1 && Math.abs(q.z)<1)
+    const bottom=180-180*Math.min(...projected.map(q=>q.y))
+    assert.ok(bottom>88 && bottom<155)
+    assert.ok(bottom<cup.y-72)
+  }
+})
+
+test('only the first 17th retake angle gets a thin tracer, always centred on the flight',()=>{
+  const tracer=new Tracer(new T.Scene()),camera=lens()
+  const replay={frame:38169,shot:{contact:37408,cut:37570},highlight:{scene:'retake'}}
+  const r={course:new Course(17),hole:17,replay,type:'Full',state:'flight',ball:{time:1.9},
+    trail:[v(0,.054,0),v(1,6,-21),v(2,18,-51)]}
+  grandstandCamera(camera,r)
+  const sample=()=>{
+    tracer.update(r,camera)
+    const ribbon=[]
+    for(let i=0;i<r.trail.length;i++){
+      const a=v().fromArray(tracer.vertices,i*6),b=v().fromArray(tracer.vertices,i*6+3)
+      ribbon.push([a.distanceTo(b),tracer.colors[i*8+3]])
+      assert.ok(a.lerp(b,.5).distanceTo(r.trail[i])<1e-5)
+    }
+    return ribbon
+  }
+  const retake=sample()
+  replay.alternate=true
+  const original=sample()
+  replay.alternate=false
+  replay.frame=38233
+  assert.deepEqual(sample(),original)
+  assert.ok(retake.every(([width,alpha],i)=>width<original[i][0] && alpha<original[i][1]))
 })
