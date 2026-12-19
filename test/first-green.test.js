@@ -33,6 +33,24 @@ test('the first green has one long bank and two traps divided by a strip of gras
   assert.ok(lip.y>c.pin.y+1.95)
 })
 
+test('the turf between the right traps hides the deep sand from the return putt',()=>{
+  const c=new Course(1)
+  const eye=onApproach(c,-.53,8.16)
+  eye.y=c.pin.y+1.125
+  // Trace from just behind the putter to points inside the far wall.
+  // All of these rays should pass through the raised strip of grass.
+  for(const [x,z] of [[5,-15.5],[8,-17.5],[10,-18.8],[11.5,-17.6],[13,-13.7]]){
+    const wall=onApproach(c,x,z)
+    assert.equal(c.surface(wall.x,wall.z),'Bunker')
+    let clearance=Infinity
+    for(let i=1;i<90;i++){
+      const p=eye.clone().lerp(wall,i/100)
+      if(c.sand(p.x,-p.z)>0)clearance=Math.min(clearance,p.y-c.height(p.x,p.z))
+    }
+    assert.ok(clearance<-.05,'sand visible at '+[x,z])
+  }
+})
+
 test('the rise behind the oak tapers into the left bank',()=>{
   const c=new Course(1)
   const oak=onApproach(c,-23,-53),ridge=onApproach(c,-35,-53)

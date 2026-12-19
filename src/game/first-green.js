@@ -70,6 +70,20 @@ export function firstGreen(x,z) {
   return front+(distance-front)*blend
 }
 
+// The front trap sits well below the green. Looking back from the pin,
+// the strip of turf between the traps hides its far wall. The opposite
+// rim of the shorter bunker remains visible just below the spectators.
+function trapBank(x,z,edge) {
+  if(edge<=0||x<=1.12||x>=17.35||z<=-27||z>=5.8)return 0
+  const ridge=smooth(1.12,3.7,x)*smooth(8.75,4.25,x)*smooth(-14.8,-10.5,z)*smooth(-3.8,-6.1,z)
+  const bank=smooth(17.35,13.6,x+2.7*smooth(-13.6,-22,z))
+  const floor=smooth(1.4,5.8,x)*smooth(-8.6,-16.4,z)*smooth(-27,-21,z)
+  const corner=smooth(7.1,10.5,x)*smooth(-8,-11.5,z)*smooth(-25,-18.5,z)
+  const rim=smooth(2.3,5.8,x)*smooth(14,10.3,x)*smooth(5.8,1.5,z)
+  const pocket=rim*smooth(-11.6-.28*(x-5),-5.3-.36*(x-5),z)
+  return (.4*ridge-bank*(.81*floor+.46*corner)-.35*pocket)*smooth(0,1.42,edge)
+}
+
 export function firstApproach(x,z,putting,ground,edge){
   if(z>22){
     // The adjacent hole descends gently toward the inland tree line.
@@ -102,7 +116,7 @@ export function firstApproach(x,z,putting,ground,edge){
   const shoulder=(.66+1.64*smooth(4,-16,z))*smooth(-3,-12,x)
   const fall=(.4+1.27*smooth(-18,1,z))*smooth(4.6,17,x)
   const rear=smooth(9,20,z)*(.5+.84*smooth(2,9,x)+.3*smooth(-4,-11,x))
-  const surround=green+(shoulder-fall-rear)*smooth(0,4,edge)+1.31*smooth(22,46,x)*smooth(-11,-24,z)
+  const surround=green+trapBank(x,z,edge)+(shoulder-fall-rear)*smooth(0,4,edge)+1.31*smooth(22,46,x)*smooth(-11,-24,z)
   const approach=smooth(-33,-23,z)*smooth(36,22,z)*width
   const centre=smooth(.96,4,Math.abs(x))
   const blend=Math.max(centre,smooth(-11,-6,z),smooth(-16,-24,z))
@@ -126,16 +140,17 @@ const left=outline([
   [-10.2,7.55],[-11.14,8.61],[-11.03,9.84],[-8.16,17.34]
 ],2.5)
 const right=outline([
-  [6.78,6.14],[5.81,.87],[6.1,-1.41],[6.33,-3.62],[7.81,-5.93],[9.64,-7.03],
-  [11.46,-7.29],[13.71,-7.15],[14.95,-6.11],[15.46,-3.62],[13.69,-1.43],
-  [13.91,-.25],[15.39,3.23],[14.96,6.57],[14,7.72],[12.52,7],[8.63,7.72],[7.46,7.21]
+  [6.8,6.27],[5.98,1.77],[6.31,-.4],[6.26,-3.2],[7.37,-5.68],
+  [9.94,-6.18],[11.71,-6.69],[13.72,-7.13],[14.95,-6.11],[15.46,-3.62],
+  [13.7,-1.41],[13.91,-.25],[15.39,3.23],[14.96,6.57],[14,7.72],
+  [12.52,7],[8.63,7.73],[7.47,7.28]
 ],2.5)
 const front=outline([
-  [4.51,-6.91],[3.52,-11.5],[3.59,-13.58],[4.26,-16.35],[5.43,-17.76],
-  [7.17,-18.76],[8.28,-19.91],[9.21,-20.53],[10.08,-20.57],[10.48,-20.22],
-  [10.9,-18.84],[10.93,-17.42],[11.66,-16.35],[13.31,-14.88],[13.94,-13.33],
-  [13.76,-12.27],[13.12,-11.46],[11.63,-10.78],[9.5,-10.24],[8.66,-9.57],
-  [7.92,-7.97],[6.26,-6.17],[5.53,-5.98]
+  [4.42,-7.36],[3.47,-11.79],[3.64,-13.31],[4.5,-15.44],[5.81,-16.64],
+  [7.66,-17.65],[8.99,-18.57],[10.11,-19.03],[11.07,-19.05],[11.51,-18.66],
+  [11.98,-17.14],[12.02,-15.58],[12.76,-14.5],[14.32,-13.28],[14.71,-12.08],
+  [14.45,-11.09],[13.69,-10.42],[12.09,-9.81],[9.84,-9.38],[8.88,-8.95],
+  [8.14,-7.48],[6.36,-6.1],[5.58,-5.76]
 ],2.5)
 
 export function firstSand(x,z) {
