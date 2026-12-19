@@ -1,0 +1,186 @@
+import * as T from 'three'
+import {surface} from './spectatorGeometry.js'
+import {spectatorsPerRow,texelsPerPose} from './spectatorMotion.js'
+
+const parts=Object.entries(surface).map(([name,id])=>'#define fan_'+name+' '+id+'.').join('\n')
+
+const rig=/* glsl */`
+  ${parts}
+  uniform highp sampler2D fanPose;
+  attribute float region;
+  attribute vec3 rig;
+  attribute vec3 detail;
+  attribute vec4 trousers;
+  attribute vec4 complexion;
+  attribute vec4 hat;
+  attribute vec4 wardrobe;
+  attribute vec4 motion;
+
+  mat3x4 bone(float id){
+    if(id<0.)return mat3x4(1.);
+    ivec2 loc=ivec2((gl_InstanceID%${spectatorsPerRow})*${texelsPerPose}+int(id)*3,gl_InstanceID/${spectatorsPerRow});
+    return mat3x4(texelFetch(fanPose,loc,0),texelFetch(fanPose,loc+ivec2(1,0),0),texelFetch(fanPose,loc+ivec2(2,0),0));
+  }
+
+  // Use the same silhouette and transforms in both render passes.
+  void poseFan(inout vec3 p,inout vec3 n){
+    if((region==fan_cap && hat.a<0.) || (region==fan_hair && hat.a>=0.) ||
+      (region==fan_tail && (wardrobe.x<.6 || motion.x>.55)) ||
+      (region==fan_skirt && trousers.a<2.) || (region==fan_phone && motion.y<=.93)){
+      p=vec3(0.);
+      return;
+    }
+    p.xz+=wardrobe.x*detail.yz;
+    // Shift the pelvis over a planted foot. The unloaded leg can then
+    // bend forward and step out, with both soles at ground level.
+    float load=smoothstep(.14,.94,abs(wardrobe.y));
+    float support=sign(wardrobe.y);
+    if(trousers.a>=2.)load*=.73;
+    float pelvis=1.;
+    if(region==fan_leg || region==fan_thigh || region==fan_shoe){
+      float side=sign(position.x);
+      float foot=1.-smoothstep(.11,.905,position.y);
+      float freeLeg=load*max(0.,-support*side);
+      float knee=smoothstep(.114,.49,p.y)*(1.-smoothstep(.56,.913,p.y));
+      pelvis=1.-foot;
+      p.x+=side*((.038*motion.x-.018*wardrobe.x-.017*load)*foot+.038*freeLeg*knee);
+      p.z+=.064*side*motion.x*foot+freeLeg*(.063*foot+.101*knee);
+      if(trousers.a==0. && region==fan_leg){
+        p.xz+=n.xz*(.015+.003*sin(129.*position.y))*(1.-smoothstep(.26,.56,p.y));
+      }
+    }
+    if(region==fan_skirt){
+      float hem=load*(1.-smoothstep(.62,.895,position.y));
+      p.x-=support*.049*hem;
+      p.z+=.066*hem*smoothstep(-.16,.16,-support*p.x);
+    }
+    if(region==fan_sleeve && wardrobe.z<.14)p-=n*.008;
+    if(region==fan_forearm && wardrobe.z>.84)p+=n*(.009*smoothstep(.89,.97,position.y));
+    if(rig.x>=0. || rig.z>0.){
+      mat3x4 m=bone(rig.z==1.?rig.y:rig.x);
+      if(rig.z>0. && rig.z<1.)m=m*(1.-rig.z)+bone(rig.y)*rig.z;
+      p=vec4(p,1.)*m;
+      n=vec4(n,0.)*m;
+    }
+    p.x+=.084*support*load*pelvis;
+    p.y-=.036*load*pelvis;
+  }
+`
+
+const varying=/* glsl */`
+  varying vec4 vFanPart;
+  varying vec3 vFanTrim;
+`
+const fabric=/* glsl */`
+  #include <color_vertex>
+  vFanPart=vec4(position,region);
+  vFanTrim=vec3(abs(wardrobe.w),1.-step(0.,complexion.a),step(0.,hat.a));
+  vec3 pigment=complexion.rgb;
+  float hairShade=abs(complexion.a);
+  vec3 hairColor=mix(vec3(.011,.008,.007),vec3(.29,.143,.055),pow(hairShade,2.8));
+  if(hairShade>.89)hairColor=mix(vec3(.19),vec3(.58,.556,.48),(hairShade-.89)*9.);
+  if(region==fan_hair || region==fan_tail)vColor.rgb=hairColor;
+  if(region==fan_cap)vColor.rgb=hat.rgb;
+  if(region==fan_phone)vColor.rgb=vec3(.018,.022,.03);
+  if(region==fan_hip || region==fan_thigh || region==fan_leg || region==fan_skirt){
+    if(trousers.a<3.)vColor.rgb=trousers.rgb;
+    if((region==fan_leg && trousers.a>=1.) || (region==fan_thigh && trousers.a>=2.))vColor.rgb=pigment;
+  }
+  if(region==fan_skin || region==fan_face || region==fan_neck ||
+    (region==fan_sleeve && wardrobe.z<.14) || (region==fan_forearm && wardrobe.z<=.84))vColor.rgb=pigment;
+  if(region==fan_collar)vColor.rgb*=.8;
+  if(region==fan_shoe)vColor.rgb=mix(vec3(.027,.027,.032),vec3(.82,.82,.76),step(0.,wardrobe.w));
+  if(region==fan_face){
+    float fringe=max(smoothstep(1.735,1.777,position.y),smoothstep(1.61,1.726,position.y)*(1.-smoothstep(.036,.122,position.z)));
+    vColor.rgb=mix(pigment,hairColor,fringe);
+    vColor.rgb*=1.-.47*vFanTrim.z*smoothstep(1.624,1.716,position.y);
+  }
+  float sunlit=smoothstep(25.,92.,-instanceMatrix[3].z);
+  float exposure=mix(.19+.13*motion.z,.69+.23*motion.y,sunlit)*abs(hat.a);
+  vColor.rgb*=detail.x*(.68+.19*position.y)*exposure;
+`
+
+const details=/* glsl */`
+  #include <color_fragment>
+  vec3 p=vFanPart.xyz;
+  float part=vFanPart.w;
+  float style=vFanTrim.x;
+  float ax=abs(p.x);
+  if(abs(part-fan_face)<.3 && p.z>.096){
+    // The eye sockets, lip line, brows and lenses are in bind-pose
+    // coordinates, so the detail turns with the head and hat.
+    vec2 eye=vec2(ax-.033,p.y-1.709);
+    float iris=length(eye);
+    float lid=length(eye*vec2(.41,1.));
+    float brow=abs(eye.y-.016+11.*eye.x*eye.x);
+    float lips=length(vec2(ax*.18,p.y-1.638));
+    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.39,.354,.32),1.-smoothstep(.003,.006,lid));
+    diffuseColor.rgb*=1.-.87*(1.-smoothstep(.004,.007,iris));
+    diffuseColor.rgb*=1.-.62*(1.-smoothstep(.002,.006,brow))*(1.-smoothstep(.023,.031,abs(eye.x)));
+    diffuseColor.rgb*=mix(vec3(.44,.26,.25),vec3(1.),smoothstep(.003,.007,lips));
+    if(vFanTrim.y>.71){
+      float lens=length(eye*vec2(.67,1.));
+      float bridge=1.-smoothstep(.002,.005,abs(eye.y-.004));
+      float shade=max(1.-smoothstep(.018,.021,lens),bridge*(1.-smoothstep(.062,.078,ax)));
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.018,.025,.032)+.036*smoothstep(-.008,.017,eye.y),shade);
+    }
+  }else if(abs(part-fan_skin)<.3 && p.y<.797){
+    float seam=abs(fract((p.z-.019)*48.+.5)-.5);
+    diffuseColor.rgb*=.71+.29*smoothstep(.032,.16,seam);
+  }else if(abs(part-fan_shirt)<.3){
+    if(style<.17){
+      float fade=1.-smoothstep(.006,.04,fwidth(p.y));
+      float stripe=1.-smoothstep(.19,.27,abs(fract(p.y*15.6)-.5));
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.64,.65,.62),.68*stripe*fade);
+    }else if(style<.29 && abs(p.y-1.345)<.042)diffuseColor.rgb*=.41;
+    if(p.z>.07 && p.y>1.388 && ax<.012)diffuseColor.rgb*=.56;
+  }else if(abs(part-fan_hip)<.3 && p.y>1.003){
+    diffuseColor.rgb*=p.z>.079 && ax<.025?.83:.24;
+  }else if(abs(part-fan_shoe)<.3 && p.y<.029)diffuseColor.rgb=vec3(.075);
+  else if(abs(part-fan_skirt)<.3 && p.y<.67 && style<.44)diffuseColor.rgb*=.37;
+`
+
+export function dressSpectators(mesh,texture){
+  const pose={value:texture}
+  mesh.material.onBeforeCompile=shader=>{
+    shader.uniforms.fanPose=pose
+    shader.vertexShader=rig+varying+shader.vertexShader
+      .replace('#include <color_vertex>',fabric)
+      .replace('#include <beginnormal_vertex>',`
+        #include <beginnormal_vertex>
+        vec3 posed=position;
+        poseFan(posed,objectNormal);
+      `)
+      .replace('#include <begin_vertex>','vec3 transformed=posed;')
+    shader.fragmentShader=parts+'\n'+varying+shader.fragmentShader
+      .replace('#include <color_fragment>',details)
+      .replace('#include <opaque_fragment>',`
+        // A low sun behind the gallery catches the grazing folds and
+        // shoulders even when the front is lit almost wholly by the sky.
+        #if NUM_DIR_LIGHTS > 0
+          vec3 eyeDir=normalize(vViewPosition);
+          vec3 sunDir=directionalLights[0].direction;
+          float back=smoothstep(.21,.86,-dot(eyeDir,sunDir));
+          float rim=pow(max(0.,1.-dot(normal,eyeDir)),2.);
+          float grazing=smoothstep(-.48,.4,dot(normal,sunDir));
+          outgoingLight+=back*(diffuseColor.rgb*(.054+.41*rim)+vec3(.12,.107,.08)*rim*grazing);
+        #endif
+        float distanceFade=smoothstep(6.,25.,length(vViewPosition));
+        float luma=dot(outgoingLight,vec3(.2126,.7152,.0722));
+        outgoingLight=mix(outgoingLight,vec3(luma),.11+.24*distanceFade);
+        outgoingLight/=1.+.39*max(outgoingLight.r,max(outgoingLight.g,outgoingLight.b));
+        #include <opaque_fragment>
+      `)
+  }
+  if(!mesh.castShadow)return
+  const depth=mesh.customDepthMaterial=new T.MeshDepthMaterial()
+  depth.onBeforeCompile=shader=>{
+    shader.uniforms.fanPose=pose
+    shader.vertexShader=rig+shader.vertexShader.replace('#include <begin_vertex>',`
+      #include <begin_vertex>
+      vec3 unusedNormal=normal;
+      poseFan(transformed,unusedNormal);
+    `)
+  }
+  mesh.addEventListener('dispose',()=>depth.dispose())
+}

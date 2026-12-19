@@ -1,60 +1,21 @@
 import {cullInstances} from './visibility.js'
 import { smooth } from '../game/physics.js'
 import * as T from 'three'
-import { mergeGeometries,mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { random, secondPoint, GREEN_TURN } from '../game/course.js'
 import { villa } from './villa.js'
 import { cypress } from './cypress.js'
 import { mesh, box } from './common.js'
+import { spectatorGeometry } from './spectatorGeometry.js'
+import { spectatorMotion } from './spectatorMotion.js'
+import { dressSpectators } from './spectatorMaterial.js'
 
 const clothes=[0x132f57,0x244069,0xffffff,0xe7ecf3,0xb5cede,0x202028,0xc8443a,0xe9b5a4,0x1d795f,0x2382ad,0x808aa4,0x652746,0xddd6b1,0xf1f1ec]
 const pants=[0x404956,0x968d74,0xe3d2b2,0xc9ad7d,0x30323a,0x18191b,0x7d8798,0xffffff]
-const skins=[0xebb597,0x9a654c,0xc08966,0xdd9f73,0x634030,0xecbf9c]
-const hair=[0x432e24,0x211e1b,0x78523a,0x31302c,0xa36a42,0xe9d1ad]
+const skins=[0xe3ac8d,0xa17054,0xc48b6d,0xd7946d,0x704631,0xe6bc9b,0xb5795c,0xf1c5a6]
+const summer=[0x9dd8ec,0xf2a9c2,0x376f84,0x245547,0x4155a0,0xe8dcca,0xf4f4ed,0x323342]
+const caps=[0xeeeeea,0xebe2d3,0x283c55,0x242527,0x4276a4,0xb7343f,0xe7e8e1]
 const pick=(a,rng)=>a[Math.floor(rng()*a.length)]
-
-const fanTemplates=new WeakMap()
-function fanGeometry(data) {
-  if(fanTemplates.has(data))return fanTemplates.get(data).clone()
-  const raw=new T.BufferGeometry()
-  raw.setAttribute('position',new T.Float32BufferAttribute(data.v,3))
-  raw.setIndex(data.f)
-  raw.computeVertexNormals()
-  const head=new T.SphereGeometry(1,8,4,0,Math.PI*2,0,Math.PI*.57)
-  head.scale(.101,.108,.128)
-  head.translate(0,1.739,.047)
-  const brim=new T.SphereGeometry(1,8,4)
-  brim.scale(.092,.011,.094)
-  brim.translate(0,1.733,.162)
-  raw.deleteAttribute('uv')
-  head.deleteAttribute('uv')
-  brim.deleteAttribute('uv')
-  const geo=mergeGeometries([raw,head,brim]).toNonIndexed()
-  const pos=geo.attributes.position
-  const regions=[]
-  for(let j=0;j<pos.count;j+=3) {
-    let x=0,y=0,z=0
-    for(let i=j;i<j+3;i++){
-      x+=Math.abs(pos.getX(i))/3
-      y+=pos.getY(i)/3
-      z+=pos.getZ(i)/3
-    }
-    let label=0
-    if(j>=data.f.length)label=6
-    else if(y>1.564)label=y>1.77||z<.005?4:2
-    else if(y>1.029||x>.204&&y>.72)label=x>.197&&y<1.301?2:0
-    else if(y<.102)label=3
-    else if(y<.557)label=5
-    else label=1
-    regions.push(label,label,label)
-  }
-  geo.setAttribute('region',new T.Float32BufferAttribute(regions,1))
-  // Adjacent triangles can reuse a transformed vertex only when the
-  // surface normal and the clothing region agree as well as the position.
-  const indexed=mergeVertices(geo,1e-6)
-  fanTemplates.set(data,indexed)
-  return indexed.clone()
-}
 
 export async function loadFans(){
   const fetchPart=async name=>(await fetch(import.meta.env.BASE_URL+'assets/'+name+'.json')).json()
@@ -63,68 +24,45 @@ export async function loadFans(){
 
 export function people(scene,items,model,rng,time,cheer,castShadow=false){
   if(!items.length)return
-  const geo=fanGeometry(model)
-  const material=new T.MeshLambertMaterial()
-  const audience=new T.InstancedMesh(geo,material,items.length)
-  const colors=[],faces=[],hats=[],motion=[]
-  const dummy=new T.Object3D()
-  const shade=new T.Color()
-  items.forEach(({x,y,z,yaw},i)=>{
-    const w=.83+rng()*.395,h=.846+rng()*.218
-    dummy.position.set(x,y-.018,z)
+  const geometry=spectatorGeometry(model)
+  const audience=new T.InstancedMesh(geometry,new T.MeshLambertMaterial(),items.length)
+  const attributes={trousers:[],complexion:[],hat:[],wardrobe:[],motion:[]}
+  const dummy=new T.Object3D(),color=new T.Color()
+  items.forEach(({x,y,z,yaw,exposure=1},i)=>{
+    // Keep the course generator on the same 13 samples per person. Draw
+    // extra wardrobe choices from the spectator's own stream.
+    const width=rng(),height=rng(),turn=rng(),stance=rng()
+    const shirt=pick(clothes,rng),bottom=pick(pants,rng),skin=pick(skins,rng)
+    const capped=rng()<.47,hat=pick(caps,rng)
+    const phase=rng(),rest=rng(),reaction=rng(),pace=rng()
+    const detail=random(Math.imul((phase*4294967296)^0x73a46fb1,0x9e3779b1))
+    const fitted=detail()<.36
+    const shape=fitted?.72+detail()*.28:detail()*.82-.59
+    const hem=fitted && detail()<.56?(detail()<.52?2:3):detail()<.41?1:0
+    const sleeve=fitted?detail():.16+detail()*.84
+    const w=(.872+.282*width)*(1-.105*shape)
+    const h=(.863+.201*height)*(1-.055*Math.max(0,shape))
+    dummy.position.set(x,y-.017,z)
     dummy.scale.set(w,h,w)
-    dummy.rotation.set(0,yaw+.56*(rng()-.5),.074*(rng()-.5),'YXZ')
+    dummy.rotation.set(0,yaw+.52*(turn-.5),0)
     dummy.updateMatrix()
     audience.setMatrixAt(i,dummy.matrix)
-    audience.setColorAt(i,shade.set(pick(clothes,rng)))
-    colors.push(...shade.set(pick(pants,rng)).toArray())
-    faces.push(...shade.set(pick(skins,rng)).toArray())
-    hats.push(...shade.set(pick(rng()<.59?clothes:hair,rng)).toArray())
-    motion.push(rng()*6.283,rng(),rng(),rng())
+    audience.setColorAt(i,color.set(fitted && detail()<.68?pick(summer,detail):shirt))
+    // Fourth channels carry hem style, hair shade, exposure and shirt
+    // pattern. Their signs select sunglasses, a cap and dark shoes.
+    attributes.trousers.push(...color.set(hem===2?pick(summer,detail):bottom).toArray(),hem)
+    attributes.complexion.push(...color.set(skin).toArray(),detail()*(detail()<.26?-1:1))
+    attributes.hat.push(...color.set(hat).toArray(),capped?exposure:-exposure)
+    attributes.wardrobe.push(shape,stance*2-1,sleeve,detail()*(detail()<.31?-1:1))
+    attributes.motion.push(phase*2-1,rest,reaction,pace)
   })
-  for(const [key,value] of Object.entries({trousers:colors,faceColor:faces,hat:hats,motion})){
-    geo.setAttribute(key,new T.InstancedBufferAttribute(new Float32Array(value),key==='motion'?4:3))
-  }
-  material.onBeforeCompile=s=>{
-    s.uniforms.time=time
-    s.uniforms.cheer=cheer
-    s.vertexShader=`
-      uniform float time;
-      uniform float cheer;
-      attribute float region;
-      attribute vec3 trousers;
-      attribute vec3 faceColor;
-      attribute vec3 hat;
-      attribute vec4 motion;
-    `+s.vertexShader.replace('#include <color_vertex>',`
-      #include <color_vertex>
-      if(region==1. || region==5.)vColor.rgb=trousers;
-      if(region==2. || (region==5. && motion.z>.5))vColor.rgb=faceColor;
-      if(region==3.)vColor.rgb=mix(trousers*.11,vec3(.81),step(.62,motion.y));
-      if(region==4.)vColor.rgb=vec3(.033,.023,.017);
-      if(region==6.)vColor.rgb=hat;
-      float sunlit=smoothstep(25.,92.,-instanceMatrix[3].z);
-      float light=mix(.13+.15*motion.z,.64+.24*motion.y,sunlit);
-      vColor.rgb*=(.65+.22*position.y)*light;
-    `).replace('#include <begin_vertex>',`
-      #include <begin_vertex>
-      if(region==6. && motion.w<.49)transformed=vec3(0.,1.73,.04);
-      float phase=motion.x+time*(.7+motion.y);
-      float upper=smoothstep(.72,1.68,position.y);
-      transformed.x+=upper*.024*sin(phase);
-      transformed.z+=upper*(.034*cos(phase*.61)+.027*motion.y);
-      float arm=smoothstep(.161,.207,abs(position.x))*smoothstep(.72,1.04,position.y)*(1.-smoothstep(1.32,1.445,position.y));
-      float raise=step(.48,motion.y)*(.39+.15*motion.z)+cheer*.62;
-      transformed.z+=arm*(1.43-position.y)*raise;
-      transformed.y+=arm*pow(max(0.,1.43-position.y),1.4)*raise*1.52;
-      transformed.x-=arm*position.x*min(1.,raise)*(.75+.18*sin(phase*10.)*cheer);
-      transformed.y+=cheer*.049*max(0.,sin(phase*5.));
-    `)
+  for(const [key,value] of Object.entries(attributes)){
+    geometry.setAttribute(key,new T.InstancedBufferAttribute(new Float32Array(value),4))
   }
   audience.castShadow=castShadow
   audience.receiveShadow=true
-  audience.frustumCulled=true
-  cullInstances(audience,.56)
+  cullInstances(audience,.57)
+  dressSpectators(audience,spectatorMotion(audience,time,cheer))
   scene.add(audience)
 }
 
