@@ -86,10 +86,14 @@ export class PinFlag {
     this.breeze=c.wind.length()
     this.bearing=c.number===2?-.49:c.number===4?-.68:c.number===9||c.number===10?-.31:Math.atan2(-c.wind.z,c.wind.x)
   }
-  update(time,visible){
+  update(time,visible,chip=false){
     this.root.visible=visible
     if(!visible)return
-    this.flag.rotation.y=this.bearing+.17*Math.sin(time*1.82)+.081*Math.sin(time*4.16)
+    // The close view into the first green shows a short staff and the
+    // fly blowing across the hole, nearly perpendicular to the lens.
+    this.root.scale.y=chip?1.924/2.275:1
+    const bearing=chip?.072:this.bearing
+    this.flag.rotation.y=bearing+.17*Math.sin(time*1.82)+.081*Math.sin(time*4.16)
     waveCloth(this.flag.geometry,time,this.breeze)
   }
 }

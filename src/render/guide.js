@@ -1,7 +1,26 @@
 import * as T from 'three'
-import { smooth } from '../game/physics.js'
+import { smooth,YARD,RADIUS } from '../game/physics.js'
 import { cutTime } from './director.js'
 import { mesh } from './common.js'
+
+// The first view starts with the cursor on a seven-yard chip straight
+// at the hole. The player changes both carry and aim while surveying.
+// Only the preview uses this arc. The flight and live guides use the
+// integrator's samples at the selected power.
+function chipPreview(r){
+  const initial=r.replay.frame<1817
+  const axis=initial?Math.atan2(r.course.pin.x-r.origin.x,r.origin.z-r.course.pin.z):r.aim
+  const distance=(initial?7:12)*YARD
+  const target=r.origin.clone().addScaledVector(new T.Vector3(Math.sin(axis),0,-Math.cos(axis)),distance)
+  target.y=r.course.height(target.x,target.z)+RADIUS
+  const height=initial?.82:1.55
+  return Array.from({length:25},(_,j)=>{
+    const t=j/24
+    const p=r.origin.clone().lerp(target,t)
+    p.y+=height*4*t*(1-t)
+    return p
+  })
+}
 
 export class Tracer {
   constructor(scene) {
@@ -20,7 +39,8 @@ export class Tracer {
   }
   update(r,camera) {
     const live=!!r.ball
-    let points=live?r.trail:r.line
+    const preview=!live&&r.replay?.index===2&&!r.scout
+    let points=live?r.trail:preview?chipPreview(r):r.line
     // The pre-shot guide is flatter than the launched ball's path.
     // Keep the endpoints on the predicted line. The live tracer always
     // follows samples straight from the flight integrator.
@@ -83,6 +103,11 @@ export class Tracer {
       const near=full?1-smooth(6,72,depth):0
       const w=depth*(teeReplay?.00056+.00044*near:full?.00068+.00225*near:chase?.00096:.0025-.0016*f)
       let alpha=chase?.66*f:live?.33+.38*f:.63-.43*f
+      if(preview){
+        const fno=r.replay.frame
+        const fading=fno<1817?1-smooth(1698,1705,fno):smooth(1817,1825,fno)*(1-smooth(1855,1857,fno))
+        alpha*=fading*(fno<1817?1:.53)
+      }
       if(full){
         // The prediction fades beyond the apex. The live ribbon fades
         // back from the tee and retains its colour against the sky.

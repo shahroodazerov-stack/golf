@@ -261,8 +261,7 @@ function renderView(showOverlay){
   ground.gridForward.value.set(c.pin.x-r.origin.x,c.pin.z-r.origin.z).normalize()
   ground.showGrid.value=!readGreen?0:grid?1:windingUp?clamp(-30*r.swingTime,0,1):0
   ground.clock.value=r.time
-  flag.root.scale.y=frame>=1686&&frame<2124?2.027/2.275:1
-  flag.update(r.time,!openingReaction&&!exchange&&!r.putt&&cue?.name!=='bluff'&&cue?.name!=='lastGreen'&&(clip?.scene!=='walk'||clip.reverse))
+  flag.update(r.time,!openingReaction&&!exchange&&!r.putt&&cue?.name!=='bluff'&&cue?.name!=='lastGreen'&&(clip?.scene!=='walk'||clip.reverse),c.number===1&&r.type==='Chip')
   if(waves)waves.value=r.time
   crowd.time.value=r.time
   crowd.cheer.target.value.copy(r.current)

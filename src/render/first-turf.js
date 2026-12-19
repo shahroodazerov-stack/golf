@@ -78,6 +78,24 @@ export const approachColor=`
       sunlit*=1.-bankShade*.86*smoothstep(2.,12.,z);
       sunlit=max(sunlit,.84*smoothstep(16.,19.8,z+spray)*smoothstep(-11.,-9.3,x+spray));
 
+      // The low reverse view looks into the sun. Grazing rays catch
+      // the tips of the short blades beyond the main tree shadows.
+      if(fromBack>.0){
+        float bend=max(0.,x-1.1);
+        float rimLight=z-.87-.69*x-.92*bend*bend-1.52*min(0.,x+.1);
+        float spread=1.96+.56*smoothstep(.6,2.,-x);
+        float sheen=smoothstep(-.79*spread,1.21*spread,rimLight+1.04*spray);
+        float shafts=x-.34*z+.89*spray;
+        float slit=1.-smoothstep(1.19,4.72,abs(shafts-1.83));
+        float twigs=1.-smoothstep(.09,.47,abs(shafts-.67));
+        twigs=max(twigs,1.-smoothstep(.06,.28,abs(shafts+.04)));
+        float bankSun=slit*(.69+.31*mottled)*(1.-.69*twigs);
+        bankSun=max(bankSun,.41*(1.-smoothstep(.07,.76,abs(shafts+1.29))));
+        bankSun*=smoothstep(-47.,-31.,z)*(1.-smoothstep(-14.,-10.,z));
+        float backlight=mix(bankSun,sheen,shortCut);
+        sunlit=mix(sunlit,backlight,fromBack*smoothstep(-58.,-32.,z));
+      }
+
       // Contrasting blade lengths and subtly reversed mowing passes.
       float across=x+.052*z+.21*sin(.043*z);
       float mow=.73*sin(across*.88)+.27*sin(across*1.73);
@@ -108,6 +126,7 @@ export const approachColor=`
       // of the survey. Exposure rises as it turns towards the left bank.
       float elevated=smoothstep(8.,14.,cameraPosition.y-cup.y);
       float survey=elevated*(1.-smoothstep(-.2,2.92,-cameraAcross));
+      float overhead=smoothstep(15.,29.,cameraPosition.y-cup.y);
       float exposure=mix(1.-.213*smoothstep(39.,59.,range),.766,survey);
       exposure=mix(1.,exposure,smoothstep(-71.,-48.,z));
       vec3 sunGain=exposure*mix(vec3(1.),vec3(1.34,1.29,1.61),viewGain);
@@ -115,10 +134,23 @@ export const approachColor=`
       shadeGain*=1.-.11*survey*smoothstep(-47.,-31.,z);
       sunGain*=1.-.31*chipFollow-.34*fromBack;
       shadeGain*=1.-.45*chipFollow-.21*fromBack;
+      // Bounce from the neighbouring short grass lifts the banks in
+      // shadow. The longer collar absorbs more light than the green.
+      float bounce=smoothstep(-53.,-25.,z)*(1.-shortCut)*(1.-fromBack);
+      grassShade+=vec3(.009,.016,.004)*bounce*(1.-.38*survey);
+      shadeGain*=1.+.2*elevated*(1.-survey)+.19*fromBack;
+      sunGain*=1.-.079*survey*greenCut-.069*overhead*greenCut;
+      sunGain*=1.-fringe*elevated*(.32+.18*survey);
+      float glint=1.-smoothstep(.071,.249,normalize(cameraPosition-vTerrain).y);
+      vec3 reflection=mix(vec3(.812,.907,.735),vec3(1.42,1.344,1.25),glint);
+      sunGain*=mix(vec3(1.),reflection,fromBack);
       vec3 turfLight=mix(grassShade*shadeGain,grassSun*sunGain,sunlit);
+      float twilight=fromBack*(1.-greenCut)*smoothstep(-54.,-26.,z);
+      turfLight+=twilight*mix(vec3(.018,.028,.008),vec3(.064,.046,.015),smoothstep(1.,8.,-x));
       float textureGain=mix(tufts,stubble,mown);
       textureGain=mix(textureGain,.76*stubble,shortCut);
       textureGain=mix(textureGain,.29*stubble+.073*tufts+.57*broad,mix(shadeCut,greenCut,sunlit));
+      textureGain+=fromBack*greenCut*(.64*grain+.45*blade+.17*noise);
       turfLight*=max(.43,1.+textureGain)*mix(vec3(1.),1.+dry*vec3(.68,-.09,.86),1.-.77*greenCut);
       turfLight*=1.-.11*(1.-smoothstep(-1.7,2.1,newGrass))*(1.-greenCut)*sunlit;
       turfLight*=1.-.35*(1.-sunlit)*bankShade;
@@ -140,6 +172,10 @@ export const approachColor=`
       float breaks=mix(shaftGap*shaftEnds*streaks,.29*exp(-.48*(z+68.)*(z+68.)),merge);
       vec3 underOak=mix(vec3(.033,.042,.051),vec3(.499,.403,.323),breaks);
       sandColor=mix(sandColor,underOak,1.-smoothstep(-55.,-38.,z));
+      float sandSky=mix(1.11-.5*survey,.72,overhead);
+      float sandSun=.95-.067*survey-.044*overhead;
+      sandColor*=mix(1.,mix(sandSky,sandSun,sunlit),elevated);
+      sandColor*=1.-.51*fromBack;
       sandColor*=1.+.88*(sandgrain.g-.45)+.68*grain+.049*grooves+.36*noise;
       vec3 localColor=mix(turfLight,sandColor,sandCover);
       localColor*=.72+.28*smoothstep(.0,.24,abs(trap));
@@ -170,7 +206,6 @@ export const approachColor=`
         bank*=1.+1.74*broad+1.78*mottling+.89*noise+.039*sin(.51*fair.x);
         // As the chase camera climbs, the visible side of each blade
         // turns away from the light. The closest rough darkens most.
-        float overhead=smoothstep(15.,29.,cameraPosition.y-cup.y);
         float sideLight=mix(.72,1.,smoothstep(22.,76.,z));
         sideLight*=1.-mix(.32,.23,farSide)*overhead;
         bank*=mix(sideLight,1.,max(.52*shadow,.75*offCourse));
@@ -221,7 +256,7 @@ export const firstGrid=`
       float point=1.-smoothstep(.006,.024+length(footprint)*.34,dotDist);
       float fade=1.-smoothstep(.126,.47,max(footprint.x,footprint.y));
       float shade=1.-smoothstep(.14,.41,base.g);
-      float tint=smoothstep(.017,.041,length(fall));
+      float tint=smoothstep(.021,.051,length(fall));
       vec3 ink=mix(vec3(.79,1.04,.637),vec3(.96,.595,.142),tint);
       float coverage=(1.-smoothstep(-.66,.025,green))*showGrid*fade;
       float strength=mix(.084,.052,shade)+.008*(1.-smoothstep(2.,8.,cameraPosition.y-cup.y));

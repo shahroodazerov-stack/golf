@@ -3,6 +3,7 @@ import { smooth } from '../game/physics.js'
 import { updateLight } from './landscape.js'
 
 const approachSun=new Vector3(-.905,.269,.329).normalize()
+const chipSun=new Vector3(-.794,.296,.531).normalize()
 const flagSun=new Vector3(-.902,.285,.323).normalize()
 
 // The sun's direction depends on where the hole bends. Its shadow camera
@@ -31,7 +32,7 @@ export function courseLight(light,r,cue,player){
     }else if(approach>0){
       const green=!player||r.distance<26
       const slope=direction.y
-      direction.lerp(green?flagSun:approachSun,approach).normalize()
+      direction.lerp(r.type==='Chip'?chipSun:green?flagSun:approachSun,approach).normalize()
       if(green)light.target.position.copy(c.pin)
       // Preserve irradiance on the level green as the sun rises.
       light.intensity*=1+(slope/direction.y-1)*smooth(62,28,r.distance)
