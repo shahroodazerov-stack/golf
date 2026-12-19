@@ -358,6 +358,7 @@ export class Golfer {
       if(!left)palm.lerp(shoulder.clone().add(V(-.019,-.621,.046)),release)
       pose.palm?.(sign,palm)
       const wrist=palm.clone().lerp(shoulder,.139)
+      pose.wrist?.(sign,wrist)
       const pole=V(sign*.38,-.68,-.6).applyQuaternion(torsoQ)
       if(!left)pole.lerp(V(-.2,-1,-.28),pose.back).lerp(V(.8,-.9,.41),pose.follow)
       else pole.lerp(V(-.175,-.48,-1),pose.follow)

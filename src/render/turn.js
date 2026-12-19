@@ -223,7 +223,7 @@ export function pitchReaction(r,age){
   // The eyes lead the head at both changes of direction.
   p.gazeYaw=-.22*smooth(42,52,age)*(1-smooth(59,78,age))+.16*smooth(154,163,age)*(1-smooth(171,189,age))
   p.gazePitch=.074-.16*nod+.05*sigh
-  p.relaxAmount=.28+.65*shrug
+  p.relaxAmount=.28+.72*shrug
   p.bearing=3.01
   p.scale=V(.94,.964,.942)
   p.origin=r.origin.clone()
@@ -239,17 +239,24 @@ export function pitchReaction(r,age){
   const right=V(-.289,.819,.02).lerp(V(-.312,1.062,.267),shrug)
   const left=V(.265,.832,.071).lerp(V(.136,1.107,.322),shrug)
   p.grip.copy(left)
-  p.shaft.set(-.065-.212*shrug,.994-.705*shrug,.052+.84*shrug).normalize()
+  p.shaft.set(-.065-.292*shrug,.994-.691*shrug,.052+.84*shrug).normalize()
   // He carries the wedge just below the head. Offset its origin
   // along the shaft so the glove stays fixed on the steel.
   // The polished back of the wedge turns toward the lens as he shrugs.
   p.leftGripRoll=-2.05*shrug
-  p.clubRoll=shrug*(2.62+.12*smooth(78,103,age))
+  p.clubRoll=shrug*(2.52+.108*smooth(78,103,age))
   p.shaftLength=.838
   p.grip.addScaledVector(p.shaft,-.591)
   p.palm=(sign,hand)=>hand.copy(sign>0?left:right)
   p.pole=(sign,pole)=>pole.lerp(sign>0?V(.171,-.654,-.472):V(-.026,-.667,-.322),shrug)
-  p.hand=(sign,q)=>{if(sign<0)q.copy(Q(1.43-1.63*shrug,-.26-.36*shrug,-.19+2.92*shrug))}
+  // The open hand continues the forearm line instead of folding back
+  // toward the right shoulder when he raises his palm to the gallery.
+  p.wrist=(sign,wrist)=>{
+    if(sign<0)wrist.addScaledVector(V(.023,-.033,-.007),shrug)
+  }
+  p.hand=(sign,q)=>{
+    if(sign<0)q.copy(Q(1.43,-.26,-.19)).slerp(Q(.19,-1.33,2.36),shrug)
+  }
   p.relaxed=true
   return p
 }

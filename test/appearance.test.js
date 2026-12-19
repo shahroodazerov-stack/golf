@@ -215,23 +215,23 @@ test('the grips follow the handle, remove the glove for putting and release inde
     const center=hand.closed.getWorldPosition(new Vector3())
     actor.club.worldToLocal(center)
     assert.ok(Math.hypot(center.x,center.z)<1e-6)
-    assert.deepEqual(hand.palm.morphTargetInfluences,[0,0,0])
+    assert.deepEqual(hand.palm.morphTargetInfluences,hand.left?[0,0,0,0]:[0,0,0])
   }
   apply(13,{relaxed:true})
   assert.ok(!left.glove.visible&&!left.band.visible)
   assert.ok(left.palm.visible&&left.bareWrist.visible)
   const pose=right.bone.matrixWorld.clone()
   assert.deepEqual(right.palm.morphTargetInfluences,[0,0,1])
-  assert.deepEqual(left.palm.morphTargetInfluences,[0,0,0])
+  assert.deepEqual(left.palm.morphTargetInfluences,[0,0,0,0])
   apply(13,{relaxed:true,relaxAmount:0,leftRelaxAmount:.5})
   assert.deepEqual(right.palm.morphTargetInfluences,[0,0,0])
-  assert.deepEqual(left.palm.morphTargetInfluences,[.5,.5,0])
+  assert.deepEqual(left.palm.morphTargetInfluences,[.5,.5,0,0])
   assert.ok(right.bone.matrixWorld.equals(pose))
   apply(13,{retrieved:true,ballHand:'handL'})
   assert.ok(left.carry.visible&&!left.closed.visible)
   apply(12)
   assert.ok(!left.carry.visible&&left.closed.visible&&left.glove.visible)
-  assert.deepEqual(left.glove.morphTargetInfluences,[0,0,0])
+  assert.deepEqual(left.glove.morphTargetInfluences,[0,0,0,0])
   const {skinIndex}=asset.geometry.skin.attributes
   for(const hand of ['handL','handR']){
     assert.ok(!skinIndex.array.includes(rig.names.indexOf(hand)))
@@ -398,4 +398,28 @@ test('a shrug shifts the sleeve pivots while preserving the authored grip and he
   assert.ok(handL.matrixWorld.equals(palm)&&head.matrixWorld.equals(look))
   apply()
   assert.ok(upperL.position.equals(a)&&upperR.position.equals(b))
+})
+
+test('the lead fingers tighten around steel below the rubber grip and reopen for the slide',()=>{
+  const actor=new Golfer(new Scene(),asset)
+  const {L:hand}=actor.hands
+  for(const id of [12,13]){
+    const club=clubs[id],type=id===13?'Putt':'Full'
+    const pose=swingPose(-1,club,type,1,RADIUS)
+    const body=id===13?hand.palm:hand.glove
+    function gap(slide,leftRelaxAmount=0){
+      const palm=(sign,p)=>{if(sign>0)p.copy(pose.grip).addScaledVector(pose.shaft,slide)}
+      actor.update(new Vector3(),0,club,type,0,1,0,{...pose,palm,leftRelaxAmount})
+      actor.root.updateMatrixWorld(true)
+      const start=hand.bone.localToWorld(new Vector3(0,.01,0))
+      const direction=new Vector3(0,0,-1).transformDirection(body.matrixWorld)
+      return new Raycaster(start,direction).intersectObject(body,false)[0]?.distance??Infinity
+    }
+    const handle=gap(0),shaft=gap(.42)
+    assert.ok(handle>.011&&handle<.014)
+    assert.ok(shaft>.003&&shaft<.005)
+    assert.ok(gap(.16)>shaft&&gap(.16)<handle)
+    assert.ok(gap(.42,.4)>handle)
+    assert.equal(gap(0),handle)
+  }
 })
