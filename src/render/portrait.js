@@ -91,7 +91,7 @@ export function complexion(map){
       float brow=smoothstep(11.,21.,x)*(1.-smoothstep(39.,56.,x))*
         (1.-smoothstep(1.,5.,abs(p.y-browY)+grain*1.8))*smoothstep(75.,88.,p.z);
       diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(1.18,1.06,.91)+vec3(.024,.006,.002),ear);
-      diffuseColor.rgb*=mix(vec3(1.),vec3(.98,.72,.84),lips);
+      diffuseColor.rgb*=mix(vec3(1.),vec3(.78,.61,.82),lips);
       float groove=abs(x-20.+.33*(p.y+9.));
       float fold=(1.-smoothstep(.3,3.4,groove))*smoothstep(-39.,-24.,p.y)*(1.-smoothstep(-15.,4.,p.y));
       diffuseColor.rgb*=1.-.78*brow-.118*beard-.155*fold*front;

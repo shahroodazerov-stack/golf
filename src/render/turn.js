@@ -216,6 +216,10 @@ export function pitchReaction(r,age){
   const shrug=smooth(74,95,age)*(1-smooth(98,121,age))
   const sigh=smooth(93,132,age)*(1-smooth(138,178,age))
   const breathe=Math.sin(age*.064)
+  // His eyelids meet before the brim drops over his eyes. He holds the
+  // blink on the way down, then exhales as he turns to the gallery.
+  p.blink=smooth(9,11.5,age)*(1-smooth(23,29,age))
+  p.jawOpen=.24*smooth(69,84,age)*(1-smooth(113,130,age))
   p.bearing=3.01
   p.scale=V(.946,.918,.942)
   p.origin=r.origin.clone()
@@ -335,6 +339,12 @@ export function aceSalute(r,frame){
   const relax=smooth(37894,37927,frame)
   const sway=Math.sin((frame-37706)*.061)
   const step=Math.sin((frame-37758)*.204)*smooth(37753,37776,frame)*(1-smooth(37842,37865,frame))
+  // The shout peaks as the replay dissolves. A short blink interrupts
+  // his turn, then the mouth reopens on the second acknowledgement.
+  p.blink=smooth(37711,37713,frame)*(1-smooth(37715,37717,frame))
+  p.jawOpen=1-.62*smooth(37705,37712,frame)-.38*smooth(37720,37734,frame)
+    +.24*smooth(37778,37786,frame)*(1-smooth(37807,37825,frame))
+  p.smile=.24+.36*(1-smooth(37708,37732,frame))+.32*smooth(37777,37788,frame)
   const heading=-.6*turn+1.72*right+1.38*spin
   p.scale=V(.98,.943,.93)
   p.origin=V(-.86+2.4*smooth(37737,37844,frame)-.68*spin,0,.033+.59*right)

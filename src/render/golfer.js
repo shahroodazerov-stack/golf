@@ -2,6 +2,7 @@ import * as T from 'three'
 import { mesh, box, texture, disposeScene } from './common.js'
 import { poloMaterial, pantsMaterial, collar, waistband } from './apparel.js'
 import { cap, eyes, complexion, sculptFace, smoothSkin } from './portrait.js'
+import { facialTargets, Expression } from './expression.js'
 import { tailor } from './tailor.js'
 import { swingPose, jointBetween } from './swing.js'
 
@@ -181,7 +182,10 @@ export function buildPlayer(rig,data,skinMap){
     tailor(g,name)
     if(name==='skin')sculptFace(g)
     g.computeVertexNormals()
-    if(name==='skin')smoothSkin(g)
+    if(name==='skin'){
+      smoothSkin(g)
+      facialTargets(g)
+    }
     geometry[name]=g
   }
   return {rig,geometry,skinMap}
@@ -225,6 +229,7 @@ export class Golfer {
       material.side=T.DoubleSide
       const m=new T.SkinnedMesh(g,material)
       m.bind(skeleton,new T.Matrix4())
+      if(name==='skin')this.expression=new Expression(this.bones.head,m)
       m.frustumCulled=false
       m.castShadow=m.receiveShadow=true
       this.root.add(m)
@@ -293,6 +298,7 @@ export class Golfer {
     }
     const pose=customPose??swingPose(time,club,type,power,origin.y-groundY)
     const {pelvis,hipQ,torsoQ,neckQ,headQ,grip,shaft,shaftLength,reach,stance,heel,release}=pose
+    this.expression?.set(pose)
     this.root.rotation.y=pose.yaw??Math.PI/2-aim
     if(pose.scale)this.root.scale.copy(pose.scale)
     else this.root.scale.set(1,.906,1)

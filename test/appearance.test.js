@@ -82,3 +82,70 @@ test('both sleeve hems and the arms underneath turn together above the elbow',()
     assert.ok(count>12)
   }
 })
+
+test('blinking, opening the jaw and smiling deform the face without moving the head joint',()=>{
+  const actor=new Golfer(new Scene(),asset)
+  const pose=swingPose(-1,clubs[1],'Normal',1,0)
+  const apply=controls=>actor.update(new Vector3(),0,clubs[1],'Normal',-1,1,0,{...pose,...controls})
+  apply({})
+  const {skin,teeth}=actor.expression
+  const p=actor.bones.head.position.clone(),q=actor.bones.head.quaternion.clone()
+  const attr=skin.geometry.attributes.position
+  function point(x,y,z){
+    const target=new Vector3(x,y,z).multiplyScalar(.001).add(actor.bind.head)
+    let best=Infinity,id
+    for(let i=0;i<attr.count;i++){
+      const dist=target.distanceToSquared(new Vector3().fromBufferAttribute(attr,i))
+      if(dist<best){best=dist;id=i}
+    }
+    assert.ok(best<.002**2)
+    return ()=>{
+      const result=new Vector3().fromBufferAttribute(attr,id)
+      for(const [i,weight] of skin.morphTargetInfluences.entries()){
+        const delta=skin.geometry.morphAttributes.position[i]
+        result.addScaledVector(new Vector3().fromBufferAttribute(delta,id),weight)
+      }
+      return result
+    }
+  }
+  const upperLid=point(32.3,45.9,100.8),lowerLid=point(32.6,38.2,99.8)
+  const top=point(0,-36.4,112.9),bottom=point(0,-37.8,113.2),corner=point(22.5,-34.6,109)
+  const neutral=corner()
+  assert.ok(upperLid().y-lowerLid().y>.006)
+  assert.ok(top().y-bottom().y<.002)
+  apply({blink:1,jawOpen:1})
+  assert.ok(Math.abs(upperLid().y-lowerLid().y)<.0005)
+  assert.ok(Math.abs(top().y-bottom().y-.023)<.002)
+  assert.ok(teeth.visible)
+  apply({blink:-1,jawOpen:0,smile:2})
+  assert.deepEqual(skin.morphTargetInfluences,[0,0,1])
+  assert.ok(corner().y>neutral.y+.006)
+  assert.ok(corner().x>neutral.x)
+  assert.deepEqual(actor.bones.head.position,p)
+  assert.ok(actor.bones.head.quaternion.equals(q))
+  apply({})
+  assert.deepEqual(skin.morphTargetInfluences,[0,0,0])
+  assert.deepEqual(corner(),neutral)
+  assert.ok(!teeth.visible)
+})
+
+test('expressions follow the missed pitch and ace on fractional frames and rewind',async()=>{
+  const {pitchReaction,aceSalute}=await import('../src/render/turn.js')
+  const r={origin:new Vector3(),course:{height:()=>0},club:clubs[11],type:'Chip',power:.94}
+  assert.equal(pitchReaction(r,9).blink,0)
+  assert.equal(pitchReaction(r,12).blink,1)
+  assert.equal(pitchReaction(r,36).blink,0)
+  assert.ok(pitchReaction(r,96).jawOpen>.2)
+  assert.equal(pitchReaction(r,168).jawOpen,0)
+  const first=aceSalute(r,37704)
+  assert.equal(first.jawOpen,1)
+  assert.equal(aceSalute(r,37714).blink,1)
+  assert.equal(aceSalute(r,37716).blink,.5)
+  assert.equal(aceSalute(r,37742).jawOpen,0)
+  assert.ok(aceSalute(r,37790).smile>.5)
+  assert.equal(aceSalute(r,37704).jawOpen,first.jawOpen)
+  for(let f=37694;f<37922;f+=.25){
+    const p=aceSalute(r,f)
+    for(const w of [p.blink,p.jawOpen,p.smile])assert.ok(w>=0&&w<=1)
+  }
+})
