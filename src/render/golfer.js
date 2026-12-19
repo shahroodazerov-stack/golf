@@ -104,10 +104,33 @@ function shoes(bone,side,black,trim) {
   for(let j=0;j<5;j++)taper(g,trim,V(-.023,.046-.008*j,.063+.014*j),V(.023,.046-.008*j,.063+.014*j),.002,.002,6)
 }
 
+// The toe is taller than the heel. Round the sole and topline so a
+// glint follows the edge as the player hinges and releases the wrists.
+function wedgeBlade(holder){
+  const satin=mat(0x6b767c,.37,.68)
+  const profile=new T.Shape()
+  profile.moveTo(-.019,.006)
+  profile.lineTo(-.015,-.015)
+  profile.quadraticCurveTo(.011,-.021,.048,-.037)
+  profile.quadraticCurveTo(.069,-.044,.067,-.016)
+  profile.quadraticCurveTo(.065,.012,.045,.014)
+  profile.lineTo(.002,.014)
+  profile.closePath()
+  const face=new T.ExtrudeGeometry(profile,{
+    depth:.006,bevelThickness:.0018,bevelSize:.0022,bevelSegments:3,curveSegments:8
+  })
+  face.rotateY(-Math.PI/2)
+  face.rotateZ(.75)
+  mesh(holder,face,satin,.009,1,0)
+  taper(holder,satin,V(0,.95,0),V(.015,.993,-.012),.006,.009)
+}
+
 function addEquipment(holder,club) {
   disposeScene(holder)
   const grip=mat(0x191919),steel=mat(0xc7ccce,.22,.65), black=mat(0x272936,.23,.64)
   const wood=club.index<2, putter=club.index===13
+  const wedge=club.index===11
+  if(wedge)steel.color.set(0x5c636a)
   taper(holder,grip,V(0,-.12,0),V(0,.16,0),.014,.011)
   taper(holder,steel,V(0,.153,0),V(0,.992,0),.005,.0034)
   taper(holder,steel,V(0,.94,0),V(0,.99,0),.006,.009)
@@ -115,6 +138,8 @@ function addEquipment(holder,club) {
     ellipse(holder,black,-.037,1,-.021,.049,.029,.044)
     const face=ellipse(holder,steel,.007,1,-.018,.009,.023,.036)
     face.rotation.z=.18
+  }else if(wedge){
+    wedgeBlade(holder)
   }else{
     const blade=box(holder,steel,-.005,.99,0,putter?.026:.014,putter?.021:.037,.102)
     blade.rotation.z=putter?0:.51
@@ -336,7 +361,7 @@ export class Golfer {
     place('neck',from('torso','neck'),neckQ)
     place('head',from('neck','head'),headQ)
     this.club.position.copy(grip)
-    this.club.quaternion.copy(qBetween(up.clone(),shaft.clone()))
+    this.club.quaternion.copy(pose.clubQ??qBetween(up.clone(),shaft.clone()))
     this.club.scale.y=shaftLength
     for(let sign of [-1,1]) {
       const left=sign===1

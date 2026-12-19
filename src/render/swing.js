@@ -1,5 +1,6 @@
 import { Euler,Quaternion,Vector3 } from 'three'
-import { clamp, smooth } from '../game/physics.js'
+import { clamp, smooth, RADIUS } from '../game/physics.js'
+import { wedgeBody, wedgeClub } from './wedge.js'
 import { CONTACT } from '../game/round.js'
 
 // Opening 3 wood. +X points downrange and +Z runs from the feet to the ball.
@@ -223,6 +224,41 @@ function splashPose(t,height,power){
     }}
 }
 
+// The sand wedge sets the wrists earlier than the woods. Return the
+// club to vertical before letting the right arm fall away from the grip.
+function wedgePose(t,height){
+  const [,x,y,z,hip,pitch,chest,roll,nod,turn,...bends]=interpolate(t,wedgeBody)
+  const [,gx,gy,gz,sx,sy,sz,twist]=interpolate(t,wedgeClub)
+  const reach=.493
+  const grip=vector(gx,gy,gz)
+  const shaft=vector(sx,sy,sz).normalize()
+  // Measure roll from +Z. A rotation from straight up is ambiguous
+  // when the golfer lets the club hang vertically at his side.
+  const clubQ=new Quaternion().setFromUnitVectors(vector(0,0,1),shaft)
+    .multiply(rotation(90,twist,0))
+  const target=vector(0,RADIUS/.906,reach)
+  const shaftLength=vector(.028,.806,.261).distanceTo(target)
+  // Keep the same length on a tee. Raise the entire arc near the turf.
+  grip.y+=(height-RADIUS)/.906*(1-smooth(.82,1.25,gy))
+  const torsoQ=rotation(pitch,chest,roll)
+  const headQ=rotation(nod,turn,0)
+  const release=smooth(104.75,119.75,t)
+  const outward=smooth(115.75,128.75,t)*(1-smooth(128.75,144.75,t))
+  return {pelvis:vector(x,y,z),hipQ:rotation(7,hip,0),torsoQ,headQ,
+    neckQ:torsoQ.clone().slerp(headQ,.51),bends,grip,shaft,clubQ,shaftLength,reach,
+    stance:.245,heel:smooth(.75,11.75,t),chest,release,
+    back:smooth(-.25,-8.25,t)*smooth(-20.25,-12.25,t),
+    follow:smooth(-.25,10.75,t),relaxed:release>.65,
+    palm(sign,point){
+      if(sign>0)return
+      point.x+=.219*(1-smooth(119.75,132.75,t))*release
+      point.z+=(.104*outward-.064*(1-smooth(118.75,127.75,t)))*release
+    },
+    hand(sign,q){
+      if(sign<0&&release)q.slerp(rotation(86,-17,-10-15*outward),release)
+    }}
+}
+
 export function swingPose(time, club, type, power=1, height=.054, tapIn=false) {
   if(type==='Splash')return splashPose(time*30,height,power)
   const putt=type==='Putt', short=putt||type==='Chip'
@@ -232,6 +268,7 @@ export function swingPose(time, club, type, power=1, height=.054, tapIn=false) {
   const offset=putt?.79:1
   const behind=t<=0 ? smooth(0,-24,t) : smooth(0,20,t)
   const f=short ? 0 : t*(1-.4*behind*Math.max(0,.97-power))
+  if(club.index===11&&type==='Full')return wedgePose(f,height)
   const nineIron=!short&&club.index===8&&type==='Full'
   const sample=nineIron?interpolate(f,nine):null
   const pose=interpolate(sample?sample[1]:CONTACT+f)

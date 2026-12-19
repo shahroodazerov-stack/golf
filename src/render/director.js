@@ -100,23 +100,24 @@ const firstDrive=[
 
 // First approach. The broadcast widens the field of view
 // through the rise and tightens again as the ball falls. Frame relative
-// to impact, optical pitch, yaw relative to aim and focal length.
+// to impact, optical pitch, yaw relative to aim, focal length, then
+// forward, vertical and lateral camera travel in metres.
 const checkingFade=[
-  [0,-.045,.02165,554],
-  [4.75,-0.033896,0.023166,550.21],
-  [9.75,0.000133,0.014752,544.98],
-  [13.75,0.036214,0.003143,536.52],
-  [19.75,0.082949,-0.011781,518.72],
-  [24.75,0.110185,-0.020798,501.85],
-  [30.75,0.135273,-0.027772,490.02],
-  [39.75,0.159926,-0.033036,484.38],
-  [54.75,0.184303,-0.034354,480.23],
-  [70.75,0.192307,-0.029891,482.38],
-  [82.75,0.191609,-0.023249,485.58],
-  [98.75,0.179580,-0.012892,490.94],
-  [116.75,0.157082,-0.004868,495.79],
-  [132.75,0.129926,-0.003638,500.17],
-  [148.75,0.085837,-0.009026,486.17],
+  [0,-.045,.02165,554,0,0,0],
+  [4.75,-0.033896,0.023166,550.21,0,-.004,0],
+  [9.75,0.000133,0.014752,544.98,.003,-.02,0],
+  [13.75,0.036214,0.003143,536.52,.026,-.028,0],
+  [19.75,0.082949,-0.011781,518.72,.11,-.02,0],
+  [24.75,0.110185,-0.020798,501.85,.2,-.005,0],
+  [30.75,0.135273,-0.027772,490.02,.273,.011,0],
+  [39.75,0.159926,-0.033036,484.38,.336,.019,-.004],
+  [54.75,0.184303,-0.034354,480.23,.368,.026,-.009],
+  [70.75,0.192307,-0.029891,482.38,.379,.046,-.012],
+  [82.75,0.191609,-0.023249,485.58,.387,.071,-.013],
+  [98.75,0.179580,-0.012892,490.94,.4,.106,-.013],
+  [116.75,0.157082,-0.004868,495.79,.423,.145,-.012],
+  [132.75,0.129926,-0.003638,500.17,.49,.182,-.009],
+  [148.75,0.085837,-0.009026,486.17,.67,.238,0],
 ]
 
 // The first survey rises almost vertically before it accelerates over
@@ -825,7 +826,9 @@ export function cameraPose(camera,round) {
   }
   camera.fov=fov
   if(r.ball?.check>.5&&t<cutTime(r)){
-    const [,pitch,yaw,focal]=samplePath(checkingFade,Math.min(t*30,checkingFade.at(-1)[0]))
+    const [,pitch,yaw,focal,push,lift,slide]=samplePath(checkingFade,Math.min(t*30,checkingFade.at(-1)[0]))
+    camera.position.addScaledVector(forward,push).addScaledVector(right,slide)
+    camera.position.y+=lift
     camera.rotation.set(pitch,-axis-yaw,0)
     camera.fov=2*Math.atan(180/focal)*180/Math.PI
   }
