@@ -116,6 +116,7 @@ function trimSkin(geo,rig){
   for(const side of ['L','R']){
     const hand=rig.names.indexOf('hand'+side),arm=rig.names.indexOf('lower'+side)
     const end=V(...rig.pivots[hand])
+    const axis=end.clone().sub(V(...rig.pivots[arm])).normalize()
     for(let i=0;i<position.count;i++){
       let wrist=false
       for(let j=0;j<4;j++)if(skinIndex.getComponent(i,j)===hand){
@@ -124,7 +125,8 @@ function trimSkin(geo,rig){
       }
       if(!wrist)continue
       const p=V().fromBufferAttribute(position,i)
-      p.lerp(end,.37*(1-T.MathUtils.smoothstep(p.distanceTo(end),.023,.038)))
+      const depth=p.clone().sub(end).dot(axis)
+      p.lerp(end,T.MathUtils.smoothstep(depth,-.041,-.009))
       position.setXYZ(i,p.x,p.y,p.z)
     }
   }

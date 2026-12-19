@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {mesh} from './common.js'
-import {panel} from './needlework.js'
+import {panel,surface} from './needlework.js'
 
 const V=(...a)=>new T.Vector3(...a)
 const {sin,cos,PI}=Math
@@ -88,42 +88,121 @@ function grip(side,stage=0){
 // The bare left hand cradles the retrieved ball between thumb and middle
 // finger, with the index finger extended towards the gallery.
 function carryBall(){
-  return mergeGeometries([
+  const shape=mergeGeometries([
     pad(2,-10,0,35,37,22),
     digit([[24,0,6],[32,27,8],[31,56,22],[19,73,41],[7,76,50]],10),
-    digit([[10,2,6],[20,18,21],[18,32,42],[5,28,57],[-9,15,59]],10.5),
+    digit([[10,2,6],[25,15,19],[24,24,43],[15,23,59],[-5,15,61]],10.5),
     digit([[-7,-4,4],[-6,8,29],[-10,10,49],[-18,-2,55],[-23,-13,50]],9.9),
     digit([[-24,-10,4],[-25,-1,20],[-26,-1,38],[-28,-13,45],[-27,-24,39]],8.5),
     digit([[-16,0,-5],[-33,10,2],[-39,25,13],[-34,43,26],[-22,48,37]],12.1)
   ])
+  // In the walking shot the ball rolls into the crook of the thumb.
+  // Flatten the soft pads at both contact points on the same hand.
+  const {position}=shape.attributes,p=V()
+  for(const center of [V(0,.036,.026),V(-.032,.021,.041)]){
+    for(let i=0;i<position.count;i++){
+      p.fromBufferAttribute(position,i).sub(center)
+      if(p.lengthSq()>.0211**2)continue
+      p.setLength(.0211).add(center)
+      position.setXYZ(i,p.x,p.y,p.z)
+    }
+  }
+  shape.computeVertexNormals()
+  return shape
 }
 
 function closure(){
   return panel(20,16,(u,v)=>{
     const y=v*39-22,z=(u-.5)*36
-    const x=43-4*((y+2)/20)**2-4*(z/18)**2
+    const x=42-4*((y+2)/20)**2-4*(z/18)**2
     const seam=u<.06||u>.94||v<.08||v>.92
     const stitch=Math.abs(z)<6&&Math.abs(y+4)<6&&sin(z*1.12+y*.24)>.31
     return [x*.001,y*.001,z*.001,stitch?.13:seam?.65:.95]
   },true)
 }
 
+const rings=16,sides=16
+const circle=Array.from({length:sides+1},(_,i)=>{
+  const a=i/sides*PI*2
+  return [sin(a),cos(a),cos(a*3+.54)]
+})
+
 function wrist(glove){
-  return panel(20,24,(u,v)=>{
-    const a=u*2*PI
-    const r=.025+.004*fade(v,.49,.84)-.01*(1-fade(v,0,.22))-.012*fade(v,.81,1)
-    const seam=glove?1-.25*(Math.abs(v-.33)<.026)-.08*(v<.34):1
-    const cuff=glove?.004*fade(v,.13,.24)*(1-fade(v,.32,.47)):0
-    const width=r+cuff+.0008*cos(a*3+.54)*sin(v*PI)
-    return [width*sin(a),v-.5,width*cos(a)*.926,seam]
+  const geo=panel(sides,rings,(_,v)=>{
+    const seam=glove?1-.27*(Math.abs(v-.38)<.024)-.08*(v<.38):1
+    return [0,v,0,seam]
   })
+  const radius=[]
+  for(let i=0;i<=rings;i++){
+    const v=i/rings
+    const r=.024+.004*fade(v,.47,.85)-.009*(1-fade(v,0,.21))-.016*fade(v,.81,1)
+    const cuff=glove?.005*fade(v,.15,.29)*(1-fade(v,.37,.52)):0
+    radius.push(r+cuff)
+  }
+  geo.userData.radius=radius
+  for(const key of ['position','normal'])geo.attributes[key].setUsage(T.DynamicDrawUsage)
+  return geo
+}
+
+// A small cubic transition fills the bend from the two arm bones into
+// the sculpted palm. Transport one frame down the centre line, so the
+// wrist turns smoothly even as the elbow crosses the line of the club.
+function bendWrist(part,start,arm,target,back,across){
+  const {geometry}=part
+  const {position,normal}=geometry.attributes
+  const {radius}=geometry.userData
+  const length=start.distanceTo(target)
+  const a=start.clone().addScaledVector(arm,Math.min(.043,length*.46))
+  const b=target.clone().addScaledVector(back,Math.min(.029,length*.29))
+  // Ease extreme bends into the centre line to keep the cuff from
+  // folding through itself at the top of the backswing.
+  const middle=start.clone().lerp(target,.5)
+  a.lerp(middle,.12)
+  b.lerp(middle,.17)
+  const d1=a.clone().sub(start),d2=b.clone().sub(a),d3=target.clone().sub(b)
+  const center=V(),tangent=V(),axis=V(),surface=V(),n=V()
+  for(let j=0;j<=rings;j++){
+    const v=j/rings,s=1-v
+    center.copy(start).multiplyScalar(s**3).addScaledVector(a,3*s*s*v)
+      .addScaledVector(b,3*v*v*s).addScaledVector(target,v**3)
+    tangent.copy(d1).multiplyScalar(3*s*s).addScaledVector(d2,6*s*v).addScaledVector(d3,3*v*v)
+    const speed=Math.max(.004,tangent.length())
+    tangent.normalize()
+    axis.crossVectors(tangent,across)
+    if(axis.lengthSq()<1.e-7)axis.crossVectors(tangent,Math.abs(tangent.x)<.9?V(1,0,0):up)
+    axis.normalize()
+    across.crossVectors(axis,tangent).normalize()
+    const slope=(radius[Math.min(rings,j+1)]-radius[Math.max(0,j-1)])*rings/(2*speed)
+    for(let i=0;i<=sides;i++){
+      const [x,z,ripple]=circle[i],index=j*(sides+1)+i
+      const r=radius[j]+.00068*ripple
+      surface.copy(center).addScaledVector(axis,.89*r*x).addScaledVector(across,r*z)
+      position.setXYZ(index,surface.x,surface.y,surface.z)
+      n.copy(axis).multiplyScalar(x/.89).addScaledVector(across,z).addScaledVector(tangent,-slope).normalize()
+      normal.setXYZ(index,n.x,n.y,n.z)
+    }
+  }
+  position.needsUpdate=normal.needsUpdate=true
+  part.frustumCulled=false
 }
 
 export function handMaterial(caddie=false,glove=false){
-  return new T.MeshStandardMaterial({
-    color:glove?0xd1d1ce:caddie?0x9e8879:0x895639,
-    roughness:glove?.71:.61,vertexColors:true,side:T.DoubleSide
+  const material=new T.MeshStandardMaterial({
+    color:glove?0xc3c4c2:caddie?0x9e8879:0x855037,
+    roughness:glove?.76:.64,vertexColors:true,side:T.DoubleSide
   })
+  return surface(material,glove?'golfer-glove':'golfer-palm',glove?`
+    vec2 tile=cut*vec2(23.,15.);
+    vec2 vent=fract(tile+.5)-.5;
+    float field=smoothstep(.13,.2,cut.y)*(1.-smoothstep(.65,.71,cut.y));
+    float visible=1.-smoothstep(.35,.98,length(fwidth(tile)));
+    diffuseColor.rgb*=1.-.42*(1.-smoothstep(.05,.18,length(vent)))*field*visible;
+  `:`
+    vec2 cell=floor(cut*vec2(76.,120.));
+    float grain=fract(52.9829189*fract(dot(cell,vec2(.06711,.00584))))-.5;
+    float warmth=.5+.5*sin(21.*cut.y+1.5*sin(cut.x*12.56));
+    diffuseColor.rgb*=1.+grain*.072+.077*warmth;
+  `)
 }
 
 // None of the grip pieces change the arm target, hand bone or club axis.
@@ -147,7 +226,7 @@ export class Hand {
     if(caddie)return
     if(side===1){
       this.glove=mesh(this.closed,wrapped,glove)
-      mesh(this.glove,closure(),glove)
+      this.flap=mesh(this.glove,closure(),glove)
       this.band=mesh(this.wrist,wrist(true),glove)
       this.carry=mesh(bone,carryBall(),skin)
     }
@@ -168,6 +247,7 @@ export class Hand {
     const release=pose.relaxed!==undefined&&pose.release?pose.release:pose.relaxed?1:0
     const amount=this.left?pose.leftRelaxAmount??0:pose.relaxAmount??release
     const open=flex?T.MathUtils.clamp(amount,0,1):0
+    if(this.flap)this.flap.position.set(-.022*open,0,-.003*open)
     if(flex)for(let i=0;i<3;i++){
       flex[i]=Math.max(0,1-Math.abs(3*open-i-1))
       if(this.glove)this.glove.morphTargetInfluences[i]=flex[i]
@@ -186,14 +266,16 @@ export class Hand {
     let yaw=Math.atan2(-forearm.z,forearm.x)
     if(yaw<0&&pose.release&&pose.relaxed!==undefined)yaw+=2*PI
     this.closed.rotation.set(0,yaw*(1-roll),roll*.5*PI,'YXZ')
-    const start=end.clone().addScaledVector(end.clone().sub(elbow).normalize(),-.025)
+    const arm=end.clone().sub(elbow).normalize()
+    const start=end.clone().addScaledVector(arm,-.042)
     const target=palm.clone()
+    const q=quaternion.clone().multiply(this.closed.quaternion)
+    const back=V(1-open,0,this.left?open:-open).normalize().applyQuaternion(q)
+    const across=up.clone().applyQuaternion(q)
     if(this.closed.visible){
-      target.add(V(.019*(1-open),0,0).applyQuaternion(this.closed.quaternion).add(this.closed.position).applyQuaternion(quaternion))
-    }
-    const axis=target.clone().sub(start)
-    this.wrist.position.lerpVectors(start,target,.5)
-    this.wrist.scale.y=axis.length()
-    this.wrist.quaternion.setFromUnitVectors(up,axis.normalize())
+      target.add(V(.018*(1-open),0,0).applyQuaternion(q))
+      target.add(this.closed.position.clone().applyQuaternion(quaternion))
+    }else back.copy(start).sub(target).normalize()
+    bendWrist(bare?this.bareWrist:this.band,start,arm,target,back,across)
   }
 }

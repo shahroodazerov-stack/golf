@@ -72,10 +72,10 @@ function poloEdges({index,attributes:{position}}){
     const u=ay*dx+ax*dy,d=ax*dx-ay*dy
     let a=Math.atan2(z-.017,u)
     if(d>.207)a+=a<1?.12:-.16
-    const cross=.056*Math.cos(a)-.004
-    const length=.2+.002*Math.sin(2*a)
+    const cross=.058*Math.cos(a)-.004
+    const length=.211+.002*Math.sin(2*a)
     position.setXYZ(i,Math.sign(x)*(shoulderX+ax*length+ay*cross),
-      shoulderY-ay*length+ax*cross,.019+.061*Math.sin(a))
+      shoulderY-ay*length+ax*cross,.019+.062*Math.sin(a))
   }
 }
 
@@ -88,7 +88,7 @@ function fitSleeve({position,skinIndex,skinWeight},i,skin){
   const u=ay*dx+ax*dy,d=ax*dx-ay*dy,w=z-.016
   const side=x>0?7:13
   if(Math.hypot(u,w)>.092||d<.08||d>.256)return
-  const rigid=fade(.095,.15,d)*(1-fade(.2,.255,d))
+  const rigid=fade(.095,.15,d)*(1-fade(.214,.255,d))
   for(let j=0;j<4;j++){
     const bone=skinIndex.getComponent(i,j)
     const weight=skinWeight.getComponent(i,j)
@@ -102,7 +102,7 @@ function fitSleeve({position,skinIndex,skinWeight},i,skin){
   }else{
     const gather=fade(.081,.126,d)*(1-fade(.164,.19,d))
     const crush=.019*Math.sin(194*d+21*u+16*w)*gather
-    const width=1-.063*gather+crush
+    const width=1-.036*gather+crush
     position.setXYZ(i,Math.sign(x)*(shoulderX+ax*d+ay*u*width),
       shoulderY-ay*d+ax*u*width,.016+w*width)
   }
@@ -135,17 +135,31 @@ export function tailor(geo,part){
         x+=crease*dx/r
         z+=crease*dz/r
       }
+    }else if(part==='skin'&&y>1.47&&y<1.562){
+      // Extend the existing front of the neck down behind the shirt's
+      // open V. Retain the original atlas and neck-to-chest skin weights.
+      const throat=(1-fade(1.522,1.562,y))*fade(.041,.073,z)*(1-fade(.034,.064,Math.abs(x)))
+      y-=.052*throat
+      z+=.003*throat
     }else if(part==='polo'){
       const torso=1-fade(.166,.267,Math.abs(x))
-      const throat=fade(.031,.082,z)*(1-fade(.004,.067,Math.abs(x)))
-      y-=.032*fade(1.49,1.558,y)*throat
-      z-=.006*fade(1.501,1.541,y)*throat
+      const throat=fade(.032,.074,z)*Math.max(0,1-Math.abs(x)/.058)
+      y-=.054*fade(1.451,1.556,y)*throat
+      z+=.003*fade(1.489,1.523,y)*throat
       const waist=1-fade(1.069,1.256,y)
       x*=1-torso*(.023+.076*waist)
       z=.027+(z-.027)*(1-torso*(.115+.038*waist))
+      // The cloth hangs from the clavicle, bridging the hollow between
+      // the pecs. Leave some ease around the ribcage above the belt.
+      const loose=fade(1.056,1.152,y)*(1-fade(1.237,1.375,y))
+      x*=1+.048*loose*torso
+      const chest=fade(.041,.107,z)*(1-fade(.14,.205,Math.abs(x)))*
+        fade(1.094,1.223,y)*(1-fade(1.463,1.506,y))
+      const front=.143-.047*fade(1.353,1.513,y)-.073*(Math.abs(x)/.196)**2.8
+      z+=.67*(front-z)*chest
       const drape=fade(1.043,1.12,y)*(1-fade(1.21,1.39,y))
       const fold=Math.sin(76*y+23*x+3*Math.sin(13*x))+.57*Math.sin(43*x-37*y)
-      z+=Math.sign(z-.027)*.0042*fold*torso*drape
+      z+=Math.sign(z-.027)*.0032*fold*torso*drape
       // Keep the inside of the shirt above the gap between the thighs
       // when the torso and pelvis rotate in opposite directions.
       if(y<1.036){

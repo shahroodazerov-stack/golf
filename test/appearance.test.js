@@ -285,3 +285,56 @@ test('the sole and cleats support both shoes on a slope, through address, lift a
   assert.ok(clearance('R',3)>.084)
   assert.ok(Math.abs(clearance('L',3))<.0001)
 })
+
+test('bent wrists join their forearms and palms without changing when seeking back',()=>{
+  const actor=new Golfer(new Scene(),asset)
+  const apply=t=>actor.update(new Vector3(0,RADIUS,0),Math.PI/2,clubs[11],'Full',t/30,1,0)
+  apply(-18)
+  const pose=actor.hands.L.band.geometry.attributes.position.array.slice()
+  const p=new Vector3(),n=new Vector3()
+  for(const frame of [-18,-3,0,3,18,105,112,118]){
+    apply(frame)
+    for(const side of ['L','R']){
+      const hand=actor.hands[side]
+      const part=side==='L'?hand.band:hand.bareWrist
+      const {position,normal}=part.geometry.attributes
+      // Sample the actual moving pad, whose centre is offset from the
+      // hand joint to leave space for the shaft in a closed grip.
+      const samples=[]
+      for(let i=0;i<hand.palm.geometry.attributes.position.count;i+=4){
+        const pt=hand.palm.getVertexPosition(i,new Vector3())
+        pt.applyQuaternion(hand.closed.quaternion).add(hand.closed.position)
+        pt.applyQuaternion(hand.bone.quaternion).add(hand.bone.position)
+        samples.push(pt)
+      }
+      let nearest=Infinity
+      for(let i=0;i<position.count;i++){
+        p.fromBufferAttribute(position,i)
+        n.fromBufferAttribute(normal,i)
+        assert.ok(Math.abs(n.lengthSq()-1)<.0001)
+        for(const point of samples)nearest=Math.min(nearest,p.distanceToSquared(point))
+      }
+      assert.ok(nearest<.006**2)
+    }
+  }
+  apply(-18)
+  assert.deepEqual(actor.hands.L.band.geometry.attributes.position.array,pose)
+})
+
+test('the V opens into the real neckline and the placket covers the lower edge',()=>{
+  const actor=new Golfer(new Scene(),asset)
+  actor.root.updateMatrixWorld(true)
+  const {skin,polo}=actor.materials
+  const front=(x,y)=>{
+    const ray=new Raycaster(new Vector3(x,y,.25),new Vector3(0,0,-1))
+    const [hit]=ray.intersectObject(actor.root,true)
+    assert.ok(hit&&hit.point.z>.072)
+    return hit.object.material
+  }
+  assert.equal(front(0,1.49),polo)
+  assert.equal(front(0,1.51),skin)
+  for(const side of [-1,1]){
+    assert.equal(front(side*.01,1.525),skin)
+    assert.equal(front(side*.034,1.51),polo)
+  }
+})

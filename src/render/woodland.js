@@ -132,6 +132,19 @@ export function woodlandPlan(c){
       add(...greenPoint(c,u,v),h,h*(.64+.41*rng()),i%8,.19+.33*rng(),y-h)
     }
   }
+  // The sunlit oak bank continues behind the spectators beyond the
+  // green. Keep the general opening to the right of the cup clear.
+  for(const tree of [
+    [-21.76,24.94,7.14,8.9,0,.27],[-18.28,24.11,6.88,7.98,1,.51],
+    [-15.87,23.15,6.33,6.92,2,.43],[-11.79,23.3,6.05,6.42,1,.37],
+    [-9.41,22.52,5.21,5.99,0,.59],[-7.27,21.85,4.70,5.62,2,.46],
+    [-12.66,21.54,5.17,6.48,0,.35],[-9.41,26.36,5.72,6.39,1,.52]
+  ])local(...tree)
+  for(let j=0;j<25;j++){
+    const u=-21+rng()*15,v=22.4+rng()*6
+    const h=2.17+1.67*rng()
+    local(u,v,h,h*(.91+.41*rng()),j%8,.12+.24*rng())
+  }
   return trees
 }
 
