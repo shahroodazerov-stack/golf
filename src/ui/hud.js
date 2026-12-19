@@ -1,3 +1,4 @@
+import { updateMeter } from './meter.js'
 import { chipLabels } from '../render/first-short-game.js'
 import {postOverlay} from './postround.js'
 import { scorePanel } from './scorepanel.js'
@@ -30,7 +31,12 @@ export class HUD {
     </section>
     <button id="pin" aria-label="Toggle landing view"><b>${flag}</b><span></span></button>
     <div id="target"></div>
-    <button id="meter" aria-label="Swing"><div class="arc"></div><div class="dial"><span></span><i></i></div></button>
+    <button id="meter" aria-label="Swing">
+      <div class="arc"></div><div class="dial"><span></span></div>
+      <svg class="trace" viewBox="0 0 100 100" aria-hidden="true">
+        <path fill="#ffb28c"/><line stroke="#ff6550" stroke-width="2.6" stroke-linecap="round"/><circle fill="white" r="2.6"/>
+      </svg>
+    </button>
     <section id="feedback"><div>CONTACT<strong></strong></div><div>TRANSITION<strong></strong></div><div>SWING PATH<strong></strong></div></section>
     <section id="bag">
       <div class="ball"></div>
@@ -141,15 +147,8 @@ export class HUD {
     if(r.replay?.index===42)u.meter.hidden=false
     if(r.replay?.index===43&&frame>26071)u.meter.hidden=true
     if(r.replay?.index===41&&frame>=25591)u.meter.hidden=true
-    const circle=u.meter
-    const power=r.state==='charge'?r.releasePower:filmedPower
-    const swing=r.state==='swing'
-    circle.querySelector('span').textContent=aim&&!swing?Math.round(100*power)+'%':''
     const meterPower=report?.power??r.power*100
-    circle.style.setProperty('--fill',360*(r.state==='charge'?r.charge:swing?clamp(r.elapsed/.55)*power:ball?clamp(meterPower/100):0)+'deg')
-    circle.style.setProperty('--error',(report?.face??r.face)+'deg')
-    circle.classList.toggle('hit',!!ball)
-    circle.classList.toggle('over',!!ball&&meterPower>100)
+    if(!u.meter.hidden)updateMeter(u.meter,r,report,filmedPower)
     u.feedback.hidden=!ball||ball.time<.36||u.meter.hidden
     if(!u.feedback.hidden){
       const fields=u.feedback.querySelectorAll('strong')
