@@ -120,3 +120,20 @@ test('the same pace applies either side of the edge and every tap matches its pr
     assert.deepEqual(r.events.filter(e=>['cup','lip','rest'].includes(e.type)),preview.events)
   }
 })
+
+test('pace accounts for fringe resistance and caps a putt that cannot reach the target',()=>{
+  const r=setupPutt(2)
+  const greenPower=r.power
+  r.course.surface=(x,z)=>z>-.35?'Fringe':'Green'
+  r.prepare()
+  assert.ok(r.power>greenPower)
+  assert.equal(r.predicted.phase,'holed')
+  const pace=simulate(r.origin,r.shot(),r.course,{cup:false})
+  assert.ok(Math.abs(pace.distance-2.18)<.01)
+
+  r.course.pin.z=-15
+  r.course.surface=()=> 'Rough'
+  r.suggest()
+  assert.equal(r.power,1)
+  assert.ok(r.predicted.distance<r.distance)
+})

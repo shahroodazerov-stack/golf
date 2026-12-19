@@ -10,6 +10,29 @@ const lieFactor={'Tee Box':1,Fairway:1,'Light Rough':.93,Rough:.78,Fringe:.97,Gr
 const horizontal=(p,q)=>Math.hypot(q.x-p.x,q.z-p.z)
 const bearing=(p,q)=>Math.atan2(q.x-p.x,p.z-q.z)
 
+// The putter is scaled to free rollout on a level green. Start there,
+// then use the measured response of the last two trials to account for
+// grade and lie. Preserve the resolution of 13 bisections (about 5 mm
+// on level ground). Fall back to bisection on shelves or a flat response.
+function puttPower(goal,range,rollout){
+  const minimum=.001,steps=8192,increment=(1-minimum)/steps
+  let lo=0,hi=steps,estimate=goal/range
+  let lastPower=0,lastTravel=0
+  for(let trial=0;hi-lo>1;trial++){
+    const guess=(estimate-minimum)/increment
+    const next=trial<4 && guess>lo && guess<hi ? guess : (lo+hi)/2
+    const index=clamp(Math.round(next),lo+1,hi-1)
+    const power=minimum+index*increment
+    const travel=rollout(power)
+    if(travel<goal)lo=index
+    else hi=index
+    estimate=travel===lastTravel ? 0 : power+(goal-travel)*(power-lastPower)/(travel-lastTravel)
+    lastPower=power
+    lastTravel=travel
+  }
+  return minimum+hi*increment
+}
+
 export class Round {
   constructor(hole=1) {
     this.scores=[]
@@ -106,19 +129,21 @@ export class Round {
     else if(!this.strokes&&this.hole===1) this.power=.97
     else if(this.hole===1&&this.strokes===1&&this.club.index===11)this.power=1
     else if(this.distance<this.range*1.16){
-      let lo=.001,hi=1
       // Estimate pace across an uninterrupted green. A putt should roll
       // 18 cm past the pin if it misses. Capture and lip contact belong
       // in the final forecast, where they cannot bias the power search.
-      const goal=this.distance+(this.putt?.18:0)
-      const iterations=this.putt?13:11
-      for(let i=0;i<iterations;i++) {
-        const m=(lo+hi)/2
-        const test=simulate(this.origin,this.shot(m),this.course,{cup:false})
-        if(test.distance<goal)lo=m
-        else hi=m
+      const goal=this.distance
+      const rollout=power=>simulate(this.origin,this.shot(power),this.course,{cup:false}).distance
+      if(this.putt)this.power=puttPower(goal+.18,this.range,rollout)
+      else{
+        let lo=.001,hi=1
+        for(let i=0;i<11;i++){
+          const m=(lo+hi)/2
+          if(rollout(m)<goal)lo=m
+          else hi=m
+        }
+        this.power=hi
       }
-      this.power=hi
     }
     this.predict()
   }
