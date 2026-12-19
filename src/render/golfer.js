@@ -239,7 +239,7 @@ export class Golfer {
       ellipse(head,mat(0xefefe9),0,.057,-.11,.057,.009,.005)
       ellipse(head,leather,0,.012,-.071,.064,.042,.027)
     }
-    const handSkin=handMaterial(caddie),handGlove=handMaterial(false,true)
+    const handSkin=handMaterial(caddie,false,asset.skinMap),handGlove=handMaterial(false,true)
     this.hands={}
     this.contacts={}
     for(let side of [-1,1]) {
@@ -352,6 +352,7 @@ export class Golfer {
       segment(thigh,shin,hip,knee)
       segment(shin,foot,knee,ankle)
       const shoulder=from('torso',upper)
+      pose.shoulder?.(sign,shoulder)
       const palm=grip.clone().addScaledVector(shaft,-sign*.043)
       palm.x+=sign*.012
       if(!left)palm.lerp(shoulder.clone().add(V(-.019,-.621,.046)),release)

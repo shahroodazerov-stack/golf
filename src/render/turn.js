@@ -213,7 +213,7 @@ export function pitchReaction(r,age){
   const nod=smooth(15,36,age)*(1-smooth(40,63,age))
   const glance=smooth(42,77,age)*(1-smooth(153,181,age))
   const pivot=smooth(54,88,age)*(1-smooth(157,186,age))
-  const shrug=smooth(74,95,age)*(1-smooth(98,121,age))
+  const shrug=smooth(76,92,age)*(1-smooth(96,113,age))
   const sigh=smooth(93,132,age)*(1-smooth(138,178,age))
   const breathe=Math.sin(age*.064)
   // His eyelids meet before the brim drops over his eyes. He holds the
@@ -236,19 +236,20 @@ export function pitchReaction(r,age){
   p.headQ.copy(Q(.05-.2*(1-smooth(5,27,age))+.55*nod+.09*sigh,-1.153*glance-.091*sigh,.053*breathe-.127*sigh))
   p.stance=.137
   p.follow=p.back=p.heel=p.release=0
-  const right=V(-.289,.819,.02).lerp(V(-.342,1.029,.34),shrug)
-  const left=V(.265,.832,.071).lerp(V(.100,1.095,.387),shrug)
+  const right=V(-.289,.819,.02).lerp(V(-.312,1.062,.267),shrug)
+  const left=V(.265,.832,.071).lerp(V(.136,1.107,.322),shrug)
   p.grip.copy(left)
-  p.shaft.set(-.065-.103*shrug,.994-.685*shrug,.052+.84*shrug).normalize()
+  p.shaft.set(-.065-.212*shrug,.994-.705*shrug,.052+.84*shrug).normalize()
   // He carries the wedge just below the head. Offset its origin
   // along the shaft so the glove stays fixed on the steel.
   // The polished back of the wedge turns toward the lens as he shrugs.
+  p.leftGripRoll=-2.05*shrug
   p.clubRoll=shrug*(2.62+.12*smooth(78,103,age))
   p.shaftLength=.838
-  p.grip.addScaledVector(p.shaft,-.605)
+  p.grip.addScaledVector(p.shaft,-.591)
   p.palm=(sign,hand)=>hand.copy(sign>0?left:right)
-  p.pole=(sign,pole)=>pole.lerp(V(.57*sign,-.63,-.43),shrug)
-  p.hand=(sign,q)=>{if(sign<0)q.copy(Q(1.43-1.37*shrug,-.26-.36*shrug,-.19+2.92*shrug))}
+  p.pole=(sign,pole)=>pole.lerp(sign>0?V(.171,-.654,-.472):V(-.026,-.667,-.322),shrug)
+  p.hand=(sign,q)=>{if(sign<0)q.copy(Q(1.43-1.63*shrug,-.26-.36*shrug,-.19+2.92*shrug))}
   p.relaxed=true
   return p
 }

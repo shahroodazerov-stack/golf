@@ -5,24 +5,50 @@ import {panel,surface} from './needlework.js'
 // shade. Keep those reflections in world space as the camera tracks it.
 export function polishedSteel(kind){
   const face=kind==='face'
-  const material=new T.MeshStandardMaterial({color:0xc5cace,metalness:.72,roughness:face?.31:.23})
+  const material=new T.MeshStandardMaterial({color:0xc5cace,metalness:.72,roughness:face?.34:.23})
   material.userData.polished=true
   return surface(material,'lob-'+kind,face?`
+    // Recover depth through the forged head from the two basis vectors
+    // used by lobBlade. Keep the score lines on the striking face only.
+    float depth=-.5864*(rest.x-.01706)-.81*(rest.y-1.0305-.49*rest.z);
+    float rear=1.-smoothstep(-.0014,-.0002,depth);
+    float iron=cut.y+.07*cut.x+.017;
+    float mass=.5*(iron-sqrt(iron*iron+.000011));
+    float rise=rear*(.0069+.26*mass);
+    float brushed=rear*(1.-smoothstep(-.004,.003,iron));
     float ink=1.-smoothstep(.012,.078,abs(fract(cut.y/.0036)-.5));
     float scoring=ink*smoothstep(-.021,-.014,cut.x)*(1.-smoothstep(.043,.05,cut.x))
       *smoothstep(-.03,-.025,cut.y)*(1.-smoothstep(-.006,-.002,cut.y));
-    diffuseColor.rgb*=1.-.58*scoring;
+    diffuseColor.rgb*=1.-.58*scoring*(1.-rear)-.12*brushed;
   `:'',`
     vec3 skyRay=inverseTransformDirection(reflect(-geometryViewDir,normal),viewMatrix);
     float sky=smoothstep(-.19,.17,skyRay.y);
     float horizon=1.-smoothstep(.0,.15,abs(skyRay.y));
-    outgoingLight+=mix(vec3(.058,.069,.045),vec3(.254,.314,.38),sky)+.24*horizon;
+    vec3 reflection=mix(vec3(.058,.069,.045),vec3(.254,.314,.38),sky)+.24*horizon;
+    ${face?`
+      // Preserve the rounded bevel through a glint from the low sun.
+      float peak=max(totalSpecular.r,max(totalSpecular.g,totalSpecular.b));
+      vec3 satin=(outgoingLight-totalSpecular)*(.82-.33*rear);
+      vec3 shine=totalSpecular*(.72/(1.+1.13*peak));
+      vec3 silver=satin+shine+reflection*(1.-.29*rear);
+      outgoingLight=silver*mix(vec3(1.),vec3(.32,.39,.47),brushed);
+    `:kind==='shaft'?`
+      outgoingLight=(outgoingLight+reflection)*(.33+.67*sky);
+    `:'outgoingLight+=reflection;'}
     ${kind==='hosel'?`
       float ferrule=1.-smoothstep(.16,.165,cut.y);
       float ring=1.-smoothstep(.008,.013,abs(cut.y-.12));
       outgoingLight*=1.-.95*ferrule*(1.-ring);
     `:''}
-  `)
+  `,'',face?`
+    // A convex back puts a travelling reflection along the muscle of
+    // the wedge while the leading edge and impact surface remain true.
+    vec3 xDir=dFdx(-vViewPosition),yDir=dFdy(-vViewPosition);
+    vec3 row=cross(yDir,normal),col=cross(normal,xDir);
+    float area=dot(xDir,row);
+    vec3 slope=sign(area)*(dFdx(rise)*row+dFdy(rise)*col);
+    if(abs(area)>1.e-12)normal=normalize(abs(area)*normal-slope);
+  `:'')
 }
 
 // Sweep a round sole up towards the toe. The 60° striking face accounts

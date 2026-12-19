@@ -23,3 +23,21 @@ test('expressions follow the missed pitch and ace on fractional frames and rewin
     for(const w of [p.blink,p.jawOpen,p.smile])assert.ok(w>=0&&w<=1)
   }
 })
+
+test('the left palm holds the wedge below the blade while the other hand opens',async()=>{
+  const {pitchReaction}=await import('../src/render/turn.js')
+  const r={origin:new Vector3(),course:{height:()=>0},club:clubs[12],type:'Pitch',power:.99}
+  let previous
+  for(let f=70;f<=124;f+=.25){
+    const pose=pitchReaction(r,f),p=new Vector3()
+    pose.palm(1,p)
+    assert.ok(p.distanceTo(pose.grip.clone().addScaledVector(pose.shaft,.591))<1e-8)
+    assert.ok(pose.leftGripRoll>=-2.05&&pose.leftGripRoll<=0)
+    if(previous)assert.ok(p.distanceTo(previous)<.012)
+    if(f===94){
+      assert.ok(pose.relaxAmount>.92)
+      assert.ok(pose.leftGripRoll< -2)
+    }
+    previous=p
+  }
+})

@@ -338,3 +338,64 @@ test('the V opens into the real neckline and the placket covers the lower edge',
     assert.equal(front(side*.034,1.51),polo)
   }
 })
+
+test('the gloved hand turns about the shaft while the blade and free hand keep their poses',()=>{
+  const actor=new Golfer(new Scene(),asset)
+  const club=clubs[12],pose=swingPose(-1,club,'Full',1,RADIUS)
+  const apply=leftGripRoll=>{
+    actor.update(new Vector3(),0,club,'Full',0,1,0,{...pose,leftGripRoll,clubRoll:2.68})
+    actor.root.updateMatrixWorld(true)
+  }
+  apply()
+  const blade=actor.club.children.find(part=>part.material.customProgramCacheKey()==='lob-face')
+  const rest=blade.matrixWorld.clone(),free=actor.hands.R.palm.matrixWorld.clone()
+  const left=actor.hands.L.glove
+  const grip=left.matrixWorld.clone(),origin=left.getWorldPosition(new Vector3())
+  apply(-1.87)
+  assert.ok(!grip.equals(left.matrixWorld))
+  assert.ok(origin.distanceTo(left.getWorldPosition(new Vector3()))<1e-7)
+  assert.ok(rest.equals(blade.matrixWorld))
+  assert.ok(free.equals(actor.hands.R.palm.matrixWorld))
+  apply()
+  assert.ok(grip.equals(left.matrixWorld))
+})
+
+test('the embroidered closure stays just above the glove through all stages of release',()=>{
+  const actor=new Golfer(new Scene(),asset)
+  const club=clubs[12],pose=swingPose(-1,club,'Full',1,RADIUS)
+  const {glove,flap}=actor.hands.L
+  for(const leftRelaxAmount of [0,1/6,1/3,.5,2/3,5/6,1]){
+    actor.update(new Vector3(),0,club,'Full',0,1,0,{...pose,leftRelaxAmount})
+    actor.root.updateMatrixWorld(true)
+    const direction=new Vector3(-1,0,0).transformDirection(glove.matrixWorld)
+    for(const y of [-.015,0,.014])for(const z of [-.013,0,.011]){
+      const start=glove.localToWorld(new Vector3(.09,y,z))
+      const ray=new Raycaster(start,direction)
+      const [strap]=ray.intersectObject(flap,false)
+      const [body]=ray.intersectObject(glove,false)
+      assert.ok(strap&&body)
+      const gap=body.distance-strap.distance
+      assert.ok(gap>0&&gap<.0022,'leather gap '+gap)
+    }
+  }
+})
+
+test('a shrug shifts the sleeve pivots while preserving the authored grip and head',()=>{
+  const actor=new Golfer(new Scene(),asset)
+  const club=clubs[12],pose=swingPose(-1,club,'Full',1,RADIUS)
+  const apply=shoulder=>{
+    actor.update(new Vector3(),0,club,'Full',0,1,0,{...pose,shoulder})
+    actor.root.updateMatrixWorld(true)
+  }
+  apply()
+  const {upperL,upperR,handL,head}=actor.bones
+  const a=upperL.position.clone(),b=upperR.position.clone()
+  const palm=handL.matrixWorld.clone(),look=head.matrixWorld.clone()
+  const offset=sign=>new Vector3(-.01*sign,.05,.005).applyQuaternion(pose.torsoQ)
+  apply((sign,joint)=>joint.add(offset(sign)))
+  assert.ok(upperL.position.distanceTo(a.clone().add(offset(1)))<1e-7)
+  assert.ok(upperR.position.distanceTo(b.clone().add(offset(-1)))<1e-7)
+  assert.ok(handL.matrixWorld.equals(palm)&&head.matrixWorld.equals(look))
+  apply()
+  assert.ok(upperL.position.equals(a)&&upperR.position.equals(b))
+})
