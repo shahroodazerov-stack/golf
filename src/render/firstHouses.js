@@ -1,36 +1,11 @@
-import * as T from 'three'
+import { facadeBatch } from './facades.js'
 import { greenPoint } from './woodland.js'
 
 // Slate roofs sit above the shaded hedge. The houses on the
 // adjacent hole are in direct sun. Batch all walls, windows and roof
 // planes into one opaque draw, including the faces seen in a reverse view.
 export function firstHouses(scene,c) {
-  const positions=[],colors=[]
-  function building(x,station,angle){
-    const y=c.height(x,-station)
-    const cs=Math.cos(angle),sn=Math.sin(angle)
-    function triangle(rgb,a,b,e){
-      const color=new T.Color(rgb)
-      for(const [dx,dy,dz] of [a,b,e]){
-        positions.push(x+cs*dx-sn*dz,y+dy,-station+cs*dz+sn*dx)
-        colors.push(color.r,color.g,color.b)
-      }
-    }
-    function plane(rgb,a,b,e,f){
-      triangle(rgb,a,b,e)
-      triangle(rgb,e,f,a)
-    }
-    function block(x,z,bottom,top,width,depth,front,side,cap=side){
-      const l=x-width/2,r=x+width/2,f=z+depth/2,b=z-depth/2
-      const a=[l,top,f],p=[r,top,f],q=[r,top,b],s=[l,top,b]
-      plane(front,[l,bottom,f],[r,bottom,f],p,a)
-      plane(side,[r,bottom,f],[r,bottom,b],q,p)
-      plane(side,[r,bottom,b],[l,bottom,b],s,q)
-      plane(side,[l,bottom,b],[l,bottom,f],a,s)
-      plane(cap,a,p,q,s)
-    }
-    return {y,plane,triangle,block}
-  }
+  const {building,finish}=facadeBatch(scene,c)
 
   function terrace(){
     const {y,plane,block}=building(16.2,313.08,-Math.PI/2)
@@ -90,9 +65,5 @@ export function firstHouses(scene,c) {
   house(87,83,-.78,8.6,6,2.86,true)
   house(105,179,.22,11.6,7.9,4.18,true)
   house(35,161,-.6,9.4,6.8,4.37,true)
-  const geometry=new T.BufferGeometry()
-  geometry.setAttribute('position',new T.Float32BufferAttribute(positions,3))
-  geometry.setAttribute('color',new T.Float32BufferAttribute(colors,3))
-  const material=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide})
-  scene.add(new T.Mesh(geometry,material))
+  finish()
 }

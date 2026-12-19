@@ -156,6 +156,51 @@ export function canopy(seed){
     }
   }
 
+  // Smooth pale trunks in the sun behind the tee. The stems fork well
+  // below the first leaves. Their twisting silhouettes are visible even
+  // through the long lens on the opposite side of the fairway.
+  function sycamore(root,h,w){
+    const point=(x,y,z)=>root.clone().add(v(x*w,y*h,z*w))
+    const axis=twigs()*tau,lean=(twigs()-.5)*.09
+    const trunk=t=>point(lean*t+.024*Math.sin(9*t),t,.023*Math.sin(12*t))
+    const radius=h*(.018+.006*twigs())
+    let previous=trunk(-.026)
+    for(let i=1;i<9;i++){
+      const next=trunk(i*.086)
+      bough(previous,next,radius*(1.18-.112*i),.82+.34*twigs())
+      previous=next
+    }
+    for(let j=0;j<10;j++){
+      const k=j/9
+      const a=axis+j*2.39996+twigs()*.38
+      const direction=v(Math.cos(a),0,Math.sin(a))
+      const side=v(direction.z,0,-direction.x)
+      const reach=w*(.324+.089*twigs()-.205*k)
+      const start=trunk(.17+.379*k+.057*twigs())
+      const elbow=start.clone().addScaledVector(direction,reach*.38)
+        .addScaledVector(side,.09*reach*(twigs()-.5))
+      elbow.y+=h*(.046+.112*twigs())
+      const knee=elbow.clone().addScaledVector(direction,reach*.23)
+      knee.y+=h*(.04+.114*twigs())
+      const branch=radius*(.575-.34*k)
+      bough(start,elbow,branch,.76+.28*twigs())
+      bough(elbow,knee,.77*branch,.62+.38*twigs())
+      for(const i of [-1,0,1]){
+        const end=knee.clone().addScaledVector(side,(i*.106+.056*(twigs()-.5))*w)
+          .addScaledVector(direction,reach*(.25+.187*twigs()))
+        end.y+=h*(.059+.113*twigs()+(i===0?.074:0))
+        const fork=knee.clone().lerp(end,.53).addScaledVector(side,.051*w*(twigs()-.5))
+        fork.y-=h*twigs()*.045
+        bough(knee,fork,.414*branch,.62+.21*twigs())
+        bough(fork,end,.219*branch,.55+.26*twigs())
+        const width=w*(.105+.036*twigs())
+        const sun=.627+.71*twigs()-.29*direction.z
+        spray(end,width,h*(.073+.063*twigs()),34,sun,1.32)
+        if(i!==0)spray(fork,width*.68,h*.068,17,.54*sun,1.23)
+      }
+    }
+  }
+
   function pine(root,h,w,{light=1,tint=.98,density=42}={}){
     const twist=tau*rng(),lean=w*(rng()-.5)*.12
     const stem=t=>v(root.x+t*lean,root.y+t*h,root.z+.023*w*Math.sin(t*6))
@@ -201,5 +246,5 @@ export function canopy(seed){
     scene.add(wood,crown)
     return {wood,crown}
   }
-  return {oak,forkedOak,pine,spray,finish}
+  return {oak,forkedOak,sycamore,pine,spray,finish}
 }

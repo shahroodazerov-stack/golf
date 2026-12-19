@@ -1,0 +1,41 @@
+import * as T from 'three'
+
+// A batch of static, opaque structures with baked sun and sky colours.
+// Stations go down the hole, while each building has its own local axes.
+export function facadeBatch(scene,c){
+  const positions=[],colors=[]
+  function building(x,station,angle){
+    const y=c.height(x,-station)
+    const cs=Math.cos(angle),sn=Math.sin(angle)
+    function triangle(rgb,a,b,e){
+      const color=new T.Color(rgb)
+      for(const [dx,dy,dz] of [a,b,e]){
+        positions.push(x+cs*dx-sn*dz,y+dy,-station+cs*dz+sn*dx)
+        colors.push(color.r,color.g,color.b)
+      }
+    }
+    function plane(rgb,a,b,e,f){
+      triangle(rgb,a,b,e)
+      triangle(rgb,e,f,a)
+    }
+    function block(x,z,bottom,top,width,depth,front,side,cap=side){
+      const l=x-width/2,r=x+width/2,f=z+depth/2,b=z-depth/2
+      const a=[l,top,f],p=[r,top,f],q=[r,top,b],s=[l,top,b]
+      plane(front,[l,bottom,f],[r,bottom,f],p,a)
+      plane(side,[r,bottom,f],[r,bottom,b],q,p)
+      plane(side,[r,bottom,b],[l,bottom,b],s,q)
+      plane(side,[l,bottom,b],[l,bottom,f],a,s)
+      plane(cap,a,p,q,s)
+    }
+    return {y,plane,triangle,block}
+  }
+
+  function finish(){
+    const geometry=new T.BufferGeometry()
+    geometry.setAttribute('position',new T.Float32BufferAttribute(positions,3))
+    geometry.setAttribute('color',new T.Float32BufferAttribute(colors,3))
+    const material=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide})
+    scene.add(new T.Mesh(geometry,material))
+  }
+  return {building,finish}
+}

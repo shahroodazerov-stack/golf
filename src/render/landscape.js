@@ -2,7 +2,8 @@ import * as T from 'three'
 import { mesh, texture } from './common.js'
 import { random, secondPoint, GREEN_TURN } from '../game/course.js'
 import { smooth } from '../game/physics.js'
-import { openingSky } from './openingSky.js'
+import { aboveFifteenth, fifteenthGrove } from './fifteenthGrove.js'
+import { openingSky, fifteenthSky, fifteenthSun } from './openingSky.js'
 import { onFirstApproach, woodland } from './woodland.js'
 
 export function lighting(scene,c) {
@@ -20,7 +21,8 @@ export function lighting(scene,c) {
   sun.shadow.radius=1.45
   const direction=c.sun.clone()
   sun.userData.direction=direction
-  const first=c.number===1
+  const first=c.number===1,fifteenth=c.number===15
+  const disk=fifteenth?fifteenthSun:'sun'
   const chipExposure={value:1}
   if(first)scene.userData.chipExposure=sun.userData.chipExposure=chipExposure
   else delete scene.userData.chipExposure
@@ -45,7 +47,7 @@ export function lighting(scene,c) {
       uniform float peninsula;
       uniform float eighth;
       uniform vec3 sun;
-      ${first ? openingSky : ''}
+      ${first ? openingSky : fifteenth ? fifteenthSky : ''}
       void main(){
         vec3 dir=normalize(ray);
         vec2 radial=normalize(sun.xz);
@@ -74,10 +76,10 @@ export function lighting(scene,c) {
           float mask=smoothstep(.28,.63,bank.r)*smoothstep(.007,.091,dir.y);
           col=mix(sky,vec3(.59,.61,.623)*(.57+.55*bank.r),mask*.82);
         }
-        ${first ? 'col=openingDaylight(dir);cloud=0.;' : ''}
-        float r=distance(dir,sun);
+        ${first ? 'col=openingDaylight(dir);cloud=0.;' : fifteenth ? 'col=fifteenthDaylight(dir);cloud=0.;' : ''}
+        float r=distance(dir,${disk});
         float glow=(1.-smoothstep(.68,1.58,r))*(1.-peninsula*.86);
-        ${first ? 'glow*=.23;' : ''}
+        ${first ? 'glow*=.23;' : fifteenth ? 'glow=0.;' : ''}
         col=mix(col,vec3(.76,.815,.85),glow*(.38+.11*cloud));
         col+=.18*glow*cloud;
         col+=vec3(1.,.82,.5)*(.012/(.088+r)+exp(-r*29.)*.055+(1.-smoothstep(.006,.011,r))*1.3);
@@ -98,7 +100,7 @@ export function lighting(scene,c) {
       varying vec2 ray;
       varying vec3 viewSun;
       void main(){
-        viewSun=mat3(viewMatrix)*sun;
+        viewSun=mat3(viewMatrix)*${disk};
         ray=position.xy/vec2(projectionMatrix[0][0],projectionMatrix[1][1]);
         gl_Position=vec4(position.xy,0.,1.);
       }`,
@@ -290,6 +292,15 @@ export function forest(scene,c,shade) {
       if(d<40||d>156&&d<c.length+57&&Math.abs(x-c.turn)<53)return
       h*=.81
       if(d>c.length-62)h*=.67
+      // Short trees along the left of the elevated tee open a view
+      // through to the pavilions. Taller pines resume on the descent.
+      if(d<167&&x<0){
+        const edge=smooth(-.61,-.27,x/(d+4.3))
+        const maxHeight=1.24+(.049+.027*edge)*(d+4.3)-c.height(x,-d)
+        const scale=Math.min(1,Math.max(2.6,maxHeight+.61*Math.sin(2.83*x))/h)
+        h*=scale
+        w*=Math.max(.53,scale)
+      }
     }
     if(c.number===14){
       const off=x-c.center(d)
@@ -390,7 +401,8 @@ export function forest(scene,c,shade) {
       }
     }
     forest.push({x,d,y:c.height(x,-d),h,w,type,light:shadeFactor*(.74+rng()*.55)})
-    if(c.number!==1||!onFirstApproach(x,d))shade.shadow(x,-d,h,w*.44)
+    if(c.number===1&&onFirstApproach(x,d)||c.number===15&&aboveFifteenth(x,d))return
+    shade.shadow(x,-d,h,w*.44)
   }
   for(let side of [-1,1]){
     for(let i=0;i<c.length+190;i++) {
@@ -712,6 +724,10 @@ export function forest(scene,c,shade) {
     // viewing variants on the tee and drive stay unchanged.
     for(const t of forest)t.replaced=onFirstApproach(t.x,t.d)
     woodland(scene,c,shade)
+  }
+  if(c.number===15){
+    for(const t of forest)t.replaced=aboveFifteenth(t.x,t.d)
+    fifteenthGrove(scene,c,shade)
   }
   return treeBatches(scene,forest,c.sun)
 }

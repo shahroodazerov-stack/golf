@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { random } from '../game/course.js'
-import { texture } from './common.js'
+import { treeAtlas } from './treeAtlas.js'
 
 // Coordinates follow the approach to the first pin, with positive v beyond
 // the cup. This is also the local basis of the traps and the gallery ropes.
@@ -180,15 +180,13 @@ function woodlandFloor(scene,c){
 export function woodland(scene,c,shade){
   woodlandFloor(scene,c)
   const trees=woodlandPlan(c)
-  const geometry=new T.PlaneGeometry(1,1)
-  const tile=new Float32Array(trees.length*2)
-  const material=new T.ShaderMaterial({
-    uniforms:{
-      atlas:{value:texture('woods.webp',true,false)},
-      pin:{value:new T.Vector2(c.turn,-c.length)},
-      chipExposure:scene.userData.chipExposure??{value:1}
-    },
-    vertexShader:`
+  for(const {x,d,h,w} of trees){
+    if(d<c.length+72&&x<144)shade.shadow(x,-d,h,.48*w)
+  }
+  treeAtlas(scene,trees,{
+    pin:{value:new T.Vector2(c.turn,-c.length)},
+    chipExposure:scene.userData.chipExposure??{value:1}
+  },`
       attribute vec2 tile;
       varying vec2 st, tileOrigin;
       varying vec3 tint;
@@ -219,31 +217,5 @@ export function woodland(scene,c,shade){
         tint=instanceColor*(.77+.42*uv.y)*(.96+1.08*exposure);
         haze=smoothstep(80.,310.,length(eye))*(.072+.333*exposure+.051*descent);
       }`,
-    fragmentShader:`
-      uniform sampler2D atlas;
-      varying vec2 st, tileOrigin;
-      varying vec3 tint;
-      varying float haze;
-      void main(){
-        vec4 sampleTree=texture2D(atlas,(tileOrigin+st)*vec2(.25,.5),-.81);
-        vec2 edge=min(st,1.-st);
-        if(sampleTree.a*smoothstep(.0,.046,min(edge.x,edge.y))<.33)discard;
-        vec3 leaf=sampleTree.rgb*tint+vec3(.001,.004,.003);
-        vec3 color=mix(leaf,vec3(.245,.328,.188),haze);
-        gl_FragColor=vec4(color,1.);
-        #include <colorspace_fragment>
-      }`
-  })
-  const stand=new T.InstancedMesh(geometry,material,trees.length)
-  const matrix=new T.Matrix4(),tint=new T.Color()
-  trees.forEach(({x,d,y,h,w,tile:id,light},i)=>{
-    matrix.makeScale(1.18*w,1.1*h,1).setPosition(x,y+.473*h,-d)
-    stand.setMatrixAt(i,matrix)
-    stand.setColorAt(i,tint.setRGB(1.055*light,1.086*light,1.12*light))
-    tile[2*i]=id%4
-    tile[2*i+1]=Math.floor(id/4)
-    if(d<c.length+72&&x<144)shade.shadow(x,-d,h,.48*w)
-  })
-  geometry.setAttribute('tile',new T.InstancedBufferAttribute(tile,2))
-  scene.add(stand)
+  new T.Vector3(.245,.328,.188))
 }

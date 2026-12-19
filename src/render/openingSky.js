@@ -1,3 +1,18 @@
+// Angular samples of the two cloud layers on the inland holes.
+const clouds = (high,low) => /* glsl */ `
+  float cirrus(vec2 p) {
+    float fade = 1. - smoothstep(.35, 1.28, length(p));
+    float detail = texture2D(env, vec2(.142, .629) + p * vec2(.104, .043), ${high}).r;
+    return fade * (.36 + .64 * detail);
+  }
+
+  float cumulus(vec2 p) {
+    float fade = 1. - smoothstep(.45, 1.22, length(p));
+    float detail = texture2D(env, vec2(.386, .655) + p * vec2(.044, .054), ${low}).r;
+    return fade * (.23 + .77 * smoothstep(.093, .84, detail));
+  }
+`
+
 // Morning haze on the first hole. Use angular coordinates so the cloud
 // forms stay registered as the lens widens and the golfer follows the ball.
 // The white tufts and low stratus use different parts of the sky panorama.
@@ -5,17 +20,7 @@ export const openingSky = /* glsl */ `
   uniform float chipExposure;
   uniform vec2 firstPin;
 
-  float cirrus(vec2 p) {
-    float fade = 1. - smoothstep(.35, 1.28, length(p));
-    float detail = texture2D(env, vec2(.142, .629) + p * vec2(.104, .043), 2.).r;
-    return fade * (.36 + .64 * detail);
-  }
-
-  float cumulus(vec2 p) {
-    float fade = 1. - smoothstep(.45, 1.22, length(p));
-    float detail = texture2D(env, vec2(.386, .655) + p * vec2(.044, .054), 2.65).r;
-    return fade * (.23 + .77 * smoothstep(.093, .84, detail));
-  }
+  ${clouds('2.', '2.65')}
 
   // Looking back up the hill, low sun catches a broken bank of
   // cumulus. Its longitude crosses the seam of the forward panorama.
@@ -64,5 +69,52 @@ export const openingSky = /* glsl */ `
     vec3 forwardSky = mix(sky, vec3(.856, .828, .809), clamp(thin + knots, 0., .85));
     if (dir.z < .27) return forwardSky;
     return mix(forwardSky, inlandSky(dir, height), smoothstep(.27, .62, dir.z));
+  }
+`
+
+// Low, late sunlight on the fifteenth. The small rise in the visible
+// disk is shared with the lens flare, independent of the shadow camera.
+export const fifteenthSun = /* glsl */ `
+  normalize(sun + vec3(-.003,
+    mix(.032 + .033 * smoothstep(22., 292., -cameraPosition.z), -.036,
+        smoothstep(.165, .226, sun.y)), 0.) * (1. - smoothstep(.236, .30, sun.y)))
+`
+
+export const fifteenthSky = /* glsl */ `
+  ${clouds('.26', '.17')}
+  vec3 fifteenthDaylight(vec3 dir) {
+    float h = max(0., dir.y);
+    float facing = 1. - smoothstep(-.87, -.14, dir.z);
+    vec3 clear = vec3(.044, .138, .248) + vec3(.54, .58, .464)
+      * exp(-h * vec3(5.3, 4.1, 2.58));
+    clear += facing * vec3(.033, .049, .036) * exp(-2.2*h);
+    float elevation = asin(clamp(dir.y, -1., 1.));
+    if (dir.z > -.42) {
+      vec2 a = vec2(atan(dir.x, dir.z), elevation);
+      float side = .13 * cirrus((a - vec2(-.227, .119)) / vec2(.368, .029))
+                 + .34 * cirrus((a - vec2(-1.096, .28)) / vec2(.149, .049))
+                 + .38 * cirrus((a - vec2(-1.3, .336)) / vec2(.318, .028))
+                 + .67 * cumulus((a - vec2(-1.41, .228)) / vec2(-.072, .055))
+                 + .55 * cumulus((a - vec2(-1.51, .197)) / vec2(.097, .062));
+      return mix(clear, vec3(.673, .624, .545), min(side, .79));
+    }
+    float shift = .033 * smoothstep(22., 292., -cameraPosition.z);
+    vec2 a = vec2(atan(dir.x, -dir.z), elevation - shift);
+    float veil = .32 * cirrus((a - vec2(-.513, .183)) / vec2(.147, .03))
+               + .49 * cirrus((a - vec2(-.062, .26)) / vec2(.155, .05))
+               + .56 * cirrus((a - vec2(.217, .249)) / vec2(.108, .043))
+               + .32 * cirrus((a - vec2(.34, .209)) / vec2(.112, .032))
+               + .79 * cirrus((a - vec2(-.286, .116)) / vec2(.186, .018))
+               + .63 * cirrus((a - vec2(-.141, .077)) / vec2(.294, .016));
+    float tufts = 1.14 * cumulus((a - vec2(-.457, .055)) / vec2(-.033, .036))
+                + .78 * cumulus((a - vec2(.058, .06)) / vec2(.103, .034))
+                + 1.29 * cumulus((a - vec2(.128, .084)) / vec2(.103, .038))
+                + .97 * cumulus((a - vec2(.21, .099)) / vec2(-.137, .025))
+                + 1.11 * cumulus((a - vec2(.306, .069)) / vec2(.078, .045));
+    float scatter = (1. - smoothstep(.27, .61, abs(a.x - .03))) * smoothstep(.036, .242, h);
+    clear += scatter * vec3(.093, .061, .043);
+    vec3 sky = mix(clear, vec3(.838, .812, .777), min(veil + tufts, .85));
+    float mist = facing * smoothstep(.184, .31, sun.y);
+    return mix(sky, vec3(.872, .943, .931), .66 * mist) + .076 * mist * cirrus((a - vec2(-.404, .066)) / vec2(.318, .025));
   }
 `
