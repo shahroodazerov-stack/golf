@@ -1,0 +1,54 @@
+<!doctype html>
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<title>Woodland atlas bake</title>
+<p>Run Vite and open this page in Chromium. Save the finished atlas to public/assets/woods.webp.</p>
+<script type="module">
+import * as T from 'three'
+import {canopy} from '../../src/render/canopy.js'
+
+const renderer = new T.WebGLRenderer({alpha:true,antialias:true,preserveDrawingBuffer:true})
+renderer.setSize(1280,640)
+renderer.shadowMap.enabled=true
+renderer.shadowMap.type=T.PCFShadowMap
+document.body.append(renderer.domElement)
+const scene=new T.Scene()
+const light=new T.DirectionalLight(0xffebca,6.7)
+light.position.set(-21,11,26)
+light.castShadow=true
+light.shadow.mapSize.set(2048,2048)
+Object.assign(light.shadow.camera,{left:-32,right:32,bottom:-32,top:32,near:.1,far:90})
+light.shadow.camera.updateProjectionMatrix()
+light.shadow.normalBias=.014
+scene.add(light,new T.HemisphereLight(0xd6e5ff,0xb2ab73,1.12))
+const camera=new T.OrthographicCamera(-24,24,12,-12,.1,65)
+camera.position.z=28
+const variants=[
+  [73971,'oak',12,1.33],[2821,'oak',9,1.14],[9701,'oak',14,1.23],[6151,'oak',10,.93],
+  [41904,'pine',7.4,.89],[32119,'pine',9.6,1.02],[919,'pine',6.4,.92],[807,'pine',8.2,1.13]
+]
+for(const [i,[seed,species,width,tint]] of variants.entries()){
+  const batch=canopy(seed)
+  const tree=new T.Group()
+  batch[species](new T.Vector3(),10,width,{density:96,light:1.12,tint})
+  const {wood,crown}=batch.finish(tree)
+  // The bake needs full opacity at covered samples to avoid light edges
+  // when unpremultiplying the transparent canvas for WebP.
+  crown.material.alphaToCoverage=false
+  crown.computeBoundingBox()
+  wood.computeBoundingBox()
+  const box=crown.boundingBox.clone().union(wood.boundingBox)
+  // Let each species fill the tile. Width and height are restored in
+  // the instanced woodland draw. Leave a transparent mip guard band.
+  tree.scale.set(11.4/(2*Math.max(-box.min.x,box.max.x)),11.2/(box.max.y-box.min.y),1)
+  tree.position.set(-18+12*(i%4),-11.64+12*Math.floor(i/4)-tree.scale.y*box.min.y,0)
+  scene.add(tree)
+}
+await new Promise(resolve=>T.DefaultLoadingManager.onLoad=resolve)
+renderer.render(scene,camera)
+const link=document.createElement('a')
+link.href=renderer.domElement.toDataURL('image/webp',.93)
+link.download='woods.webp'
+link.textContent='Save woods.webp'
+document.body.prepend(link)
+</script>

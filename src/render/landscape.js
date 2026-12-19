@@ -2,6 +2,8 @@ import * as T from 'three'
 import { mesh, texture } from './common.js'
 import { random, secondPoint, GREEN_TURN } from '../game/course.js'
 import { smooth } from '../game/physics.js'
+import { openingSky } from './openingSky.js'
+import { onFirstApproach, woodland } from './woodland.js'
 
 export function lighting(scene,c) {
   scene.fog=new T.FogExp2(0xb6cbd3,c.number===1?.00085:.00168)
@@ -18,9 +20,15 @@ export function lighting(scene,c) {
   sun.shadow.radius=1.45
   const direction=c.sun.clone()
   sun.userData.direction=direction
+  const first=c.number===1
+  const chipExposure={value:1}
+  if(first)scene.userData.chipExposure=sun.userData.chipExposure=chipExposure
+  else delete scene.userData.chipExposure
   const sky=new T.ShaderMaterial({
     side:T.BackSide,depthWrite:false,
-    uniforms:{peninsula:{value:Number(c.number===17)},seventh:{value:Number(c.number===7)},eighth:{value:Number(c.number===8||c.number===11)},establishing:{value:Number(c.number>100)},env:{value:texture('sky.webp')},sun:{value:direction},cloudiness:{value:c.number===1?.18:c.number===18?.28:c.number===16?.37:c.number===15?.31:c.number===14?.57:c.number===13?.26:c.number===12?.074:c.number===2?.18:c.number===9||c.number===10?.28:c.number===4?.39:1}},
+    uniforms:{
+      chipExposure,firstPin:{value:first?new T.Vector2(c.pin.x,c.pin.z):null},
+      peninsula:{value:Number(c.number===17)},seventh:{value:Number(c.number===7)},eighth:{value:Number(c.number===8||c.number===11)},establishing:{value:Number(c.number>100)},env:{value:texture('sky.webp')},sun:{value:direction},cloudiness:{value:c.number===1?.18:c.number===18?.28:c.number===16?.37:c.number===15?.31:c.number===14?.57:c.number===13?.26:c.number===12?.074:c.number===2?.18:c.number===9||c.number===10?.28:c.number===4?.39:1}},
     vertexShader:`
       varying vec3 ray;
       void main(){
@@ -37,6 +45,7 @@ export function lighting(scene,c) {
       uniform float peninsula;
       uniform float eighth;
       uniform vec3 sun;
+      ${first ? openingSky : ''}
       void main(){
         vec3 dir=normalize(ray);
         vec2 radial=normalize(sun.xz);
@@ -65,8 +74,10 @@ export function lighting(scene,c) {
           float mask=smoothstep(.28,.63,bank.r)*smoothstep(.007,.091,dir.y);
           col=mix(sky,vec3(.59,.61,.623)*(.57+.55*bank.r),mask*.82);
         }
+        ${first ? 'col=openingDaylight(dir);cloud=0.;' : ''}
         float r=distance(dir,sun);
         float glow=(1.-smoothstep(.68,1.58,r))*(1.-peninsula*.86);
+        ${first ? 'glow*=.23;' : ''}
         col=mix(col,vec3(.76,.815,.85),glow*(.38+.11*cloud));
         col+=.18*glow*cloud;
         col+=vec3(1.,.82,.5)*(.012/(.088+r)+exp(-r*29.)*.055+(1.-smoothstep(.006,.011,r))*1.3);
@@ -110,7 +121,7 @@ export function lighting(scene,c) {
   return sun
 }
 
-export function updateLight(light,c,origin){
+export function updateLight(light,c,origin,round){
   const direction=light.userData.direction.copy(c.sun)
   if(c.number===18){
     const bend=smooth(65,261,-origin.z),green=smooth(57,15,origin.distanceTo(c.pin))
@@ -165,6 +176,11 @@ export function updateLight(light,c,origin){
     direction.set(.86,.24+.11*tee,-.42).normalize()
   }
   if(c.number===1){
+    // The lens stops down on the upswing, recovers while the golfer
+    // crosses the lens, then adapts to the sunlit putting surface.
+    const t=round?.type==='Chip'?round.swingTime??-1:-1
+    light.userData.chipExposure.value=(1-.77*smooth(.36,.94,t)+.53*smooth(.99,2.7,t))
+      *(1-smooth(2.76,4.56,t))
     // The local hole plan straightens the terrain beyond the dogleg.
     // Turn the lighting basis with it, matching the long shadows on the green.
     const blend=smooth(65,28,origin.distanceTo(c.pin))
@@ -374,7 +390,7 @@ export function forest(scene,c,shade) {
       }
     }
     forest.push({x,d,y:c.height(x,-d),h,w,type,light:shadeFactor*(.74+rng()*.55)})
-    shade.shadow(x,-d,h,w*.44)
+    if(c.number!==1||!onFirstApproach(x,d))shade.shadow(x,-d,h,w*.44)
   }
   for(let side of [-1,1]){
     for(let i=0;i<c.length+190;i++) {
@@ -691,6 +707,12 @@ export function forest(scene,c,shade) {
       forest.push({x,d,y:-4.18,h,w:h*1.48,type:k%3,light:1.48+rng()*.46})
     }
   }
+  if(c.number===1){
+    // Retain the original order of the planted trees so the seed and
+    // viewing variants on the tee and drive stay unchanged.
+    for(const t of forest)t.replaced=onFirstApproach(t.x,t.d)
+    woodland(scene,c,shade)
+  }
   return treeBatches(scene,forest,c.sun)
 }
 
@@ -706,7 +728,7 @@ export function preloadForest(){
 export function treeBatches(scene,forest,sun){
   const groups=[]
   for(let i=0;i<names.length;i++) for(let variant=0;variant<3;variant++){
-    const items=forest.filter((t,j)=>t.type===i && Math.floor(j/5)%3===variant)
+    const items=forest.filter((t,j)=>!t.replaced && t.type===i && Math.floor(j/5)%3===variant)
     const light=sun.z<-.79?-170:sun.z>.7?-25:-105
     const map=foliage(names[i],variant,light)
     const mat=new T.MeshBasicMaterial({map,alphaTest:.33,side:T.DoubleSide})

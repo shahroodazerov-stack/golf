@@ -1,5 +1,8 @@
 import * as T from 'three'
 import { texture } from './common.js'
+import { canopy } from './canopy.js'
+import { greenPoint } from './woodland.js'
+import { firstHouses } from './firstHouses.js'
 import { random,secondPoint } from '../game/course.js'
 
 // Three-dimensional foreground trunks and leaf clusters complement distant
@@ -160,7 +163,7 @@ export function foreground(scene,c,model){
       tree(20.6,209.4,11.7,.9)
       tree(-5.5,261.1,11.3,1.16)
       tree(-12.7,247.2,10.85,.58)
-      tree(15.4,287.1,9.9,-1.2)
+      tree(1.3,288.4,9.8,-1.2)
       for(let i=0;i<28;i++){
         const x=-4.3+randomize()*6,d=271.42+randomize()*2.7
         bush(x,c.height(x,-d)+.61,-d,.52+randomize()*.85,.72+randomize()*.85,95)
@@ -175,13 +178,27 @@ export function foreground(scene,c,model){
       if(c.shore(x,d)>2)bush(x,c.height(x,-d)+.34,-d,.75,.49+randomize()*.43,94)
     }
   }
-  const wood=new T.InstancedMesh(geo,new T.MeshLambertMaterial({map:bark}),trunks.length)
-  trunks.forEach((m,i)=>{
-    wood.setMatrixAt(i,m)
-    if(c.number===1&&m.elements[14]>-200)wood.setColorAt(i,new T.Color().setRGB(2.49,2.79,2.41))
-  })
-  wood.castShadow=wood.receiveShadow=true
-  scene.add(wood)
+  // The tee, drive and dogleg never all fit in the shadow frustum.
+  // Keep them separate so an approach need not redraw the tee canopy.
+  const groups=items=>{
+    if(c.number!==1)return [items]
+    const zones=[[],[],[]]
+    for(const item of items){
+      const d=-(item.elements??item[0].elements)[14]
+      zones[d<58?0:d<199?1:2].push(item)
+    }
+    return zones
+  }
+  const barkMat=new T.MeshLambertMaterial({map:bark})
+  for(const group of groups(trunks)){
+    const wood=new T.InstancedMesh(geo,barkMat,group.length)
+    group.forEach((m,i)=>{
+      wood.setMatrixAt(i,m)
+      if(c.number===1&&m.elements[14]>-200)wood.setColorAt(i,new T.Color().setRGB(2.49,2.79,2.41))
+    })
+    wood.castShadow=wood.receiveShadow=true
+    scene.add(wood)
+  }
   const leafMat=new T.MeshLambertMaterial({map:texture('oak.webp',true,false),side:T.DoubleSide,alphaTest:.37})
   leafMat.onBeforeCompile=s=>{
     s.vertexShader=s.vertexShader.replace('#include <defaultnormal_vertex>',`
@@ -193,23 +210,75 @@ export function foreground(scene,c,model){
       normal*=faceDirection;
     `)
   }
-  const leaves=new T.InstancedMesh(new T.PlaneGeometry(1,1),leafMat,sprigs.length)
-  const shade=new T.Color()
-  sprigs.forEach(([m,l],i)=>{
-    leaves.setMatrixAt(i,m)
-    if(c.number===17){
-      const light=1.4-l*.46
-      leaves.setColorAt(i,shade.setRGB(2.6*light,2.54*light,1.99*light))
-    }else if(c.number===1&&m.elements[14]>-55&&m.elements[13]>1.28){
-      const light=.045+.69*Math.max(.03,l)
-      leaves.setColorAt(i,shade.setRGB(.49*light,.57*light,.41*light))
-    }else if(c.number===1&&m.elements[12]>7&&m.elements[14]<-78&&m.elements[14]>-221){
-      const light=.074+.43*Math.max(.01,l)
-      leaves.setColorAt(i,shade.setRGB(.86*light,.88*light,.69*light))
-    }else leaves.setColorAt(i,shade.setRGB(.54*l,.51*l,.38*l))
-  })
-  leaves.castShadow=true
-  scene.add(leaves)
+  const leafPlane=new T.PlaneGeometry(1,1)
+  for(const group of groups(sprigs)){
+    const leaves=new T.InstancedMesh(leafPlane,leafMat,group.length)
+    const shade=new T.Color()
+    group.forEach(([m,l],i)=>{
+      leaves.setMatrixAt(i,m)
+      if(c.number===17){
+        const light=1.4-l*.46
+        leaves.setColorAt(i,shade.setRGB(2.6*light,2.54*light,1.99*light))
+      }else if(c.number===1&&m.elements[14]>-55&&m.elements[13]>1.28){
+        const light=.045+.69*Math.max(.03,l)
+        leaves.setColorAt(i,shade.setRGB(.49*light,.57*light,.41*light))
+      }else if(c.number===1&&m.elements[12]>7&&m.elements[14]<-78&&m.elements[14]>-221){
+        const light=.074+.43*Math.max(.01,l)
+        leaves.setColorAt(i,shade.setRGB(.86*light,.88*light,.69*light))
+      }else leaves.setColorAt(i,shade.setRGB(.54*l,.51*l,.38*l))
+    })
+    leaves.castShadow=true
+    scene.add(leaves)
+  }
+  if(c.number===1)approachTrees(scene,c)
+}
+
+function approachTrees(scene,c){
+  const pos=(x,d)=>new T.Vector3(x,c.height(x,-d),-d)
+  const local=(u,v)=>pos(...greenPoint(c,u,v))
+  firstHouses(scene,c)
+  const bank=canopy(92764)
+  bank.oak(pos(18.3,287.2),11.42,19.1,{mature:true,light:.93,tint:1.36,slender:.86,density:74})
+  bank.oak(pos(34.3,298),5.69,5.26,{light:.48,tint:1.07,slender:.44,density:28})
+  // Two oaks screen the tiled houses. The fork in the nearer trunk
+  // and its low branches frame the reverse camera looking up the bank.
+  bank.forkedOak(pos(30,312.35))
+  bank.oak(pos(23,304.28),7.31,7.67,{light:.33,tint:1.04,density:48})
+  const shrubs=random(57401)
+  for(let i=0;i<9;i++){
+    const root=pos(21.44+2.3*shrubs(),302.75+4.16*shrubs())
+    root.y+=1.11
+    bank.spray(root,1.39,1.61,59,.24,.94)
+  }
+  for(let i=0;i<7;i++){
+    const root=pos(31.65+2.11*shrubs(),303.55+2.47*shrubs())
+    root.y+=.78
+    bank.spray(root,.96,1.21,69,.073,.89)
+  }
+  // The turf shader already casts the broad shadow across the front lip.
+  bank.finish(scene,{clip:.32,shadow:false})
+
+  const hedge=canopy(8101)
+  const rng=random(33611)
+  // Leave a maintenance strip between the hedge and the winding left lip.
+  const line=[[-23,-18],[-21,-12],[-22.46,-3],[-19.8,7.7],[-17,11],[-14.7,18],[-11.81,22]]
+  for(let i=1;i<line.length;i++){
+    const [a,b]=line[i-1],[x,y]=line[i]
+    const count=Math.ceil(Math.hypot(x-a,y-b)/.69)
+    for(let j=0;j<count;j++){
+      for(let row=0;row<2;row++){
+        const t=(j+rng())/count
+        const root=local(a+(x-a)*t-1.4*row-rng()*.48,b+(y-b)*t)
+        const height=.65+.39*rng()+row*.37
+        root.y+=height*.82
+        hedge.spray(root,.88+.29*rng(),height,46,.012+.019*rng(),.81)
+      }
+    }
+  }
+  hedge.oak(local(-20.08,27.56),6.59,9.82,{light:1.41,tint:1.41,density:75})
+  hedge.oak(local(-16.6,32),7.98,10.9,{light:1.52,tint:.86,density:68})
+  hedge.pine(local(-11.28,27),5.31,4.18,{light:1.31,tint:.98,density:58})
+  hedge.finish(scene)
 }
 
 // The telephoto lens behind the cup resolves individual blades at the edge

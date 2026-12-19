@@ -2,6 +2,7 @@ import {cullGrid} from './visibility.js'
 import * as T from 'three'
 import { random } from '../game/course.js'
 import { mesh, texture } from './common.js'
+import { approachColor, firstGrid } from './first-turf.js'
 
 
 function surfaceMesh(course) {
@@ -56,6 +57,7 @@ uniform sampler2D sand;
 uniform sampler2D rocks;
 uniform sampler2D shade;
 uniform float showGrid;
+uniform float chipExposure;
 uniform float firstHole;
 uniform float secondHole;
 uniform float thirdHole;
@@ -157,6 +159,7 @@ const terrainColor = `
   teeLight*=1.-rim*.46;
   canopy=mix(canopy,teeLight,localTee*opening);
   if(firstHole>.5){
+    float groundShadow=canopy;
     float teeGrass=(1.-smoothstep(0.,.12,vShore.y));
     float shelf=1.-smoothstep(2.7,3.,abs(q.x+.09*(dTee-22.)));
     shelf*=smoothstep(17.,17.38,dTee)*(1.-smoothstep(26.,26.58,dTee));
@@ -223,34 +226,7 @@ const terrainColor = `
     float detail=1.+grain*.95+noise*.68-.33*mottling;
     base*=mix(vec3(1.),detail*vec3(.94,.99,.92)*(1.-.38*rake*swath+.24*glint),
       landing*(1.-bunkerRim));
-    // Long cast of the grove off the front right of the green. A
-    // ragged penumbra crosses the fringe and leaves the flag in sun.
-    float nearGreen=1.-smoothstep(21.,34.,length(local));
-    float penumbra=local.y-.61*local.x+2.4+broad*5.+mottling*2.9;
-    float shadeEdge=smoothstep(-2.1,1.6,penumbra);
-    float gap=smoothstep(4.2,9.5,abs(local.x-.15*local.y)+broad*6.);
-    float sandLight=1.-band(trap,0.);
-    float sunlight=max(gap,shadeEdge);
-    sunlight=mix(sunlight,.18+.82*sunlight,sandLight);
-    sunlight*=1.-.73*smoothstep(8.,18.,-local.x+local.y*.63)*smoothstep(-9.,2.,local.y);
-    sunlight=max(sunlight,.29*max(0.,.5+sin(1.2*local.x+.4*local.y)+broad*9.)*smoothstep(-22.,-15.,local.y)*(1.-smoothstep(-15.,-9.,local.y)));
-    canopy=mix(canopy,.015+.985*sunlight,nearGreen);
-    base*=1.+nearGreen*(.15+.89*sunlight)*(1.-.86*sandLight);
-    base*=mix(vec3(1.),vec3(.72,1.12,.96),nearGreen*(1.-sunlight));
-    // Adjacent strip seen beyond the back of the green.
-    float strip=abs(local.x-19.-8.5*sin(local.y*.054));
-    float adjacent=smoothstep(32.,42.,local.y)*(1.-smoothstep(18.,18.4,strip+broad*3.));
-    base=mix(base,fairway*1.92,adjacent);
-    canopy=mix(canopy,1.,adjacent);
-    float farBunker=length((local-vec2(7.,62.))*vec2(.6,1.1))+broad*4.;
-    farBunker=min(farBunker,length((local-vec2(15.,72.))*vec2(.6,.7))+broad*6.);
-    farBunker=min(farBunker,length((local-vec2(52.,42.))*vec2(.4,.82))+broad*4.);
-    base=mix(base,vec3(.92,.86,.74),1.-smoothstep(3.9,4.3,farBunker));
-    float bank=1.-smoothstep(-19.,-9.,local.x);
-    float bankShade=smoothstep(-12.,7.,local.y+.5*local.x+broad*19.);
-    canopy*=1.-.79*bank*bankShade;
-    float speckle=sin(local.x*2.1-local.y*.6+3.*sin(local.y*.35+local.x*.17));
-    canopy*=1.-.22*nearGreen*max(.0,speckle+broad*7.)*(1.-sunlight);
+    ${approachColor}
   }
   if(secondHole>.5){
     float clear=1.-smoothstep(11.,22.,length(rel)+broad*5.);
@@ -520,13 +496,17 @@ const terrainColor = `
     vec2 line=mix(rel,local,firstHole)/.9144;
     if(eighteenthHole>.5)line=vec2(dot(line,vec2(.833,-.554)),dot(line,vec2(.554,.833)));
     vec2 slope=normalize((vec4(vNormal,0.)*viewMatrix).xyz).xz;
-    vec3 ink=mix(vec3(.82,.85,.72),vec3(.85,.42,.11),smoothstep(.055,.095,length(slope)));
-    float lines=gridLine(line,.006);
-    vec2 shift=abs(fract(line-fract(clock*.5)*sign(slope))-.5);
-    vec2 crosshair=abs(fract(line-.5)-.5);
-    float dots=1.-smoothstep(.015,.032+length(fwidth(line))*.3,
-      min(length(vec2(shift.x,crosshair.y)),length(vec2(shift.y,crosshair.x))));
-    base=mix(base,ink,showGrid*(1.-smoothstep(0.,1.5,green))*(lines*.16+dots*(.45-.34*thirteenthHole-.34*fourteenthHole-.34*fifteenthHole-.34*sixteenthHole-.28*eighteenthHole)));
+    if(firstHole>.5){
+      ${firstGrid}
+    }else{
+      vec3 ink=mix(vec3(.82,.85,.72),vec3(.85,.42,.11),smoothstep(.055,.095,length(slope)));
+      float lines=gridLine(line,.006);
+      vec2 shift=abs(fract(line-fract(clock*.5)*sign(slope))-.5);
+      vec2 crosshair=abs(fract(line-.5)-.5);
+      float dots=1.-smoothstep(.015,.032+length(fwidth(line))*.3,
+        min(length(vec2(shift.x,crosshair.y)),length(vec2(shift.y,crosshair.x))));
+      base=mix(base,ink,showGrid*(1.-smoothstep(0.,1.5,green))*(lines*.16+dots*(.45-.34*thirteenthHole-.34*fourteenthHole-.34*fifteenthHole-.34*sixteenthHole-.28*eighteenthHole)));
+    }
   }
   diffuseColor.rgb=base;
 `
@@ -542,6 +522,7 @@ export function terrain(scene,c,shade) {
     thirdHole:{value:Number(c.number===3)},eleventhHole:{value:Number(c.number===11)},twelfthHole:{value:Number(c.number===12)},thirteenthHole:{value:Number(c.number===13)},fourteenthHole:{value:Number(c.number===14)},
     fifteenthHole:{value:Number(c.number===15)},sixteenthHole:{value:Number(c.number===16)},eighteenthHole:{value:Number(c.number===18)},
     firstHole:{value:Number(c.number===1)},secondHole:{value:Number(c.number===2)},lightDir:{value:c.sun.clone()},
+    chipExposure:scene.userData.chipExposure??{value:1},
     cup:{value:c.pin},ball:{value:c.tee.clone()},showGrid:{value:0},clock:{value:0}
   }
   mat.onBeforeCompile=shader=>{
