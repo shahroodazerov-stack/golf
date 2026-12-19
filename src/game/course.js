@@ -1,4 +1,5 @@
 import { Vector3 } from 'three'
+import { firstGreen, firstApproach, firstSand, firstLip, firstCut } from './first-green.js'
 import { YARD, RADIUS, smooth, clamp } from './physics.js'
 
 // The pin yardages are the HUD readings, which differ from the signs on the tees.
@@ -121,13 +122,6 @@ const twelfthTraps=sections([
    [-1.44,-13.66,3.95],[2.55,-13.19,3.25],[4.04,-14.7,2.86]],
   [[8.7,12.62,1.78],[10.19,12.54,1.82],[11.39,11.65,1.61]],
   [[14.14,6.97,2.31],[16.2,2.15,2.52],[17.94,.11,1.95]]
-])
-
-const firstTraps=sections([
-  [[-14.7,-19,2.5],[-14.6,-15.1,3.35],[-14.9,-11,3.13],[-15.1,-7.2,1.65],
-   [-14.,-3.7,2.6],[-11.4,-1.9,1.61],[-10.1,1.7,2.78],[-9.4,4.4,2.1],[-7.1,8.6,1.3]],
-  [[8.2,-2,1.55],[9.6,-4.4,2.8],[9.55,-7.3,2.8],[11.3,-10,1.7]],
-  [[5.93,-12.46,1.83],[7.63,-15.3,3.4],[9.9,-18.35,2.69]]
 ])
 
 const secondTraps=sections([
@@ -434,17 +428,7 @@ export class Course {
     }
     if(this.number===1){
       const X=x-this.turn,D=d-this.length
-      // The long axis faces the approach. Pin is beyond the waist.
-      const across=X*.844-D*.537,along=X*.537+D*.844
-      u=(across+2)/10.3
-      v=(along+.65)/13.26
-      const front=(Math.hypot(u+.17*v,v)+.065*Math.sin(4*u+1)*Math.sin(4*v)-1)*11
-      const width=6.42+1.45*smooth(-2,-7,along)
-      const bend=2.36*smooth(1,-8,along)
-      const body=(Math.hypot((across+bend)/width,(along+2.55)/11.22)-1)*7.5
-      const edge=smooth(1.3,4.1,Math.abs(across))
-      const blend=Math.max(edge,smooth(-8,-3,along))
-      return front+(body-front)*blend
+      return firstGreen(.844*X-.537*D,.537*X+.844*D)
     }
     if(this.number===2){
       const X=x-this.turn,D=d-this.length
@@ -515,7 +499,7 @@ export class Course {
     if(this.number===1 && d>this.length-37 && Math.abs(x-this.turn)<34){
       const X=x-this.turn,D=d-this.length
       const across=.844*X-.537*D,along=.537*X+.844*D
-      if(along<14 && along>-26 && Math.abs(across)<24)best=contourSand(firstTraps,across,along)
+      if(along<24 && along>-29 && Math.abs(across)<24)best=firstSand(across,along)
     }
     if(this.number===2 && Math.abs(d-this.length)<26 && Math.abs(x-this.turn)<29){
       const X=x-this.turn,D=d-this.length
@@ -566,17 +550,22 @@ export class Course {
   }
 
   cut(x,d) {
+    let edge=Math.min(this.teeEdge(x,d),Math.max(12-d,d-this.length,
+      Math.abs(x-this.center(d))-this.width(d)))
     if(this.number===1&&d>51&&d<278){
       // The mower turns on the right before the centre of the dogleg.
       const margin=this.center(d)+this.width(d)
       const neck=9.42+.18*(d-206)+.097*(d-215+Math.hypot(d-215,4))
       const inner=4.75+.034*(d-107)+.94*Math.cos(.051*d)
       const lane=margin+(inner-margin)*smooth(51,104,d)
-      const edge=lane+(neck-lane)*smooth(146,190,d)+(margin-neck)*smooth(251,278,d)
-      return Math.max(this.center(d)-this.width(d)-x,x-edge)
+      const right=lane+(neck-lane)*smooth(146,190,d)+(margin-neck)*smooth(251,278,d)
+      edge=Math.max(this.center(d)-this.width(d)-x,x-right)
     }
-    return Math.min(this.teeEdge(x,d),Math.max(12-d,d-this.length,
-      Math.abs(x-this.center(d))-this.width(d)))
+    if(this.number===1&&d>189){
+      const u=x-this.turn,v=d-this.length
+      return firstCut(.844*u-.537*v,.537*u+.844*v,edge)
+    }
+    return edge
   }
 
   pathRadius(d) {
@@ -625,7 +614,8 @@ export class Course {
     const u=x-this.turn, v=d-this.length
     const rough = smooth(13,60,Math.abs(x-this.center(d)))
     const tee = smooth(0,12,this.teeEdge(x,d))
-    const g = smooth(0,8,this.green(x,d))
+    const green=this.green(x,d)
+    const g=smooth(0,8,green)
     const grain = Math.sin(x*.085+d*.034)+Math.cos(d*.122+x*.023)*.57 + Math.sin(x*.045-d*.051)*.81
     let rise = this.rise*smooth(.06,.97,t)
     if(this.number===6)rise=21*smooth(369,454,d)-5*smooth(.23,.42,t)
@@ -919,12 +909,18 @@ export class Course {
       const floor=.274*smooth(-1.51,-2.17,u)*smooth(-8,-10,v)*smooth(-17,-14,v)*smooth(.03,-.82,bunker)
       return putting*(1-g)+g*surround-lip-floor
     }
+    let ground=tee*(putting*(1-g)+g*surround)
+    if(this.number===1&&d>198){
+      const across=.844*u-.537*v,along=.537*u+.844*v
+      ground=firstApproach(across,along,putting,ground,green)
+      if(along> -34)return ground-firstLip(bunker)
+    }
     if(this.number===1&&d>251&&d<286&&x>5&&x<24){
       const shelf=smooth(251,261,d)*smooth(286,281,d)*smooth(5,9,x)*smooth(24,20,x)
       const depth=.76-.64*shelf
-      return surround-depth*smooth(1.9,-1.7,bunker)+(.10-.082*shelf)*smooth(1.6,.25,Math.abs(bunker))
+      return ground-depth*smooth(1.9,-1.7,bunker)+(.10-.082*shelf)*smooth(1.6,.25,Math.abs(bunker))
     }
-    const grass = tee*(putting*(1-g)+g*surround) - .76*smooth(1.9,-1.7,bunker) + .10*smooth(1.6,.25,Math.abs(bunker))
+    const grass = ground - .76*smooth(1.9,-1.7,bunker) + .10*smooth(1.6,.25,Math.abs(bunker))
     const edge=this.shore(x,d)
     if(this.number===1&&d<52&&edge>2){
       // The sign sits below the lip and the adjoining cart track dips
