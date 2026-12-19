@@ -11,6 +11,48 @@ export const greenPoint=(c,u,v)=>[c.turn+.844*u+.537*v,c.length-.537*u+.844*v]
 export const onFirstApproach=(x,d)=>d>334&&x>12 || d>235&&x>48 ||
   d>305&&x>28 || d>279&&d<295&&x>14
 
+// The drive is flanked by a low saddle and four taller, isolated pines.
+// Limit the broad background crowns to the contour of the saddle, so
+// the opposite line of houses is visible looking back from the green.
+export function firstRidge(c,tree){
+  const {x,d,y,h}=tree
+  const across=.844*(x-c.turn)-.537*(d-c.length)
+  const along=.537*(x-c.turn)+.844*(d-c.length)
+  if(d>236&&x<0&&h>20){
+    tree.h*=.615
+    tree.w*=.731
+  }
+  if(across<1||along> -42||d>253||d<71&&x<32)return
+  const crest=.052+.006*Math.sin(d*.28)+.009*Math.cos(x*.147)
+    -.01*Math.min(1,Math.max(0,(x-45)*.061))
+  const limit=Math.max(2.24,crest*(8-along)-.78-y)
+  if(limit>=h)return
+  tree.w*=Math.sqrt(limit/h)
+  tree.h=limit
+}
+
+// Surveyed trees on the first bank. The trunk positions stay fixed
+// through the wedge, chip and reverse putt, including off-line shots.
+export const bankTrees=[
+  ['oak',17.03,275.6,10.46,15.52,{mature:true,light:.93,tint:1.36,slender:.86,density:74}],
+  ['oak',34.53,293.84,6.12,6.48,{light:.48,tint:1.07,slender:.44,density:28}]
+]
+
+// The farther row includes the three pines that punctuate the gallery
+// along the cart track and the oaks above the first right-hand trap.
+export const galleryTrees=[
+  ['pine',45.99,250.68,6.51,5.89,{light:.34,tint:1.07,density:31}],
+  ['pine',53.93,245.63,6.21,6.19,{light:.37,tint:1.12,density:26}],
+  ['pine',58.76,242.55,6.94,7.16,{light:.23,tint:1.01,density:29}],
+  ['oak',64.31,264.55,5.48,8.14,{light:1.42,tint:1.13,density:52}],
+  ['oak',70.2,258.3,4.12,8.6,{light:.63,tint:.89,density:32}],
+  ['oak',-20.5,201.9,19.13,18.97,{light:.26,tint:1.02,density:28}],
+  ['oak',-3.14,240.45,11.87,15.64,{light:.28,tint:1.07,density:34}],
+  ['oak',60.25,255.15,5.29,9.17,{light:1.46,tint:1.15,density:37}],
+  ['pine',27.41,229,9.05,14.3,{light:.79,tint:1.06,density:46}],
+  ['pine',19.18,213.09,8.37,12.73,{light:.68,tint:.97,density:36}]
+]
+
 export function woodlandPlan(c){
   const rng=random(170833),trees=[]
   function add(x,d,h,w,tile,light,base=c.height(x,-d)){
@@ -42,7 +84,7 @@ export function woodlandPlan(c){
   local(108,145,13.25,12.07,7,.74)
   // The dark stand above the bank, with taller, scattered crowns behind
   // the roofs. Keep an opening around the two sunlit foreground oaks.
-  add(3.9,293.7,17.69,18.43,4,.085)
+  add(3.9,293.7,12.01,13.21,4,.118)
   for(let i=0;i<38;i++){
     const v=-26+rng()*70,u=-50-13*rng()
     const h=8+rng()*8.34
@@ -135,16 +177,29 @@ export function woodlandPlan(c){
   // The sunlit oak bank continues behind the spectators beyond the
   // green. Keep the general opening to the right of the cup clear.
   for(const tree of [
-    [-21.76,24.94,7.14,8.9,0,.27],[-18.28,24.11,6.88,7.98,1,.51],
-    [-15.87,23.15,6.33,6.92,2,.43],[-11.79,23.3,6.05,6.42,1,.37],
-    [-9.41,22.52,5.21,5.99,0,.59],[-7.27,21.85,4.70,5.62,2,.46],
-    [-12.66,21.54,5.17,6.48,0,.35],[-9.41,26.36,5.72,6.39,1,.52]
+    [-22.96,25.78,8.40,9.08,0,.27],[-20.18,27.13,8.32,8.37,1,.37],
+    [-17.87,28.58,8.86,8.11,2,.33],[-14.29,28.3,7.81,7.44,1,.22],
+    [-12.98,29.86,8.43,9.94,0,.255],[-9.56,29.94,5.33,5.37,2,.21],
+    [-15.76,30.54,8.34,7.99,0,.26],[-9.42,31.36,5.95,7.14,1,.29],
+    [-7.73,31.44,6.07,7.17,3,.22]
   ])local(...tree)
   for(let j=0;j<25;j++){
-    const u=-21+rng()*15,v=22.4+rng()*6
+    const u=-21+rng()*15,v=31.12+rng()*5.6
     const h=2.17+1.67*rng()
     local(u,v,h,h*(.91+.41*rng()),j%8,.12+.24*rng())
   }
+  // A second line just below the skyline keeps the shaded lower
+  // branches visible over the spectators as the camera drops behind the chip.
+  for(let j=0;j<104;j++){
+    const v=212+rng()*19,u=-53+(j+rng())*1.69
+    if(u>20&&u<39)continue
+    const h=7.66+3.31*rng()
+    const high=2.66-.041*u+.78*Math.cos(.126*u)+1.24*rng()
+    add(...greenPoint(c,u,v),h,h*(.87+.45*rng()),j%8,.33+.32*rng(),high-h)
+  }
+  // Two birches above the bend in the neighbouring fairway.
+  local(90.3,141,16.75,14.26,3,.52)
+  local(98,138,17.46,15.09,0,.45)
   return trees
 }
 
@@ -202,7 +257,11 @@ export function woodland(scene,c,shade){
         if(station>450.){
           // Register the skyline with the elevated and ground-level
           // views of the sky. All closer trees remain grounded.
-          float lift=.020*smoothstep(2.,13.,cameraPosition.y)-.023*approach;
+          float ground=approach*(1.-smoothstep(.037,.142,viewMatrix[1].z));
+          float slope=dot(center.xz-pin,vec2(.844,.537))/station;
+          float bowl=1.-smoothstep(.12,.411,slope);
+          float lift=.020*smoothstep(2.,13.,cameraPosition.y)-.023*approach
+            +(.019+.016*bowl)*ground;
           float ridge=smoothstep(502.,573.,station);
           center.y+=cameraPosition.y+station*(lift+.057*descent*ridge);
         }

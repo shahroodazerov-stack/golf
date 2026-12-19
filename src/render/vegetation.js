@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { texture } from './common.js'
 import { canopy } from './canopy.js'
-import { greenPoint } from './woodland.js'
+import { greenPoint, bankTrees, galleryTrees } from './woodland.js'
 import { firstHouses } from './firstHouses.js'
 import { random,secondPoint } from '../game/course.js'
 
@@ -161,18 +161,18 @@ export function foreground(scene,c,model){
       tree(9.47,27.17,6.3,1.11)
       // The crown ends just short of the sunlit wedge stance.
       tree(-19.8,214.5,10.7,-.4)
-      tree(20.6,209.4,11.7,.9)
+      tree(20.6,209.4,7.21,.9)
       tree(-5.5,261.1,11.3,1.16)
       tree(-12.7,247.2,10.85,.58)
-      tree(1.3,288.4,9.8,-1.2)
+      tree(.16,285.19,7.31,-1.2)
       for(let i=0;i<28;i++){
         const x=-4.3+randomize()*6,d=271.42+randomize()*2.7
         bush(x,c.height(x,-d)+.61,-d,.52+randomize()*.85,.72+randomize()*.85,95)
       }
       tree(17.5,92,19.8,1.57)
-      tree(20.4,111,21.8,-.51)
-      tree(16.6,141,24.8,2.42)
-      tree(16.01,174,25.7,.7)
+      tree(20.4,111,18.65,-.51)
+      tree(16.6,141,16.15,2.42)
+      tree(16.01,174,13.81,.7)
     }else tree(-18.3,43,10,.55)
     if(c.number!==4)for(let d=6;d<=(c.number===1?37:24);d+=.62){
       const x=(c.number===2?5.4+.18*d:c.path(d)+2.15)+randomize()*.35
@@ -239,8 +239,8 @@ function approachTrees(scene,c){
   const local=(u,v)=>pos(...greenPoint(c,u,v))
   firstHouses(scene,c)
   const bank=canopy(92764)
-  bank.oak(pos(18.3,287.2),11.42,19.1,{mature:true,light:.93,tint:1.36,slender:.86,density:74})
-  bank.oak(pos(34.3,298),5.69,5.26,{light:.48,tint:1.07,slender:.44,density:28})
+  const plant=([species,x,d,h,w,options])=>bank[species](pos(x,d),h,w,options)
+  bankTrees.forEach(plant)
   // Two oaks screen the tiled houses. The fork in the nearer trunk
   // and its low branches frame the reverse camera looking up the bank.
   bank.forkedOak(pos(30,312.35))
@@ -256,13 +256,14 @@ function approachTrees(scene,c){
     root.y+=.78
     bank.spray(root,.96,1.21,69,.073,.89)
   }
+  galleryTrees.forEach(plant)
   // The turf shader already casts the broad shadow across the front lip.
   bank.finish(scene,{clip:.32,shadow:false})
 
   const hedge=canopy(8101)
   const rng=random(33611)
   // Leave a maintenance strip between the hedge and the winding left lip.
-  const line=[[-23,-18],[-21,-12],[-22.46,-3],[-19.8,7.7],[-17,11],[-14.7,18],[-11.81,22]]
+  const line=[[-23,-18],[-21,-12],[-22.46,-3],[-19.8,7.7],[-17,11],[-16.6,17.5],[-16.43,23.1]]
   for(let i=1;i<line.length;i++){
     const [a,b]=line[i-1],[x,y]=line[i]
     const count=Math.ceil(Math.hypot(x-a,y-b)/.69)
@@ -278,7 +279,7 @@ function approachTrees(scene,c){
   }
   hedge.oak(local(-20.08,27.56),6.59,9.82,{light:1.41,tint:1.41,density:75})
   hedge.oak(local(-16.6,32),7.98,10.9,{light:1.52,tint:.86,density:68})
-  hedge.pine(local(-11.28,27),5.31,4.18,{light:1.31,tint:.98,density:58})
+  hedge.pine(local(-11.65,31.1),5.31,4.18,{light:1.31,tint:.98,density:58})
   hedge.finish(scene)
 }
 

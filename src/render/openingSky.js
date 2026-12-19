@@ -26,18 +26,19 @@ export const openingSky = /* glsl */ `
   // cumulus. Its longitude crosses the seam of the forward panorama.
   vec3 inlandSky(vec3 dir, float height) {
     vec2 a = vec2(atan(dir.x, dir.z), asin(clamp(dir.y, -1., 1.)));
-    vec3 blue = vec3(.114, .286, .455) + vec3(.525, .479, .394)
+    vec3 blue = vec3(.191, .341, .494) + vec3(.543, .486, .379)
       * exp(-height * vec3(3.71, 3.1, 2.4));
-    float tufts = 1.21 * cumulus((a - vec2(.219, .197)) / vec2(.117, .104))
-                + 1.18 * cumulus((a - vec2(.178, .142)) / vec2(-.092, .067))
-                + 1.08 * cumulus((a - vec2(.089, .108)) / vec2(.057, .044))
-                + .77 * cumulus((a - vec2(.017, .071)) / vec2(.091, .04))
-                + .52 * cumulus((a - vec2(-.052, .055)) / vec2(-.105, .034));
-    float veil = .59 * cirrus((a - vec2(-.08, .142)) / vec2(.279, .027))
-               + .89 * cirrus((a - vec2(-.146, .047)) / vec2(.38, .026));
+    float tufts = 1.26 * cumulus((a - vec2(-.038, .259)) / vec2(.092, .134))
+                + 1.22 * cumulus((a - vec2(-.066, .191)) / vec2(-.083, .068))
+                + 1.15 * cumulus((a - vec2(-.148, .155)) / vec2(.056, .045))
+                + 1.08 * cumulus((a - vec2(-.238, .105)) / vec2(.092, .036))
+                + .63 * cumulus((a - vec2(-.297, .092)) / vec2(-.075, .04));
+    float veil = .64 * cirrus((a - vec2(-.344, .177)) / vec2(.279, .032))
+               + .86 * cirrus((a - vec2(-.349, .075)) / vec2(.335, .026))
+               + .42 * cirrus((a - vec2(-.692, .205)) / vec2(.287, .026));
     float glow = max(0., dot(dir, sun));
-    return mix(blue, vec3(.881, .861, .806), min(tufts + veil, .93))
-      + vec3(.204, .151, .104) * pow(glow, 21.);
+    return mix(blue, vec3(.941, .935, .896), min(tufts + veil, .93))
+      + vec3(.116, .073, .041) * pow(glow, 11.);
   }
 
   vec3 openingDaylight(vec3 dir) {
@@ -66,6 +67,12 @@ export const openingSky = /* glsl */ `
                 + .58 * cumulus((a - vec2(.902, .326)) / vec2(-.059, .041))
                 + .66 * cumulus((a - vec2(1.052, .305)) / vec2(-.044, .037))
                 + .39 * cumulus((a - vec2(1.077, .36)) / vec2(.025, .035));
+    // Lower clouds and a faint band of haze run along the opposite
+    // ridge, brightest in the chip from just in front of the green.
+    knots += nearGreen * (.51 * cumulus((a - vec2(.838, .281)) / vec2(.038, .035))
+                       + .48 * cumulus((a - vec2(1.015, .281)) / vec2(-.061, .052)));
+    sky += vec3(.066, .029, .009) * nearGreen * exposure
+      * smoothstep(.49, .86, a.x) * (1. - smoothstep(.042, .24, height));
     vec3 forwardSky = mix(sky, vec3(.856, .828, .809), clamp(thin + knots, 0., .85));
     if (dir.z < .27) return forwardSky;
     return mix(forwardSky, inlandSky(dir, height), smoothstep(.27, .62, dir.z));

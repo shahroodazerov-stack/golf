@@ -15,7 +15,8 @@ export const sycamores=[
   [34.28,112.81,13.52,10.73],[27.69,113.24,12.86,8.94],
   [25.83,110.04,12.41,9.83],[21.4,124.93,14.96,9.77],
   [23.04,-21.9,24.77,18.35],[16.74,-17.08,26.45,18.41],
-  [10.94,-21.46,25.63,17.88]
+  [10.94,-21.46,25.63,17.88],
+  [41.38,119.2,17.24,14.28]
 ]
 
 export function fifteenthTrees(c){
@@ -123,7 +124,7 @@ export function fifteenthGrove(scene,c,shade){
       float backlit=smoothstep(.5,.89,normalize(eye).z);
       float warm=backlit*(1.-distant);
       tint=instanceColor*(.79+.28*uv.y)*vec3(1.12+.27*warm,1.21-.125*warm,1.56+.28*warm)*(1.57-.44*backlit);
-      haze=(.038+.139*distant)+.101*warm*smoothstep(.31,.96,instanceColor.g);
+      haze=(.036+.139*distant)*(.43+.57*backlit)+.101*warm*smoothstep(.31,.96,instanceColor.g);
     }`,new T.Vector3(.184,.207,.12))
 
   const near=canopy(17702)
@@ -141,7 +142,7 @@ export function fifteenthGrove(scene,c,shade){
   crown.material.onBeforeCompile=shader=>{
     shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>',`
       #include <color_fragment>
-      diffuseColor.rgb=diffuseColor.rgb*vec3(.73,.76,.86)+vec3(.043,.054,.014);
+      diffuseColor.rgb=diffuseColor.rgb*vec3(.73,.76,.86)+vec3(.044,.053,.009);
     `)
   }
 }

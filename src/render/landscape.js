@@ -4,7 +4,7 @@ import { random, secondPoint, GREEN_TURN } from '../game/course.js'
 import { smooth } from '../game/physics.js'
 import { aboveFifteenth, fifteenthGrove } from './fifteenthGrove.js'
 import { openingSky, fifteenthSky, fifteenthSun } from './openingSky.js'
-import { onFirstApproach, woodland } from './woodland.js'
+import { onFirstApproach, woodland, firstRidge } from './woodland.js'
 
 export function lighting(scene,c) {
   scene.fog=new T.FogExp2(0xb6cbd3,c.number===1?.00085:.00168)
@@ -82,7 +82,8 @@ export function lighting(scene,c) {
         ${first ? 'glow*=.23;' : fifteenth ? 'glow=0.;' : ''}
         col=mix(col,vec3(.76,.815,.85),glow*(.38+.11*cloud));
         col+=.18*glow*cloud;
-        col+=vec3(1.,.82,.5)*(.012/(.088+r)+exp(-r*29.)*.055+(1.-smoothstep(.006,.011,r))*1.3);
+        float disk=${first?'(1.-smoothstep(.001,.016,r))*.30':'(1.-smoothstep(.006,.011,r))*1.3'};
+        col+=vec3(1.,.82,.5)*(.012/(.088+r)+exp(-r*29.)*.055+disk);
         gl_FragColor=vec4(col,1.);
         #include <colorspace_fragment>
       }`
@@ -93,7 +94,11 @@ export function lighting(scene,c) {
   // Veiling glare on shots facing the low sun. The halo is angular,
   // so it moves with camera pan and respects the current field of view.
   const glow=new T.ShaderMaterial({
-    transparent:true,depthTest:false,depthWrite:false,blending:T.AdditiveBlending,
+    // The sky shader has already integrated the glow of the morning
+    // sun. Apply veiling glare only in front of that sky on the first.
+    transparent:true,depthTest:first,depthFunc:T.GreaterDepth,depthWrite:false,
+    blending:first?T.CustomBlending:T.AdditiveBlending,
+    blendSrc:T.OneFactor,blendDst:T.OneMinusSrcAlphaFactor,
     uniforms:{sun:{value:direction}},
     vertexShader:`
       uniform vec3 sun;
@@ -102,19 +107,27 @@ export function lighting(scene,c) {
       void main(){
         viewSun=mat3(viewMatrix)*${disk};
         ray=position.xy/vec2(projectionMatrix[0][0],projectionMatrix[1][1]);
-        gl_Position=vec4(position.xy,0.,1.);
+        gl_Position=vec4(position.xy,1.,1.);
       }`,
     fragmentShader:`
       varying vec2 ray;
       varying vec3 viewSun;
+      uniform vec3 sun;
       void main(){
         vec2 src=viewSun.xy/max(.01,-viewSun.z);
         float d=distance(ray,src);
         float scatter=exp(-7.6*d)*.129+exp(-18.*d)*.18;
-        float ghost=1.-smoothstep(.008,.011,length(ray+.20*src));
+        float ghost=1.-smoothstep(.008,.011,length(ray+${first?'.25':'.20'}*src));
         ghost+=.4*(1.-smoothstep(.021,.024,length(ray+.64*src)));
         float strength=smoothstep(.68,.95,-viewSun.z);
-        gl_FragColor=vec4(vec3(1.,.74,.34),strength*(scatter+.105*ghost));
+        ${first ? `
+        float uphill=smoothstep(.37,.51,sun.z)*(1.-smoothstep(.67,.79,sun.z));
+        // A broad, warm bloom catches the translucent edges of the
+        // branches. Preserve contrast on the far side of the frame.
+        float beam=.69*exp(-20.*d*d)+.032*exp(-1.6*d);
+        float alpha=strength*(mix(scatter,beam,uphill)+.109*ghost);
+        gl_FragColor=vec4(vec3(1.,.77,.361)*alpha,.937*uphill*alpha);
+        ` : 'gl_FragColor=vec4(vec3(1.,.74,.34),strength*(scatter+.105*ghost));'}
       }`
   })
   const flare=mesh(scene,new T.PlaneGeometry(2,2),glow,0,0,0,false)
@@ -400,8 +413,14 @@ export function forest(scene,c,shade) {
         w*=.82
       }
     }
-    forest.push({x,d,y:c.height(x,-d),h,w,type,light:shadeFactor*(.74+rng()*.55)})
-    if(c.number===1&&onFirstApproach(x,d)||c.number===15&&aboveFifteenth(x,d))return
+    const tree={x,d,y:c.height(x,-d),h,w,type,light:shadeFactor*(.74+rng()*.55)}
+    forest.push(tree)
+    if(c.number===1){
+      // Register the cast after shaping the saddle and clearing the villas.
+      tree.cast=true
+      return
+    }
+    if(c.number===15&&aboveFifteenth(x,d))return
     shade.shadow(x,-d,h,w*.44)
   }
   for(let side of [-1,1]){
@@ -722,11 +741,22 @@ export function forest(scene,c,shade) {
   if(c.number===1){
     // Retain the original order of the planted trees so the seed and
     // viewing variants on the tee and drive stay unchanged.
-    for(const t of forest)t.replaced=onFirstApproach(t.x,t.d)
+    for(const t of forest){
+      t.replaced=onFirstApproach(t.x,t.d)
+      if(t.replaced)continue
+      firstRidge(c,t)
+      if(t.cast)shade.shadow(t.x,-t.d,t.h,t.w*.44)
+    }
     woodland(scene,c,shade)
   }
   if(c.number===15){
-    for(const t of forest)t.replaced=aboveFifteenth(t.x,t.d)
+    for(const t of forest){
+      t.replaced=aboveFifteenth(t.x,t.d)
+      if(t.d<166&&t.x>31){
+        t.light*=1.44
+        t.warm=true
+      }
+    }
     fifteenthGrove(scene,c,shade)
   }
   return treeBatches(scene,forest,c.sun)
@@ -747,14 +777,14 @@ export function treeBatches(scene,forest,sun){
     const items=forest.filter((t,j)=>!t.replaced && t.type===i && Math.floor(j/5)%3===variant)
     const light=sun.z<-.79?-170:sun.z>.7?-25:-105
     const map=foliage(names[i],variant,light)
-    const mat=new T.MeshBasicMaterial({map,alphaTest:.33,side:T.DoubleSide})
+    const mat=new T.MeshBasicMaterial({map,alphaTest:.33,side:T.DoubleSide,fog:!items.some(t=>t.warm)})
     const geo=new T.PlaneGeometry(1,1)
     const trees=new T.InstancedMesh(geo,mat,items.length)
     const matrix=new T.Matrix4(),color=new T.Color()
     items.forEach((t,j)=>{
       matrix.makeScale(t.w*1.38,t.h*1.38,1).setPosition(t.x,t.y+t.h*.48,-t.d)
       trees.setMatrixAt(j,matrix)
-      trees.setColorAt(j,color.setRGB(1.95*t.light,1.94*t.light,1.48*t.light))
+      trees.setColorAt(j,color.setRGB((t.warm?2.13:1.95)*t.light,1.94*t.light,(t.warm?.78:1.48)*t.light))
     })
     mat.onBeforeCompile=shader=>{
       shader.vertexShader=shader.vertexShader.replace('#include <project_vertex>',`

@@ -65,5 +65,65 @@ export function firstHouses(scene,c) {
   house(87,83,-.78,8.6,6,2.86,true)
   house(105,179,.22,11.6,7.9,4.18,true)
   house(35,161,-.6,9.4,6.8,4.37,true)
+  // Looking towards the tee, the roof of the villa is broken by a
+  // projecting two-storey return. The low stone plinth steps down the bank.
+  function villa(x,d,yaw,w,depth,eave,loft=false,bright=false){
+    const {block,plane,triangle}=building(x,d,yaw)
+    const plaster=bright?0xdaddd5:0x6d7069
+    const side=bright?0x9d9c95:0x434949
+    const window=0x24323a,glass=loft?0x536372:0x424f55
+    const shade=loft?0x453d32:0x414748
+    const slate=loft?0x635346:0x455059
+    function roof(x,z,w,d,y){
+      const l=x-.5*w-.31,r=x+.5*w+.31,f=z+.5*d+.42,b=z-.5*d-.42
+      const top=y+d*.181
+      const a=[l,y,f],p=[r,y,f],q=[r,y,b],s=[l,y,b]
+      const m=[l+w*.26,top,z],n=[r-w*.26,top,z]
+      plane(slate,a,p,n,m)
+      triangle(0x8c8171,a,m,s)
+      triangle(shade,p,q,n)
+      plane(shade,s,m,n,q)
+      block(x,z,y-.15,y,r-l,f-b,shade,shade)
+      block(x,z,y-.19,y-.14,r-l+.01,f-b+.01,plaster,side)
+    }
+    block(0,0,-1.84,eave,w,depth,plaster,side)
+    block(0,depth*.5,-1.86,.19,w+.26,.49,0x51483a,shade)
+    roof(0,0,w,depth,eave)
+    const front=.5*depth
+    for(let a=-.5*w+1.22;a<.5*w-1.1;a+=2.63){
+      block(a,front,.55,eave-.58,1.97,.18,window,window)
+      block(a,front+.095,.63,eave-.66,1.72,.04,glass,window)
+      block(a,front+.13,.61,eave-.63,.069,.046,window,window)
+      block(a,front+.13,.45,.57,2.14,.26,plaster,side)
+    }
+    if(loft){
+      const x=.086*w,upper=eave+1.58
+      block(x,front-.48,-1.08,upper,2.92,2.81,plaster,side)
+      block(x+.32,front+.97,0,2.12,1.09,.21,0x382b24,shade)
+      for(let k of [-1,1]){
+        const u=x+k*.63
+        block(u,front+.95,upper-1.61,upper-.37,.87,.13,window,window)
+        block(u,front+1.019,upper-1.48,upper-.46,.69,.046,glass,window)
+      }
+      roof(x,front-.48,3.02,3,upper)
+      block(w*.42,front+.19,0,eave-.23,.19,.21,side,shade)
+    }
+  }
+  villa(19.41,295.03,-1.738,13.47,5.02,2.18,true)
+  villa(-21.15,110.8,-2.84,9.13,6.51,4.01,false,true)
+  villa(-23.88,149.4,-2.87,12.32,7.34,4.59)
+  villa(-32.74,155.04,-2.89,11.9,6.31,3.86)
+  villa(-26.7,176.17,-2.58,13.56,6.1,3.51,false,true)
+  villa(32.77,198.66,-2.95,9.04,5.68,2.58,false,true)
+  // White refreshment tent at the far bend of the adjoining hole.
+  const [tx,td]=greenPoint(c,96.7,211)
+  const tent=building(tx,td,.97)
+  tent.block(0,0,-1.41,2.47,11.19,5.61,0xd4d9ca,0xb4bbaa)
+  tent.block(0,0,2.4,2.73,11.57,6.18,0xe1e8dd,0xb1b5aa)
+  for(const s of [-1,1]){
+    tent.plane(s===1?0xe0e8db:0x909b95,
+      [-5.76,2.71,s*3.16],[5.76,2.71,s*3.16],[5.76,4.08,0],[-5.76,4.08,0])
+    tent.triangle(0xcedbd4,[s*5.76,2.71,3.16],[s*5.76,2.71,-3.16],[s*5.76,4.08,0])
+  }
   finish()
 }
