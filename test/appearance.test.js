@@ -1,9 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {Raycaster,Scene,ShaderLib,Texture,Vector3} from 'three'
+import {Quaternion,Raycaster,Scene,ShaderLib,Texture,Triangle,Vector3} from 'three'
 import {buildPlayer,Golfer} from '../src/render/golfer.js'
-import {clubs} from '../src/game/physics.js'
+import {clubs,RADIUS} from '../src/game/physics.js'
 import {swingPose} from '../src/render/swing.js'
 
 const source=new URL('../public/assets/',import.meta.url)
@@ -127,6 +127,42 @@ test('blinking, opening the jaw and smiling deform the face without moving the h
   assert.deepEqual(skin.morphTargetInfluences,[0,0,0])
   assert.deepEqual(corner(),neutral)
   assert.ok(!teeth.visible)
+})
+
+test('the lob wedge touches the bottom half of the ball while its sole clears the turf',()=>{
+  const actor=new Golfer(new Scene(),asset)
+  // Centre of the ball is the origin in XZ. Apply the measured 60°
+  // wedge orientation at impact independently of any animation interpolation.
+  const club=clubs[12],ball=new Vector3(0,RADIUS,0)
+  const pose=swingPose(0,club,'Chip',.97,RADIUS)
+  const chip={
+    ...pose,
+    grip:new Vector3(.05632655,.7717481,.25657466),
+    shaft:new Vector3(-.06965943,-.92530348,.37277478),
+    clubQ:new Quaternion(.01093841,.18956108,.9810872,.03761461),
+    shaftLength:.80859907,reach:.558
+  }
+  const full=swingPose(0,club,'Normal',1,RADIUS)
+  for(const p of [chip,full,chip]){
+    actor.update(ball,Math.PI/2,club,'Chip',0,.97,0,p)
+    actor.root.updateMatrixWorld(true)
+    let lowest=Infinity,nearest=new Vector3(1,1,1)
+    for(const part of actor.club.children){
+      const {index,attributes:{position}}=part.geometry
+      const point=i=>new Vector3().fromBufferAttribute(position,index?index.getX(i):i)
+        .applyMatrix4(part.matrixWorld)
+      const count=index?.count??position.count
+      for(let i=0;i<count;i+=3){
+        const triangle=new Triangle(point(i),point(i+1),point(i+2))
+        lowest=Math.min(lowest,triangle.a.y,triangle.b.y,triangle.c.y)
+        const p=triangle.closestPointToPoint(ball,new Vector3())
+        if(p.distanceToSquared(ball)<nearest.distanceToSquared(ball))nearest=p
+      }
+    }
+    assert.ok(lowest>=0&&lowest<(p===chip?.001:.006))
+    assert.ok(Math.abs(nearest.distanceTo(ball)-RADIUS)<.0001)
+    assert.ok(nearest.y<RADIUS&&nearest.x<0)
+  }
 })
 
 test('expressions follow the missed pitch and ace on fractional frames and rewind',async()=>{

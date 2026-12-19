@@ -3,6 +3,7 @@ import { mesh, box, texture, disposeScene } from './common.js'
 import { poloMaterial, pantsMaterial, collar, waistband } from './apparel.js'
 import { cap, eyes, complexion, sculptFace, smoothSkin } from './portrait.js'
 import { facialTargets, Expression } from './expression.js'
+import { lobBlade, lobHosel, polishedSteel } from './wedgeSteel.js'
 import { tailor } from './tailor.js'
 import { swingPose, jointBetween } from './swing.js'
 
@@ -106,13 +107,29 @@ function wedgeBlade(holder){
   taper(holder,satin,V(0,.95,0),V(.015,.993,-.012),.006,.009)
 }
 
-function addEquipment(holder,club) {
+function addEquipment(holder,club,fullWedge) {
   disposeScene(holder)
-  const grip=mat(0x191919),steel=mat(0xc7ccce,.22,.65), black=mat(0x272936,.23,.64)
+  const grip=mat(0x191919)
+  taper(holder,grip,V(0,-.12,0),V(0,.16,0),.014,.011)
+  if(club.index===12){
+    const steel=polishedSteel('shaft')
+    taper(holder,steel,V(0,.153,0),V(0,.926,0),.005,.0034)
+    // Full swings supply only a shaft direction. Correct for their
+    // different lie and roll at impact without changing either hand.
+    const offset=fullWedge?V(.009,-.0075,0):V()
+    const hosel=mesh(holder,lobHosel(offset),polishedSteel('hosel'))
+    const face=mesh(holder,lobBlade(),polishedSteel('face'))
+    face.position.copy(offset)
+    if(fullWedge)for(const part of [face,hosel]){
+      part.position.applyAxisAngle(up,2.62)
+      part.rotateOnWorldAxis(up,2.62)
+    }
+    return
+  }
+  const steel=mat(0xc7ccce,.22,.65),black=mat(0x272936,.23,.64)
   const wood=club.index<2, putter=club.index===13
   const wedge=club.index===11
   if(wedge)steel.color.set(0x5c636a)
-  taper(holder,grip,V(0,-.12,0),V(0,.16,0),.014,.011)
   taper(holder,steel,V(0,.153,0),V(0,.992,0),.005,.0034)
   taper(holder,steel,V(0,.94,0),V(0,.99,0),.006,.009)
   if(wood) {
@@ -286,17 +303,20 @@ export class Golfer {
             'outgoingLight*=sunlight;\n#include <opaque_fragment>')
         }
       }
-      m.userData.sunlight.value=value
+      m.userData.sunlight.value=m.userData.polished?Math.sqrt(value):value
     })
   }
 
   update(origin,aim,club,type,time,power,groundY,customPose) {
-    if(this.index!==club.index) {
-      addEquipment(this.club,club)
+    const pose=customPose??swingPose(time,club,type,power,origin.y-groundY)
+    const rotation=pose.clubQ
+    const fullWedge=club.index===12&&!rotation
+    if(this.index!==club.index||this.fullWedge!==fullWedge) {
+      addEquipment(this.club,club,fullWedge)
       this.index=club.index
+      this.fullWedge=fullWedge
       this.exposure=null
     }
-    const pose=customPose??swingPose(time,club,type,power,origin.y-groundY)
     const {pelvis,hipQ,torsoQ,neckQ,headQ,grip,shaft,shaftLength,reach,stance,heel,release}=pose
     this.expression?.set(pose)
     this.root.rotation.y=pose.yaw??Math.PI/2-aim
@@ -325,7 +345,7 @@ export class Golfer {
     place('neck',from('torso','neck'),neckQ)
     place('head',from('neck','head'),headQ)
     this.club.position.copy(grip)
-    this.club.quaternion.copy(pose.clubQ??qBetween(up.clone(),shaft.clone()))
+    this.club.quaternion.copy(rotation??qBetween(up.clone(),shaft.clone()))
     this.club.scale.y=shaftLength
     const raised=this.materials.polo.userData.raised
     const torsoUp=raised&&up.clone().applyQuaternion(torsoQ)

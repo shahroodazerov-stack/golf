@@ -1,0 +1,46 @@
+import { Vector3 } from 'three'
+import { smooth } from '../game/physics.js'
+import { updateLight } from './landscape.js'
+
+const approachSun=new Vector3(-.905,.269,.329).normalize()
+const flagSun=new Vector3(-.902,.285,.323).normalize()
+
+// The sun's direction depends on where the hole bends. Its shadow camera
+// follows the visible subject, even when the broadcast leaves the player
+// a hundred metres behind. Never move the shadow map with the airborne ball.
+export function courseLight(light,r,cue,player){
+  const {course:c,hole,origin,scout,replay}=r, frame=replay?.frame
+  const nearPin=hole===17&&(scout||frame>=37570&&frame<37694)
+    ||hole===16&&(scout||frame>=35474)
+    ||hole===15&&(scout||frame>=33030&&frame<33444||!replay&&r.current.distanceTo(c.pin)<15)
+    ||replay?.index===5&&(frame>=4010||scout)
+    ||hole===5&&(scout||r.ball?.distance>134)
+  const focus=nearPin||cue?.name?c.pin:origin
+  updateLight(light,c,focus,r)
+  const direction=light.userData.direction
+  if(hole===1){
+    const approach=smooth(170,112,r.distance)
+    // The cap's shadow at address and the pole's shadow on the green
+    // determine nearly the same bearing. Keep the lower, backlit sun
+    // for the reverse putt angle.
+    if(approach>0&&!r.putt){
+      const green=!player||r.distance<26
+      const slope=direction.y
+      direction.lerp(green?flagSun:approachSun,approach).normalize()
+      if(green)light.target.position.copy(c.pin)
+      // Preserve irradiance on the level green as the sun rises.
+      light.intensity*=1+(slope/direction.y-1)*smooth(62,28,r.distance)
+      light.position.copy(direction).multiplyScalar(72).add(light.target.position)
+    }
+  }
+  if(hole===15&&nearPin){
+    direction.set(-.115,.342,-1).normalize()
+    light.position.copy(direction).multiplyScalar(72).add(light.target.position)
+  }
+  const span=cue?.name==='lastGreen'?31:hole===15&&nearPin?24:11
+  const lens=light.shadow.camera
+  if(lens.top!==span){
+    Object.assign(lens,{top:span,left:-span,bottom:-span,right:span})
+    lens.updateProjectionMatrix()
+  }
+}

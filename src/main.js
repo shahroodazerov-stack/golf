@@ -8,7 +8,8 @@ import { Replay } from './game/replay.js'
 import { RADIUS,clamp } from './game/physics.js'
 import { controls } from './game/input.js'
 import { terrain, shadeMap } from './render/terrain.js'
-import { lighting, updateLight, forest, preloadForest, ocean } from './render/landscape.js'
+import { lighting, forest, preloadForest, ocean } from './render/landscape.js'
+import { courseLight } from './render/shadows.js'
 import { PinFlag } from './render/flag.js'
 import { mesh,disposeScene } from './render/common.js'
 import { loadPlayer, Golfer } from './render/golfer.js'
@@ -181,17 +182,7 @@ function renderView(showOverlay){
     const finalExposure=r.tapIn?1.21:r.putt?(v>0?.23:.186):r.lie==='Tee Box'?.146:.321
     golfer.setExposure(c.number===18?finalExposure:ace?.94:c.number===17?.57:finish?.94:c.number===16?(r.type==='Chip'?.96:r.lie==='Tee Box'?.49:.26):backlit?.203:c.number===15?(r.type==='Chip'?1.14:.73):c.number===14?(r.lie==='Tee Box'?.23:.52):c.number===11&&!r.putt?.49:c.number===6&&r.lie==='Tee Box'?.069:c.number===3?.115:shade?.072:1)
   }
-  const onGreen=r.hole===17&&(r.scout||frame>=37570&&frame<37694)||r.hole===16&&(r.scout||frame>=35474)||r.hole===15&&(r.scout||frame>=33030&&frame<33444)||r.replay?.index===5 && (r.replay.frame>=4010||r.scout)
-  const aboveBluff=r.hole===5&&(r.scout||r.ball?.distance>134)
-  updateLight(light,c,onGreen||aboveBluff||cue?.name?c.pin:r.origin,r)
-  if(c.number===18){
-    const span=cue?.name==='lastGreen'?31:11
-    const lens=light.shadow.camera
-    if(lens.top!==span){
-      Object.assign(lens,{top:span,left:-span,bottom:-span,right:span})
-      lens.updateProjectionMatrix()
-    }
-  }
+  courseLight(light,r,cue,player)
   if(cue?.name==='lastGreen'){
     const direction=light.userData.direction.set(-.46+.04*cue.age/240,.197-.039*cue.age/240,-.868).normalize()
     light.target.position.set(c.turn+22.3,c.rise,c.pin.z-2.2)
@@ -237,7 +228,12 @@ function renderView(showOverlay){
   }
   ball.scale.setScalar(clamp(camera.position.distanceTo(ball.position)*.086,1,4))
   ground.ball.value.copy(ball.position)
-  ground.showGrid.value=!(frame>=24143&&frame<24422||frame>=31018&&frame<31296)&&!clip&&r.address&&(r.scout&&r.distance<225||r.distance<28)?1:0
+  // Keep the break lines under the putter through the backswing. They
+  // clear over the final recorded frame before the club meets the ball.
+  const readGreen=!(frame>=24143&&frame<24422||frame>=31018&&frame<31296)&&!clip
+  const grid=r.address&&(r.scout&&r.distance<225||r.distance<28)
+  const windingUp=r.state==='swing'&&r.distance<28
+  ground.showGrid.value=!readGreen?0:grid?1:windingUp?clamp(-30*r.swingTime,0,1):0
   ground.clock.value=r.time
   flag.update(r.time,!exchange&&!r.putt&&cue?.name!=='bluff'&&cue?.name!=='lastGreen'&&(clip?.scene!=='walk'||clip.reverse))
   if(waves)waves.value=r.time
