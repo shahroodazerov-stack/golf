@@ -992,9 +992,25 @@ test('the eagle attempt rolls through, the return leaves ten inches and the par 
     assert.equal(r.ball.phase,'rest')
     assert.ok(r.ball.position.clone().sub(r.course.pin).dot(r.origin.clone().sub(r.course.pin))<0)
   }
+  // In the two views from behind the player the ball passes about
+  // 5.6 and 4 pixels to the right of the cup, respectively.
+  for(const [frame,miss,stop] of [[40338,.1135,40515.375],[40789,.0635,40818.5]]){
+    replay.seek(frame)
+    const {x,z}=r.current.clone().sub(r.course.pin),v=r.ball.velocity
+    const right=(z*v.x-x*v.z)/Math.hypot(v.x,v.z)
+    assert.ok(Math.abs(right-miss)<.005)
+    replay.seek(stop-.125)
+    assert.equal(r.ball.phase,'roll')
+    replay.seek(stop)
+    assert.equal(r.ball.phase,'rest')
+  }
   replay.seek(40875)
   assert.ok(r.tapIn)
   assert.equal(Math.round(12*r.target),10)
+  replay.seek(40904.125)
+  assert.equal(r.ball.phase,'sink')
+  replay.seek(40911.75)
+  assert.equal(r.ball.phase,'holed')
   replay.seek(40912)
   assert.equal(r.ball.phase,'holed')
   assert.equal(r.history.length,67)

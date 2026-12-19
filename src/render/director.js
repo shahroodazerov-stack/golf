@@ -1,3 +1,4 @@
+import { lastGreenCamera } from './last-green.js'
 import { samplePath } from './camera-path.js'
 import { firstChipCamera, firstPuttCamera } from './first-short-game.js'
 import { Vector3 } from 'three'
@@ -205,7 +206,7 @@ const downhill=[
   [5305,-3.33,-1.57,2.29,320,302]
 ]
 function puttingCamera(camera,r){
-  if(r.replay.index===64)return trackingCamera(camera,r,eighteenthPutt,v(10.08502,2.21275,3.42732),520)
+  if(r.replay.index===64)return trackingCamera(camera,r,eighteenthPutt,v(9.78018,2.21047,3.61484),521.5)
   const [,yaw,pitch,depth,x,y]=samplePath(downhill,Math.min(5305,r.replay.frame))
   camera.rotation.set(pitch,-yaw-GREEN_TURN,0)
   const focal=180/Math.tan(camera.fov*Math.PI/360)
@@ -649,9 +650,11 @@ const eighteenthIron=[
   [40050,3.495057,-0.120015],[40080,3.503416,-0.120556],[40120,3.503416,-0.120556]
 ]
 const eighteenthPutt=[
-  [40360,-1.296989,-0.121604],[40365,-1.313061,-0.123526],[40380,-1.360877,-0.129203],
-  [40410,-1.452723,-0.138637],[40440,-1.535075,-0.144310],[40470,-1.592396,-0.149312],
-  [40515,-1.627382,-0.152850],[40542,-1.627385,-0.152851]
+  [40360,-1.299832,-.126173],[40365,-1.310216,-.125942],[40371,-1.329604,-.127805],
+  [40380,-1.359691,-.130013],[40395,-1.407692,-.134246],[40410,-1.453421,-.138435],
+  [40425,-1.495264,-.141286],[40440,-1.532661,-.143907],[40455,-1.564854,-.146055],
+  [40470,-1.591385,-.147991],[40484,-1.609938,-.149170],[40498,-1.622411,-.150082],
+  [40510,-1.628426,-.150458],[40516,-1.629015,-.150521],[40543,-1.629059,-.150517]
 ]
 
 // The floating camera dives behind the wedge, levels at the second
@@ -874,8 +877,8 @@ export function cameraPose(camera,round) {
     camera.position.addScaledVector(forward,push)
     camera.position.y+=lift
   }
-  if(c.number===18&&r.replay){
-    const shift=r.tapIn?.27:r.replay.index===65?-.032:r.replay.index===63?.014:.007
+  if(c.number===18&&r.replay&&(!r.putt||r.tapIn)){
+    const shift=r.tapIn?0:r.replay.index===63?.014:.007
     camera.rotation.y-=shift
     camera.position.sub(p).applyAxisAngle(v(0,1,0),-shift).add(p)
     const tilt=r.putt?.036:r.lie!=='Tee Box'?.056:.048
@@ -941,6 +944,7 @@ export function cameraPose(camera,round) {
     tee.copy(camera.position)
   }
   camera.fov=fov
+  if(r.replay?.index===64||r.replay?.index===65)lastGreenCamera(camera,r)
   if(r.ball?.check>.5&&t<cutTime(r)){
     const [,pitch,yaw,focal,push,lift,slide]=samplePath(checkingFade,Math.min(t*30,checkingFade.at(-1)[0]))
     camera.position.addScaledVector(forward,push).addScaledVector(right,slide)

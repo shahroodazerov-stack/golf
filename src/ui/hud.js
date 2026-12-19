@@ -110,9 +110,9 @@ export class HUD {
     }
     u.pin.hidden=!aim
     const offset=filmedTee&&r.scout?-.87:r.replay?.index===34&&!r.scout?8:r.replay?.index===29&&!r.scout?12.6:r.replay?.index===1&&!r.scout ? 1.8+2.9*smooth(1050,1130,frame) : 0
-    u.pin.style.left=approach?approach.pinColumn/6.4+'%':clamp((hole===14||hole===15||hole===18)&&r.putt&&r.replay?50:marker.x+offset,10,86)+'%'
+    u.pin.style.left=approach?approach.pinColumn/6.4+'%':clamp((hole===14||hole===15||hole===18&&r.tapIn)&&r.putt&&r.replay?50:marker.x+offset,10,86)+'%'
     const surveying=filmedTee&&r.scout
-    const top=surveying?marker.y-8.7-3.84*smooth(393,414,frame)+2.67*smooth(417,441,frame):r.scout ? marker.y-7 : hole===18?(r.putt?(r.tapIn?17:r.strokes===2?23:20):r.strokes?28:31):hole===17?33:hole===16?(r.putt?17:chip?29:r.strokes?27:46): hole===15?(r.putt?18:chip?25:r.strokes?29:39):hole===14?(r.putt?18:r.type==='Pitch'?21:34): hole===13?(r.putt?19:r.strokes?26:39):hole===12?35:r.putt?20:chip?22+8*smooth(.89,.98,filmedPower):
+    const top=surveying?marker.y-8.7-3.84*smooth(393,414,frame)+2.67*smooth(417,441,frame):r.scout ? marker.y-7 : hole===18?(r.putt?(r.tapIn?16.4:r.strokes===2?22.8+2.1*smooth(40155,40210,frame):19.1):r.strokes?28:31):hole===17?33:hole===16?(r.putt?17:chip?29:r.strokes?27:46): hole===15?(r.putt?18:chip?25:r.strokes?29:39):hole===14?(r.putt?18:r.type==='Pitch'?21:34): hole===13?(r.putt?19:r.strokes?26:39):hole===12?35:r.putt?20:chip?22+8*smooth(.89,.98,filmedPower):
       r.replay?.index===1?22+4*smooth(1050,1130,frame):marker.y-(r.strokes?19:6)
     u.pin.style.top=approach?approach.pinRow/3.6+'%':clamp(top,surveying?3:11,surveying?55:hole===16?46:39)+'%'
     u.pin.lastElementChild.innerHTML=r.tapIn?Math.round(r.target*12)+' <small>IN</small>':range(r.distance)

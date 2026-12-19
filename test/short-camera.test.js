@@ -72,3 +72,26 @@ test('the putt circles the ball until impact, then pans about a stationary eye',
   view(2485)
   assert.ok(eye.distanceTo(camera.position)>1)
 })
+
+test('the last green read rotates around each ball, then follows both right-side misses',()=>{
+  for(const [frame,x] of [[40146,320],[40227,336],[40567,319],[40660,307]]){
+    assert.equal(view(frame),true)
+    at(r.origin,320,316.2,.025)
+    at(r.course.pin,x,frame<40544?241:248,1.5)
+  }
+  for(const [frame,cx,cy,bx,by] of [
+    [40338,316.35,242.03,321.97,241.75],
+    [40790,314.91,256.52,318.8,255.7]
+  ]){
+    assert.equal(view(frame),true)
+    at(r.course.pin,cx,cy,1.6)
+    at(r.current,bx,by,1.6)
+  }
+  for(const [frame,x,y] of [[40360,320.4,230.1],[40384,316.7,235.8],
+    [40416,316.9,240.8],[40480,319.2,245.4],[40543,320.7,245.8]]){
+    assert.equal(view(frame),false)
+    at(r.current,x,y,.65)
+  }
+  assert.equal(view(40884),true)
+  at(r.course.pin,320,314,1.3)
+})

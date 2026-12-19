@@ -177,17 +177,17 @@ export const shots=[
   {start:36605,scout:[37261,37385],contact:37423.5,cut:37570,club:8,power:.98,aim:-0.000298171058,loft:3.238491462649,
     target:167,addressPower:98,meter:{face:-5.23,path:0,power:98,transition:'PERFECT'}},
 
-  // Eighteenth. The iron finishes beyond the cup. The first two
-  // putts pass it in opposite directions before the ten-inch tap-in.
+  // Eighteenth. The iron finishes beyond the cup. Both putts run past
+  // on the player's right, with a much closer shave on the way back.
   {start:38541,scout:[38911,39013],contact:39056.5,cut:39213,club:0,power:1,aim:-0.04721752357933,loft:driverTeeLoft[18],
     target:290,addressPower:100,meter:{face:-9.46,path:0,power:100,transition:'PERFECT'}},
   {start:39507,scout:[39525,39669],contact:39712.125,cut:39863,club:5,power:.98,offset:-0.00200673978213,loft:13.42627339263288,
     target:192,addressPower:99,meter:{face:-23.24,path:0,power:98,transition:'PERFECT'}},
-  {start:40126,contact:40239.5,cut:40360,power:0.14046822628313,offset:-0.03966060201425,target:17,addressPower:56,
+  {start:40126,contact:40239.5,cut:40360,power:.1400311119,offset:.0081325758,target:16,addressPower:56,adjust:[40152,40208,17,56],
     meter:{face:-4.59,path:0,power:62,transition:'OVERSWING'}},
-  {start:40544,contact:40692.5,power:0.11619518233090,offset:0.03149089097494,target:14,addressPower:53,
+  {start:40544,contact:40692.5,power:.1166155691,offset:.0168915345,target:14,addressPower:53,
     meter:{face:-7.36,path:0,power:60,transition:'OVERSWING'}},
-  {start:40859,contact:40897.5,power:0.02120054165001,offset:0,target:3,addressPower:32,
+  {start:40859,contact:40897.5,power:.0227569971,offset:0,target:3,addressPower:32,
     meter:{face:0,path:0,power:32,transition:'PERFECT'}}
 ]
 export const FPS=30
