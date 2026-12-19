@@ -327,7 +327,10 @@ export class BallFlight {
   }
 
   get distance() {
-    return Math.hypot(this.position.x-this.origin.x, this.position.z-this.origin.z)
+    // Measure a made shot to the pin. Where it hits the liner under the
+    // green shouldn't change the last distance reading or score history.
+    const p=this.phase==='sink'||this.phase==='holed' ? this.course.pin : this.position
+    return Math.hypot(p.x-this.origin.x,p.z-this.origin.z)
   }
 
   get done() {
@@ -343,11 +346,7 @@ export class BallFlight {
     this.time += DT
     const p = this.position, v = this.velocity, c = this.course
     if (this.phase === 'sink') {
-      const f = (this.time - this.sinkTime) / .25
-      p.lerp(c.pin, .13)
-      const drop = Math.min(1, f*f)
-      p.y = c.pin.y + RADIUS - drop*.126 - this.sinkDepth*(1-drop)
-      if (f >= 1) this.phase = 'holed'
+      this.drop()
       return
     }
     if (this.lip && this.phase==='roll') {
@@ -523,12 +522,61 @@ export class BallFlight {
     else v.multiplyScalar(1-(friction + .013*speed*speed)*DT/speed)
   }
 
-  sink(depth=0) {
+  sink() {
     this.phase='sink'
     this.sinkTime=this.time
-    this.sinkDepth=depth
+    const pin=this.course.pin
+    this.cupUp=this.lip?.up??this.course.normal(pin.x,pin.z,this.normal)
     this.lip=null
     this.event('cup',this.velocity.length())
+  }
+
+  // A captured ball can still roll down and around the cut edge. Keep
+  // the incoming speed through the unsupported part of the opening.
+  drop() {
+    const p=this.position,v=this.velocity,pin=this.course.pin,up=this.cupUp
+    const x=p.x-pin.x,z=p.z-pin.z,start=Math.max(1e-9,Math.hypot(x,z))
+    const inward=-(x*v.x+z*v.z)/start
+    const side=(x*v.z-z*v.x)/start
+    freeFall(p,v,DT)
+    const dx=p.x-pin.x,dz=p.z-pin.z,r=Math.hypot(dx,dz)
+    const height=p.y-pin.y+(dx*up.x+dz*up.z)/up.y
+    // Keep a captured dribbler at least a micron inside the edge so
+    // rounding cannot leave its centre balanced exactly above the rim.
+    const gap=Math.max(.000001,CUP-r)
+    const d=Math.hypot(gap,Math.max(0,height))
+    if(d<RADIUS){
+      const nx=dx/r,nz=dz/r
+      if(height>0){
+        // Project back onto the rim and transport the tangent speed
+        // around it. As on the green, rotation takes 2/7 of gravity's work.
+        const sin=gap/d,cos=height/d
+        const down=-v.dot(up)/up.y-GRAVITY*DT*2/7
+        const roll=Math.max(0,inward*cos+down*sin)
+        p.x=pin.x+nx*(CUP-RADIUS*sin)
+        p.z=pin.z+nz*(CUP-RADIUS*sin)
+        p.y=pin.y+RADIUS*cos-((p.x-pin.x)*up.x+(p.z-pin.z)*up.z)/up.y
+        v.x=-nx*cos*roll-nz*side
+        v.z=-nz*cos*roll+nx*side
+        v.y=-sin*roll-(v.x*up.x+v.z*up.z)/up.y
+      }else{
+        // Below the rim the liner absorbs most of the outward speed.
+        const out=Math.max(0,nx*v.x+nz*v.z)
+        p.x=pin.x+nx*(CUP-RADIUS)
+        p.z=pin.z+nz*(CUP-RADIUS)
+        v.x-=nx*1.25*out
+        v.z-=nz*1.25*out
+      }
+    }
+    // Preserve the quarter-second scoring beat. A ball barely tipping
+    // over the edge must still disappear fully before the result.
+    if(this.time-this.sinkTime>=.25 && height<=-RADIUS)this.phase='holed'
+    const floor=pin.y+RADIUS-.126
+    if(p.y<=floor || this.done){
+      p.y=Math.max(p.y,floor)
+      v.set(0,0,0)
+      this.spin=0
+    }
   }
 
   checkCup(dt=DT) {
@@ -545,9 +593,12 @@ export class BallFlight {
       if (r<CUP || (disc>0 && along>0 && along<speed2*dt)) {
         // A shallow graze can cross the opening without a lip strike.
         this.crossedCup=true
-        const offset=Math.abs(cross)/(CUP*Math.max(.01,speed))
+        const offset=speed2 ? Math.abs(cross)/(CUP*Math.sqrt(speed2)) : 0
         // The calibrated capture speed scales with the available chord.
-        if (speed < 1.66*Math.sqrt(Math.max(0,1-offset*offset))) {
+        // When the centre only clears the edge by half a ball radius or
+        // less, taper the energy allowance and resolve marginal lip-outs.
+        const clearance=clamp((1-offset)*2*CUP/RADIUS)
+        if (speed < 1.66*Math.sqrt(Math.max(0,1-offset*offset)*clearance)) {
           this.sink()
           return
         }
@@ -585,7 +636,7 @@ export class BallFlight {
       const slope=(dx*up.x+dz*up.z)/up.y
       const height=RADIUS+(p.y-c.pin.y+slope-RADIUS)*up.y
       if(height<=0 || (r<CUP && v.lengthSq()<.007**2)){
-        this.sink(c.pin.y+RADIUS-p.y)
+        this.sink()
         return
       }
       const gap=Math.max(0,CUP-r)
