@@ -77,8 +77,9 @@ The files in [docs/analysis](../../docs/analysis/) contain measurements only. Al
 | `motion-36541-41935.csv.gz` | 5,395 rows | End of the recording, including the results and lobby |
 | `errors-1d07572-00000-08515.csv.gz` | 8,516 rows | Earlier build 1d07572, holes 1–8 available |
 | `errors-b1e2bef-17752-19292.csv.gz` | 1,541 rows | Earlier build b1e2bef, starting at hole 9 |
+| `errors-e2ccf37-00000-01282.csv.gz` | 1,283 rows | Pre-restart checkpoint, opening through wedge address |
 
-The two error archives are historical baselines. They cover different builds and leave gaps. Generate new comparisons in a fresh output folder after changing the game. The capture script skips JPEGs already present and the analysis scripts append to an existing valid CSV.
+The three error archives are historical baselines. They cover different builds and leave gaps. Generate new comparisons in a fresh output folder after changing the game. The capture script skips JPEGs already present and the analysis scripts append to an existing valid CSV.
 
 ### Resume the reference study
 
@@ -130,3 +131,44 @@ python "$repo/tools/offline/meter.py" key shots.json > cadence.json
 ```
 
 The offsets measure the start of the downsweep, arrival and departure at the bottom of the dial, and arrival at the top. A null entry uses the common timing for that shot type. The three quick tap-ins have too few visible samples for an independent fit. The live game uses the actual hold time for power.
+
+### Camera and putting measurements saved at the second handoff
+
+These compact files in [docs/analysis](../../docs/analysis/) preserve numerical measurements and provisional fits. They are optional during development. The game reads its paths from JavaScript. Pixel coordinates use the upper-left corner of a 640 × 360 frame as the origin. Frame numbers start at zero.
+
+* `errors-e2ccf37-00000-01282.csv.gz` contains the last completed comparison before the long capture was stopped. It measures the original opening at e2ccf37. A later fix from 5746f3a was prepared for the scene change at frame 2600. That scene is outside the archived range. Never append measurements of the new build to this file.
+* `tee-tracks.csv.gz` has frame, feature and image coordinates. Named features were selected around the tee. Numbered features come from optical flow. Vegetation, people and blurred edges can drift or disappear.
+* `tee-lift.csv.gz` groups three estimates of the flyover. Fit 1 uses the tee landmarks. Fit 2 adds a subset of longer tracks and the later bunker constraints. Fit 3 includes the larger set of moving image features. Stations are metres down the fairway, altitude is metres above the course datum, tilt and bearing are in radians, and focal length is in pixels. The camera uses world position `(0.033 * station, altitude, -station)`. The committed early camera uses fit 2 and blends into the existing bunker path between frames 359 and 378. None of the three full tables should replace the entire flyover without checking the landing tests.
+* `putting-study.json.gz` contains `series` and `strokes`. Each series has column names and numeric rows. The second hole uses `downhill-flow`, `yaw` and `shadow`. Estimated pan and tilt are radians. `opt32` uses frame 19764 as the reference for the ninth hole and is useful to about 20018. `eagleflow40230` and `eagleflow40680` use their named frames as origins. The other `eagle` tracks measure the ball, cup or shadow. A shadow centre can differ from the ball centre by several pixels. The angular estimates are candidates for further inspection.
+* Each stored stroke has a one-based round stroke ID, matching `shots[id - 1]`. Path entries contain frame, world position XYZ in metres, velocity XYZ in metres per second, travel in feet and phase. Strokes 16–17, 32–34 and 52–53 include projections for the fourth, ninth and fourteenth greens. Strokes 65–67 cover the final hole. Recompute screen coordinates after any lens change.
+
+To inspect the data from the repository root, use the Python standard library.
+
+```sh
+python3 - <<'PY'
+from pathlib import Path
+import csv, gzip, json
+base = Path("docs/analysis")
+with gzip.open(base / "tee-lift.csv.gz", "rt") as raw:
+    for row in csv.DictReader(raw):
+        if row["frame"] == "355":
+            print(row)
+with gzip.open(base / "putting-study.json.gz", "rt") as raw:
+    study = json.load(raw)
+print([s["id"] for s in study["strokes"]])
+print(study["series"]["eagle-cup"]["columns"])
+PY
+```
+
+### Smoke checks for the playable game
+
+From the project checkout, `node tools/offline/playthrough.mjs` taps the suggested shot at each lie and checks that all 18 holes finish. This runs the live round without a renderer. It has a 140-shot guard against loops.
+
+For input checks, use the same scratch Playwright install as in the [capture instructions](#capture-and-compare-a-short-sequence). Serve the production build on port 5173, then run these commands from the scratch directory.
+
+```sh
+cp "$repo/tools/offline/controls.cjs" capture-tools/
+URL=http://127.0.0.1:5173/ node capture-tools/controls.cjs
+```
+
+The browser check uses a touch-enabled viewport and reports errors from the page. It covers a drag, Escape during charge, club selection, hold and release, a touch shot and the power meter. The default executable is `/usr/bin/chromium`. Override it with `CHROMIUM` if needed.
