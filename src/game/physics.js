@@ -32,17 +32,20 @@ export const clubs = [
   ['Putter', 44, 0, 0, 0],
 ].map(([name, yards, speed, angle, rpm], index) => ({name, yards, speed, angle, rpm, index}))
 
-// Restitution, rolling deceleration, impact friction. A 3.2 m (10.5 ft) Stimp
-// green dissipates the energy of a 1.83 m/s ball at about 0.52 m/s².
+// Restitution, rolling deceleration, impact friction, then optional
+// horizontal loss and normal compression (both in s/m of impact speed).
+// A 3.2 m (10.5 ft) Stimp green slows a 1.83 m/s ball by about 0.52 m/s².
+// Hard paths yield less on contact than turf. Taller grass slows the
+// bounce as well as the roll, while sand can stop a ball almost dead.
 export const surfaces = {
   Green: [.42, .52, .23],
   Fringe: [.38, .94, .27],
   'Tee Box': [.46, 1.12, .24],
   Fairway: [.48, 1.15, .23],
-  'Light Rough': [.34, 2.1, .34],
-  Rough: [.24, 3.65, .40],
+  'Light Rough': [.34, 2.1, .34, .082],
+  Rough: [.24, 3.65, .40, .11],
   Bunker: [.13, 6, .57],
-  Path: [.72, .8, .17],
+  Path: [.72, .8, .17, .021, .045],
   Water: [0, 10, .7],
   Rocks: [.55, 3, .3],
 }
@@ -65,9 +68,9 @@ function coefficient(table,speed,start=20,spacing=6.25){
 }
 
 // Curves fitted to the changing yardage display. A normalized airspeed
-// drives the lift (quadratic) and drag (linear) coefficients. At stock loft
-// the default ball model takes over. The wood and spinning wedge also have
-// distinct spin transfer on contact with the turf.
+// drives the lift (quadratic) and drag (linear) coefficients. Each filmed
+// setup has a reference loft. Nearly identical lofts can have very different
+// arcs, so select a profile from the setup once, before manual adjustments.
 const flights={
   highNine:{center:34,width:21,drag:[.3654545,.0584401],lift:[.273306,-.064396,.299463],rpm:8070,max:1.5},
   highWood:{center:45,width:30,drag:[.218172,-.06168],lift:[.14626,.013416,-.060213],rpm:3040,max:1.5},
@@ -197,35 +200,55 @@ function pitchFlight(loft){
 }
 
 export function launch({ club, power = 1, aim = 0, face = 0, path = 0,
-  loft = 0, shape = 0, lie = 1, type = 'Full', wind = new Vector3() }) {
+  loft = 0, profileLoft = 0, shape = 0, lie = 1, type = 'Full', wind = new Vector3() }) {
   const putt = club.name === 'Putter'
+  const full = type === 'Full' && !putt
   const chip = type === 'Chip', pitch = type === 'Pitch', splash = type === 'Splash'
   // A splash first spends energy displacing a plug of sand. Model the
   // remaining energy from club speed squared, retaining a little movement
   // for a very weak strike. The two filmed swings read 68% and 81%.
   const sand=splash&&lie===.72
-  const angle = RAD * (chip ? 30.41+loft : sand ? 52.1295422+loft : splash ? 47 : pitch ? 37+loft : club.angle + loft)
+  // Ease very low wood launches towards a 2° floor as the player takes
+  // loft off. Keep the measured low drives at their actual start angles.
+  const nominal=club.angle+profileLoft
+  const requested=club.angle+loft
+  const limit=Math.min(6,nominal)
+  const degrees=limit>2 && requested<limit ?
+    2+(limit-2)*Math.exp((requested-limit)/(limit-2)) : requested
+  const angle = RAD * (chip ? 30.41+loft : sand ? 52.1295422+loft : splash ? 47 : pitch ? 37+loft : degrees)
   // The checking shot starts left of the landing line. Blend the
   // launch and spin axis together as the player takes loft off.
-  const check=type==='Full'&&club.index===11?smooth(0,CHECK_LOFT,loft):0
+  const check=full&&club.index===11?smooth(0,CHECK_LOFT,loft):0
   const heading = aim + RAD * (face * .8 + path * .2)-.0614980452387083*check
   const wood = club.index === 1 && type === 'Full'
   // Opening the loft on a sand wedge produces a higher, spinning approach.
   // Keep the stock club calibration at neutral loft.
-  const high = type==='Full' && club.index===11 ? smooth(7.5,9.8,loft) : 0
-  const flight=type==='Full'?calibratedFlight(club.index,loft):
-    pitch?pitchFlight(loft):null
+  const high = full && club.index===11 ? smooth(7.5,9.8,loft) : 0
+  const flight=full?calibratedFlight(club.index,profileLoft):pitch?pitchFlight(loft):null
+  // The drive fits use near-full swings. Fade their correction towards
+  // the stock ball for partial strokes and large changes of launch angle.
+  if(flight&&club.index===0)flight.mix*=smooth(10,0,Math.abs(degrees-nominal))*smooth(.12,.9,power)
   const adjustment=flight?flight.velocity*flight.mix:0
   const scale = Math.pow(clamp(power, 0, 1.1), wood ? .80 : .67) * Math.sqrt(lie)
+  // Approximate the normal strike speed by cos(loft) and spin by the
+  // product of normal and tangential speeds. The 56° has its own
+  // measured transitions above. Grass and sand reduce face friction
+  // more than ball speed. Fitted shots already include their own lie.
+  const delta=full && club.index!==11 ? RAD*.55*(degrees-nominal) : 0
+  const base=RAD*Math.max(8,nominal)
+  const speedFactor=delta ? Math.cos(base+delta)/Math.cos(base) : 1
+  const spinFactor=delta ? Math.sin(2*(base+delta))/Math.sin(2*base) : 1
+  const retention=full&&!flight ? Math.pow(lie,.75) : 1
   const speed = sand ? Math.sqrt(Math.max(5*power**2,367.23098632*power**2-158.05344743)) :
     putt ? Math.sqrt(surfaces.Green[1] * Math.expm1(2 * .013 * club.yards * YARD * power) / .013) :
-    (chip ? 11.182 : splash ? 17 : pitch ? 24+adjustment : club.speed + 4.94*high + 4.54888386*check + adjustment) * scale
+    (chip ? 11.182 : splash ? 17 : pitch ? 24+adjustment : club.speed + 4.94*high + 4.54888386*check + adjustment) * scale * speedFactor
   const v = new Vector3(Math.sin(heading), 0, -Math.cos(heading))
   v.multiplyScalar(speed * Math.cos(angle))
   v.y = speed * Math.sin(angle)
-  const rpm = (chip ? 1500 : pitch || splash ? 4700 : club.rpm-262.58326684*check) * scale
+  const rpm = (chip ? 1500 : pitch || splash ? 4700 : club.rpm-262.58326684*check) * scale * spinFactor * retention
   const tilt=RAD*(shape+5.15091001*check+(face-path)*2.4)
-  return { v, wood, high, check, chip, flight, spin: rpm * Math.PI / 30, tilt, wind, putt }
+  const wedge=full && club.index>=10 && !flight
+  return { v, wood, high, check, chip, wedge, flight, spin: rpm * Math.PI / 30, tilt, wind, putt }
 }
 
 // The cup rim is tiny compared with a stroke. Locate the first contact
@@ -265,6 +288,7 @@ export class BallFlight {
     this.high = shot.high || 0
     this.check = shot.check || 0
     this.chip = shot.chip
+    this.wedge = shot.wedge
     this.flight = shot.flight
     this.spin = shot.spin
     this.tilt = shot.tilt
@@ -401,38 +425,42 @@ export class BallFlight {
     }
     this.bounces++
     if (impact > .6) this.event('bounce',impact)
-    const [e,,mu]=surfaces[this.lie]
+    const [e,,mu,turfLoss=mu*.52,compression=.095]=surfaces[this.lie]
     const firstGreen=this.bounces===1 && this.lie==='Green'
     const spring = firstGreen ? 1+.02593855*this.check+((this.flight?.rebound??1)-1)*(this.flight?.mix??0) : 1
-    const rebound = impact * e * spring / (1 + impact*.095)
+    const rebound = impact * e * spring / (1 + impact*compression)
     v.addScaledVector(n,impact)
-    if((this.high||this.check)&&firstGreen){
-      // The pitch mark absorbs forward momentum. Keep a signed rim
-      // velocity through the hop so grip can check and reverse the ball.
-      const bite=(this.high+this.check)*smooth(10,19,impact)*smooth(8,15,this.spin*RADIUS)
-      if(bite>0){
-        this.rim=v.clone().setLength(this.spin*RADIUS)
-        v.multiplyScalar(1-(.629+.2051909038315166*this.check)*bite)
-      }
+    const hop=rebound>.52 && this.bounces<9
+    if(this.wedge&&firstGreen){
+      // Keep signed spin through the hops. At low spin or a glancing
+      // strike, the grass damps both speeds. A steep spinning approach
+      // digs a pitch mark and retains spin as the ball checks back.
+      const surfaceSpeed=this.spin*RADIUS
+      const spinGrip=smooth(8,15,surfaceSpeed)
+      const engage=(this.high+this.check)*smooth(10,16,impact)*spinGrip
+      const bite=smooth(10,19,impact)*spinGrip
+      const turf=Math.exp(-impact*.054)
+      this.rim=v.clone().setLength(surfaceSpeed*(engage+(1-engage)*turf))
+      v.multiplyScalar(engage*(1-(.629+.2051909038315166*this.check)*bite)+(1-engage)*turf)
     }
     if(this.rim){
-      this.grip(n,mu*(.76+.13479*this.check)*(impact+rebound))
+      this.grip(n,mu*(.76+.13479*this.check)*(impact+rebound),!hop)
     }else{
       const speed = v.length()
       const grip = Math.min((speed + RADIUS*this.spin)*2/7, mu*(impact+rebound))
       const mix=this.flight?.mix??0
       const woodLoss=0.056815057729*(1-mix)+.05842*mix
       const fairwayLoss=(this.wood?woodLoss:.048)+(this.flight?.fairway||0)*mix
-      const loss=this.lie==='Green' ? .054+(this.flight?.green||0)*(this.flight?.mix||0) : this.lie==='Fairway' ? fairwayLoss : mu*.52
+      const loss=this.lie==='Green' ? .054+(this.flight?.green||0)*(this.flight?.mix||0) : this.lie==='Fairway' ? fairwayLoss : turfLoss
       const turf=Math.exp(-impact*loss*(this.chip?1.80:1))
       v.multiplyScalar((speed-grip) * turf / Math.max(.001,speed))
       this.spin = Math.max(0, this.spin - 2.5*grip/RADIUS) * .66
     }
-    if (rebound > .52 && this.bounces < 9) v.addScaledVector(n,rebound)
+    if (hop) v.addScaledVector(n,rebound)
     else this.phase = 'roll'
   }
 
-  grip(n,limit){
+  grip(n,limit,release=true){
     // For a solid sphere, a tangential impulse changes the rim speed
     // by 5/2 times the change in centre velocity (I = 2 m r² / 5).
     const slip=this.tmp.copy(this.velocity).add(this.rim)
@@ -441,7 +469,7 @@ export class BallFlight {
     this.velocity.sub(slip)
     this.rim.addScaledVector(slip,-2.5)
     this.spin=this.rim.length()/RADIUS
-    if(slip.length()<limit-1e-6)this.rim=null
+    if(release && slip.length()<limit-1e-6)this.rim=null
   }
 
   roll() {

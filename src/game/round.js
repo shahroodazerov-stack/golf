@@ -6,10 +6,17 @@ export const formatScore = n=>n>0?'+'+n:n<0?String(n):'E'
 export const scoreName = n=>['Albatross','Eagle','Birdie','Par','Bogey','Double Bogey','Triple Bogey'][n+3]??formatScore(n)
 // The ball is still teed at frame 498 and already in flight at 499.
 export const CONTACT=498.125
+// Each driver tee was played with a distinct setup in the film, from
+// low runners to climbing drives. Use its measured loft as the starting
+// point for both modes. Manual adjustments stay relative to that setup.
+export const driverTeeLoft=Object.freeze({
+  2:-5.8,4:-7.759,6:.76730524,9:2.3910500977,10:-1.4949012621,
+  11:11.2253494481,13:-.75999086531,15:-5.430312863620,18:.96385526395976
+})
 const lieFactor={'Tee Box':1,Fairway:1,'Light Rough':.93,Rough:.78,Fringe:.97,Green:1,Bunker:.72,Path:1}
 const horizontal=(p,q)=>Math.hypot(q.x-p.x,q.z-p.z)
 const bearing=(p,q)=>Math.atan2(q.x-p.x,p.z-q.z)
-const forecastInputs=['course','club','type','lie','aim','power','face','path','shape','loft']
+const forecastInputs=['course','club','type','lie','aim','power','face','path','shape','loft','profileLoft']
 
 // The putter is scaled to free rollout on a level green. Start there,
 // then use the measured response of the last two trials to account for
@@ -86,6 +93,7 @@ export class Round {
     this.fast=false
     this.scout=false
     this.loft=0
+    this.profileLoft=0
     this.shape=0
     this.face=0
     this.path=0
@@ -103,10 +111,20 @@ export class Round {
     // The opening three-wood starts left of its landing line and fades
     // through the apex. The spin-axis tilt is in degrees.
     if(this.hole===1&&!this.strokes)this.shape=2.12137901
-    if(this.hole===1&&this.strokes===1&&this.club.index===11)this.loft=CHECK_LOFT
-    if(this.hole===8&&this.lie==='Tee Box')this.loft=1.43645
+    this.selectProfile()
     this.setAim()
     this.suggest()
+  }
+
+  selectProfile() {
+    let preset=0
+    if(this.type==='Full'){
+      if(this.lie==='Tee Box'&&this.club.index===0)preset=driverTeeLoft[this.hole]??0
+      if(this.lie==='Tee Box'&&this.hole===8&&this.club.index===1)preset=1.43645
+      if(this.hole===1&&this.strokes===1&&this.club.index===11)preset=CHECK_LOFT
+    }
+    if(this.profileLoft!==preset)this.loft=preset
+    this.profileLoft=preset
   }
 
   setAim() {
@@ -119,7 +137,7 @@ export class Round {
   shot(power=this.power,face=this.face,path=this.path) {
     return launch({
       aim:this.aim,club:this.club,type:this.type,power,face,path,
-      loft:this.loft,shape:this.shape,lie: this.putt?1:lieFactor[this.lie]||1,wind:this.course.wind
+      loft:this.loft,profileLoft:this.profileLoft,shape:this.shape,lie: this.putt?1:lieFactor[this.lie]||1,wind:this.course.wind
     })
   }
 
@@ -167,6 +185,7 @@ export class Round {
     if(this.state!=='aim')return
     this.club=clubs[clamp(this.club.index+delta,0,13)]
     this.type=this.club.index===13?'Putt':'Full'
+    this.selectProfile()
     this.suggest()
   }
 
@@ -175,6 +194,7 @@ export class Round {
     const list=['Full','Pitch','Chip','Splash']
     this.type=list[(list.indexOf(this.type)+1)%list.length]
     if(this.type!=='Full')this.club=clubs[12]
+    this.selectProfile()
     this.suggest()
   }
 

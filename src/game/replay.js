@@ -1,4 +1,4 @@
-import { Round, CONTACT } from './round.js'
+import { Round, CONTACT, driverTeeLoft } from './round.js'
 import { CHECK_LOFT, clamp, clubs } from './physics.js'
 
 // Absolute frame numbers from the 30 Hz reference. Meter readings describe
@@ -15,7 +15,7 @@ export const shots=[
     meter:{face:-4.98,path:0,power:54,transition:'OVERSWING'}},
 
   // Second hole. The eagle putt misses low and keeps running down the shelf.
-  {start:2600,scout:[3024,3120],contact:3166.125,cut:3330,power:1,aim:-.055,loft:-5.8,club:0,target:287,
+  {start:2600,scout:[3024,3120],contact:3166.125,cut:3330,power:1,aim:-.055,loft:driverTeeLoft[2],club:0,target:287,
     meter:{face:0,path:0,power:100,transition:'PERFECT'}},
   {start:3622,scout:[3649,3807],contact:3847.625,cut:4010,power:.98,offset:.0070625,loft:8.5,club:5,target:186,addressPower:100,
     meter:{face:0,path:0,power:98,transition:'UNDERSWING'}},
@@ -37,7 +37,7 @@ export const shots=[
     meter:{face:-7.22,path:-8.45,power:44,transition:'OVERSWING'}},
 
   // Fourth hole. A low driver leaves a 41-yard pitch on the coast.
-  {start:8010,scout:[8692,8801],contact:8829.25,cut:8988,power:1,aim:.06173969,loft:-7.759,club:0,target:280,
+  {start:8010,scout:[8692,8801],contact:8829.25,cut:8988,power:1,aim:.06173969,loft:driverTeeLoft[4],club:0,target:280,
     meter:{face:4.63,path:0,power:100,transition:'PERFECT'}},
   {start:9247,scout:[9273,9419],contact:9455.875,cut:9503,power:.53191901,offset:.0064087,club:12,target:36,addressPower:93,
     meter:{face:10.34,path:4.06,power:87,transition:'UNDERSWING'}},
@@ -54,7 +54,7 @@ export const shots=[
 
   // Sixth hole. Driver down the bank, 5 iron over the cliff and an eagle
   // from the first cut behind the flag. The highlight reuses this chip.
-  {start:11536,scout:[11924,12044],contact:12081.375,cut:12240,power:.92,aim:.0844256254,loft:.76730524,club:0,target:313,addressPower:98,
+  {start:11536,scout:[11924,12044],contact:12081.375,cut:12240,power:.92,aim:.0844256254,loft:driverTeeLoft[6],club:0,target:313,addressPower:98,
     meter:{face:0,path:0,power:92,transition:'UNDERSWING'}},
   {start:12569,scout:[12603,12749],contact:12787.5,cut:12929,power:.97,offset:-.0052158421,loft:1.24756139,club:4,target:184,addressPower:97,
     meter:{face:5.28,path:0,power:97,transition:'PERFECT'}},
@@ -86,7 +86,7 @@ export const shots=[
 
   // Ninth. The ball runs down the bank into the rough. The approach
   // just crosses the ridge at the back of the green and trickles back.
-  {start:17752,scout:[18135,18242],contact:18284.5,cut:18448,power:1,aim:.10645669157,loft:2.3910500977,club:0,target:291,
+  {start:17752,scout:[18135,18242],contact:18284.5,cut:18448,power:1,aim:.10645669157,loft:driverTeeLoft[9],club:0,target:291,
     meter:{face:-3.85,path:0,power:100,transition:'PERFECT'}},
   {start:18818,scout:[18843,19028],contact:19068.5,cut:19193,power:.96,offset:.0042399304,loft:-6.9828466658,club:9,
     target:137,addressPower:96,adjust:[18921,18945,140,98],range:142,
@@ -100,7 +100,7 @@ export const shots=[
 
   // Tenth. The downhill tee shot stays inside the first cut. From
   // there a 60° wedge checks just left of the pin for a short birdie.
-  {start:20832,scout:[21217,21320],contact:21368.5,cut:21529,power:1.07,aim:-.06304696103,loft:-1.4949012621,club:0,
+  {start:20832,scout:[21217,21320],contact:21368.5,cut:21529,power:1.07,aim:-.06304696103,loft:driverTeeLoft[10],club:0,
     target:302,addressPower:100,meter:{face:-4.17,path:0,power:107,transition:'OVERSWING'}},
   {start:21918,scout:[21938,22081],contact:22120.5,cut:22235,power:.86,offset:-.01744279981,loft:-1.980111036,club:12,
     target:89,addressPower:86,adjust:[22013,22050,91,88],
@@ -110,7 +110,7 @@ export const shots=[
 
   // Eleventh. The elevated drive turns inland. After the 56° wedge,
   // the birdie attempt slides past, leaving ten inches for par.
-  {start:22729,scout:[23082,23163],contact:23209.5,cut:23359,power:1,aim:-.02084291993,loft:11.2253494481,club:0,
+  {start:22729,scout:[23082,23163],contact:23209.5,cut:23359,power:1,aim:-.02084291993,loft:driverTeeLoft[11],club:0,
     target:257,meter:{face:0,path:2.88,power:100,transition:'PERFECT'}},
   {start:23607,scout:[23628,23772],contact:23813.5,cut:23959,power:1,offset:-.02492923248,loft:7.127464345,club:11,
     target:99,addressPower:100,adjust:[23691,23723,98,100],meter:{face:-20.65,path:0,power:100,transition:'PERFECT'}},
@@ -130,7 +130,7 @@ export const shots=[
 
   // Thirteenth. The drive runs through the gap between four bunkers.
   // A short birdie attempt leaves a second putt to save par.
-  {start:26623,scout:[26983,27076],contact:27123.5,cut:27283,power:1,aim:.0532932766056,loft:-.75999086531,club:0,
+  {start:26623,scout:[26983,27076],contact:27123.5,cut:27283,power:1,aim:.0532932766056,loft:driverTeeLoft[13],club:0,
     target:296,adjust:[27025,27068,297,100],addressPower:100,meter:{face:0,path:0,power:100,transition:'PERFECT'}},
   {start:27572,scout:[27592,27724],contact:27768.5,cut:27905,power:.98,offset:.01040992661,loft:4.828548592,club:11,
     target:109,addressPower:99,adjust:[27665,27711,109,100],meter:{face:-7.15,path:0,power:98,transition:'UNDERSWING'}},
@@ -154,7 +154,7 @@ export const shots=[
 
   // Fifteenth. The pitch runs through the back of the green. A short
   // chip from the rough crosses the cup line and leaves four feet.
-  {start:31744,scout:[32099,32186],contact:32244.5,cut:32412,power:1,aim:-0.0258762435085,loft:-5.430312863620,club:0,
+  {start:31744,scout:[32099,32186],contact:32244.5,cut:32412,power:1,aim:-0.0258762435085,loft:driverTeeLoft[15],club:0,
     target:308,addressPower:100,meter:{face:-5.45,path:2.92,power:100,transition:'PERFECT'}},
   {start:32724,scout:[32760,32909],contact:32951.5,cut:33030,power:.99,offset:0.0402069223526,loft:10.525343454273,club:12,
     target:54,addressPower:99,adjust:[32782,32869,44,95],meter:{face:0,path:0,power:99,transition:'PERFECT'}},
@@ -179,7 +179,7 @@ export const shots=[
 
   // Eighteenth. The iron finishes beyond the cup. The first two
   // putts pass it in opposite directions before the ten-inch tap-in.
-  {start:38541,scout:[38911,39013],contact:39056.5,cut:39213,club:0,power:1,aim:-0.04721752357933,loft:0.96385526395976,
+  {start:38541,scout:[38911,39013],contact:39056.5,cut:39213,club:0,power:1,aim:-0.04721752357933,loft:driverTeeLoft[18],
     target:290,addressPower:100,meter:{face:-9.46,path:0,power:100,transition:'PERFECT'}},
   {start:39507,scout:[39525,39669],contact:39712.125,cut:39863,club:5,power:.98,offset:-0.00200673978213,loft:13.42627339263288,
     target:192,addressPower:99,meter:{face:-23.24,path:0,power:98,transition:'PERFECT'}},
@@ -235,6 +235,7 @@ function setShot(r,shot){
     r.aim=Math.atan2(q.x-p.x,p.z-q.z)+shot.offset
   }
   r.loft=shot.loft??0
+  r.profileLoft=r.loft
   r.power=shot.power
   r.predict()
 }
