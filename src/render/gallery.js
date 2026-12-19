@@ -352,9 +352,72 @@ export function teeSign(c){
   return {x,y,z,height}
 }
 
+// Sample the physics clock so a replay seek produces the same response as
+// watching a shot. The solver stops at rest but the applause can continue.
+export function galleryReaction(r){
+  const b=r.ball
+  if(!b)return 0
+  const age=b.time+(r.state==='result'?r.elapsed:0)
+  const swell=(t,hold,end)=>smooth(.16,.76,t)*smooth(end,hold,t)
+  let amount=r.lie==='Tee Box'?.65*swell(age,1.58,3.22):0
+  if(b.firstBounce!==undefined){
+    const p=r.course.pin
+    const distance=Math.hypot(p.x-b.position.x,p.z-b.position.z)
+    const near=smooth(12,1.3,distance)
+    amount=Math.max(amount,.71*near*swell(age-b.firstBounce,1.42,3.68))
+  }
+  if(b.sinkTime!==undefined){
+    const delta=r.strokes-r.course.par
+    const level=delta<0?1:delta===0?.75:.4
+    amount=Math.max(amount,level*swell(age-b.sinkTime,delta<0?2.85:1.52,delta<0?5.26:3.64))
+  }
+  return amount
+}
+
+// Front rope in metres across and along the approach, relative to the pin.
+// Follow the same contour all the way from the back bank to the dogleg.
+const firstRope=new T.SplineCurve([
+  [-11.65,21.2],[-6,21.3],[1.6,19.8],[6.8,18.5],[10.4,16.4],
+  [13.4,12],[15.84,8.4],[18.4,3.1],[19.36,-3],[18.1,-9.8],
+  [16.36,-14.2],[14.5,-19.4],[12.14,-26.5],[12.4,-32.5],
+  [16.6,-41.5],[18.6,-46.2],[19.85,-52.7],[17.34,-62],
+  [14.2,-73.7],[11.7,-81.4],[10.5,-88.14],[10.7,-96.7],[11.5,-100.1]
+].map(([a,b])=>new T.Vector2(a,b)))
+
+export function firstApproachGallery(c){
+  const rng=random(121635)
+  const fans=[]
+  const length=firstRope.getLength()
+  // Behind the green a walkway separates the spectators along the rope
+  // from a looser row of groups standing higher on the bank.
+  for(let row=0;row<5;row++){
+    for(let m=rng()*1.25;m<length;m+=.617+rng()*.178){
+      const s=m/length
+      const p=firstRope.getPointAt(s)
+      const bank=smooth(-14,11,p.y)
+      const thin=smooth(-71,-92,p.y)
+      const skip=[.058,.186,.34,.42,.79][row]+thin*row*.158
+      if(rng()<skip)continue
+      const n=firstRope.getTangentAt(s)
+      const gap=smooth(-10,-21,p.y)*smooth(-72,-40,p.y)
+      const aisle=row<2?0:bank*(2.46+.52*Math.sin(m*.61))+gap*(2.14+.81*Math.cos(m*.58))
+      const offset=row*.787+aisle+rng()*.202
+      const a=p.x-n.y*offset,b=p.y+n.x*offset
+      const x=c.turn+.844*a+.537*b,d=c.length-.537*a+.844*b
+      if(c.sand(x,d)<.55||c.green(x,d)<2.1||c.cut(x,d)<.6)continue
+      // The inner arc compresses offset curves. Keep enough space for
+      // the shoulders of two neighbouring spectators on these bends.
+      if(fans.some(p=>(p.x-x)**2+(p.d-d)**2<.556**2))continue
+      const yaw=Math.atan2(n.y,n.x)-.566
+      fans.push({x,d,yaw})
+    }
+  }
+  return fans
+}
+
 export function gallery(scene,c,models,shade){
   const rng=random(c.number*19223)
-  const time={value:0},cheer={value:0}
+  const time={value:0},cheer={value:0,target:{value:new T.Vector3()}}
   const far=[],near=[]
   function fan(x,d,yaw){
     if(c.number===18&&(d>325||x<c.center(d)+4||d<19))return
@@ -401,10 +464,9 @@ export function gallery(scene,c,models,shade){
   }
   for(let d=126;d<c.length-10;d+=.71+rng()*.37){
     if(rng()<.27)continue
-    if((c.number===1||c.number===2) && d>c.length-30)break
+    if(c.number===1&&d>226||c.number===2&&d>c.length-30)break
     const side=c.coast===1 || c.number===13?-1:1
-    const x=c.center(d)+side*(c.width(d)+(c.number===1?8:4.9)+rng()*1.8)
-    const rope=c.number===1&&d<226?c.path(d)-2.3-rng()*.89:x
+    const rope=c.number===1?c.path(d)-2.3-rng()*.89:c.center(d)+side*(c.width(d)+4.9+rng()*1.8)
     fan(rope,d,-side*1.73)
     if(c.number===1 && d>190){
       if(rng()>.19)fan(rope-.64,d+.34,-1.32)
@@ -418,19 +480,7 @@ export function gallery(scene,c,models,shade){
       const x=-10.7-22*smooth(56,113,d)
       if(rng()>.23)fan(x+rng()*.55,d,.93)
     }
-    // Leave the open left bank clear. The gallery follows the ridge
-    // behind the flag in small groups, then wraps down the right side.
-    for(let row=0;row<4;row++){
-      let a=-.61+rng()*.34
-      while(a<2.27){
-        const width=17+row*.87+rng()*.52
-        const depth=14.6+row*.82+rng()*.81
-        const across=width*Math.sin(a),along=depth*Math.cos(a)-2.3
-        const x=c.turn+across*.844+along*.537,d=c.length-across*.537+along*.844
-        if(rng()>.08+row*.105)fan(x,d,-a-.565)
-        a+=.036+rng()*.018+(rng()<.026?.132:0)
-      }
-    }
+    for(const p of firstApproachGallery(c))fan(p.x,p.d,p.yaw)
   }else if(c.number===2){
     for(let row=0;row<3;row++){
       for(let i=0;i<68;i++){

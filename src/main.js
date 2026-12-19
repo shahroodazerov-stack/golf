@@ -21,7 +21,7 @@ import { SandSpray } from './render/sand.js'
 import { cameraPose } from './render/director.js'
 import { coast } from './render/coast.js'
 import { foreground, greenRough } from './render/vegetation.js'
-import { gallery,loadFans } from './render/gallery.js'
+import { gallery,galleryReaction,loadFans } from './render/gallery.js'
 import { Dissolve } from './render/dissolve.js'
 import { Sound } from './audio/sound.js'
 import { HUD } from './ui/hud.js'
@@ -183,7 +183,7 @@ function renderView(showOverlay){
   }
   const onGreen=r.hole===17&&(r.scout||frame>=37570&&frame<37694)||r.hole===16&&(r.scout||frame>=35474)||r.hole===15&&(r.scout||frame>=33030&&frame<33444)||r.replay?.index===5 && (r.replay.frame>=4010||r.scout)
   const aboveBluff=r.hole===5&&(r.scout||r.ball?.distance>134)
-  updateLight(light,c,onGreen||aboveBluff||cue?.name?c.pin:r.origin)
+  updateLight(light,c,onGreen||aboveBluff||cue?.name?c.pin:r.origin,r)
   if(c.number===18){
     const span=cue?.name==='lastGreen'?31:11
     const lens=light.shadow.camera
@@ -242,7 +242,8 @@ function renderView(showOverlay){
   flag.update(r.time,!exchange&&!r.putt&&cue?.name!=='bluff'&&cue?.name!=='lastGreen'&&(clip?.scene!=='walk'||clip.reverse))
   if(waves)waves.value=r.time
   crowd.time.value=r.time
-  crowd.cheer.value=ace||clip?.scene==='walk'||r.ball&&r.ball.time<3?1:0
+  crowd.cheer.target.value.copy(r.current)
+  crowd.cheer.value=ace||clip?.scene==='walk'?1:galleryReaction(r)
   tracer.update(r,camera)
   sandSpray.update(r,renderer.domElement.height)
   if(exchange||cue?.name||frame>=15739&&frame<16053||clip&&!r.ball)tracer.mesh.visible=false
