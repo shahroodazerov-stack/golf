@@ -228,11 +228,35 @@ export function launch({ club, power = 1, aim = 0, face = 0, path = 0,
   return { v, wood, high, check, chip, flight, spin: rpm * Math.PI / 30, tilt, wind, putt }
 }
 
+// The cup rim is tiny compared with a stroke. Locate the first contact
+// in the preceding ballistic interval, measured backwards from its end.
+// The distance to the nearest point on the rim combines the horizontal
+// gap and the ball's height above the local plane of the green.
+function lipContactTime(x,z,height,v,up,dt) {
+  const normalSpeed=v.dot(up)
+  let lo=0,hi=dt
+  for(let i=0;i<16;i++){
+    const t=(lo+hi)/2
+    const gap=Math.max(0,CUP-Math.hypot(x-v.x*t,z-v.z*t))
+    const y=height-normalSpeed*t-.5*GRAVITY*up.y*t*t
+    if(gap*gap+y*y<RADIUS*RADIUS)lo=t
+    else hi=t
+  }
+  return lo
+}
+
+function freeFall(p,v,t){
+  p.addScaledVector(v,t)
+  p.y-=.5*GRAVITY*t*t
+  v.y-=GRAVITY*t
+}
+
 // Each step is independent of render rate. Coordinates use Y up and -Z downrange.
 // The terrain supplies the same height and lie queries used to build the mesh.
 export class BallFlight {
-  constructor(origin, shot, course) {
+  constructor(origin, shot, course, {cup=true}={}) {
     this.course = course
+    this.cupEnabled = cup
     this.position = origin.clone()
     this.origin = origin.clone()
     this.velocity = shot.v.clone()
@@ -252,7 +276,7 @@ export class BallFlight {
     this.tmp = new Vector3()
     this.normal = new Vector3()
     this.events = []
-    this.cupCooldown = 0
+    this.lip = null
     this.lie = course.surface(origin.x, origin.z)
   }
 
@@ -275,14 +299,20 @@ export class BallFlight {
     if (this.phase === 'sink') {
       const f = (this.time - this.sinkTime) / .25
       p.lerp(c.pin, .13)
-      p.y = c.pin.y + RADIUS - Math.min(1, f*f)*.126
+      const drop = Math.min(1, f*f)
+      p.y = c.pin.y + RADIUS - drop*.126 - this.sinkDepth*(1-drop)
       if (f >= 1) this.phase = 'holed'
+      return
+    }
+    if (this.lip && this.phase==='roll') {
+      this.crossCup(DT)
       return
     }
     // Approximate the filmed timing with slow motion in flight and
     // real-time hops. Integrate position, velocity and spin on one
     // physical clock. Events and the camera stay on the 240 Hz timeline.
     const dt = this.bounces ? DT : DT*(1-.13078763*this.check)
+    const rolling = this.phase === 'roll'
     if (this.phase === 'flight') this.air(dt)
     else this.roll()
     p.addScaledVector(v, dt)
@@ -297,7 +327,7 @@ export class BallFlight {
       }
       p.y = y
       if (this.phase === 'flight') this.bounce()
-      if (this.phase === 'roll') this.checkCup()
+      if (this.phase === 'roll') this.checkCup(rolling ? dt : 0)
     }
     if (this.time > 40 && !this.done) this.phase = 'rest'
   }
@@ -354,6 +384,17 @@ export class BallFlight {
     const n=this.course.normal(p.x,p.z,this.normal)
     const impact=-n.dot(v)
     if (impact < 0) return
+    if(this.lip){
+      // A skip off the lip still has rolling spin. Keep the contact
+      // impulse through touchdown without counting it as a new carry.
+      v.addScaledVector(n,impact)
+      this.rim=this.lip.rotation.cross(n).negate()
+      this.grip(n,surfaces[this.lie][2]*impact)
+      if(impact>.6)this.event('bounce',impact)
+      this.lip=null
+      this.phase='roll'
+      return
+    }
     if (!this.bounces) {
       this.carry=this.distance
       this.firstBounce=this.time
@@ -425,34 +466,127 @@ export class BallFlight {
     else v.multiplyScalar(1-(friction + .013*speed*speed)*DT/speed)
   }
 
-  checkCup() {
+  sink(depth=0) {
+    this.phase='sink'
+    this.sinkTime=this.time
+    this.sinkDepth=depth
+    this.lip=null
+    this.event('cup',this.velocity.length())
+  }
+
+  checkCup(dt=DT) {
     const v=this.velocity,p=this.position,pin=this.course.pin
-    const dx=p.x-pin.x,dz=p.z-pin.z, r=Math.hypot(dx,dz)
+    const dx=p.x-pin.x,dz=p.z-pin.z,r=Math.hypot(dx,dz)
     const speed=v.length()
-    if (r < CUP && this.time > this.cupCooldown) {
-      const eccentricity = Math.abs(dx*v.z-dz*v.x) / (CUP*Math.max(.01,speed))
-      if (speed < 1.66 * Math.sqrt(Math.max(0,1-eccentricity**2))) {
-        this.phase='sink'
-        this.sinkTime=this.time
-        this.event('cup',speed)
+    if (this.cupEnabled && r < CUP + speed*dt) {
+      // Trace the last rolling segment back to its first crossing. A
+      // grazing putt can enter and exit entirely within one tick.
+      const speed2=v.x*v.x+v.z*v.z
+      const along=dx*v.x+dz*v.z
+      const cross=dx*v.z-dz*v.x
+      const disc=CUP*CUP*speed2-cross*cross
+      if (r<CUP || (disc>0 && along>0 && along<speed2*dt)) {
+        const offset=Math.abs(cross)/(CUP*Math.max(.01,speed))
+        // The calibrated capture speed scales with the available chord.
+        if (speed < 1.66*Math.sqrt(Math.max(0,1-offset*offset))) {
+          this.sink()
+          return
+        }
+        const elapsed=speed2 ? clamp((along+Math.sqrt(Math.max(0,disc)))/speed2,0,dt) : 0
+        const up=this.course.normal(pin.x,pin.z,new Vector3())
+        p.addScaledVector(v,-elapsed)
+        p.y=pin.y+RADIUS-((p.x-pin.x)*up.x+(p.z-pin.z)*up.z)/up.y
+        // Carry the angular velocity times radius. A rolling ball has a
+        // stationary contact point. A checking wedge can still be slipping.
+        const rotation=this.rim ? this.rim.cross(up) : up.clone().cross(v)
+        this.rim=null
+        this.lip={up,rotation,struck:false,resolved:false}
+        this.crossCup(elapsed)
         return
       }
-      if (speed < 3.2 && eccentricity > .45) {
-        const turn = Math.sign(dx*v.z-dz*v.x) * (3.2-speed)*1.2
-        v.applyAxisAngle(this.tmp.set(0,1,0),-turn).multiplyScalar(.65)
-        this.event('lip',speed)
-      }
-      this.cupCooldown=this.time+.15
     }
     if (speed===0) {
       this.phase='rest'
       this.event('rest')
     }
   }
+
+  crossCup(dt) {
+    const p=this.position,v=this.velocity,c=this.course,n=this.normal
+    const {up,rotation}=this.lip
+    let left=dt
+    while(left>1e-10){
+      const h=Math.min(left,DT/8)
+      freeFall(p,v,h)
+      left-=h
+      const dx=p.x-c.pin.x,dz=p.z-c.pin.z,r=Math.hypot(dx,dz)
+      // The cup follows the local plane of the green. The nearest rim
+      // point lies along the radius, one ball radius from the centre at
+      // contact. Gravity carries fast entries across the unsupported span.
+      const slope=(dx*up.x+dz*up.z)/up.y
+      const height=RADIUS+(p.y-c.pin.y+slope-RADIUS)*up.y
+      if(height<=0 || (r<CUP && v.lengthSq()<.007**2)){
+        this.sink(c.pin.y+RADIUS-p.y)
+        return
+      }
+      const gap=Math.max(0,CUP-r)
+      const d=Math.hypot(gap,height)
+      // Resolve fast contacts at the actual instant of impact. Project
+      // only the few microns of overlap from sustained rolling contact.
+      if(!this.lip.resolved && d<RADIUS-.000003){
+        this.lip.resolved=true
+        const back=lipContactTime(dx,dz,height,v,up,h)
+        freeFall(p,v,-back)
+        left+=back
+        const x=p.x-c.pin.x,z=p.z-c.pin.z
+        const slope=(x*up.x+z*up.z)/up.y
+        const y=RADIUS+(p.y-c.pin.y+slope-RADIUS)*up.y
+        n.set(x,-slope,z).setLength(Math.min(0,Math.hypot(x,z)-CUP)).addScaledVector(up,y)
+      }else if(r>=CUP) {
+        const lift=Math.max(0,height-RADIUS)
+        p.y=c.height(p.x,p.z)+RADIUS+lift
+        if(lift>.0001 || v.dot(up)>.05){
+          this.phase='flight'
+          freeFall(p,v,left)
+        }else{
+          this.lip=null
+          v.addScaledVector(up,-v.dot(up))
+          v.lerp(rotation.cross(up),2/7)
+          p.addScaledVector(v,left)
+          p.y=c.height(p.x,p.z)+RADIUS
+        }
+        return
+      }else if(d<RADIUS)n.set(dx,-slope,dz).setLength(-gap).addScaledVector(up,height)
+      else continue
+      const radius=n.length()
+      n.multiplyScalar(1/radius)
+      p.addScaledVector(n,RADIUS-radius)
+      // The cut turf yields on impact. Cancel inward normal velocity and
+      // apply a friction-limited impulse at the contact point (I=2mr²/5).
+      const impact=-v.dot(n)
+      if(impact<=0)continue
+      v.addScaledVector(n,impact)
+      const friction=this.tmp.crossVectors(rotation,n).sub(v).multiplyScalar(2/7)
+      friction.clampLength(0,surfaces.Green[2]*impact)
+      v.add(friction)
+      rotation.addScaledVector(friction.cross(n),2.5)
+      if(impact<.05){
+        // When supported, rolling grass contact still dissipates energy.
+        const drag=c.greenResistance??surfaces.Green[1]
+        const scale=Math.max(0,1-drag*h/Math.max(.001,v.length()))
+        v.multiplyScalar(scale)
+        rotation.multiplyScalar(scale)
+      }
+      if(!this.lip.struck && (impact>.05 || RADIUS-height>.0005)){
+        this.event('lip',impact)
+        this.lip.struck=true
+      }
+    }
+  }
 }
 
-export function simulate(origin, shot, course) {
-  const ball = new BallFlight(origin, shot, course)
+export function simulate(origin, shot, course, options) {
+  const ball = new BallFlight(origin, shot, course, options)
   while (!ball.done) ball.step()
   return ball
 }

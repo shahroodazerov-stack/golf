@@ -107,11 +107,15 @@ export class Round {
     else if(this.hole===1&&this.strokes===1&&this.club.index===11)this.power=1
     else if(this.distance<this.range*1.16){
       let lo=.001,hi=1
+      // Estimate pace across an uninterrupted green. A putt should roll
+      // 18 cm past the pin if it misses. Capture and lip contact belong
+      // in the final forecast, where they cannot bias the power search.
       const goal=this.distance+(this.putt?.18:0)
-      for(let i=0;i<11;i++) {
+      const iterations=this.putt?13:11
+      for(let i=0;i<iterations;i++) {
         const m=(lo+hi)/2
-        const test=simulate(this.origin,this.shot(m),this.course)
-        if(test.distance<goal && test.phase!=='holed')lo=m
+        const test=simulate(this.origin,this.shot(m),this.course,{cup:false})
+        if(test.distance<goal)lo=m
         else hi=m
       }
       this.power=hi
