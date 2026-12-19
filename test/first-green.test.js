@@ -33,6 +33,23 @@ test('the first green has one long bank and two traps divided by a strip of gras
   assert.ok(lip.y>c.pin.y+1.95)
 })
 
+test('the right gallery can see over the bank beyond the first green',()=>{
+  const c=new Course(1)
+  // Eye position at the start of the chip, relative to the cup. At
+  // this angle the bank hides the legs of the first row of spectators.
+  const eye=onApproach(c,-2.26,-19.33)
+  eye.y=c.pin.y+1.143
+  for(const [x,z] of [[11.3,22],[12.81,20.47],[15.7,18.45]]){
+    const feet=onApproach(c,x,z)
+    let obscured=0
+    for(let i=1;i<150;i++){
+      const t=i/150,p=eye.clone().lerp(feet,t)
+      obscured=Math.max(obscured,(c.height(p.x,p.z)-p.y)/t)
+    }
+    assert.ok(obscured>.45&&obscured<1.4,'bank at '+[x,z])
+  }
+})
+
 test('the turf between the right traps hides the deep sand from the return putt',()=>{
   const c=new Course(1)
   const eye=onApproach(c,-.53,8.16)

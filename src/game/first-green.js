@@ -84,6 +84,16 @@ function trapBank(x,z,edge) {
   return (.4*ridge-bank*(.81*floor+.46*corner)-.35*pocket)*smooth(0,1.42,edge)
 }
 
+// The gallery stands on a lower terrace beyond the right bunker.
+// The near edge of the terrace dips behind the lip, leaving a partial
+// view of the first row from the chip on the front collar.
+function galleryDip(x,z,edge) {
+  if(x<=3.1||x>=34||z<=-6||z>=36)return 0
+  const terrace=smooth(8,16,x)*smooth(34,24,x)*smooth(-6,4,z)*(1.12-.5*smooth(14,18,z))
+  const toe=smooth(3.1,7.3,x)*smooth(12.8,9.2,x)*smooth(2.7,7.7,z)*smooth(17.7,12.8,z)
+  return terrace+.47*toe*smooth(0,1.55,edge)
+}
+
 export function firstApproach(x,z,putting,ground,edge){
   if(z>22){
     // The adjacent hole descends gently toward the inland tree line.
@@ -116,7 +126,8 @@ export function firstApproach(x,z,putting,ground,edge){
   const shoulder=(.66+1.64*smooth(4,-16,z))*smooth(-3,-12,x)
   const fall=(.4+1.27*smooth(-18,1,z))*smooth(4.6,17,x)
   const rear=smooth(9,20,z)*(.5+.84*smooth(2,9,x)+.3*smooth(-4,-11,x))
-  const surround=green+trapBank(x,z,edge)+(shoulder-fall-rear)*smooth(0,4,edge)+1.31*smooth(22,46,x)*smooth(-11,-24,z)
+  const bankHeight=green+trapBank(x,z,edge)-galleryDip(x,z,edge)
+  const surround=bankHeight+(shoulder-fall-rear)*smooth(0,4,edge)+1.31*smooth(22,46,x)*smooth(-11,-24,z)
   const approach=smooth(-33,-23,z)*smooth(36,22,z)*width
   const centre=smooth(.96,4,Math.abs(x))
   const blend=Math.max(centre,smooth(-11,-6,z),smooth(-16,-24,z))

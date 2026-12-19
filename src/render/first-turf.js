@@ -24,6 +24,7 @@ export const approachColor=`
       float fromBack=smoothstep(1.,6.4,cameraAlong)*(1.-smoothstep(11.,19.,range));
       float close=(1.-smoothstep(25.,39.,range))*(1.-smoothstep(5.,13.,cameraPosition.y-cup.y));
       float viewGain=close*chipExposure*smoothstep(8.,14.,range);
+      viewGain*=1.-smoothstep(5.4,10.8,cameraPosition.y-cup.y);
       float chipFollow=close*(1.-chipExposure);
 
       // Long diagonal shade from the grove. The stretched texture is
@@ -36,6 +37,13 @@ export const approachColor=`
       float dapples=.5+.5*sin(3.7*branchUv.x+.28*z+3.5*spray);
       float greenEdge=z-1.54-.51*x+.046*min(0.,x)*min(0.,x)+.7*spray;
       greenEdge+=1.67*smoothstep(0.,4.,-x)*(1.-smoothstep(7.,11.,-x));
+      // Along the front of the green, looking low across the blades
+      // brightens the thin band outside full shade.
+      float glancing=1.-smoothstep(1.5,4.3,cameraPosition.y-cup.y);
+      float shoulderLight=.41+.74*smoothstep(.0,3.,-x);
+      shoulderLight*=1.-smoothstep(7.,9.8,-x);
+      shoulderLight*=1.-smoothstep(.5,4.,x);
+      greenEdge+=viewGain*(.86+.43*glancing)*shoulderLight;
       float openGreen=smoothstep(-2.1,1.66,greenEdge);
       float finger=1.-smoothstep(.09,1.51,abs(z-1.16*x-3.48+.44*spray));
       float tip=smoothstep(3.,7.,-x)*(1.-smoothstep(9.,12.,-x));
@@ -141,15 +149,25 @@ export const approachColor=`
       shadeGain*=1.+.2*elevated*(1.-survey)+.19*fromBack;
       sunGain*=1.-.079*survey*greenCut-.069*overhead*greenCut;
       sunGain*=1.-fringe*elevated*(.32+.18*survey);
+      float falloff=.3*smoothstep(7.8,14.,z)+.21*smoothstep(5.8,10.7,-x)+.16*smoothstep(2.3,5.,x);
+      sunGain*=1.-viewGain*shortCut*min(.48,falloff+.051*(1.-glancing));
+      shadeGain*=1.-viewGain*shadeCut*.16*(1.-glancing);
+      float frontShade=smoothstep(10.7,14.1,-z)*viewGain;
+      float edgeShade=max(.31*smoothstep(2.6,5.1,-x),.35*(1.-shadeCut));
+      shadeGain*=1.-frontShade*(.055+.89*edgeShade);
       float glint=1.-smoothstep(.071,.249,normalize(cameraPosition-vTerrain).y);
       vec3 reflection=mix(vec3(.812,.907,.735),vec3(1.42,1.344,1.25),glint);
       sunGain*=mix(vec3(1.),reflection,fromBack);
       vec3 turfLight=mix(grassShade*shadeGain,grassSun*sunGain,sunlit);
       float twilight=fromBack*(1.-greenCut)*smoothstep(-54.,-26.,z);
       turfLight+=twilight*mix(vec3(.018,.028,.008),vec3(.064,.046,.015),smoothstep(1.,8.,-x));
+      float crest=1.-smoothstep(.14,.49,abs(vTerrain.y-cup.y-1.42+.32*spray));
+      crest*=smoothstep(5.8,8.3,-x)*(1.-smoothstep(9.3,11.5,-x));
+      turfLight+=vec3(.079,.059,.019)*crest*twilight;
       float textureGain=mix(tufts,stubble,mown);
       textureGain=mix(textureGain,.76*stubble,shortCut);
       textureGain=mix(textureGain,.29*stubble+.073*tufts+.57*broad,mix(shadeCut,greenCut,sunlit));
+      textureGain+=frontShade*(1.-shadeCut)*(.56*grain+.47*noise);
       textureGain+=fromBack*greenCut*(.64*grain+.45*blade+.17*noise);
       turfLight*=max(.43,1.+textureGain)*mix(vec3(1.),1.+dry*vec3(.68,-.09,.86),1.-.77*greenCut);
       turfLight*=1.-.11*(1.-smoothstep(-1.7,2.1,newGrass))*(1.-greenCut)*sunlit;
@@ -161,7 +179,8 @@ export const approachColor=`
       // damp strip darkens the sand where it meets the overhanging sod.
       float rakeAcross=x+.023*z*z+.19*sin(z*1.37)+.1*sin(x*.72);
       float grooves=sin(114.*rakeAcross)*(1.-smoothstep(.016,.074,fwidth(rakeAcross)));
-      vec3 sandColor=mix(vec3(.153,.223,.268),vec3(.792,.764,.666),sunlit);
+      float rimGlare=viewGain*(1.-glancing)*smoothstep(4.,6.3,x)*smoothstep(-8.,-4.3,z);
+      vec3 sandColor=mix(vec3(.153,.223,.268),vec3(.792,.764,.666),max(sunlit,.74*rimGlare));
       // Filter the cast shadows together at the shallow angle of the
       // wedge camera. The same pattern resolves into separate boughs above.
       float phase=2.73*z-1.47*x+.53*sin(1.54*x+.38*z)+2.17*spray;
@@ -239,11 +258,14 @@ export const firstGrid=`
       vec2 forward=dot(gridForward,gridForward)>.5?gridForward:vec2(.537,-.844);
       vec2 right=vec2(-forward.y,forward.x);
       vec2 axisUV=vec2(dot(rel,right),dot(rel,forward));
-      // One yard across and 1.25 yards along the short-game grid.
-      // The distant approach survey uses a coarser lateral spacing.
+      // The one-yard putt grid tightens across the slope compared
+      // with the wider cells used to line up the chip and wedge.
+      float yardage=distance(ball.xz,cup.xz)/.9144;
       vec2 cells=axisUV/vec2(.9144,1.143)+vec2(.519,.256);
-      if(distance(ball.xz,cup.xz)>32.){
+      if(yardage>35.){
         cells=(axisUV+axisUV.yx*vec2(-.02,.006))/vec2(1.026,1.103)+vec2(.466,.32);
+      }else if(yardage>10.){
+        cells=(axisUV+axisUV.yx*vec2(.005,.04))/vec2(1.066,1.114)+vec2(.546,.175);
       }
       // Integrate each line over the pixel footprint in the flyover.
       vec2 footprint=max(fwidth(cells),vec2(.00001));
