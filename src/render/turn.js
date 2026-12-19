@@ -1,6 +1,6 @@
 import {Euler, Quaternion, Vector3} from 'three'
 import {smooth} from '../game/physics.js'
-import {swingPose} from './swing.js'
+import {interpolate,swingPose} from './swing.js'
 
 const V=(...xyz)=>new Vector3(...xyz)
 const Q=(...xyz)=>new Quaternion().setFromEuler(new Euler(...xyz,'YXZ'))
@@ -334,59 +334,203 @@ export function finishCamera(camera,r,frame){
   camera.position.copy(p.origin).add(V(0,y,0)).addScaledVector(ray,-depth)
 }
 
-// Both arms stay above shoulder level throughout the tracking shot.
-// The first acknowledgement is over his right shoulder. The second
-// takes his whole body around to face the people behind the tee.
+// The club comes up in the gloved hand during the dissolve. He looks
+// back across his right shoulder, then turns to the stands behind him.
+// Frame, pelvis in the 640 x 360 view, pixels per metre of the rig,
+// chest, neck and head angles (pitch, yaw, roll), hip yaw and bank,
+// right and left arm angles, then shaft direction. Angles in degrees.
+const aceMotion=[
+  [37694, 436.1,385.4,474.4, 4.7,-14.3,19.6, 3,-23.8,9.6, 7.8,-23.7,3.9, -28,7, -36.1,90.9,-10.6,158.9, -47.2,53.5,-15.8,89.4, 6.1,21.3],
+  [37695, 435.2,384.9,474.4, 4,-13.4,19.1, 2.7,-23.6,9.5, 6.4,-23.3,3.4, -28,7, -30.5,89.2,-11.6,153.7, -44.4,46.7,-10.5,84.7, 4.9,20.7],
+  [37696, 434,384,474.4, 3.1,-13,18.4, 2.3,-23.3,9.4, 5,-22.8,2.8, -28.1,7, -21.8,83.4,-10.3,144.4, -40.3,39.2,-4.5,79, 3.6,20],
+  [37697, 432.6,383.1,474.4, 1.9,-13.2,17.7, 1.9,-23.1,9.3, 3.7,-22.3,2.2, -28.2,7.1, -11.6,74.9,-7.5,132.7, -33.6,31.8,1.8,73.4, 2.4,19.3],
+  [37698, 431.2,382.1,474.4, 0.5,-13.9,16.8, 1.5,-22.9,9.2, 2.7,-21.6,1.6, -28.4,7.1, -0.5,64.4,-2.8,121.3, -24.5,25.4,8.7,67.7, 1.7,18.4],
+  [37699, 429.6,381.4,474.3, -0.9,-15.2,15.7, 1,-22.7,9, 2,-20.8,0.9, -28.6,7.2, 10.6,52.1,3,112.9, -15.8,20.7,14.7,61.9, 1.9,17.4],
+  [37700, 427.5,381.1,474.2, -2.3,-16.7,14.9, 0.6,-22.6,8.7, 1.6,-20.4,0.4, -28.8,7.2, 21.7,38.8,9.9,107.5, -8.7,18,20.4,54.9, 3.4,16.4],
+  [37701, 424.7,381,474.1, -3.4,-18.4,14.4, 0.2,-22.7,8.5, 1.6,-20.3,0, -29.1,7.2, 31,26,17.6,103.4, -3.1,16.6,26.4,45.8, 5.9,15.4],
+  [37702, 421.7,380.8,474, -4.3,-20.1,14.2, -0.1,-22.9,8.2, 1.6,-20.3,-0.3, -29.5,7.1, 39.1,15.6,28.5,95.7, 1.7,15.5,32.8,35.2, 9.1,14.5],
+  [37703, 418.6,380.5,473.9, -5,-21.9,14.1, -0.4,-23.2,7.9, 1.7,-20.1,-0.8, -30,7, 45.2,9.6,43.3,79.7, 5.2,14.9,38.3,24.8, 12.1,13.8],
+  [37704, 415.9,380.3,473.7, -5.3,-23.8,14, -0.5,-23.6,7.4, 1.7,-19.7,-1.4, -30.5,6.8, 48.2,7.2,56.6,58.4, 7.3,14.7,42.4,16.2, 14.5,13.2],
+  [37706, 411.4,380.2,473.3, -5.3,-27.2,13.9, -0.7,-24.5,6.2, 2,-18.9,-2.6, -31.4,6.4, 48,10,69.6,15.9, 8.5,14.9,47.4,7, 16.6,12.8],
+  [37708, 407.6,380.5,472.9, -4.9,-29.5,13.5, -0.7,-25.6,5.2, 2.1,-18.9,-3.4, -32.3,6.1, 47.6,14.5,70.1,-4.4, 9.6,14.3,49.7,6.4, 16.9,13],
+  [37710, 403.4,381.3,472.4, -4.7,-30.7,12.7, -0.6,-26.9,4.3, 1.9,-20.4,-4.3, -33.2,5.8, 47.7,16.5,68.8,-5.9, 11.3,13.2,50.8,8.6, 16.9,13.9],
+  [37713, 396.9,382.7,471.7, -4.8,-32,12.1, -0.7,-30.3,3.1, 1.9,-26.2,-5.6, -34.9,5.3, 47.9,18.4,67.8,-5.5, 13.2,12.2,52.4,11.9, 17.1,15.7],
+  [37718, 384.6,387.3,470.4, -5,-36.6,11.2, -0.9,-37.8,1.7, 2.2,-43.1,-6.3, -38,4.8, 48.8,21.1,65.2,-4.7, 14.6,10.9,54.5,17.2, 17.9,19.2],
+  [37723, 369.4,390.3,469.5, -4.4,-41.1,9.9, -1.9,-44.2,0.4, 1.2,-55.6,-6.5, -41.1,4.9, 48.6,23.6,62.9,-4, 15.6,11.9,55,21.2, 19,22.3],
+  [37730, 344.5,393.2,468.5, -4.1,-45.9,8.3, -3.8,-50,-0.9, -1.2,-58.5,-6.8, -45.5,5.6, 47.2,25.6,60.2,-3.2, 16.2,13.2,52.7,25.5, 16.5,23.4],
+  [37737, 316.4,394.2,468, -4.8,-49.4,7.7, -5.1,-54.2,-1.2, -2.6,-63.1,-6.5, -49.3,6.9, 47.4,24.8,58.5,-2.6, 16.1,12.6,50.6,28.3, 13.5,24.2],
+  [37744, 304.1,386.4,468.1, -5.5,-50.4,7.5, -6.2,-55,-1.6, -4.2,-63.5,-6.6, -51.9,8, 46.2,23.4,57.3,-2.2, 15,13.2,49.5,29.2, 11.7,24.4],
+  [37752, 302.6,384.9,468.7, -5.6,-53,7.5, -6.2,-52.5,-2, -4.1,-60.6,-7.1, -53.3,8.7, 46.1,20,56.4,-2, 14.7,12.7,49.5,30.6, 11.1,24.6],
+  [37758, 303.1,391,469.5, -5.5,-53.5,7.5, -5.3,-47.3,-2, -3.1,-50.3,-7.5, -53.1,8.4, 46.2,16.2,57.2,-3.8, 14.3,11.3,50.9,31.6, 9.1,25.6],
+  [37763, 299.1,394.9,470.2, -6,-53.2,7.6, -4.7,-40,-2.1, -2,-25.8,-8.2, -51.8,7.5, 46.1,13.2,59.6,-6.6, 15.2,11.5,53.5,24.4, 9.3,27.7],
+  [37768, 294.8,391.1,471, -6.9,-49.7,7.5, -4.1,-33.9,-1.6, -1.2,-18.5,-8.2, -48.8,6.1, 46.4,10.6,62.7,-9.2, 17,9.2,56.2,20.1, 10.4,27.3],
+  [37773, 295.8,386.4,471.4, -7.1,-46.5,7.4, -3.7,-27.9,-1, -0.3,-13.7,-7.4, -44.2,4.5, 45.8,10.9,65.4,-9.8, 17,8,58.4,17.9, 11.9,24.4],
+  [37778, 299,388.6,471.3, -7.9,-40.3,7.9, -3,-20.8,-0.2, 0.9,-7.3,-6.1, -38.2,3.3, 44.1,13.9,68,-9.2, 16.8,7,59.6,15.7, 11,20.8],
+  [37783, 296.7,396.5,470.5, -9.8,-34.6,7.6, -2.2,-11,0.3, 3.5,12,-4.3, -30.9,2.6, 43.6,19.5,69.4,-6.9, 16.3,6.9,59.5,11.8, 8.3,17.6],
+  [37788, 291.3,394.3,469.5, -10.9,-26.7,6.5, -1.6,1.3,0.2, 3.6,22.1,-2.5, -22,2.2, 40.9,26.8,71.3,-4.6, 15.4,7.9,60.4,9.4, 4.8,14.6],
+  [37794, 293.3,383.7,468.1, -10.5,-11.9,4.4, -1.1,20.4,-0.6, 0.6,40.9,-0.5, -8,1.3, 37.3,35.3,72,-2.1, 16.2,9.2,63.4,9.4, 5.5,12.3],
+  [37800, 299.9,381.9,467.3, -8.4,20.6,3.8, -0.7,41.8,-1.2, -1.2,58.2,0.1, 10.3,-0.4, 29.7,36,68.7,-0.3, 19.5,7.2,59.7,7.3, 12.3,10.9],
+  [37806, 298.8,386.9,466.8, -6.6,41.6,3.7, -2.6,59.4,-0.5, -3.2,68.7,0.2, 32.6,-2.7, 26.1,25.4,64,-0.2, 19.6,5.5,58.1,2.5, 17.9,11.5],
+  [37812, 290.8,388.3,465.9, -3.6,69.1,3.5, -6.4,76.7,0.1, -6.2,80.3,-0.2, 57.7,-4.9, 19.9,12.3,58.3,-2.1, 20.1,3,53.1,0.3, 21.8,14.2],
+  [37816, 293.9,390.7,464.8, -4.9,82.1,2.2, -8.9,88.4,-0.2, -8.3,91,-0.5, 74.1,-6.1, 16.4,0.1,55.2,-2.5, 20.7,-2.2,49.8,0, 24.2,18.9],
+  [37820, 303.3,389,463.6, -6.7,97.4,-0.1, -10.4,99.6,-1.1, -9.2,102.8,-0.8, 88.6,-6.8, 13.6,-9.3,52.4,-1.8, 21.1,-8.1,44.9,8.8, 27,21.6],
+  [37824, 308.6,388.2,462.4, -7,108.4,-1.6, -10.2,108.5,-2.2, -9.1,110.2,-1.1, 100.4,-7.2, 12.1,-15.6,49.5,1.9, 22.7,-10.4,41.6,15.4, 26.5,15.7],
+  [37828, 304.1,393.3,461.5, -6.2,115.9,-2.6, -8.7,113.7,-3.3, -7.8,112.1,-1.5, 109,-7.5, 10.8,-18.3,46.6,7.2, 24.3,-9.6,39.5,21.3, 23.9,5.5],
+  [37834, 286.2,390.5,460.9, -2.5,120.1,-3.2, -5.4,115.3,-4.1, -4.5,107,-1.8, 116.2,-8, 8.8,-19.4,43.2,14.3, 24.5,-4.6,35.5,22.5, 18.8,-11.9],
+  [37841, 272.8,381.9,460.9, 0,117.6,-3.6, -4.2,113.8,-4.8, -2.9,106,-2.1, 117.4,-8.5, 7.4,-16.3,42.8,17.9, 22.7,2.8,32.8,22.7, 13.4,-26.2],
+  [37848, 277.2,383.2,461.4, -0.2,111.7,-3.6, -4.8,108.9,-5, -2.2,98.2,-2, 113,-8.6, 8,-12.6,44.2,18.1, 21.7,7.1,34.1,19.2, 11.7,-30.6],
+  [37854, 299.8,387.2,462.2, -0.8,107.8,-3.1, -5.2,101.8,-4.2, -3.3,89.3,-1.5, 107.2,-8.3, 9.1,-10.4,46.8,15.5, 21.2,5.2,34.8,20.2, 12.3,-28.9],
+  [37860, 336.7,388.5,463.3, -1.3,103.7,-2.2, -5.8,94,-2.8, -6,81.2,-0.9, 101.5,-7.9, 10.7,-7.4,49.2,12.6, 19.8,2.2,36,18.6, 14.5,-25.4],
+  [37866, 348.6,387.3,464.2, -2.1,99.1,-2, -6.7,88.1,-1.6, -7.7,74.6,-0.4, 97.1,-7.4, 13,-4.2,50.4,11.8, 18.5,-0.6,37.3,21.7, 16,-22.8],
+  [37872, 344.2,386,464.8, -1.8,97.4,-2, -7.3,85.1,-1.1, -8.2,71.7,-0.2, 94.9,-7.2, 14.4,-1.6,51.1,10.9, 18.1,-2,37.7,23.9, 16,-21.5],
+  [37879, 339.5,389.5,465, -1.3,98,-2, -7.3,85.4,-1.1, -8.1,73.3,-0.1, 95.4,-7.2, 14.9,-1.7,51.1,11, 20.7,-1.7,35.4,20.4, 15.9,-20],
+  [37885, 343.3,394.9,465, -1.8,99.7,-2.6, -7.3,88.1,-1.4, -7.8,76,-0.1, 98.3,-7.4, 13.6,-4.4,51.2,10.5, 22.5,-0.3,31.4,16.5, 17.2,-17.8],
+  [37892, 355,394.3,465.1, -3.5,104.2,-3.1, -7,94.7,-1.9, -7.4,82.4,-0.2, 104.8,-7.6, 10.8,-9.8,51.6,8.6, 22.9,0.4,30.8,18.2, 19.9,-12.1],
+  [37897, 358,391,465.3, -3.4,110.5,-3.2, -6.4,102.4,-2.3, -7,90.8,-0.3, 111.1,-7.3, 9,-12.1,51.6,8.3, 22.4,2.3,32.7,22, 22.1,-5.3],
+  [37902, 353.7,387.3,465.4, -2.7,116.6,-3.4, -4.8,112.8,-2.5, -6.5,104.6,-0.3, 118.9,-6.5, 6.7,-14.9,52,7.4, 21.2,3.9,34.1,24.5, 24.3,3.8],
+  [37907, 350.5,390.2,465.2, -1,124.3,-3.2, -3.2,125.6,-2.6, -5.6,124.7,-0.3, 127.7,-5.3, 5.5,-16.8,52.8,5.8, 20.6,6.1,35.3,24.7, 25.1,13.9],
+  [37912, 347.6,394,464.8, 0.5,133.6,-2.7, -1.6,138.7,-2.2, -4.8,143.6,-0.2, 136.8,-4.1, 5,-18.9,53.4,4.2, 20,6.8,36.9,27.2, 23.7,23],
+  [37917, 345.1,393,464.6, 1.3,142.6,-2.3, -0.1,150.6,-1.4, -4.2,160.2,0, 145.9,-2.9, 4.2,-22.5,52.7,3.6, 17.9,5.6,38.3,30.4, 18.4,27.3],
+  [37921, 345.4,390,464.4, 2.2,149.5,-1.9, 1,159.2,-0.7, -3.8,171.8,0.2, 153.1,-2.1, 4.4,-24.5,51,3.8, 15.1,5.1,40.5,32.2, 14.9,29.1]
+]
+
+// Pan and tilt in radians with a fixed eye line down the 17th tee.
+// The front rail moves from the bottom of the steps to the seats.
+const aceLens=[
+  [37694,0.03091,-0.02491,2780],
+  [37705,0.03072,-0.02222,2780],
+  [37720,0.02509,-0.02083,2780],
+  [37732,0.01742,-0.02073,2780],
+  [37740,0.01299,-0.01886,2781],
+  [37746,0.01584,-0.01612,2778],
+  [37754,0.02959,-0.01235,2771],
+  [37762,0.05419,-0.01252,2764],
+  [37773,0.10072,-0.01008,2754],
+  [37783,0.1482,-0.00954,2745],
+  [37795,0.19873,-0.00517,2736],
+  [37806,0.23312,-0.00196,2717],
+  [37820,0.27041,0.00357,2687],
+  [37833,0.29677,0.00552,2677],
+  [37844,0.30922,0.00734,2669],
+  [37854,0.31581,0.00639,2670],
+  [37864,0.32372,0.00659,2670],
+  [37874,0.33073,0.00752,2670],
+  [37881,0.33381,0.00695,2670],
+  [37889,0.32524,0.00632,2671],
+  [37904,0.28347,0.00677,2682],
+  [37914,0.25497,0.00373,2692],
+  [37922,0.2411,0.00258,2700]
+]
+
+// Support intervals with planted ankle X, Z and toe direction. The feet
+// turn in sequence as his weight changes sides beneath the raised arms.
+const aceLeft=[
+  [37694,37751,-1.093,-1.147,-27.3],
+  [37765,37778,-0.548,-1.253,-32.9],
+  [37791,37804,0.025,-1.26,15],
+  [37817,37831,0.603,-1.275,121.5],
+  [37844,37892,0.741,-1.421,126.7],
+  [37905,37922,0.429,-1.261,164.3]
+]
+const aceRight=[
+  [37694,37738,-0.924,-0.97,-45.3],
+  [37751,37765,-0.62,-1.019,-62.6],
+  [37778,37791,0.12,-1.08,-29],
+  [37804,37817,0.443,-1.445,61.4],
+  [37831,37844,0.588,-1.546,126.4],
+  [37859,37879,0.649,-1.62,105.7],
+  [37892,37905,0.435,-1.53,121.2],
+  [37919,37922,0.148,-1.268,158.2]
+]
+
 export function aceSalute(r,frame){
-  const p=swingPose(-1,r.club,r.type,r.power,0)
-  const turn=smooth(37709,37741,frame)*(1-smooth(37757,37797,frame))
-  const right=smooth(37780,37837,frame)
-  const spin=smooth(37880,37926,frame)
-  const raised=smooth(37694,37709,frame)
-  const relax=smooth(37894,37927,frame)
-  const sway=Math.sin((frame-37706)*.061)
-  const step=Math.sin((frame-37758)*.204)*smooth(37753,37776,frame)*(1-smooth(37842,37865,frame))
+  const rad=Math.PI/180
+  const size=.95
+  const [,x,y,scale,tx,ty,tz,nx,ny,nz,hx,hy,hz,hips,bank,
+    er,zr,br,fr,el,zl,bl,fl,sweep,tilt]=interpolate(frame,aceMotion)
+  const [,pan,pitch,focal]=interpolate(frame,aceLens)
+  const base=Q(pitch,0,0)
+  const angle=(x,y,z)=>base.clone().multiply(Q(x*rad,y*rad,z*rad))
+  const p={
+    yaw:Math.PI+pan,pitch,focal,scale:V(size,size,size),
+    hipQ:Q(0,0,bank*rad).multiply(Q(0,hips*rad,0)),
+    torsoQ:angle(tx,ty,tz),neckQ:angle(nx,ny,nz),headQ:angle(hx,hy,hz),
+    pelvis:V(0,.929,0),bends:[0,0,0,0],reach:0,stance:.14,heel:0,back:0,follow:0,release:0
+  }
   // The shout peaks as the replay dissolves. A short blink interrupts
   // his turn, then the mouth reopens on the second acknowledgement.
   p.blink=smooth(37711,37713,frame)*(1-smooth(37715,37717,frame))
   p.jawOpen=1-.62*smooth(37705,37712,frame)-.38*smooth(37720,37734,frame)
     +.24*smooth(37778,37786,frame)*(1-smooth(37807,37825,frame))
   p.smile=.24+.36*(1-smooth(37708,37732,frame))+.32*smooth(37777,37788,frame)
-  const heading=-.6*turn+1.72*right+1.38*spin
-  p.scale=V(.98,.943,.93)
-  p.origin=V(-.86+2.4*smooth(37737,37844,frame)-.68*spin,0,.033+.59*right)
+  // The eyes pick up each section of the gallery before the chin turns.
+  p.gazePitch=.135-.068*smooth(37796,37810,frame)
+  p.gazeYaw=-.11*(1-smooth(37718,37741,frame))
+    +.21*smooth(37751,37757,frame)*(1-smooth(37763,37769,frame))
+    +.17*smooth(37770,37778,frame)*(1-smooth(37792,37807,frame))
+  // Place the pelvis along the tracked ray. The eye height follows the
+  // terrain under the actor without disturbing the framing or the gait.
+  const ray=V((x-320)/focal,(180-y)/focal,-1).applyQuaternion(base)
+    .applyAxisAngle(up,p.yaw).multiplyScalar(size*focal/scale)
+  p.eye=V(-.98,0,-6.65)
+  p.origin=p.eye.clone().add(ray)
   p.origin.y=r.course.height(p.origin.x,p.origin.z)
-  p.yaw=Math.PI+heading
-  p.pelvis.set(.017*step,.984-.021*step*step,.007*sway)
-  p.hipQ.copy(Q(.018,.053*sway,0))
-  p.torsoQ.copy(Q(-.033+.019*sway,-.067*turn+.036*sway,.017*step-.013*sway))
-  p.neckQ.copy(Q(.004,-.29*turn+.09*spin,0))
-  p.headQ.copy(Q(.032+.074*sway,-.25-.48*turn+1.25*smooth(37763,37803,frame)-.96*right+.29*spin,.058*sway))
-  p.follow=p.back=p.heel=p.release=0
-  p.stance=.143
-  p.step=(sign,ankle)=>{ankle.z+=sign*.204*step}
-  const lift=1.81+.226*raised-.082*relax
-  const spread=.693+.063*relax+.038*sway
-  const rightHand=V(-spread,lift+.032*sway,.092-.087*step)
-  const leftHand=V(spread,lift-.017*sway,.118+.032*step)
-  p.shaft.set(-.31-.094*sway,.943,-.16+.053*sway).normalize()
+  p.eye.y=p.origin.y+p.pelvis.y*size-ray.y
+  p.step=(sign,ankle,q)=>{
+    const steps=sign>0?aceLeft:aceRight
+    const i=steps.findLastIndex(row=>row[0]<=frame)
+    const a=steps[Math.max(0,i)]
+    const b=steps[i+1]??a
+    const u=a===b?0:smooth(a[1],b[0],frame)
+    const lift=Math.sin(u*Math.PI)**2
+    const x=a[2]+(b[2]-a[2])*u,z=a[3]+(b[3]-a[3])*u
+    ankle.set(x,r.course.height(x,z),z).sub(p.origin).divideScalar(size).applyAxisAngle(up,-p.yaw)
+    ankle.y+=.078+.08*lift
+    const toe=rad*(a[4]+(b[4]-a[4])*u)-pan
+    q.copy(Q((.45-.88*u)*lift,toe,0))
+    // Rotate the knee guide about the descending hip-to-ankle axis.
+    p.bends[sign>0?2:3]=-.62*rad*hips-.38*toe
+  }
+
+  // Each arm uses two unit directions in chest space. Reconstruct the
+  // palm and elbow plane from the same lengths as the two-bone solver.
+  const shrug=smooth(37694,37703,frame)
+  function rise(sign){
+    return V(-.01*sign,.05,.005).multiplyScalar(shrug).applyQuaternion(p.torsoQ)
+  }
+  p.shoulder=(sign,joint)=>joint.add(rise(sign))
+  function arm(sign,lift,reach,bend,turn){
+    function direction(e,a){
+      const h=Math.cos(e*rad)
+      return V(sign*h*Math.cos(a*rad),Math.sin(e*rad),h*Math.sin(a*rad))
+    }
+    const upper=direction(lift,reach)
+    const lower=direction(bend,turn)
+    const palm=V(.197251*sign,.481484,.015672)
+      .addScaledVector(upper,.291/.861).addScaledVector(lower,.303/.861)
+      .applyQuaternion(p.torsoQ).add(p.pelvis).add(rise(sign))
+    return {palm,upper:upper.applyQuaternion(p.torsoQ),lower}
+  }
+  const right=arm(-1,er,zr,br,fr),left=arm(1,el,zl,bl,fl)
+  p.palm=(sign,hand)=>hand.copy(sign>0?left.palm:right.palm)
+  p.pole=(sign,pole)=>pole.copy(sign>0?left.upper:right.upper)
+  const a=sweep*rad,b=tilt*rad
+  p.shaft=V(-Math.sin(a)*Math.cos(b),Math.cos(a)*Math.cos(b),Math.sin(b)).applyQuaternion(base)
   p.shaftLength=.91
-  p.grip.copy(leftHand).addScaledVector(p.shaft,-.78)
-  p.palm=(sign,hand)=>hand.copy(sign>0?leftHand:rightHand)
-  p.pole=(sign,pole)=>pole.set(.66*sign,-.48,-.32)
+  p.grip=left.palm.clone().addScaledVector(p.shaft,-.78)
+  p.clubQ=new Quaternion().setFromUnitVectors(up,p.shaft).multiply(Q(0,ty*rad,0))
   p.relaxed=true
-  p.hand=(sign,q)=>{if(sign<0)q.copy(Q(.14,.13,-.57))}
+  p.relaxAmount=.54+.46*smooth(37695,37700,frame)
+  p.hand=(sign,q)=>{
+    if(sign<0)q.copy(p.torsoQ).multiply(new Quaternion().setFromUnitVectors(V(0,0,1),right.lower))
+      .multiply(Q(0,0,-.31-.71*(1-smooth(37696,37702,frame))))
+  }
   return p
 }
 
 export function aceCamera(camera,r,frame){
-  const actor=aceSalute(r,frame)
-  const pan=smooth(37702,37762,frame),sweep=smooth(37833,37887,frame)
-  const center=356-75*pan+77*sweep
-  const focus=actor.origin.clone().add(V(0,1.335,0))
-  const eye=camera.position.set(-.98,1.364,-6.65)
-  const lens=eye.distanceTo(focus)*415
-  camera.fov=2*Math.atan(180/lens)*180/Math.PI
-  camera.lookAt(focus)
-  camera.rotation.y+=Math.atan((center-320)/lens)
+  const p=aceSalute(r,frame)
+  camera.position.copy(p.eye)
+  camera.fov=2*Math.atan(180/p.focal)*180/Math.PI
+  camera.rotation.set(p.pitch,p.yaw,0,'YXZ')
 }

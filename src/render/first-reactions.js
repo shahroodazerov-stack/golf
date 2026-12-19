@@ -244,7 +244,11 @@ function afterPutt(r,frame){
   const focal=2150*(1-.24*Math.min(1,Math.max(0,(frame-2511)/74)))
   p.origin=r.origin.clone().addScaledVector(V(Math.cos(r.aim),0,Math.sin(r.aim)),-.47)
   const heading=Math.atan2(r.course.pin.x-p.origin.x,r.course.pin.z-p.origin.z)
-  p.yaw=heading+.245+1.05*pan/focal
+  // Pan past the trees behind the gallery. The player still walks to
+  // the cup when the putt begins at a different angle.
+  const backdrop=V(72.2,0,-350)
+  const base=Math.atan2(p.origin.x-backdrop.x,p.origin.z-backdrop.z)
+  p.yaw=base+1.05*pan/focal
   p.pitch=.022+tilt/focal
   p.focal=focal
   // The long lens is nearly level with the bank. Pitch the actor out
