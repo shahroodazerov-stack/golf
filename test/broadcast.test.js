@@ -123,3 +123,19 @@ test('the golfer advances onto the mat in two steps with a planted supporting fo
     assert.ok(p.grip.y+p.shaft.y*p.shaftLength>.41)
   }
 })
+
+test('cutaways build a finite ground mesh with the same path zones as playable holes',async()=>{
+  const {broadcastCourse}=await import('../src/render/broadcast.js')
+  const {surfaceMesh}=await import('../src/render/terrain.js')
+  for(const lodge of [false,true]){
+    const course=broadcastCourse(lodge)
+    const {geom,cols,rows}=surfaceMesh(course)
+    for(const attribute of ['position','zones','bank']){
+      const buffer=geom.getAttribute(attribute)
+      assert.equal(buffer.count,cols*rows)
+      assert.ok(buffer.array.every(Number.isFinite))
+    }
+    assert.equal(course.pathRadius(40),1.5)
+    geom.dispose()
+  }
+})

@@ -5,7 +5,7 @@ import { mesh, texture } from './common.js'
 import { approachColor, firstGrid } from './first-turf.js'
 
 
-function surfaceMesh(course) {
+export function surfaceMesh(course) {
   // Dense samples across sand lips, tee boxes and the putting surface.
   // Columns follow each dogleg so extra precision stays near the player.
   const cols=[],rows=[]

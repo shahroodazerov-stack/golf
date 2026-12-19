@@ -28,7 +28,7 @@ export function fairwayCamera(camera,age){
 
 // The bunker lobes and cuts below are measured in the coordinate system
 // of the inserts. They never change the active hole or its ball physics.
-function landscape(lodge){
+export function broadcastCourse(lodge){
   const traps=lodge ? [[-12,46,7,3],[-6,50,3.9,2.4],[-1,57,5,3.5]] :
     [[-17.9,45.76,6.3,2.9],[9.2,51,5.7,3.2],[12,48.1,3.5,2.4],
      [-21.1,72,5.3,2.5],[11.86,91.75,5.8,4.9],[11.4,100.8,5.1,2.7],
@@ -37,6 +37,7 @@ function landscape(lodge){
     number:lodge?103:102,turn:0,length:lodge?109:210,
     sun:(lodge?V(.85,.29,-.43):V(.48,.347,.857)).normalize(),
     center:()=>0,shore:()=>99,teeEdge:()=>10,
+    pathRadius:()=>1.5,
     path:d=>lodge?160:-35+3.4*Math.sin(.022*d+.35),
     sand(x,d){
       let edge=7
@@ -243,7 +244,7 @@ export function groveCamera(camera,age){
 }
 
 function grove(models){
-  const scene=new T.Scene(),rng=random(13723),c=landscape(false)
+  const scene=new T.Scene(),rng=random(13723),c=broadcastCourse(false)
   c.number=108
   c.length=136
   c.pin.set(0,0,-50)
@@ -348,7 +349,7 @@ export class Broadcast {
       this.flag=new PinFlag(scene,c)
       return
     }
-    const c=landscape(lodge),rng=random(c.number)
+    const c=broadcastCourse(lodge),rng=random(c.number)
     const shade=this.shade=shadeMap(c)
     this.name=name
     this.pose=lodge?lodgeCamera:name==='valley'?(camera,age)=>fairwayCamera(camera,age-44):fairwayCamera
