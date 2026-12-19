@@ -24,6 +24,7 @@ import { cameraPose } from './render/director.js'
 import { coast } from './render/coast.js'
 import { foreground, greenRough } from './render/vegetation.js'
 import { gallery,galleryReaction,loadFans } from './render/gallery.js'
+import { PortraitLens } from './render/focus.js'
 import { Dissolve } from './render/dissolve.js'
 import { Sound } from './audio/sound.js'
 import { HUD } from './ui/hud.js'
@@ -34,6 +35,7 @@ renderer.shadowMap.enabled=true
 renderer.shadowMap.type=T.PCFShadowMap
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(36,16/9,.04,3000)
 const round=new Round(clamp(Math.round(+params.get('hole'))||1,1,18))
+const portraits=new PortraitLens()
 const hud=new HUD()
 const sound=new Sound()
 const game={round,scene,camera,renderer,hud,sound,help:false,draw,
@@ -132,6 +134,7 @@ function renderView(showOverlay){
     insert??=cutaway(cue.name)
     insert.update(camera,cue)
     if(showOverlay)hud.update(round,camera,cue)
+    portraits.release()
     renderer.render(insert.scene,camera)
     return
   }
@@ -266,7 +269,12 @@ function renderView(showOverlay){
   sandSpray.update(r,renderer.domElement.height)
   if(exchange||cue?.name||frame>=15739&&frame<16053||clip&&!r.ball)tracer.mesh.visible=false
   if(showOverlay)hud.update(r,camera,cue)
-  renderer.render(scene,camera)
+  if(openingReaction||afterPitch||ace){
+    portraits.render(renderer,scene,camera,golfer.bones.head,openingReaction?8.2:afterPitch?10.5:9)
+  }else{
+    portraits.release()
+    renderer.render(scene,camera)
+  }
 }
 
 let last

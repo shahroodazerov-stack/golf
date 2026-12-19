@@ -118,7 +118,7 @@ export const approachColor=`
       vec3 turfLight=mix(grassShade*shadeGain,grassSun*sunGain,sunlit);
       float textureGain=mix(tufts,stubble,mown);
       textureGain=mix(textureGain,.76*stubble,shortCut);
-      textureGain=mix(textureGain,.29*stubble+.073*tufts+.57*broad,greenCut);
+      textureGain=mix(textureGain,.29*stubble+.073*tufts+.57*broad,mix(shadeCut,greenCut,sunlit));
       turfLight*=max(.43,1.+textureGain)*mix(vec3(1.),1.+dry*vec3(.68,-.09,.86),1.-.77*greenCut);
       turfLight*=1.-.11*(1.-smoothstep(-1.7,2.1,newGrass))*(1.-greenCut)*sunlit;
       turfLight*=1.-.35*(1.-sunlit)*bankShade;
@@ -168,6 +168,12 @@ export const approachColor=`
         vec3 bank=mix(vec3(.174,.229,.031),vec3(.298,.347,.079),farSide);
         bank=mix(bank,vec3(.75,.76,.625),offCourse);
         bank*=1.+1.74*broad+1.78*mottling+.89*noise+.039*sin(.51*fair.x);
+        // As the chase camera climbs, the visible side of each blade
+        // turns away from the light. The closest rough darkens most.
+        float overhead=smoothstep(15.,29.,cameraPosition.y-cup.y);
+        float sideLight=mix(.72,1.,smoothstep(22.,76.,z));
+        sideLight*=1.-mix(.32,.23,farSide)*overhead;
+        bank*=mix(sideLight,1.,max(.52*shadow,.75*offCourse));
         bank*=mix(vec3(1.),vec3(.126,.186,.32),shadow);
         localColor=mix(localColor,bank,behind*smoothstep(-11.,-3.,x));
         blend=max(blend,behind*smoothstep(-15.,-3.,x));
@@ -206,8 +212,9 @@ export const firstGrid=`
       float point=1.-smoothstep(.006,.024+length(footprint)*.34,dotDist);
       float fade=1.-smoothstep(.126,.47,max(footprint.x,footprint.y));
       float shade=1.-smoothstep(.14,.41,base.g);
-      float tint=smoothstep(.021,.046,length(fall));
-      vec3 ink=mix(vec3(.79,.82,.71),vec3(.89,.469,.175),tint);
+      float tint=smoothstep(.017,.041,length(fall));
+      vec3 ink=mix(vec3(.79,1.04,.637),vec3(.96,.595,.142),tint);
       float coverage=(1.-smoothstep(-.66,.025,green))*showGrid*fade;
-      base=mix(base,ink,coverage*(mix(.081,.052,shade)*stroke+point*mix(.079,.098,shade)));
+      float strength=mix(.084,.052,shade)+.008*(1.-smoothstep(2.,8.,cameraPosition.y-cup.y));
+      base=mix(base,ink,coverage*(strength*stroke+point*mix(.079,.098,shade)));
 `
