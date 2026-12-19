@@ -14,7 +14,7 @@ import { PinFlag } from './render/flag.js'
 import { mesh,disposeScene } from './render/common.js'
 import { loadPlayer, Golfer } from './render/golfer.js'
 import { walkIn, fourthWalk, seventeenthWalk, eighthWalk, handoff, Caddie } from './render/opening.js'
-import { swingPose } from './render/swing.js'
+import { swingPose, woodAddress } from './render/swing.js'
 import { aceSalute, finishWalk, turnPose, watchPutt, fistPump, salute, pitchReaction } from './render/turn.js'
 import { firstReaction, isFirstReaction } from './render/first-reactions.js'
 import { eagleWalk } from './render/highlight.js'
@@ -179,6 +179,7 @@ function renderView(showOverlay){
   else if(r.tapIn)pose=swingPose(r.swingTime,r.club,r.type,r.power,r.origin.y-height,true)
   else if(clip?.scene==='walk')pose=eagleWalk(r,clip.age)
   else if(frame<178)pose=walkIn(r,frame)
+  else if(frame>=178&&frame<343||frame>=451&&frame<473)pose=woodAddress(frame,r.club,r.power,r.origin.y-height)
   else if(frame>=8312&&frame<8486)pose=fourthWalk(r,frame)
   const time=r.swingTime+(r.type==='Splash'&&r.state==='result'?r.elapsed:0)
   if(player)golfer.update(r.origin,r.aim,r.club,r.type,time,r.power,height,pose,c)

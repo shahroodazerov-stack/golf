@@ -2,13 +2,15 @@ import * as T from 'three'
 import { texture } from './common.js'
 import { canopy } from './canopy.js'
 import { greenPoint, bankTrees, galleryTrees } from './woodland.js'
+import { teeTrees } from './teeTrees.js'
 import { firstHouses } from './firstHouses.js'
 import { random,secondPoint } from '../game/course.js'
 
 // Three-dimensional foreground trunks and leaf clusters complement distant
 // Cycles tree renders. Keep the nearby trees in world space during camera moves.
 export function foreground(scene,c,model){
-  const randomize=random(c.number*39617)
+  // Keep the drive's existing branch pattern independent of the tee.
+  const randomize=random(c.number===1?565576401:c.number*39617)
   const geo=new T.BufferGeometry()
   geo.setAttribute('position',new T.Float32BufferAttribute(model.v,3))
   geo.setAttribute('uv',new T.Float32BufferAttribute(model.uv,2))
@@ -131,11 +133,12 @@ export function foreground(scene,c,model){
     tree(-13.7,c.length+19.8,5.21,-.47)
   }
   if((!c.coast&&c.number!==11&&c.number!==12&&c.number!==13&&c.number!==14&&c.number!==15&&c.number!==16)||c.number===4){
-    if(c.number===1)tree(6.99,7.38,9.74,-1.36)
-    else tree(10.9,11,13.5,-1.19)
-    tree(14.1,19,14.7,-.4)
-    if(c.number!==1)tree(9.3,32,10.6,2.45)
-    if(c.number!==1)tree(-19.9,34,9.3,.86)
+    if(c.number!==1){
+      tree(10.9,11,13.5,-1.19)
+      tree(14.1,19,14.7,-.4)
+      tree(9.3,32,10.6,2.45)
+      tree(-19.9,34,9.3,.86)
+    }
     if(c.number===3){
       tree(-6.7,12.8,8.67,1.49)
       tree(-65.9,259,8.42,-.74)
@@ -154,11 +157,6 @@ export function foreground(scene,c,model){
       }
     }
     if(c.number===1){
-      tree(7.58,23.7,7.7,.04)
-      tree(10.32,29.7,7.3,1.87)
-      tree(7.32,20.2,7.34,2.89)
-      tree(7.14,32.98,6.46,-.4)
-      tree(9.47,27.17,6.3,1.11)
       // The crown ends just short of the sunlit wedge stance.
       tree(-19.8,214.5,10.7,-.4)
       tree(20.6,209.4,7.21,.9)
@@ -174,7 +172,7 @@ export function foreground(scene,c,model){
       tree(16.6,141,16.15,2.42)
       tree(16.01,174,13.81,.7)
     }else tree(-18.3,43,10,.55)
-    if(c.number!==4)for(let d=6;d<=(c.number===1?37:24);d+=.62){
+    if(c.number!==4&&c.number!==1)for(let d=6;d<=24;d+=.62){
       const x=(c.number===2?5.4+.18*d:c.path(d)+2.15)+randomize()*.35
       if(c.shore(x,d)>2)bush(x,c.height(x,-d)+.34,-d,.75,.49+randomize()*.43,94)
     }
@@ -188,7 +186,7 @@ export function foreground(scene,c,model){
       const d=-(item.elements??item[0].elements)[14]
       zones[d<58?0:d<199?1:2].push(item)
     }
-    return zones
+    return zones.filter(group=>group.length)
   }
   const barkMat=new T.MeshLambertMaterial({map:bark})
   for(const group of groups(trunks)){
@@ -231,7 +229,10 @@ export function foreground(scene,c,model){
     leaves.castShadow=true
     scene.add(leaves)
   }
-  if(c.number===1)approachTrees(scene,c)
+  if(c.number===1){
+    teeTrees(scene,c)
+    approachTrees(scene,c)
+  }
 }
 
 function approachTrees(scene,c){

@@ -246,5 +246,5 @@ export function canopy(seed){
     scene.add(wood,crown)
     return {wood,crown}
   }
-  return {oak,forkedOak,sycamore,pine,spray,finish}
+  return {oak,forkedOak,sycamore,pine,spray,bough,finish}
 }

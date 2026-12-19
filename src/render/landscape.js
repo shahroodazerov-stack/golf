@@ -742,9 +742,18 @@ export function forest(scene,c,shade) {
     // Retain the original order of the planted trees so the seed and
     // viewing variants on the tee and drive stay unchanged.
     for(const t of forest){
-      t.replaced=onFirstApproach(t.x,t.d)
+      const tee=t.d>0&&t.d<66&&t.x> -24&&t.x<28
+      t.replaced=tee||onFirstApproach(t.x,t.d)
       if(t.replaced)continue
       firstRidge(c,t)
+      if(t.d>0&&t.d<148){
+        const edge=t.x>0?.052:.073
+        const limit=1.38+edge*(t.d+4.33)-t.y
+        if((t.x< -25||t.x>23)&&t.h>limit){
+          t.w*=Math.sqrt(Math.max(1.76,limit)/t.h)
+          t.h=Math.max(1.76,limit)
+        }
+      }
       if(t.cast)shade.shadow(t.x,-t.d,t.h,t.w*.44)
     }
     woodland(scene,c,shade)

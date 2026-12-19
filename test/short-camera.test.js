@@ -95,3 +95,15 @@ test('the last green read rotates around each ball, then follows both right-side
   assert.equal(view(40884),true)
   at(r.course.pin,320,314,1.3)
 })
+
+test('the tee lift passes the retaining wall and stool before crossing the gallery',()=>{
+  const rail=new Vector3(-7.11,.053,-11.4)
+  const stool=new Vector3(-4.02,.22,-10.6)
+  for(const [frame,x,y,u,v] of [[345,50,222,156,216],[350,48,263,153,261],
+    [355,44,308,151,311],[358,26,343,138,349]]){
+    view(frame)
+    assert.ok(r.scout)
+    at(rail,x,y,3)
+    at(stool,u,v,3)
+  }
+})

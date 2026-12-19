@@ -5,6 +5,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { random, secondPoint, GREEN_TURN } from '../game/course.js'
 import { cornerGallery } from './firstBank.js'
+import { teeSpectators, retainingWall } from './firstTeeGallery.js'
 import { villa } from './villa.js'
 import { cypress } from './cypress.js'
 import { mesh, box, texture } from './common.js'
@@ -425,15 +426,16 @@ export function gallery(scene,c,models,shade){
     shade.shadow(x,-d,1.62,.45)
   }
   // Galleries follow the ropes down both sides of the tee and outside the turn.
-  for(const side of [-1,1]) {
+  if(c.number===1){
+    for(const p of teeSpectators(c))fan(p.x,p.d,p.yaw,p.style,p.exposure)
+  }else for(const side of [-1,1]) {
     for(let j=0;j<2;j++){
       for(let d=11.7;d<111;d+=.63+rng()*.34){
-        if(c.number===1&&d<(side<0?12:28)||c.number===7&&d>33||c.number===17&&side===-1||side===1&&d<28||rng()<.23||d>58&&d<72)continue
-        const margin=c.number===1?(side<0?7.07:4.47):c.number===3?3.2:c.number===2?4.66:6.4
-        const row=c.number===3?d*.018:c.number===1?d*.019+Math.max(0,d-51)*.41:Math.min(1,d/81)*14.5
+        if(c.number===7&&d>33||c.number===17&&side===-1||side===1&&d<28||rng()<.23||d>58&&d<72)continue
+        const margin=c.number===3?3.2:c.number===2?4.66:6.4
+        const row=c.number===3?d*.018:Math.min(1,d/81)*14.5
         const x=side*(margin+row+j*.69+rng()*.28)
-        if(c.number===1&&(d>55||side>0&&x>c.path(d)-1.68))continue
-        fan(x,d,-side*(c.number===1?.41:.86))
+        fan(x,d,-side*.86)
       }
     }
   }
@@ -450,11 +452,6 @@ export function gallery(scene,c,models,shade){
   }
   if(c.number===1){
     villa(scene,c)
-    for(let d=56;d<126;d+=.65+rng()*.3){
-      if(rng()>.13)fan(c.path(d)-2.1-rng()*.46,d,-1.4)
-      const x=-10.7-22*smooth(56,113,d)
-      if(rng()>.23)fan(x+rng()*.55,d,.93)
-    }
     for(const p of firstApproachGallery(c)){
       const along=.537*(p.x-c.turn)+.844*(p.d-c.length)
       fan(p.x,p.d,p.yaw,p.style,1+.25*smooth(-4,17,along))
@@ -980,9 +977,9 @@ export function gallery(scene,c,models,shade){
     }
   }
   if(c.number===1){
-    const stool=0x281e13,y=c.height(-3.74,-10.6)+.05
-    box(scene,stool,-3.74,y+.251,-10.6,.43,.07,.24)
-    for(const s of [-1,1])box(scene,stool,-3.74+s*.186,y+.101,-10.6,.053,.24,.17)
+    const stool=0x211913,y=c.height(-4.02,-10.6)+.05
+    box(scene,stool,-4.02,y+.251,-10.6,.43,.07,.24)
+    for(const s of [-1,1])box(scene,stool,-4.02+s*.186,y+.101,-10.6,.053,.24,.17)
     const cup=signage(1024,182,(g,w,h)=>{
       g.fillStyle='#fffefb'
       g.font='italic 900 166px Arial'
@@ -994,8 +991,7 @@ export function gallery(scene,c,models,shade){
     board.rotation.y=.22
     const letters=mesh(scene,new T.PlaneGeometry(14.5,2.58),cup,-34.5,c.height(-34.5,-229)+1.42,-229)
     letters.rotation.y=.41
-    const wall=box(scene,0x62665e,-6.74,-.92,-9.1,.19,2.08,5.08)
-    wall.rotation.y=.055
+    mesh(scene,retainingWall(),0x637071)
     // Shaded terrace behind the gallery on the left of the opening tee.
     const terrace=new T.Group()
     const dark=0x22272f,awning=0x404148,trim=0x958f80
@@ -1009,9 +1005,6 @@ export function gallery(scene,c,models,shade){
     }
     box(terrace,trim,-9.74,.93,-59.97,.098,.059,11.75)
     mergeStructures(scene,terrace)
-    const suites=new T.Group()
-    for(let i=0;i<5;i++)hospitality(suites,c,-31-i*3.37,93+i*10,9)
-    mergeStructures(scene,suites)
   }
   if(c.number===2){
     secondGreen(scene,c)

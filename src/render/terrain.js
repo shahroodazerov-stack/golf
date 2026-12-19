@@ -2,6 +2,7 @@ import {cullGrid} from './visibility.js'
 import * as T from 'three'
 import { random } from '../game/course.js'
 import { mesh, texture } from './common.js'
+import { teeColor, teeRough } from './first-tee.js'
 import { approachColor, firstGrid } from './first-turf.js'
 
 
@@ -145,39 +146,14 @@ const terrainColor = `
   float dTee=-q.y;
   float localTee=1.-smoothstep(5.1,6.3,dTee);
   float opening=1.-smoothstep(6.,11.,abs(q.x));
-  float shadeEdge=q.x+1.43-.24*dTee+noise*.33;
-  float stand=smoothstep(-.025,.14,shadeEdge);
-  float standEnd=dTee-.48*q.x+noise*.18-1.08;
-  float teeLight=mix(1.,stand,firstHole*(1.-smoothstep(.98,1.1,standEnd)));
-  float swale=q.x+.24*dTee-1.59;
-  float teeSide=smoothstep(-3.9,-2.,q.x+.11*dTee);
-  teeLight*=mix(1.,.06+.94*teeSide,firstHole);
-  float canopyGap=1.-smoothstep(.1,1.2,swale+noise*.54);
-  float gap=smoothstep(4.4,6.,dTee)*(1.-smoothstep(13.,19.,dTee));
-  float farGap=smoothstep(21.,23.,dTee)*(1.-smoothstep(28.,31.,dTee));
-  canopy=mix(canopy,max(canopy,.61*canopyGap*gap+.9*farGap),firstHole*opening);
   float rim=smoothstep(4.92,5.24,dTee);
-  teeLight*=1.-rim*.46;
-  canopy=mix(canopy,teeLight,localTee*opening);
+  canopy=mix(canopy,1.-rim*.46,localTee*opening);
   if(firstHole>.5){
     float groundShadow=canopy;
-    float teeGrass=(1.-smoothstep(0.,.12,vShore.y));
-    float shelf=1.-smoothstep(2.7,3.,abs(q.x+.09*(dTee-22.)));
-    shelf*=smoothstep(17.,17.38,dTee)*(1.-smoothstep(26.,26.58,dTee));
-    base=mix(base,vec3(.117,.164,.031)*(1.+noise+grain+1.74*broad),shelf);
-    base*=1.+.146*teeGrass*(.27+1.39*mottling+2.43*grain);
-    float rim=1.-smoothstep(.02,.34,abs(vShore.y-.25));
-    base=mix(base,vec3(.093,.124,.015)*(1.+2.33*grain+1.77*noise),rim);
-    float fleet=smoothstep(4.73,6.91,dTee)*(1.-smoothstep(37.,54.,dTee));
-    float gleam=.48+.43*cos(dTee*.93+.34*noise-.193*q.x);
-    canopy=mix(canopy,gleam*(1.-smoothstep(.94,4.36,abs(q.x+.118*dTee-1.96))),.66*fleet);
-    float curb=(1.-band(abs(path),.169))*(1.-smoothstep(16.,26.,dTee));
-    base=mix(base,vec3(.89,.83,.72)*(1.+noise),curb);
-    canopy=max(canopy,.83*curb);
-    float alley=smoothstep(24.,34.,dTee)*(1.-smoothstep(73.,93.,dTee));
+    ${teeColor}
+    float alley=smoothstep(36.,52.,dTee)*(1.-smoothstep(73.,93.,dTee));
     float lightBand=sin(.568*dTee-.27*q.x+2.1*mottling+grain);
     canopy=mix(canopy,.056+.93*smoothstep(.22,.63,lightBand),alley*(1.-smoothstep(3.,5.1,abs(q.x))));
-    base*=1.+.76*teeGrass*(noise+blade+grain*1.1);
     float corridor=smoothstep(56.,78.,dTee)*(1.-smoothstep(186.,206.,dTee));
     float bough=sin(.29*dTee-.067*q.x+5.1*broad+noise);
     float castShade=1.-smoothstep(-16.,-9.,q.x+5.*bough+8.*broad);
@@ -479,11 +455,14 @@ const terrainColor = `
   base*=1.-tee*.12*grazing;
   base*=mix(vec3(.14,.165,.27),vec3(1.),clamp(canopy,0.,1.));
   base*=1.+.31*grain+.25*noise;
-  vec2 grassCell=floor(q*565.);
+  float firstTee=firstHole*tee;
+  vec2 grassCell=floor(q*mix(vec2(565.),vec2(182.,89.),firstTee));
   vec3 p3=fract(grassCell.xyx*.1031);
   p3+=dot(p3,p3.yzx+33.33);
   float fleck=fract((p3.x+p3.y)*p3.z);
-  base*=1.+(fleck-.5)*(.18-.11*putting+firstHole*tee*.17)*(1.-smoothstep(4.,15.+firstHole*tee*16.,dist));
+  float fleckSize=(.18-.11*putting)*(1.-smoothstep(4.,15.,dist));
+  float coverage=1.-smoothstep(.019,.083,length(fwidth(q)));
+  base*=1.+(fleck-.5)*mix(fleckSize,.314*coverage,firstTee);
   // Ground the ball when the chase camera is outside the near shadow map.
   vec2 ballOffset=q-ball.xz;
   vec2 axis=normalize(lightDir.xz);
@@ -535,6 +514,7 @@ export function terrain(scene,c,shade) {
   }
   const {geom,cols,rows}=surfaceMesh(c)
   cullGrid(mesh(scene,geom,mat,0,0,0,false),cols,rows)
+  if(c.number===1)teeRough(scene,c)
   return state
 }
 

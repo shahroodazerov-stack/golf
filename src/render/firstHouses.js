@@ -1,3 +1,4 @@
+import { teeHouses } from './teeHouses.js'
 import { facadeBatch } from './facades.js'
 import { greenPoint } from './woodland.js'
 
@@ -125,5 +126,6 @@ export function firstHouses(scene,c) {
       [-5.76,2.71,s*3.16],[5.76,2.71,s*3.16],[5.76,4.08,0],[-5.76,4.08,0])
     tent.triangle(0xcedbd4,[s*5.76,2.71,3.16],[s*5.76,2.71,-3.16],[s*5.76,4.08,0])
   }
+  teeHouses(building)
   finish()
 }

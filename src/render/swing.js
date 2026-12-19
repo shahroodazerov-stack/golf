@@ -2,9 +2,10 @@ import { Euler,Quaternion,Vector3 } from 'three'
 import { clamp, smooth, RADIUS } from '../game/physics.js'
 import { chipClub, chipImpact, chipBody, shortChip } from './chip.js'
 import { wedgeBody, wedgeClub } from './wedge.js'
+import { woodBody, woodClub, woodStrike } from './wood.js'
 import { CONTACT } from '../game/round.js'
 
-// Opening 3 wood. +X points downrange and +Z runs from the feet to the ball.
+// Base motion for irons and driver. +X points downrange and +Z runs from the feet to the ball.
 // Frame, pelvis XYZ, hip/chest yaw, tilt, roll, grip XYZ, shaft direction.
 // Grip and club head positions use rays through the measured screen positions
 // at 640x360. Depth and occluded poses are inferred from reach and club length.
@@ -48,77 +49,6 @@ const opening=[
   [599,.218,.993,.017,75,95,1,0, .533,1.473,.006, -.43,.902,-.019],
   [616,.201,.99,.008,70,84,3,0, .619,1.21,-.041, -.125,.991,.042],
   [649,.16,.979,.002,61,78,4,0, .552,1.005,-.028, .07,.99,.095]
-]
-// Grip and shaft during the opening three-wood finish. The club
-// stays behind the neck until the hands start to drop, then pivots
-// upright in front of the body and falls to the left of the legs.
-const woodFinish=[
-  [505,.4430,1.7324,-.1554,-.9499,.2777,.1431],
-  [506,.3280,1.7377,-.1114,-.7698,-.3930,.5029],
-  [507,.2495,1.7210,-.0686,-.4945,-.5142,.7007],
-  [509,.2353,1.6747,-.0389,-.3383,-.4178,.8432],
-  [512,.2056,1.6694,-.0272,-.2929,-.3396,.8938],
-  [516,.1737,1.6708,-.0340,-.3143,-.3164,.8950],
-  [520,.1750,1.6654,-.0267,-.3028,-.3728,.8771],
-  [527,.1771,1.6681,-.0333,-.2819,-.4103,.8673],
-  [540,.1710,1.6676,-.0495,-.2641,-.4219,.8673],
-  [557,.1668,1.6633,-.0615,-.2706,-.4239,.8644],
-  [572,.1858,1.6796,-.0776,-.3043,-.4085,.8605],
-  [576,.2043,1.6812,-.0900,-.3389,-.3727,.8638],
-  [578,.2336,1.6894,-.1010,-.4207,-.3136,.8513],
-  [580,.2586,1.6842,-.1122,-.5999,-.1655,.7828],
-  [581,.3006,1.6777,-.1197,-.6648,-.0480,.7454],
-  [582,.3438,1.6709,-.1358,-.7305,.0521,.6810],
-  [583,.3988,1.6644,-.1459,-.7660,.1625,.6219],
-  [584,.4554,1.6483,-.1564,-.7861,.2604,.5605],
-  [585,.5121,1.6316,-.1581,-.7807,.3629,.5087],
-  [586,.5961,1.6051,-.1650,-.7477,.4852,.4534],
-  [588,.6250,1.5685,-.1502,-.6502,.6797,.3395],
-  [590,.6338,1.5117,-.1311,-.4573,.8590,.2299],
-  [592,.6303,1.4603,-.1003,-.1700,.9806,.0971],
-  [594,.5755,1.4140,-.0603,-.1577,.9868,.0381],
-  [597,.5459,1.3626,-.0259,-.1563,.9876,-.0127],
-  [600,.5368,1.3103,-.0043,-.1503,.9876,-.0460],
-  [605,.5477,1.2502,-.0093,-.1342,.9901,-.0408],
-  [610,.5539,1.2343,-.0223,-.1241,.9921,-.0179],
-  [620,.5259,1.2079,-.0161,-.1073,.9940,.0220],
-  [634,.4753,1.1913,-.0112,-.0917,.9939,.0617],
-  [640,.4600,1.1754,-.0117,-.0817,.9929,.0859],
-  [643,.4744,1.1386,-.0128,-.0652,.9954,.0697],
-  [646,.4684,1.0995,-.0182,.6303,.7676,-.1163],
-  [649,.4400,1.0521,-.0275,.9644,-.0244,-.2632],
-  [652,.4219,.9944,-.0471,.6326,-.7301,-.2583],
-  [655,.4117,.9266,-.0596,.2852,-.9281,-.2395],
-  [658,.4031,.8775,-.0723,-.0263,-.9644,-.2631],
-]
-// Body-space adjustment from the two shoulder, hip, knee and elbow
-// tracks. Frame, pelvis offset, chest rotation vector, neck pitch and
-// twist of the two arm and two leg bend planes. Angles are radians.
-const woodBody=[
-  [473,0.009,-0.001,0.05,-0.13,0.138,-0.042,0.08,0.27,-0.204,0.127,0.347],
-  [477,0.008,-0.002,0.056,-0.147,0.179,-0.036,0.067,0.17,-0.227,0.128,0.411],
-  [482,0,-0.002,0.061,-0.207,0.066,-0.056,0.053,0.037,0.152,0.076,0.383],
-  [487,0.028,-0.008,0.057,-0.235,-0.172,-0.119,0.087,-0.114,0.128,0.056,0.188],
-  [491,0.038,-0.013,0.051,-0.235,-0.213,-0.148,0.139,-0.266,0.254,0.045,0.174],
-  [494,0.038,-0.006,0.035,-0.219,-0.173,-0.103,0.192,-0.221,0.598,0.09,0.22],
-  [496,0.036,0.01,0.012,-0.162,-0.111,-0.061,0.247,0.092,0.688,0.277,0.184],
-  [498,0.021,0.005,0.016,-0.191,-0.195,-0.046,0.294,0.406,0.541,0.438,0.112],
-  [500,0.02,-0.013,0.026,-0.22,-0.275,-0.009,0.243,0.398,0.172,0.299,0.127],
-  [502,0.039,-0.039,0.04,-0.148,-0.154,-0.015,0.174,0.114,0.048,0.182,0.017],
-  [504,0.036,-0.052,0.062,-0.032,0.103,-0.042,0.138,-0.376,0.069,0.122,-0.183],
-  [506,0.031,-0.05,0.053,0.05,0.187,-0.03,0.079,-0.517,0.08,0.1,-0.238],
-  [510,0.035,-0.035,0.018,0.071,0.243,0.015,-0.004,-0.468,0.154,0.066,-0.142],
-  [516,0.029,-0.028,0.006,0.051,0.301,0.032,-0.035,-0.445,0.01,0.057,-0.072],
-  [530,0.019,-0.018,0.008,0.01,0.245,0.057,-0.049,-0.483,-0.246,0.101,-0.059],
-  [550,0.02,-0.013,0.006,-0.007,0.22,0.059,-0.054,-0.509,-0.261,0.112,-0.087],
-  [570,0.026,-0.013,0,-0.022,0.219,0.051,-0.051,-0.554,-0.214,0.089,-0.128],
-  [580,0.031,-0.015,-0.006,-0.03,0.247,0.031,-0.041,-0.589,-0.081,0.054,-0.155],
-  [590,0.025,-0.012,-0.013,-0.012,0.277,0.016,-0.024,-0.636,0.261,0.025,-0.172],
-  [600,0.02,-0.005,-0.014,0.006,0.039,0.031,0.004,-0.732,0.335,0.02,-0.157],
-  [610,0.018,-0.003,-0.009,0.001,-0.063,0.042,0.015,-0.75,0.389,0.013,-0.163],
-  [630,0.012,-0.005,-0.001,-0.011,-0.114,0.06,0.023,-0.77,0.461,0.001,-0.174],
-  [650,-0.003,-0.012,0.004,-0.02,-0.131,0.084,0.024,-0.791,0.412,0.012,-0.185],
-  [658,-0.007,-0.017,0.001,-0.022,-0.126,0.089,0.018,-0.795,0.299,0.032,-0.183]
 ]
 const rad=Math.PI/180
 const vector=(...args)=>new Vector3(...args)
@@ -333,9 +263,109 @@ function chipPose(t,height,power){
     }}
 }
 
+function woodPose(t,power,height){
+  // Keep the address and strike at the same instants for every power.
+  // A shorter shot slows the transition at the top and the club at impact.
+  const tempo=.28+.72*Math.sqrt(clamp(power/.97,0,1.12))
+  const f=t*(1+(tempo-1)*smooth(-25.125,-8,t)*(1-smooth(10,60,t)))
+  const frame=CONTACT+f
+  const [,x,y,z,hx,hy,hz,tx,ty,tz,nx,ny,nz,ax,ay,az,el,er,kl,kr,pl,pr,ll,lr]=interpolate(frame,woodBody)
+  const [,gx,gy,gz,sweep,tilt,twist]=interpolate(frame,woodClub)
+  const orient=(x,y,z)=>new Quaternion().setFromEuler(new Euler(x*rad,y*rad,z*rad,'YXZ'))
+  const hipQ=orient(hx,hy,hz),torsoQ=orient(tx,ty,tz)
+  const neckQ=orient(nx,ny,nz),headQ=orient(ax,ay,az)
+  const reach=.94,scale=.906
+  const [,cx,cy,cz,,,face]=woodStrike
+  const length=Math.hypot(cx,cy*scale-height,reach-cz)
+  const a=sweep*rad,b=tilt*rad
+  const grip=vector(gx,gy,gz)
+  const shaft=vector(Math.sin(a)*Math.cos(b),-Math.cos(a)*Math.cos(b),Math.sin(b))
+  let roll=twist*rad
+  // At address and impact, square the face to the line of play.
+  // The fairway version has the same hands but a lower ball.
+  const square=d=>Math.atan2(-d.x*d.z,-d.y)
+  if(f<-20){
+    const weight=1-smooth(-25.125,-20,f)
+    const [,x,y,z,,,face]=woodClub[0]
+    const addressY=(height+Math.sqrt(length*length-x*x-(reach-z)**2))/scale
+    grip.x-=.0011*weight
+    grip.y+=(addressY-y)*weight
+    const direction=vector(-x,height/scale-addressY,reach-z).normalize()
+    shaft.lerp(direction,weight).normalize()
+    roll+=(square(direction)-face*rad)*weight
+  }
+  if(Math.abs(f)<1){
+    // Resolve the interval around contact in metres. The club is
+    // accelerated along its tangent while the hands lead the face.
+    const weight=1-smooth(.45,1,Math.abs(f))
+    const strike=vector(-cx,height-cy*scale,reach-cz).divideScalar(length)
+    const tangent=vector(1,0,0).addScaledVector(strike,-strike.x).normalize()
+    const rate=1.45
+    const angle=f*(rate-.19*f-.14*f*f)
+    const arc=strike.clone().multiplyScalar(Math.cos(angle)).addScaledVector(tangent,Math.sin(angle))
+    const hand=vector(cx+f*(.235-.025*f),
+      cy+f*(-length*rate*tangent.y+f*(.136-.06*f))/scale,
+      cz+f*(-.047-length*rate*tangent.z+.059*f*f))
+    arc.y/=scale
+    strike.y/=scale
+    grip.lerp(hand,weight)
+    shaft.lerp(arc.normalize(),weight).normalize()
+    roll+=(square(strike.normalize())-face*rad)*weight
+  }
+  // Compensate for the vertical scale of the rig at every orientation.
+  const shaftLength=length/Math.hypot(shaft.x,shaft.y*scale,shaft.z)
+  // Relax both hands, let the club slide into the left palm and clear
+  // the belt with the right. Keep the head above an uphill fairway lie.
+  const slide=.125*smooth(146,161,f)
+  const loose=smooth(141,149,f)*(1-smooth(160,167,f))
+  const release=smooth(150,174,f)
+  grip.y+=.043*(1-smooth(.021,.054,height))*smooth(147,155,f)
+  return {pelvis:vector(x,y,z),hipQ,torsoQ,neckQ,headQ,reach,grip,shaft,shaftLength,
+    stance:.305,bends:[el,er,kl,kr],heel:.58*smooth(-4,0,f)+.42*smooth(0,10,f),
+    follow:smooth(0,11,f),back:smooth(0,-9,f)*smooth(-25,-14,f),chest:ty,
+    release,relaxed:release>.65,
+    // The hands turn as a pair through impact. Spread pronation over
+    // the downswing so the lead wrist cannot flip around the handle.
+    leftGripRoll:-.69*smooth(-2.65,-.98,f)+1.33*smooth(-.98,.12,f)-.64*smooth(.12,2.15,f),
+    leftRelaxAmount:.26*loose,relaxAmount:release+.21*loose*(1-release),
+    palm(sign,point){
+      point.addScaledVector(shaft,slide*(sign>0?1:1-release))
+      if(sign<0){
+        const pass=Math.sin(Math.PI*release)
+        point.x+=.153*pass+.046*release
+        point.z+=.092*pass+.055*release
+      }
+    },
+    shoulder(sign,point){
+      const offset=sign>0?vector(0,ll,pl):vector(0,lr,pr)
+      point.add(offset.applyQuaternion(this.torsoQ))
+    },
+    get clubQ(){
+      // Inspection and carry poses can pivot the same club independently.
+      const {x,y,z}=this.shaft
+      const turn=Math.atan2(x,-y),bank=Math.atan2(z,Math.hypot(x,y))
+      return new Quaternion().setFromEuler(new Euler(Math.PI-bank,roll,turn,'ZXY'))
+    },
+    hand(sign,q){
+      if(sign<0&&release)q.slerp(rotation(88,-14,-7),release)
+    }}
+}
+
+export function woodAddress(frame,club,power,height){
+  const p=swingPose(-1,club,'Full',power,height)
+  if(club.index!==1)return p
+  const check=smooth(301,309,frame)*(1-smooth(314,324,frame))
+  p.headQ.premultiply(rotation(-7*check,29*check,0))
+  p.neckQ.premultiply(rotation(-4*check,9*check,0))
+  p.gazeYaw=.13*check
+  p.gazePitch=.08*check
+  return p
+}
+
 export function swingPose(time, club, type, power=1, height=.054, tapIn=false) {
   if(type==='Splash')return splashPose(time*30,height,power)
   if(type==='Chip')return chipPose(time*30,height,power)
+  if(club.index===1&&type!=='Putt')return woodPose(time*30,power,height)
   const putt=type==='Putt'
   const t=time*30
   const iron=clamp((club.index-1)/10)
@@ -388,22 +418,6 @@ export function swingPose(time, club, type, power=1, height=.054, tapIn=false) {
     chest+=(86-chest)*stand
     roll*=1-.97*stand
   }
-  if(!putt&&club.index===1&&t>5){
-    const weight=smooth(5,9,t)
-    const hold=smooth(5,13,t)
-    const lower=smooth(83,122,t)
-    const [,wx,wy,wz,ax,ay,az]=interpolate(CONTACT+t,woodFinish)
-    gx+=(wx-gx)*weight
-    gy+=(wy-gy)*weight
-    gz+=(wz-gz)*weight
-    sx+=(ax-sx)*weight
-    sy+=(ay-sy)*weight
-    sz+=(az-sz)*weight
-    z+=.091*hold-.017*lower
-    y-=.042*hold+.061*lower
-    tilt-=hold*7.49-1.61*lower
-    chest-=hold*7.2
-  }
   const pitch=putt?0:iron*5
   const grip=vector(gx,gy,gz)
   const address=vector(neutral[8],neutral[9],neutral[10])
@@ -423,17 +437,7 @@ export function swingPose(time, club, type, power=1, height=.054, tapIn=false) {
   const headQ=rotation((putt?53:47+pitch)*(1-looking)+looking*19,looking*94-back*9,0)
   if(nineIron)headQ.slerp(rotation(5,86,0),smooth(45,86,t))
   const neckQ=torsoQ.clone().slerp(headQ,.51)
-  let bends
-  if(!putt&&club.index===1){
-    const [,px,py,pz,rx,ry,rz,pitch,...planes]=interpolate(CONTACT+t,woodBody)
-    const delta=vector(rx,ry,rz)
-    const angle=delta.length()
-    pelvis.add(vector(px,py,pz))
-    torsoQ.premultiply(new Quaternion().setFromAxisAngle(delta.normalize(),angle))
-    neckQ.premultiply(new Quaternion().setFromAxisAngle(vector(1,0,0),pitch))
-    bends=planes
-  }
-  return {pelvis,hipQ,torsoQ,neckQ,headQ,grip,shaft,shaftLength,reach,bends,
+  return {pelvis,hipQ,torsoQ,neckQ,headQ,grip,shaft,shaftLength,reach,
     // A tap-in is played off the lead leg, with the other foot stepped
     // away from the ball so the knee stays clear of the putting stroke.
     step:tapIn?(sign,ankle,q)=>{

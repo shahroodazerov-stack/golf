@@ -1,4 +1,5 @@
 import { Vector3 } from 'three'
+import { firstTeeGrade, teeMargin } from './first-tee.js'
 import { firstGreen, firstApproach, firstSand, firstLip, firstCut } from './first-green.js'
 import { YARD, RADIUS, smooth, clamp } from './physics.js'
 
@@ -541,11 +542,7 @@ export class Course {
   }
 
   teeEdge(x,d) {
-    if(this.number===1){
-      // Rounded corners of the closely mown platform in the opening move.
-      const u=Math.abs(x)-2.34,v=Math.abs(d-.48)-3.57
-      return Math.hypot(Math.max(0,u),Math.max(0,v))+Math.min(0,Math.max(u,v))-.85
-    }
+    if(this.number===1)return teeMargin(x,d)
     return Math.max(Math.abs(x)-3.9, Math.abs(d-1.15)-4.85)
   }
 
@@ -589,7 +586,8 @@ export class Course {
       const back=4.73+3.37*smooth(10,-.2,d)+.21*smooth(9,18,d)
       const lane=15.25+6.41*smooth(96,197,d)+8.47*smooth(220,271,d)
       const forward=this.center(d)+5.08+(lane-5.08)*smooth(15,48,d)+.95*Math.sin(.132*d)
-      return back+(forward-back)*smooth(17,33,d)
+      const inside=1.03*smooth(9.1,13.6,d)*smooth(22,14.5,d)
+      return back+(forward-back)*smooth(17,33,d)-inside
     }
     return this.center(d)+(this.coast===1 ? -1 : 1)*(6+23*smooth(2,68,d)+1.05*Math.sin(.108*d))
   }
@@ -613,7 +611,8 @@ export class Course {
     const d=-z, t=d/this.length
     const u=x-this.turn, v=d-this.length
     const rough = smooth(13,60,Math.abs(x-this.center(d)))
-    const tee = smooth(0,12,this.teeEdge(x,d))
+    const teeDistance=this.teeEdge(x,d)
+    const tee = smooth(0,12,teeDistance)
     const green=this.green(x,d)
     const g=smooth(0,8,green)
     const grain = Math.sin(x*.085+d*.034)+Math.cos(d*.122+x*.023)*.57 + Math.sin(x*.045-d*.051)*.81
@@ -922,17 +921,7 @@ export class Course {
     }
     const grass = ground - .76*smooth(1.9,-1.7,bunker) + .10*smooth(1.6,.25,Math.abs(bunker))
     const edge=this.shore(x,d)
-    if(this.number===1&&d<52&&edge>2){
-      // The sign sits below the lip and the adjoining cart track dips
-      // around the platform. Retain a level stance between the two markers.
-      const shoulder=.392*smooth(3.12,4.55,x)*(1-smooth(5,15,d))
-      const swale=.16*smooth(3.23,4.85,-x)*(1-smooth(3,9,d))
-      const shelf=smooth(11,20,d)*(1-smooth(28,42,d))*(1-smooth(3,5,Math.abs(x)))
-      const bank=smooth(6,11,d)*(1-smooth(13,22,d))*smooth(1.6,3.75,-x)
-      const terraces=smooth(8,14,d)*(1-smooth(36,50,d))
-      const rails=smooth(4.32,7.3,-x)+smooth(4.49,6.74,x)*(1-smooth(12,20,x))
-      return grass-shoulder-swale+shelf*(-.025-grass)+.18*bank-.48*rails*terraces
-    }
+    if(this.number===1&&d<52&&edge>2)return firstTeeGrade(this,x,d,grass,teeDistance)
     if(edge>2)return grass
     if(this.number===4||this.number===5||this.number===9||this.number===10){
       const face=smooth(1.4,-4.8,edge)
