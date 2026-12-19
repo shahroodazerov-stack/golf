@@ -57,7 +57,7 @@ test('the approach cuts at 1469 and the two short shots keep the golfer in view'
     assert.equal(cameraPose(camera,r),visible,'frame '+frame)
     if(frame===1590 || frame===1515){
       const p=toScreen(r.current,camera)
-      const [x,y]=frame===1515?[321,215]:[286,292]
+      const [x,y]=frame===1515?[320.4,213.8]:[294.4,294.8]
       assert.ok(Math.hypot(p.x*6.4-x,p.y*3.6-y)<3)
     }
   }

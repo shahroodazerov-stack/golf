@@ -96,3 +96,46 @@ test('the approach survey rises before the guide clears, then follows both aim a
     }
   }
 })
+
+test('the landing camera follows the wedge and keeps its own momentum through the bounce',()=>{
+  const r=new Round(),replay=new Replay(r)
+  const camera=new PerspectiveCamera(36,16/9,.04,3000)
+  const marks=new Map([
+    [1469,[320,238,379,257]],[1473,[326,251]],[1490,[325,226]],
+    [1510,[321,216]],[1516,[320,213]],[1522,[322,208]],
+    [1529,[325,214,400,37]],[1537,[327,255,400,85]],
+    [1546,[311,270,399,118]],[1560,[285,287,404,138]],
+    [1579,[288,293]],[1590,[294,295,420,142]],
+    [1612,[308,296]],[1634,[319,290]],[1667,[320,278,422,137]]
+  ])
+  const imageError=(world,x,y)=>{
+    const p=world.clone().project(camera)
+    return Math.hypot(320*(1+p.x)-x,180*(1-p.y)-y)
+  }
+  const velocity=new Vector3()
+  let last,first
+  for(let frame=1469;frame<1686;frame+=.25){
+    replay.seek(frame)
+    assert.equal(cameraPose(camera,r),false)
+    if(marks.has(frame)){
+      const [x,y,u,v]=marks.get(frame)
+      assert.ok(imageError(r.current,x,y)<2.8,'ball at '+frame)
+      if(u)assert.ok(imageError(r.course.pin,u,v)<8,'pin at '+frame)
+    }
+    if(last){
+      const movement=camera.position.clone().sub(last).multiplyScalar(120)
+      if(frame>1469.25)assert.ok(movement.distanceTo(velocity)<1.7,'camera jolt at '+frame)
+      velocity.copy(movement)
+    }
+    if(frame===1516.25)first=camera.position.clone()
+    last=camera.position.clone()
+  }
+  assert.ok(Math.abs(r.ball.carry/.9144-101.25)<.02)
+  assert.ok(Math.abs(r.ball.distance/.9144-98.29)<.02)
+  assert.equal(r.ball.lie,'Fairway')
+  replay.seek(1516.25)
+  cameraPose(camera,r)
+  assert.ok(first.distanceTo(camera.position)<1e-8)
+  const {x,z}=r.current.clone().sub(r.course.pin)
+  assert.ok(Math.abs(.844*x+.537*z+1.87)<.03)
+})

@@ -659,11 +659,90 @@ const eighteenthPutt=[
   [40515,-1.627382,-0.152850],[40542,-1.627385,-0.152851]
 ]
 
+// The floating camera dives behind the wedge, levels at the second
+// bounce and eases to a stop during the backspin. Frame, downward tilt,
+// pan from the pin bearing, optical depth in metres, focal length and
+// ball projection in the 640 × 360 shot. The ball stays on its live path.
+const wedgeLanding=[
+  [1469,0.43436,-0.10869,18.710,536.0,320.4,237.6],
+  [1471,0.46486,-0.10788,18.543,534.2,324,248.2],
+  [1474,0.52849,-0.10333,18.291,531.5,326.6,250.6],
+  [1479,0.63458,-0.09507,17.824,528.1,327.1,239.1],
+  [1484,0.70156,-0.08783,17.315,525.2,326.3,230.3],
+  [1489,0.73783,-0.08141,16.766,522.8,325.2,225.8],
+  [1494,0.75872,-0.07605,16.176,520.2,324.2,223.6],
+  [1499,0.77175,-0.07174,15.548,517.3,323.1,221.5],
+  [1504,0.78528,-0.07017,14.862,513.7,322.5,219.7],
+  [1509,0.79626,-0.07226,14.090,509.5,321.6,217.7],
+  [1514,0.80571,-0.07967,13.119,505.5,320.4,213.8],
+  [1516,0.80338,-0.08167,12.551,504.6,320.4,213.3],
+  [1520,0.74661,-0.08208,10.785,504.6,321.8,209.3],
+  [1522,0.70560,-0.08206,9.957,504.6,322.6,208.4],
+  [1525,0.63407,-0.08232,8.949,504.2,323.7,209.1],
+  [1528,0.55533,-0.08029,8.159,503.3,325.1,212.4],
+  [1531,0.48327,-0.07932,7.647,501.5,326.1,221.1],
+  [1534,0.42308,-0.07926,7.357,499.2,327.1,236.4],
+  [1537,0.37740,-0.08073,7.142,496.4,327.0,255.2],
+  [1540,0.33271,-0.08546,6.885,493.2,321.2,256.0],
+  [1543,0.29891,-0.09148,6.612,489.7,315.8,261.3],
+  [1546,0.27292,-0.09782,6.335,486.1,310.8,270.4],
+  [1550,0.24597,-0.10777,5.985,481.8,299.2,277.2],
+  [1560,0.20955,-0.12048,5.204,475.4,285.0,286.7],
+  [1570,0.19460,-0.12536,4.577,474.0,283.8,291.0],
+  [1580,0.18824,-0.13028,4.455,475.8,288.2,293.4],
+  [1590,0.18485,-0.13453,4.424,478.1,294.4,294.8],
+  [1600,0.18257,-0.13776,4.428,480.1,301.1,295.4],
+  [1610,0.18109,-0.13976,4.424,481.4,307.3,296.3],
+  [1620,0.18013,-0.14138,4.467,482.3,313.1,295.3],
+  [1630,0.17924,-0.14258,4.545,483.1,317.6,292.1],
+  [1640,0.17849,-0.14337,4.660,483.9,320.7,286.6],
+  [1650,0.17796,-0.14404,4.771,484.4,320.1,281.4],
+  [1660,0.17773,-0.14426,4.775,484.4,319.9,279.1],
+  [1675,0.17763,-0.14441,4.777,484.3,319.8,278.2]
+]
+
+// Separate the inertia of the camera from the instantaneous reversal
+// of velocity at turf contact. Blend the 20 Hz forecast with a uniform
+// cubic B-spline. This has no effect on the physical ball or its trail.
+function wedgeFocus(out,r,frame){
+  const time=r.replay?(frame-r.replay.shot.contact)/30:r.ball.time
+  const t=time*20,i=Math.floor(t),u=t-i
+  const line=r.line
+  if(i<2||i+3>=line.length)return out.copy(r.current)
+  const weights=[(1-u)**3,4-6*u*u+3*u**3,1+3*u+3*u*u-3*u**3,u**3]
+  // Average neighbouring samples on both sides of the first bounce.
+  // The weights sum to one and preserve linear travel.
+  const blur=.21*(1-smooth(1,6,Math.abs(frame-1516.375)))
+  out.set(0,0,0)
+  for(let j=0;j<4;j++){
+    const w=weights[j]/6
+    out.addScaledVector(line[i+j-2],w*blur)
+      .addScaledVector(line[i+j-1],w*(1-2*blur))
+      .addScaledVector(line[i+j],w*blur)
+  }
+  return out.lerp(r.current,smooth(line.length-6,line.length-3,t))
+}
+
+function followWedge(camera,r,frame){
+  const [,tilt,pan,depth,focal,x,y]=samplePath(wedgeLanding,clamp(frame,1469,1675))
+  const azimuth=r.aim-(r.replay?.shot.offset??0)+pan
+  camera.fov=2*Math.atan(180/focal)*180/Math.PI
+  camera.rotation.set(-tilt,-azimuth,0)
+  const ray=v((x-320)*Math.min(1,camera.aspect)/focal,(180-y)/focal,-1)
+  wedgeFocus(camera.position,r,frame).addScaledVector(ray.applyQuaternion(camera.quaternion),-depth)
+  const p=camera.position
+  p.y=Math.max(p.y,r.course.height(p.x,p.z)+.85)
+}
+
 function chase(camera,r,elapsed){
   if(r.replay?.index===62)return trackingCamera(camera,r,eighteenthDrive,v(85.93706,1.04708,133.35836),511)
   if(r.replay?.index===63)return trackingCamera(camera,r,eighteenthIron,v(1.38007,3.44798,-17.55801),520)
   if(r.replay?.index===61)return trackingCamera(camera,r,seventeenthIron,v(6.73461,1.54341,-7.48696),520)
   const shot=r.replay?.index
+  if(shot===1)return followWedge(camera,r,r.replay.frame)
+  if(!r.replay&&r.hole===1&&r.ball.check>.5&&r.predicted.firstBounce>2.5){
+    return followWedge(camera,r,1516.375+(elapsed-r.predicted.firstBounce)*30)
+  }
   if(shot===4)return landingCamera(camera,r,secondDrive)
   if(shot===5)return ironCamera(camera,r)
   if(shot===10)return landingCamera(camera,r,thirdDrive)
@@ -729,6 +808,9 @@ export function cutTime(r){
   if(r.replay){
     const {cut,contact}=r.replay.shot
     return cut ? (cut-contact)/30-1e-8 : Infinity
+  }
+  if(r.hole===1&&r.predicted.check>.5&&r.predicted.firstBounce>2.5){
+    return r.predicted.firstBounce-(1516.375-1469)/30
   }
   return Math.min(5.35,(r.predicted.firstBounce??r.predicted.time)*.78,r.distance*.036)
 }
@@ -954,7 +1036,9 @@ export function cameraPose(camera,round) {
     }
   }else if(r.replay?.index===1&&r.address&&r.replay.frame<1273){
     const frame=r.replay.frame
-    const {station,altitude,tilt,yaw,focal,turn}=approachSurvey(frame)
+    const {station,altitude,tilt,yaw,focal,turn:surveyTurn}=approachSurvey(frame)
+    // The survey is measured from the flag, before the player aims left.
+    const turn=surveyTurn-r.replay.shot.offset
     const side=-.094+.038*smooth(943,962,frame)-.028*smooth(962,980,frame)
     camera.position.copy(at(p,station,side,0)).sub(p).applyAxisAngle(v(0,1,0),-turn).add(p)
     camera.position.y=altitude

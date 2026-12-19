@@ -66,3 +66,36 @@ test('the eighth tee suggestion stays on the near side of the ravine after a pen
     }
   }
 })
+
+test('a charged release updates the landing cue and every 20 Hz forecast sample',()=>{
+  const r=new Round()
+  const original=r.predicted
+  r.begin()
+  r.tick(.57)
+  r.release(3,-2)
+  assert.notEqual(r.predicted,original)
+  assert.notEqual(r.predicted.firstBounce,original.firstBounce)
+  assert.ok(r.targetPoint.equals(r.predicted.events.find(e=>e.type==='bounce').position))
+  r.tick(r.windup)
+  assert.ok(r.current.equals(r.line[0]))
+  for(const sample of r.line.slice(1)){
+    r.tick(1/20)
+    assert.ok(sample.equals(r.current))
+  }
+  assert.equal(r.state,'result')
+  assert.equal(r.ball.firstBounce,r.predicted.firstBounce)
+  assert.equal(r.ball.phase,r.predicted.phase)
+})
+
+test('an unchanged tap reuses its forecast and a face-only miss gets a new one',()=>{
+  for(const face of [0,-3]){
+    const r=new Round()
+    const line=r.line
+    r.begin()
+    r.tick(.08)
+    r.release(face)
+    assert.equal(r.line===line,face===0)
+    r.tick(30)
+    assert.ok(r.current.equals(r.predicted.position))
+  }
+})

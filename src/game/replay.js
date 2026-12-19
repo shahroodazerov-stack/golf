@@ -7,9 +7,9 @@ import { CHECK_LOFT, clamp, clubs } from './physics.js'
 export const shots=[
   {start:0,scout:[343,451],contact:CONTACT,cut:659,power:.97,
     meter:{face:8.15,path:-5.2,power:97,transition:'PERFECT'}},
-  {start:920,scout:[946,1273],contact:1319.25,cut:1469,power:1,offset:0,loft:CHECK_LOFT,
+  {start:920,scout:[946,1273],contact:1319.25,cut:1469,power:1,offset:-.024,loft:CHECK_LOFT,
     meter:{face:15.84,path:0,power:100,transition:'PERFECT'}},
-  {start:1686,scout:[1713,1817],contact:1857.25,power:.97,offset:-.0422,
+  {start:1686,scout:[1713,1817],contact:1857.25,power:.9692889692,offset:-.0713006404,
     meter:{face:15.24,path:0,power:97,transition:'UNDERSWING'}},
   {start:2273,contact:2408,target:10,addressPower:48,power:.11,offset:-.028,
     meter:{face:-4.98,path:0,power:54,transition:'OVERSWING'}},

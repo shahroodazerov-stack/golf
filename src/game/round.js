@@ -9,6 +9,7 @@ export const CONTACT=498.125
 const lieFactor={'Tee Box':1,Fairway:1,'Light Rough':.93,Rough:.78,Fringe:.97,Green:1,Bunker:.72,Path:1}
 const horizontal=(p,q)=>Math.hypot(q.x-p.x,q.z-p.z)
 const bearing=(p,q)=>Math.atan2(q.x-p.x,p.z-q.z)
+const forecastInputs=['course','club','type','lie','aim','power','face','path','shape','loft']
 
 // The putter is scaled to free rollout on a level green. Start there,
 // then use the measured response of the last two trials to account for
@@ -149,6 +150,7 @@ export class Round {
   }
 
   predict(){
+    this.forecast=forecastInputs.map(key=>this[key])
     const ball=new BallFlight(this.origin,this.shot(),this.course)
     this.line=[this.origin.clone()]
     while(!ball.done){
@@ -205,6 +207,12 @@ export class Round {
     this.power=clamp(power,.001,1.075)
     this.face=clamp(face,-12,12)
     this.path=clamp(path,-18,18)
+    // Charge and strike errors are known only at release. Keep the
+    // camera's landing time and 20 Hz guide on the fired trajectory.
+    if(!this.predicted || forecastInputs.some((key,i)=>this.forecast[i]!==this[key]) ||
+        !this.predicted.origin.equals(this.origin) || !this.predicted.wind.equals(this.course.wind)){
+      this.predict()
+    }
     this.windup=(CONTACT-473)/30
     this.setState('swing')
     this.events.push({type:'start'})
