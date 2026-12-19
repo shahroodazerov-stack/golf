@@ -30,3 +30,19 @@ test('subframe samples stay within the dial even at maximum path error',()=>{
     }
   }
 })
+
+test('the return through the middle follows each measured swing cadence',()=>{
+  for(const [index,putt,frame,observed] of [
+    [0,false,19.875,-.07], [1,false,19.75,-.12],
+    [2,false,19.75,-.46], [3,true,20,-.17], [6,true,19.5,.74]
+  ]){
+    const p=strokeTrace(frame/30,0,0,putt,index)
+    assert.ok(Math.abs(p.y-observed)<.12,`stroke ${index+1} at ${frame}, y=${p.y}`)
+  }
+  for(let i=0;i<67;i++){
+    for(let frame=0;frame<39;frame+=.375){
+      const p=strokeTrace(frame/30,5,-10,false,i)
+      assert.ok(Math.hypot(p.x,p.y)<=1.000001)
+    }
+  }
+})

@@ -1,6 +1,7 @@
 import {cullInstances} from './visibility.js'
 import { smooth } from '../game/physics.js'
 import * as T from 'three'
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { random, secondPoint, GREEN_TURN } from '../game/course.js'
 import { villa } from './villa.js'
@@ -132,8 +133,15 @@ export function emblem(g,x,y,r){
 function signTexture(c,marker=false) {
   return signage(384,marker?384:840,(g,w,h)=>{
     const grad=g.createLinearGradient(0,0,0,h)
-    grad.addColorStop(0,'#69c5df')
-    grad.addColorStop(1,'#188ebd')
+    if(c.number===1&&!marker){
+      grad.addColorStop(0,'#57b6d0')
+      grad.addColorStop(.51,'#bbe5ed')
+      grad.addColorStop(.74,'#d8eff1')
+      grad.addColorStop(1,'#edf3ec')
+    }else{
+      grad.addColorStop(0,'#69c5df')
+      grad.addColorStop(1,'#188ebd')
+    }
     g.fillStyle=grad
     g.fillRect(0,0,w,h)
     const top=marker?160:102
@@ -302,11 +310,19 @@ function sixteenthGallery(scene,c,far,rng){
   hospitality(scene,c,c.turn+58.63,c.length-1.39,13.7)
 }
 
+export const openingMarkers=[[-1.755,.016,.78],[1.66,-.065,-.78]]
+
 export function teeSign(c){
-  const x=c.number===2?2.32:c.number===1?4.528:4.84
-  const z=c.number===2?-3.46:c.number===1?-4.612:-5.77
-  const y=c.number===2?1.02:c.height(x,z)+(c.number===1?.915:.784)
-  const height=1.58*(c.number===2?1.29:c.number===1?1.106:1)
+  // The board's edge just touches the path. The walk and address see
+  // it from different distances, so a horizontal screen offset drifts.
+  if(c.number===1){
+    const x=4.768,z=-5.65,height=1.79
+    return {x,y:c.height(x,z)+height/2-.022,z,height}
+  }
+  const x=c.number===2?2.32:4.84
+  const z=c.number===2?-3.46:-5.77
+  const y=c.number===2?1.02:c.height(x,z)+.784
+  const height=1.58*(c.number===2?1.29:1)
   return {x,y,z,height}
 }
 
@@ -668,7 +684,14 @@ export function gallery(scene,c,models,shade){
   people(scene,near,models[1],rng,time,cheer)
   people(scene,far,models[0],rng,time,cheer)
   const sign=[3,5,6,17].includes(c.number)?null:signTexture(c),cube=signTexture(c,true)
-  for(const x of [-1.72,1.665]){
+  if(c.number===1){
+    const shape=new RoundedBoxGeometry(.188,.188,.188,2,.003)
+    cube.color.setRGB(.8,.84,.87)
+    for(const [x,z,yaw] of openingMarkers){
+      const marker=mesh(scene,shape,cube,x,c.height(x,z)+.094,z)
+      marker.rotation.y=yaw
+    }
+  }else for(const x of [-1.72,1.665]){
     const marker=box(scene,cube,x,.094,0,.188,.188,.188)
     marker.rotation.y=x<0?.53:-.47
   }
@@ -929,10 +952,16 @@ export function gallery(scene,c,models,shade){
   const panel=mesh(scene,new T.PlaneGeometry(.81,at.height),sign,at.x,at.y,at.z)
   panel.rotation.y=-.34
   if(c.number===1){
-    panel.scale.x=.92
-    sign.color.setRGB(.81,.8,.69)
-    sign.emissive.setRGB(.27,.164,.196)
+    panel.rotation.y=-.45
+    sign.color.setRGB(.73,.77,.75)
+    sign.emissive.setRGB(.068,.071,.083)
     panel.castShadow=false
+    // A sealed rim catches the light as the camera walks in from
+    // the left. The printed front sits just clear of the backing.
+    const backing=mesh(scene,new RoundedBoxGeometry(.818,at.height+.008,.047,2,.005),
+      new T.MeshStandardMaterial({color:0xbdced1,roughness:.78}),at.x,at.y,at.z,false)
+    backing.rotation.y=panel.rotation.y
+    backing.translateZ(-.027)
   }
   if(c.number===2){
     sign.color.setScalar(.65)

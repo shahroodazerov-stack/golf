@@ -119,3 +119,14 @@ python "$repo/tools/offline/poseall.py"
 ```
 
 The first command isolates the golfer and caddie during the opening 677 frames. The second reads `native.csv`, uses red-shirt regions for subsequent frames and resumes `bodies.npy` if present. It stops at the CSV end unless given `--wait`. The array holds 33 landmarks per frame with image X, image Y, relative depth, visibility and presence. NaN means unprocessed and a zero row means skipped or no accepted detection. The full run processed all 41,936 frames and produced 14,519 nonempty rows. These are estimates and should be checked against the images, especially when the golfer faces away or the club crosses the torso.
+
+### Swing meter
+
+With the native frames under `key/`, run the following from your scratch directory. This step uses SciPy, NumPy and OpenCV. The first command exports the contact times from the replay. The second writes one set of four frame offsets per stroke for the `cadence` array in `src/ui/meter.js`.
+
+```sh
+(cd "$repo" && node --input-type=module -e "import {shots} from './src/game/replay.js';console.log(JSON.stringify(shots))") > shots.json
+python "$repo/tools/offline/meter.py" key shots.json > cadence.json
+```
+
+The offsets measure the start of the downsweep, arrival and departure at the bottom of the dial, and arrival at the top. A null entry uses the common timing for that shot type. The three quick tap-ins have too few visible samples for an independent fit. The live game uses the actual hold time for power.
