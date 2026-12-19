@@ -4,7 +4,7 @@ import { highlightOverlay } from './highlight.js'
 import { scorecard } from '../game/course.js'
 import { formatScore } from '../game/round.js'
 import { FOOT,YARD,clamp,smooth } from '../game/physics.js'
-import { openingSurvey, toScreen } from '../render/director.js'
+import { openingSurvey, approachSurvey, toScreen } from '../render/director.js'
 
 const flag='<svg viewBox="0 0 16 22"><path d="M4 20V2m0 2h10L9 7l5 3H4" fill="white" stroke="white" stroke-width="1.4"/></svg>'
 const club='<svg viewBox="0 0 22 22"><path d="M18 2L10 17Q9 19 7 19H3Q1 19 1 16V14H9L17 2Z" fill="white"/></svg>'
@@ -93,6 +93,8 @@ export class HUD {
     u.for.textContent=stroke>1&&next>=-1&&(r.putt||r.distance<27)?'FOR '+['BOGEY','PAR','BIRDIE','EAGLE','ALBATROSS'][next+1]:''
     u.for.classList.toggle('bogey',next===-1)
     u.strokes.innerHTML='<b>'+hole+'</b>'+Array.from({length:Math.max(stroke,r.course.par)},(_,i)=>'<i class="'+(stroke===i+1?'now':'')+'">'+(i+1)+'</i>').join('')
+    // The aiming labels linger for one frame on the cut back to the fairway.
+    const approach=r.replay?.index===1&&frame<1274?approachSurvey(frame):null
     const marker=toScreen(r.course.pin,camera),target=toScreen(r.targetPoint,camera)
     if(filmedTee&&r.scout&&frame>=450){
       marker.x=83
@@ -101,20 +103,20 @@ export class HUD {
     u.pin.hidden=!aim
     const offset=filmedTee&&r.scout?-.87:r.replay?.index===34&&!r.scout?8:r.replay?.index===29&&!r.scout?12.6:r.replay?.index===1&&!r.scout ? 1.8+2.9*smooth(1050,1130,frame) :
       filmedChip&&!r.scout ? -1.75+4.9*smooth(1740,1811,frame) : 0
-    u.pin.style.left=clamp((hole===14||hole===15||hole===18)&&r.putt&&r.replay?50:marker.x+offset,10,86)+'%'
+    u.pin.style.left=approach?approach.pinColumn/6.4+'%':clamp((hole===14||hole===15||hole===18)&&r.putt&&r.replay?50:marker.x+offset,10,86)+'%'
     const surveying=filmedTee&&r.scout
     const top=surveying?marker.y-8.7-3.84*smooth(393,414,frame)+2.67*smooth(417,441,frame):r.scout ? marker.y-7 : hole===18?(r.putt?(r.tapIn?17:r.strokes===2?23:20):r.strokes?28:31):hole===17?33:hole===16?(r.putt?17:chip?29:r.strokes?27:46): hole===15?(r.putt?18:chip?25:r.strokes?29:39):hole===14?(r.putt?18:r.type==='Pitch'?21:34): hole===13?(r.putt?19:r.strokes?26:39):hole===12?35:r.putt?20:chip?22+8*smooth(.89,.98,filmedPower):
       r.replay?.index===1?22+4*smooth(1050,1130,frame):marker.y-(r.strokes?19:6)
-    u.pin.style.top=clamp(top,surveying?3:11,surveying?55:hole===16?46:39)+'%'
+    u.pin.style.top=approach?approach.pinRow/3.6+'%':clamp(top,surveying?3:11,surveying?55:hole===16?46:39)+'%'
     u.pin.lastElementChild.innerHTML=r.tapIn?Math.round(r.target*12)+' <small>IN</small>':range(r.distance)
     u.target.hidden=!aim
-    u.target.style.left=clamp(r.scout&&!surveying?target.x:50,6,89)+'%'
+    u.target.style.left=clamp(r.scout&&!surveying&&!approach?target.x:50,6,89)+'%'
     const seven=hole===7&&r.replay
     const nine=hole===9&&r.replay
     const placement=hole===18&&r.replay?(r.putt?(r.tapIn?78:65):47):hole===17&&r.replay?51:hole===16&&r.replay?(r.putt?71:chip?69:r.strokes?48:53):hole===15&&r.replay?(r.putt?77:chip?66+6*prior:r.strokes?51:53):hole===14&&r.replay?(r.putt?r.target>5?59:77:r.type==='Pitch'?42:r.strokes?43:61):hole===13&&r.replay?(r.putt?r.target>5?66:80:r.strokes?45:49):hole===12&&r.replay?(r.strokes===2?58:53):hole===11&&r.replay?(r.putt?r.tapIn?78:68:r.strokes?42:40):hole===10&&r.replay?(r.putt?78:49):nine?(r.putt?(r.target<3?77:r.target>13?63:72):r.strokes?47:49):r.tapIn?78:r.replay?.index===26&&!r.scout?51:seven?(r.putt?(r.target>8?59:78):68):r.putt?69:r.distance<30?58:44
-    u.target.style.top=(surveying?openingSurvey(frame)[6]/3.6:r.scout?60:placement)+'%'
+    u.target.style.top=(approach?approach.targetRow/3.6:surveying?openingSurvey(frame)[6]/3.6:r.scout?60:placement)+'%'
     const planned=filmedTee ? (244-6*smooth(416,450,frame))*YARD : filmedChip ? (7+5*smooth(1742,1811,frame))*YARD :
-      shot?.target?(prior?shot.target+(adjustment[2]-shot.target)*prior:shot.target)*yards:r.replay?.index===1?(102-smooth(1050,1130,frame))*YARD:
+      shot?.target?(prior?shot.target+(adjustment[2]-shot.target)*prior:shot.target)*yards:r.replay?.index===1?(frame<1154?102:101)*YARD:
       !r.strokes&&r.hole===1&&r.club.index===1?245.36*r.power*YARD:r.range*r.power*(r.type==="Full"&&r.strokes?.91:1)
     u.target.innerHTML='▼ '+range(planned)
     u.bag.hidden=!aim

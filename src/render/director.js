@@ -149,6 +149,45 @@ export function openingSurvey(frame){
   return samplePath(survey,clamp(frame,342,448))
 }
 
+// First approach. The lift starts while the guide is still visible.
+// The camera backs away from the ball before moving over the gallery.
+// Frame, distance along the shot, height, tilt, yaw, focal length,
+// then target and pin label rows in the 640 × 360 recording.
+const wedgeSurvey=[
+  [942,-4.550,1.466,.04500,.02165,554.00,158,80],
+  [945,-5.000,1.765,.03200,.02000,511.17,163,85],
+  [949,-6.647,2.670,.00279,.01900,514.05,178,100],
+  [954,-8.051,4.173,-.01100,.01700,514.60,194,116],
+  [960,-7.685,6.077,-.01258,.01300,513.97,203,125],
+  [966,-3.456,7.924,.00843,.00790,512.28,204,126],
+  [973,6.558,9.584,.04245,.00179,507.52,202,124],
+  [979,17.936,10.543,.07522,-.00327,503.59,201,123],
+  [985,31.010,11.151,.11064,-.00394,498.73,204,126],
+  [991,43.702,11.569,.15202,-.00471,493.85,211,133],
+  [997,54.360,11.892,.20496,-.00556,490.45,224,146],
+  [1002,60.762,12.129,.26347,-.00591,489.60,232,154],
+  [1006,64.046,12.287,.31851,-.00613,490.42,232,145],
+  [1010,65.725,12.405,.36744,-.00769,493.29,225,129],
+  [1014,66.275,12.481,.39269,-.00952,494.77,217,117],
+  [1017,66.287,12.523,.39400,-.01081,495.09,215,114],
+  [1021,66.287,12.523,.39400,-.01085,495.28,215,114]
+]
+
+// Horizontal travel of the flag as the aim shifts left. Pivot about
+// the ball so the close sand trap travels further than the far gallery.
+const wedgeAim=[
+  [1093,0],[1098,-3],[1099,-3],[1123,-3],[1124,-3],[1129,3],[1137,17],[1149,36],
+  [1157,46],[1160,48],[1161,48],[1213,48],[1214,48],[1220,55],[1221,55],[1273,55]
+]
+
+export function approachSurvey(frame){
+  const [,station,altitude,tilt,yaw,focal,targetRow,pinRow]=samplePath(wedgeSurvey,clamp(frame,942,1021))
+  const shift=samplePath(wedgeAim,clamp(frame,1093,1273))[1]
+  const pinColumn=319+7*smooth(953,1017,frame)+shift
+  const turn=.038*(1-smooth(954,1002,frame))-.000786*shift
+  return {station,altitude,tilt,yaw,focal,targetRow,pinRow,pinColumn,turn}
+}
+
 // Reverse angle from the far side of the second cup. During the long roll
 // the operator cranes down, then looks straight down and turns with the break.
 // Frame, yaw, pitch, optical depth (metres), ball X/Y (640 x 360).
@@ -913,6 +952,15 @@ export function cameraPose(camera,round) {
       camera.fov=2*Math.atan(180/focal)*180/Math.PI
       showPlayer=r.replay.frame<352
     }
+  }else if(r.replay?.index===1&&r.address&&r.replay.frame<1273){
+    const frame=r.replay.frame
+    const {station,altitude,tilt,yaw,focal,turn}=approachSurvey(frame)
+    const side=-.094+.038*smooth(943,962,frame)-.028*smooth(962,980,frame)
+    camera.position.copy(at(p,station,side,0)).sub(p).applyAxisAngle(v(0,1,0),-turn).add(p)
+    camera.position.y=altitude
+    camera.rotation.set(-tilt,-axis-yaw-turn,0)
+    camera.fov=2*Math.atan(180/focal)*180/Math.PI
+    showPlayer=frame<955
   }else if(r.scout && r.address){
     const center=r.targetPoint
     const span=clamp(r.distance*.27,4,32)

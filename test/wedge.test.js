@@ -4,7 +4,7 @@ import { Line3, PerspectiveCamera, Vector3 } from 'three'
 import { clubs, RADIUS } from '../src/game/physics.js'
 import { Round } from '../src/game/round.js'
 import { Replay } from '../src/game/replay.js'
-import { cameraPose } from '../src/render/director.js'
+import { cameraPose, approachSurvey } from '../src/render/director.js'
 import { swingPose } from '../src/render/swing.js'
 
 test('the first approach follows the wedge hand path, hinge and return',()=>{
@@ -68,5 +68,31 @@ test('the wedge clears the body and turf between recorded frames',()=>{
       assert.ok(p.clubQ.angleTo(previous.clubQ)<.18,'face rotation at step '+step)
     }
     previous=p
+  }
+})
+
+test('the approach survey rises before the guide clears, then follows both aim adjustments',()=>{
+  const round=new Round(),replay=new Replay(round)
+  const camera=new PerspectiveCamera(36,16/9,.04,3000)
+  const triggers=[
+    [940,1.47,158],[945,1.76,163],[950,2.95,182],[954,4.17,194],
+    [968,8.45,204],[985,11.15,204],[1005,12.25,233],[1010,12.4,225],
+    [1016,12.51,215,326],[1080,12.52,215,326],[1100,12.52,215,323],
+    [1130,12.52,215,331],[1150,12.52,215,363],[1190,12.52,215,374],
+    [1272,12.52,215,381],[1273,1.47,215]
+  ]
+  for(const [frame,height,row,pinX] of triggers){
+    replay.seek(frame)
+    const visible=cameraPose(camera,round)
+    assert.equal(visible,frame<955||frame===1273)
+    assert.equal(round.scout,frame>=946&&frame<1273)
+    assert.ok(Math.abs(camera.position.y-height)<.08)
+    const labels=approachSurvey(frame)
+    assert.ok(Math.abs(labels.targetRow-row)<2)
+    if(pinX){
+      const cup=round.course.pin.clone().project(camera)
+      assert.ok(Math.hypot(320*(cup.x+1)-pinX,180*(1-cup.y)-164)<3)
+      assert.ok(Math.abs(pinX-labels.pinColumn)<2)
+    }
   }
 })
