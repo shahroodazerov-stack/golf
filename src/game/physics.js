@@ -227,7 +227,9 @@ export function launch({ club, power = 1, aim = 0, face = 0, path = 0,
   const limit=Math.min(6,nominal)
   const degrees=limit>2 && requested<limit ?
     2+(limit-2)*Math.exp((requested-limit)/(limit-2)) : requested
-  const angle = RAD * degrees
+  // A putt starts rolling on the surface. An airborne club's loft must
+  // not remove horizontal speed if the player switches to a putter.
+  const angle = putt ? 0 : RAD * degrees
   // The checking shot starts left of the landing line. Blend the
   // launch and spin axis together as the player takes loft off.
   const wedge56=full && club.index===11
@@ -298,6 +300,7 @@ export class BallFlight {
   constructor(origin, shot, course, {cup=true}={}) {
     this.course = course
     this.cupEnabled = cup
+    this.crossedCup = false
     this.position = origin.clone()
     this.origin = origin.clone()
     this.velocity = shot.v.clone()
@@ -441,6 +444,9 @@ export class BallFlight {
     if (!this.bounces) {
       this.carry=this.distance
       this.firstBounce=this.time
+      // A soft chip may settle into roll below the audible bounce
+      // threshold. Its carry and scout marker still end right here.
+      this.landing=p.clone()
     }
     this.bounces++
     if (impact > .6) this.event('bounce',impact)
@@ -537,6 +543,8 @@ export class BallFlight {
       const cross=dx*v.z-dz*v.x
       const disc=CUP*CUP*speed2-cross*cross
       if (r<CUP || (disc>0 && along>0 && along<speed2*dt)) {
+        // A shallow graze can cross the opening without a lip strike.
+        this.crossedCup=true
         const offset=Math.abs(cross)/(CUP*Math.max(.01,speed))
         // The calibrated capture speed scales with the available chord.
         if (speed < 1.66*Math.sqrt(Math.max(0,1-offset*offset))) {

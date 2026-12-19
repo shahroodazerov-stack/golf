@@ -39,7 +39,7 @@ export class Tracer {
         return p
       })
     }
-    if(!live&&r.type==='Splash'&&!r.scout){
+    if(!live&&r.replay&&r.type==='Splash'&&!r.scout){
       const carry=Math.max(1,r.predicted.carry)
       points=points.map(point=>{
         const u=Math.min(1,Math.hypot(point.x-r.origin.x,point.z-r.origin.z)/carry)
@@ -47,6 +47,13 @@ export class Tracer {
         p.y=r.origin.y+u*(r.targetPoint.y-r.origin.y)+1.97*4*u*(1-u)
         return p
       })
+    }
+    // Live aim displays the real flight through first contact. Include
+    // the fractional landing point between two 20 Hz samples, and keep
+    // the bounces and run-out for the simulation after the shot.
+    if(!live&&!r.replay&&r.predicted.landing&&!r.putt){
+      points=points.slice(0,Math.max(1,Math.ceil(20*r.predicted.firstBounce)))
+      points.push(r.targetPoint)
     }
     const count=Math.min(4095,points.length)
     this.mesh.visible=!(r.type==="Chip" && live && r.ball.bounces) && r.state!=='result' && !r.scout && !r.putt && count>1

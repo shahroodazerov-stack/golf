@@ -110,16 +110,20 @@ export class HUD {
       r.replay?.index===1?22+4*smooth(1050,1130,frame):marker.y-(r.strokes?19:6)
     u.pin.style.top=approach?approach.pinRow/3.6+'%':clamp(top,surveying?3:11,surveying?55:hole===16?46:39)+'%'
     u.pin.lastElementChild.innerHTML=r.tapIn?Math.round(r.target*12)+' <small>IN</small>':range(r.distance)
+    // Anchor the live marker to the same first contact used by the
+    // trajectory. On a putt it shows pace along the selected line.
+    const followTarget=!r.replay&&target.inFront
     u.target.hidden=!aim
-    u.target.style.left=filmedChip?filmedChip.targetColumn/6.4+'%':clamp(r.scout&&!surveying&&!approach?target.x:50,6,89)+'%'
+    u.target.style.left=filmedChip?filmedChip.targetColumn/6.4+'%':clamp(followTarget||r.scout&&!surveying&&!approach?target.x:50,6,89)+'%'
     const seven=hole===7&&r.replay
     const nine=hole===9&&r.replay
     const placement=hole===18&&r.replay?(r.putt?(r.tapIn?78:65):47):hole===17&&r.replay?51:hole===16&&r.replay?(r.putt?71:chip?69:r.strokes?48:53):hole===15&&r.replay?(r.putt?77:chip?66+6*prior:r.strokes?51:53):hole===14&&r.replay?(r.putt?r.target>5?59:77:r.type==='Pitch'?42:r.strokes?43:61):hole===13&&r.replay?(r.putt?r.target>5?66:80:r.strokes?45:49):hole===12&&r.replay?(r.strokes===2?58:53):hole===11&&r.replay?(r.putt?r.tapIn?78:68:r.strokes?42:40):hole===10&&r.replay?(r.putt?78:49):nine?(r.putt?(r.target<3?77:r.target>13?63:72):r.strokes?47:49):r.tapIn?78:r.replay?.index===26&&!r.scout?51:seven?(r.putt?(r.target>8?59:78):68):r.putt?69:r.distance<30?58:44
-    u.target.style.top=(approach?approach.targetRow/3.6:surveying?openingSurvey(frame)[6]/3.6:r.scout?60:placement)+'%'
-    const planned=filmedTee ? (244-6*smooth(416,450,frame))*YARD : filmedChip ? filmedChip.yards*YARD :
+    u.target.style.top=(followTarget?clamp(target.y-3.3,11,83):approach?approach.targetRow/3.6:surveying?openingSurvey(frame)[6]/3.6:r.scout?60:placement)+'%'
+    const planned=!r.replay ? r.plannedDistance : filmedTee ? (244-6*smooth(416,450,frame))*YARD : filmedChip ? filmedChip.yards*YARD :
       shot?.target?(prior?shot.target+(adjustment[2]-shot.target)*prior:shot.target)*yards:r.replay?.index===1?(frame<1154?102:101)*YARD:
       !r.strokes&&r.hole===1&&r.club.index===1?245.36*r.power*YARD:r.range*r.power*(r.type==="Full"&&r.strokes?.91:1)
-    u.target.innerHTML='▼ '+range(planned)
+    const inches=!r.replay&&r.putt&&planned<FOOT
+    u.target.innerHTML='▼ '+(inches?Math.round(planned*12/FOOT)+' <small>IN</small>':range(planned))
     u.bag.hidden=!aim
     u.lie.textContent=r.lie==='Rough'?'Heavy Rough':r.lie==='Fringe'?'Green Fringe':r.lie
     u.yards.innerHTML=range(shot?.range?shot.range*yards:r.type==='Pitch'?55*YARD:r.range)

@@ -23,22 +23,51 @@ const forecastInputs=['course','club','type','lie','aim','power','face','path','
 // grade and lie. Preserve the resolution of 13 bisections (about 5 mm
 // on level ground). Fall back to bisection on shelves or a flat response.
 function puttPower(goal,range,rollout){
+  if(goal>=range&&rollout(1)<=goal)return 1
   const minimum=.001,steps=8192,increment=(1-minimum)/steps
   let lo=0,hi=steps,estimate=goal/range
-  let lastPower=0,lastTravel=0
+  let lastPower=0,lastTravel=0,below=0,above=Infinity
   for(let trial=0;hi-lo>1;trial++){
     const guess=(estimate-minimum)/increment
     const next=trial<4 && guess>lo && guess<hi ? guess : (lo+hi)/2
     const index=clamp(Math.round(next),lo+1,hi-1)
     const power=minimum+index*increment
     const travel=rollout(power)
-    if(travel<goal)lo=index
-    else hi=index
+    if(travel<goal){lo=index;below=travel}
+    else{hi=index;above=travel}
     estimate=travel===lastTravel ? 0 : power+(goal-travel)*(power-lastPower)/(travel-lastTravel)
     lastPower=power
     lastTravel=travel
   }
-  return minimum+hi*increment
+  // At the crest of a shelf a single increment can roll off the green.
+  // Retain the closer putt when the longer one runs well past the cup.
+  const shorter=Number.isFinite(above)&&above-goal>.02&&goal-below<above-goal
+  return minimum+(shorter?lo:hi)*increment
+}
+
+// The club's rated distance doesn't include this lie, loft or wind.
+// Bracket the actual finish, then interpolate between trials. Sand lips
+// and changes of surface can leave a gap in reachable distances. Keep
+// the closest safe trial in case a small increase sends it past the pin.
+function approachPower(goal,rollout){
+  const error=ball=>Math.abs(ball.distance-goal)+(ball.phase==='penalty'?goal:0)
+  const full=rollout(1)
+  let best={power:1,error:error(full),short:full.distance<goal}
+  if(full.distance<=goal&&full.phase!=='penalty')return best
+  let lo=.001,hi=1,travel=full.distance,power=1
+  let estimate=goal/travel
+  for(let i=0;i<10&&hi-lo>.0005&&best.error>.025;i++){
+    const next=i<4&&estimate>lo+.0003&&estimate<hi-.0003?estimate:(lo+hi)/2
+    const ball=rollout(next)
+    const miss=error(ball)
+    if(miss<best.error)best={power:next,error:miss,short:false}
+    if(ball.distance<goal&&ball.phase!=='penalty')lo=next
+    else hi=next
+    estimate=ball.distance===travel?0:next+(goal-ball.distance)*(next-power)/(ball.distance-travel)
+    power=next
+    travel=ball.distance
+  }
+  return best
 }
 
 export class Round {
@@ -65,7 +94,12 @@ export class Round {
   get putt(){return this.type==='Putt'}
   get tapIn(){return this.putt&&this.distance<FOOT}
   get target(){return this.putt?this.distance/FOOT:this.distance/YARD}
-  get aimPoint(){return this.origin.clone().add(new Vector3(Math.sin(this.aim),0,-Math.cos(this.aim)).multiplyScalar(this.range*this.power))}
+  get aimPoint(){
+    const d=this.putt?this.plannedDistance:this.range*this.power
+    const p=this.origin.clone().add(new Vector3(Math.sin(this.aim),0,-Math.cos(this.aim)).multiplyScalar(d))
+    if(this.putt)p.y=this.course.height(p.x,p.z)+RADIUS
+    return p
+  }
   get releaseFactor(){return this.state==='charge'&&this.elapsed>=.2 ? clamp(this.charge,.06,1.075) : 1}
   get releasePower(){return clamp(this.power*this.releaseFactor,.001,1.075)}
   get range(){
@@ -115,7 +149,7 @@ export class Round {
     if(this.hole===1&&!this.strokes)this.shape=2.12137901
     this.selectProfile()
     this.setAim()
-    this.suggest()
+    this.suggest(true)
   }
 
   selectProfile() {
@@ -132,7 +166,7 @@ export class Round {
   setAim() {
     const c=this.course
     const d=Math.min(c.length,-this.origin.z+this.range*.93)
-    const point=this.distance>this.range*1.12 ? new Vector3(c.center(d),0,-d) : c.pin
+    const point=this.type==='Full'&&this.distance>this.range*1.12 ? new Vector3(c.center(d),0,-d) : c.pin
     this.aim=!this.strokes&&this.hole===1 ? 0.011909291215 : bearing(this.origin,point)
   }
 
@@ -143,27 +177,31 @@ export class Round {
     })
   }
 
-  suggest() {
+  suggest(automatic=false) {
     this.power=1
     // Leave room for rollout before the edge, including on a re-tee.
     if(this.hole===8&&this.lie==='Tee Box'&&this.club.index===1)this.power=.94
     else if(!this.strokes&&this.hole===1) this.power=.97
     else if(this.hole===1&&this.strokes===1&&this.club.index===11)this.power=1
-    else if(this.distance<this.range*1.16){
+    else if(this.type!=='Full'||this.distance<this.range*1.16){
       // Estimate pace across an uninterrupted green. A putt should roll
       // 18 cm past the pin if it misses. Capture and lip contact belong
       // in the final forecast, where they cannot bias the power search.
       const goal=this.distance
-      const rollout=power=>simulate(this.origin,this.shot(power),this.course,{cup:false}).distance
-      if(this.putt)this.power=puttPower(goal+.18,this.range,rollout)
+      const rollout=power=>simulate(this.origin,this.shot(power),this.course,{cup:false})
+      if(this.putt)this.power=puttPower(goal+.18,this.range,p=>rollout(p).distance)
       else{
-        let lo=.001,hi=1
-        for(let i=0;i<11;i++){
-          const m=(lo+hi)/2
-          if(rollout(m)<goal)lo=m
-          else hi=m
+        let plan=approachPower(goal,rollout)
+        // A buried splash or chip may have no chance of reaching.
+        // Only select another shot automatically on the initial lie.
+        while(automatic&&this.type!=='Full'&&plan.short&&plan.error>YARD){
+          const previous=this.type
+          this.type=previous==='Pitch'?'Full':'Pitch'
+          const alternative=approachPower(goal,rollout)
+          if(alternative.error>=plan.error){this.type=previous;break}
+          plan=alternative
         }
-        this.power=hi
+        this.power=plan.power
       }
     }
     this.predict()
@@ -178,8 +216,16 @@ export class Round {
       this.line.push(ball.position.clone())
     }
     this.predicted=ball
-    this.targetPoint=this.putt ? this.aimPoint :
-      ball.events.find(e=>['bounce','splash','out'].includes(e.type))?.position??ball.position
+    if(this.putt){
+      // Read the speed as free rollout. Catching the rim mustn't make
+      // the aim marker jump back to the cup or expose the break.
+      this.plannedDistance=ball.crossedCup ?
+        simulate(this.origin,this.shot(),this.course,{cup:false}).distance : ball.distance
+      this.targetPoint=this.aimPoint
+    }else{
+      this.targetPoint=ball.landing??ball.position
+      this.plannedDistance=horizontal(this.origin,this.targetPoint)
+    }
     this.revision=(this.revision||0)+1
   }
 
@@ -204,8 +250,10 @@ export class Round {
     if(this.state!=='aim')return
     this.aim+=yaw
     this.power=clamp(this.power+power,.002,1)
-    this.shape=clamp(this.shape+shape,-36,36)
-    this.loft=clamp(this.loft+loft,-8,12)
+    if(!this.putt){
+      this.shape=clamp(this.shape+shape,-36,36)
+      this.loft=clamp(this.loft+loft,-8,12)
+    }
     this.predict()
   }
 
