@@ -41,9 +41,9 @@ export const shots=[
     meter:{face:4.63,path:0,power:100,transition:'PERFECT'}},
   {start:9247,scout:[9273,9419],contact:9455.875,cut:9503,power:.53191901,offset:.0064087,club:12,target:36,addressPower:93,
     meter:{face:10.34,path:4.06,power:87,transition:'UNDERSWING'}},
-  {start:9723,contact:9989.5,power:.14048806,offset:.03776226,target:22,addressPower:60,
+  {start:9723,contact:9989.5,power:.1413807225,offset:-.0361583104,target:22,addressPower:60,
     meter:{face:-7.57,path:0,power:61,transition:'OVERSWING'}},
-  {start:10151,contact:10328.625,power:.08324564,offset:.02483601,target:5,addressPower:40,
+  {start:10151,contact:10328.625,power:.0792840004,offset:-.0138994296,target:5,addressPower:40,
     meter:{face:-5.45,path:-8.48,power:52,transition:'OVERSWING'}},
 
   // Fifth hole. The lower 6 iron runs out on the narrow shelf above the beach.
@@ -91,11 +91,11 @@ export const shots=[
   {start:18818,scout:[18843,19028],contact:19068.5,cut:19193,power:.96,offset:.0042399304,loft:-6.9828466658,club:9,
     target:137,addressPower:96,adjust:[18921,18945,140,98],range:142,
     meter:{face:12.61,path:0,power:96,transition:'PERFECT'}},
-  {start:19607,contact:19767.5,power:.0652498854,offset:-.0484169141,target:8,addressPower:46,
+  {start:19607,contact:19767.5,power:.0655024022,offset:.0404663994,target:8,addressPower:46,
     meter:{face:0,path:0,power:51,transition:'OVERSWING'}},
-  {start:20162,contact:20391.5,power:.20139948026,offset:.0101508183,target:18,addressPower:55,adjust:[20179,20243,28,64],
+  {start:20162,contact:20391.5,power:.201491518,offset:-.0086770298,target:18,addressPower:55,adjust:[20179,20243,28,64],
     meter:{face:-7.36,path:-5.70,power:64,transition:'OVERSWING'}},
-  {start:20546,contact:20584.5,power:.017703956,offset:.024925906,target:4,addressPower:36,
+  {start:20546,contact:20584.5,power:.0166390936,offset:.002616252,target:4,addressPower:36,
     meter:{face:3.35,path:0,power:38,transition:'OVERSWING'}},
 
   // Tenth. The downhill tee shot stays inside the first cut. From
@@ -147,9 +147,9 @@ export const shots=[
     target:242,addressPower:100,meter:{face:9.5,path:0,power:101,transition:'OVERSWING'}},
   {start:30445,scout:[30476,30603],contact:30640.5,cut:30687,power:.89,offset:.00382234798582,loft:5.10059168502,club:12,
     target:22,adjust:[30487,30547,30,91],addressPower:86,meter:{face:15.24,path:0,power:89,transition:'UNDERSWING'}},
-  {start:31018,contact:31463.5,power:.122478678984,offset:-.0305149782183,target:20,addressPower:59,
+  {start:31018,contact:31463.5,power:.1226566251,offset:.0587490809,target:20,addressPower:59,
     meter:{face:11.38,path:-7.85,power:61,transition:'OVERSWING'}},
-  {start:31609,contact:31693.5,power:.0424575393263,offset:.00697943486555,target:4,addressPower:36,
+  {start:31609,contact:31693.5,power:.041393274,offset:.0407969377,target:4,addressPower:36,
     adjust:[31650,31674,3,35],meter:{face:0,path:4.09,power:44,transition:'OVERSWING'}},
 
   // Fifteenth. The pitch runs through the back of the green. A short

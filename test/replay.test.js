@@ -173,6 +173,26 @@ test('fourth-hole physics reproduce the coastal pitch and two putts',()=>{
   assert.equal(r.score,0)
 })
 
+test('the fourth lag stops left, the ninth runs past on the right and the fourteenth stops right',()=>{
+  const r=new Round(),replay=new Replay(r)
+  // Measure stopped balls across the line of play. On the long downhill
+  // ninth, measure across the direction of motion as it passes the cup.
+  for(const [frame,miss] of [[10094,-.131],[19841,.067],[31560.125,.109]]){
+    replay.seek(frame)
+    const {x,z}=r.current.clone().sub(r.course.pin)
+    const v=frame===19841 ? r.ball.velocity : r.course.pin.clone().sub(r.origin)
+    const right=(z*v.x-x*v.z)/Math.hypot(v.x,v.z)
+    assert.ok(Math.abs(right-miss)<.015,'line at '+frame)
+    assert.equal(r.ball.phase,frame===19841?'roll':'rest')
+  }
+  for(const frame of [10374,20606,31740.125]){
+    replay.seek(frame-.125)
+    assert.equal(r.ball.phase,'sink')
+    replay.seek(frame)
+    assert.equal(r.ball.phase,'holed')
+  }
+})
+
 test('fourth green orbit and pitch use the flag as a fixed reference',async()=>{
   const {PerspectiveCamera}=await import('three')
   const {cameraPose,toScreen}=await import('../src/render/director.js')
