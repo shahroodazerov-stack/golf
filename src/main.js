@@ -156,11 +156,12 @@ function renderView(showOverlay){
   const exchange=frame>=17209&&frame<17365
   let pose
   const finish=frame>=36372&&frame<36605
+  const afterPitch=frame>=33444&&frame<33656
   const ace=frame>=37694&&frame<37922
   if(ace)pose=aceSalute(r,frame)
   else if(frame>=36959&&frame<37222)pose=seventeenthWalk(r,frame)
   else if(finish)pose=finishWalk(r,frame)
-  else if(frame>=33444&&frame<33656)pose=pitchReaction(r,frame-33444)
+  else if(afterPitch)pose=pitchReaction(r,frame-33444)
   else if(frame>=28625&&frame<28899)pose=salute(r,frame-28625)
   else if(frame>=28048&&frame<28199)pose=fistPump(r,frame-28048)
   else if(frame>=22374&&frame<22521)pose=fistPump(r,frame-22374)
@@ -178,9 +179,9 @@ function renderView(showOverlay){
     const u=r.origin.x-c.pin.x,v=c.pin.z-r.origin.z
     const edge=.537*u+.844*v-.54*(.844*u-.537*v)+2.4
     const shade=c.number===1&&r.distance<22&&edge<0
-    const backlit=c.number===15&&r.type!=='Chip'&&!(frame>=33444&&frame<33656)
+    const backlit=c.number===15&&r.type!=='Chip'&&!afterPitch
     const finalExposure=r.tapIn?1.21:r.putt?(v>0?.23:.186):r.lie==='Tee Box'?.146:.321
-    golfer.setExposure(c.number===18?finalExposure:ace?.94:c.number===17?.57:finish?.94:c.number===16?(r.type==='Chip'?.96:r.lie==='Tee Box'?.49:.26):backlit?.203:c.number===15?(r.type==='Chip'?1.14:.73):c.number===14?(r.lie==='Tee Box'?.23:.52):c.number===11&&!r.putt?.49:c.number===6&&r.lie==='Tee Box'?.069:c.number===3?.115:shade?.072:1)
+    golfer.setExposure(c.number===18?finalExposure:ace?.94:c.number===17?.57:finish?.94:c.number===16?(r.type==='Chip'?.96:r.lie==='Tee Box'?.49:.26):backlit?.203:c.number===15?(r.type==='Chip'?1.14:1.01):c.number===14?(r.lie==='Tee Box'?.23:.52):c.number===11&&!r.putt?.49:c.number===6&&r.lie==='Tee Box'?.069:c.number===3?.115:shade?.072:1)
   }
   courseLight(light,r,cue,player)
   if(cue?.name==='lastGreen'){
@@ -202,6 +203,11 @@ function renderView(showOverlay){
     const direction=light.userData.direction.set(.36,.34,.87).normalize()
     light.position.copy(direction).multiplyScalar(72).add(light.target.position)
     light.intensity=6.41
+  }
+  if(afterPitch){
+    const direction=light.userData.direction.set(-.41,.338,-.96).normalize()
+    light.position.copy(direction).multiplyScalar(72).add(light.target.position)
+    light.intensity=8.32
   }
   if(finish){
     const direction=light.userData.direction.set(.84,.36,.63).normalize()

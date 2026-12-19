@@ -10,7 +10,7 @@ const gauss=t=>exp(-t*t)
 // Sculpt in millimetres about the head joint. Keep the two sides of every
 // UV cut coincident, including the skin split just under the jaw.
 export function sculptFace(geo){
-  const {position}=geo.attributes
+  const {position,uv}=geo.attributes
   for(let i=0;i<position.count;i++){
     const px=position.getX(i),py=position.getY(i),pz=position.getZ(i)
     if(py<1.55)continue
@@ -34,7 +34,11 @@ export function sculptFace(geo){
     const lengthen=10.8*lower-2.6*lip*fade(x,7,24)+fade(y,98,150)*5
     const earHeight=ear*(.082*(y-24)+1.)
     const lobe=ear*(.155*(z-1)-1.9-2.7*(1-fade(y,0,16)))
-    position.setXYZ(i,px*(1+widen)+Math.sign(px)*ear*.0009,py+.001*(earHeight-lengthen),
+    // Narrow the dark line between the resting lips. The UV atlas
+    // separates their two edges even at the corners of the mouth.
+    const seam=gauss((y-lengthen+37-.0028*x*x)/6.4)*fade(z,100,112)*(1-fade(x,15,25))
+    const seal=seam*(-.29+1.21*fade(uv.getX(i)*1024,929,933))
+    position.setXYZ(i,px*(1+widen)+Math.sign(px)*ear*.0009,py+.001*(earHeight-lengthen+seal),
       pz+.001*(fullness+1.8*arch-1.2*nose+3.2*chin+9.1*crown+lobe))
   }
 }
@@ -125,10 +129,11 @@ export function eyes(head){
     float catchLight=1.-smoothstep(.022,.082,length(uvEye-vec2(.122,.109)));
     outgoingLight+=vec3(.48,.56,.61)*catchLight*step(.6,rest.z);
   `)
-  for(const sign of [-1,1]){
+  return [-1,1].map(sign=>{
     const eye=mesh(head,new T.SphereGeometry(1,28,16),cornea,sign*.0314,.042,.0827)
     eye.scale.set(.0159,.0157,.016)
-  }
+    return eye
+  })
 }
 
 // One continuous six-panel crown. The front is taller and stiffer than

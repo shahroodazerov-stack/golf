@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {mesh} from './common.js'
 import {panel} from './needlework.js'
-import {smoothSkin} from './portrait.js'
+import {eyes,smoothSkin} from './portrait.js'
 
 const fade=(x,a,b)=>T.MathUtils.smoothstep(x,a,b)
 const bell=x=>Math.exp(-x*x)
@@ -14,6 +14,7 @@ export function facialTargets(geo){
   const {position,uv,normal}=geo.attributes
   const size=position.count*3
   const blink=new Float32Array(size),jaw=new Float32Array(size),smile=new Float32Array(size)
+  const gaze=new Float32Array(size)
   for(let i=0;i<position.count;i++){
     const y=(position.getY(i)-1.671146)*1000
     if(y<-124||y>59)continue
@@ -29,6 +30,7 @@ export function facialTargets(geo){
       const fold=40.1+.07*(x-31)+.006*(x-31)**2
       blink[j+1]=.001*lid*(fold-y)
       blink[j+2]=.0022*lid*bell((x-31)/13)
+      gaze[j+1]=.001*lid*(.72+1.64*fade(y,39,45))
     }
     const mouth=fade(z,79,101)*(1-fade(x,11,29))*bell((y+37)/19)
     const hinge=fade(z,17,82)*(1-fade(y,-65,-16))*(1-fade(x,41,74))
@@ -45,19 +47,10 @@ export function facialTargets(geo){
     smile[j+2]=.001*(-3.1*corner+3.2*cheek)
   }
 
-  // Omit the static interior skin patch. The new curved mouth lining and
-  // teeth behind this opening remain hidden when the lips are together.
-  const index=geo.index.array,faces=[]
-  for(let i=0;i<index.length;i+=3){
-    const a=index[i]
-    if(position.getY(a)>1.56&&uv.getX(a)>.75&&uv.getY(a)<.14)continue
-    faces.push(a,index[i+1],index[i+2])
-  }
-  geo.setIndex(faces)
   geo.morphTargetsRelative=true
   geo.morphAttributes.position=[]
   geo.morphAttributes.normal=[]
-  for(const [name,delta] of Object.entries({blink,jawOpen:jaw,smile})){
+  for(const [name,delta] of Object.entries({blink,jawOpen:jaw,smile,gaze})){
     const target=new T.BufferGeometry(),posed=position.clone()
     for(let i=0;i<size;i++)posed.array[i]+=delta[i]
     target.setAttribute('position',posed)
@@ -76,6 +69,7 @@ export function facialTargets(geo){
 export class Expression {
   constructor(head,skin){
     this.skin=skin
+    this.eyes=eyes(head)
     const inside=panel(24,5,(u,v)=>{
       const x=u*2-1
       const tongue=bell((v-.215)/.125)*(1-x*x)
@@ -101,5 +95,11 @@ export class Expression {
     values[1]=unit(pose.jawOpen)
     values[2]=unit(pose.smile)
     this.teeth.visible=values[1]+.42*values[2]>.02
+    // Gaze angles are radians relative to the head. The upper lid tracks
+    // the iris, and a complete blink takes precedence over that motion.
+    const pitch=T.MathUtils.clamp(pose.gazePitch??0,-.3,.3)
+    const yaw=T.MathUtils.clamp(pose.gazeYaw??0,-.4,.4)
+    for(const eye of this.eyes)eye.rotation.set(-pitch,yaw,0,'YXZ')
+    values[3]=pitch/.3*(1-values[0])
   }
 }

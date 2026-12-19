@@ -159,7 +159,8 @@ export function foreground(scene,c,model){
       tree(7.32,20.2,7.34,2.89)
       tree(7.14,32.98,6.46,-.4)
       tree(9.47,27.17,6.3,1.11)
-      tree(-19.8,222,10.7,-.4)
+      // The crown ends just short of the sunlit wedge stance.
+      tree(-19.8,214.5,10.7,-.4)
       tree(20.6,209.4,11.7,.9)
       tree(-5.5,261.1,11.3,1.16)
       tree(-12.7,247.2,10.85,.58)

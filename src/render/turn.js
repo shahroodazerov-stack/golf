@@ -220,8 +220,12 @@ export function pitchReaction(r,age){
   // blink on the way down, then exhales as he turns to the gallery.
   p.blink=smooth(9,11.5,age)*(1-smooth(23,29,age))
   p.jawOpen=.24*smooth(69,84,age)*(1-smooth(113,130,age))
+  // The eyes lead the head at both changes of direction.
+  p.gazeYaw=-.22*smooth(42,52,age)*(1-smooth(59,78,age))+.16*smooth(154,163,age)*(1-smooth(171,189,age))
+  p.gazePitch=.074-.16*nod+.05*sigh
+  p.relaxAmount=.28+.65*shrug
   p.bearing=3.01
-  p.scale=V(.946,.918,.942)
+  p.scale=V(.94,.964,.942)
   p.origin=r.origin.clone()
   p.origin.y=r.course.height(p.origin.x,p.origin.z)
   p.yaw=-p.bearing-.08-.32*pivot
@@ -233,9 +237,9 @@ export function pitchReaction(r,age){
   p.stance=.137
   p.follow=p.back=p.heel=p.release=0
   const right=V(-.289,.819,.02).lerp(V(-.342,1.029,.34),shrug)
-  const left=V(.265,.832,.071).lerp(V(.091,1.093,.329),shrug)
+  const left=V(.265,.832,.071).lerp(V(.096,1.038,.355),shrug)
   p.grip.copy(left)
-  p.shaft.set(-.065-.017*shrug,.994-.61*shrug,.052+.84*shrug).normalize()
+  p.shaft.set(-.065-.103*shrug,.994-.685*shrug,.052+.84*shrug).normalize()
   // He carries the wedge just below the head. Offset its origin
   // along the shaft so the glove stays fixed on the steel.
   p.shaftLength=.838
@@ -250,11 +254,11 @@ export function pitchReaction(r,age){
 export function pitchReactionCamera(camera,r,age){
   const actor=pitchReaction(r,age)
   const t=smooth(46,109,age)*(1-smooth(149,190,age))
-  const focal=2980
+  const focal=3010
   camera.fov=2*Math.atan(180/focal)*180/Math.PI
-  camera.rotation.set(.044,-actor.bearing,0,'YXZ')
-  const ray=V((342-14*t-320)/focal,0,-1).applyQuaternion(camera.quaternion)
-  camera.position.copy(actor.origin).add(V(0,1.307,0)).addScaledVector(ray,-6.5)
+  camera.rotation.set(.0473,-actor.bearing,0,'YXZ')
+  const ray=V((328-3*t-320)/focal,0,-1).applyQuaternion(camera.quaternion)
+  camera.position.copy(actor.origin).add(V(0,1.369,0)).addScaledVector(ray,-6.5)
 }
 
 // The sixteenth closes on the pickup. The putter braces the right

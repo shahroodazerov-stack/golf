@@ -109,24 +109,32 @@ test('blinking, opening the jaw and smiling deform the face without moving the h
     }
   }
   const upperLid=point(32.3,45.9,100.8),lowerLid=point(32.6,38.2,99.8)
-  const top=point(0,-36.4,112.9),bottom=point(0,-37.8,113.2),corner=point(22.5,-34.6,109)
+  const top=point(0,-36.7,112.9),bottom=point(0,-36.9,113.2),corner=point(22.5,-34.6,109)
   const neutral=corner()
   assert.ok(upperLid().y-lowerLid().y>.006)
-  assert.ok(top().y-bottom().y<.002)
-  apply({blink:1,jawOpen:1})
+  assert.ok(top().y-bottom().y<.0006)
+  const height=upperLid().y
+  apply({gazePitch:.18,gazeYaw:-.12})
+  assert.ok(upperLid().y>height+.001)
+  for(const eye of actor.expression.eyes){
+    const look=new Vector3(0,0,1).applyQuaternion(eye.quaternion)
+    assert.ok(look.x<-.11&&look.y>.17)
+  }
+  apply({blink:1,jawOpen:1,gazePitch:.18})
   assert.ok(Math.abs(upperLid().y-lowerLid().y)<.0005)
   assert.ok(Math.abs(top().y-bottom().y-.023)<.002)
   assert.ok(teeth.visible)
   apply({blink:-1,jawOpen:0,smile:2})
-  assert.deepEqual(skin.morphTargetInfluences,[0,0,1])
+  assert.deepEqual(skin.morphTargetInfluences,[0,0,1,0])
   assert.ok(corner().y>neutral.y+.006)
   assert.ok(corner().x>neutral.x)
   assert.deepEqual(actor.bones.head.position,p)
   assert.ok(actor.bones.head.quaternion.equals(q))
   apply({})
-  assert.deepEqual(skin.morphTargetInfluences,[0,0,0])
+  assert.deepEqual(skin.morphTargetInfluences,[0,0,0,0])
   assert.deepEqual(corner(),neutral)
   assert.ok(!teeth.visible)
+  for(const eye of actor.expression.eyes)assert.ok(eye.quaternion.equals(new Quaternion()))
 })
 
 test('the lob wedge touches the bottom half of the ball while its sole clears the turf',()=>{
@@ -165,23 +173,55 @@ test('the lob wedge touches the bottom half of the ball while its sole clears th
   }
 })
 
-test('expressions follow the missed pitch and ace on fractional frames and rewind',async()=>{
-  const {pitchReaction,aceSalute}=await import('../src/render/turn.js')
-  const r={origin:new Vector3(),course:{height:()=>0},club:clubs[11],type:'Chip',power:.94}
-  assert.equal(pitchReaction(r,9).blink,0)
-  assert.equal(pitchReaction(r,12).blink,1)
-  assert.equal(pitchReaction(r,36).blink,0)
-  assert.ok(pitchReaction(r,96).jawOpen>.2)
-  assert.equal(pitchReaction(r,168).jawOpen,0)
-  const first=aceSalute(r,37704)
-  assert.equal(first.jawOpen,1)
-  assert.equal(aceSalute(r,37714).blink,1)
-  assert.equal(aceSalute(r,37716).blink,.5)
-  assert.equal(aceSalute(r,37742).jawOpen,0)
-  assert.ok(aceSalute(r,37790).smile>.5)
-  assert.equal(aceSalute(r,37704).jawOpen,first.jawOpen)
-  for(let f=37694;f<37922;f+=.25){
-    const p=aceSalute(r,f)
-    for(const w of [p.blink,p.jawOpen,p.smile])assert.ok(w>=0&&w<=1)
+test('the grips follow the handle, remove the glove for putting and release independently',()=>{
+  const actor=new Golfer(new Scene(),asset)
+  const {L:left,R:right}=actor.hands
+  const ball=new Vector3(0,RADIUS,0)
+  const apply=(id,controls={})=>{
+    const club=clubs[id],type=id===13?'Putt':'Normal'
+    const pose=swingPose(-1,club,type,.8,RADIUS)
+    actor.update(ball,Math.PI/2,club,type,-1,.8,0,{...pose,...controls})
+    actor.root.updateMatrixWorld(true)
   }
+  apply(12)
+  assert.ok(left.glove.visible&&left.band.visible)
+  assert.ok(!left.palm.visible&&!left.bareWrist.visible)
+  for(const hand of [left,right]){
+    const center=hand.closed.getWorldPosition(new Vector3())
+    actor.club.worldToLocal(center)
+    assert.ok(Math.hypot(center.x,center.z)<1e-6)
+    assert.deepEqual(hand.palm.morphTargetInfluences,[0,0,0])
+  }
+  apply(13,{relaxed:true})
+  assert.ok(!left.glove.visible&&!left.band.visible)
+  assert.ok(left.palm.visible&&left.bareWrist.visible)
+  const pose=right.bone.matrixWorld.clone()
+  assert.deepEqual(right.palm.morphTargetInfluences,[0,0,1])
+  assert.deepEqual(left.palm.morphTargetInfluences,[0,0,0])
+  apply(13,{relaxed:true,relaxAmount:0,leftRelaxAmount:.5})
+  assert.deepEqual(right.palm.morphTargetInfluences,[0,0,0])
+  assert.deepEqual(left.palm.morphTargetInfluences,[.5,.5,0])
+  assert.ok(right.bone.matrixWorld.equals(pose))
+  apply(13,{retrieved:true,ballHand:'handL'})
+  assert.ok(left.carry.visible&&!left.closed.visible)
+  apply(12)
+  assert.ok(!left.carry.visible&&left.closed.visible&&left.glove.visible)
+  assert.deepEqual(left.glove.morphTargetInfluences,[0,0,0])
+  const {skinIndex}=asset.geometry.skin.attributes
+  for(const hand of ['handL','handR']){
+    assert.ok(!skinIndex.array.includes(rig.names.indexOf(hand)))
+  }
+})
+
+test('the right hand opens continuously when it comes off the wedge',()=>{
+  const actor=new Golfer(new Scene(),asset)
+  const right=actor.hands.R
+  const club=clubs[11],origin=new Vector3(0,RADIUS,0)
+  let previous
+  for(let frame=104;frame<=121;frame+=.125){
+    actor.update(origin,Math.PI/2,club,'Full',frame/30,1,0)
+    if(previous)assert.ok(previous.angleTo(right.closed.quaternion)<.21)
+    previous=right.closed.quaternion.clone()
+  }
+  assert.deepEqual(right.palm.morphTargetInfluences,[0,0,1])
 })

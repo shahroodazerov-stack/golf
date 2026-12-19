@@ -1,9 +1,10 @@
 import * as T from 'three'
 import { mesh, box, texture, disposeScene } from './common.js'
 import { poloMaterial, pantsMaterial, collar, waistband } from './apparel.js'
-import { cap, eyes, complexion, sculptFace, smoothSkin } from './portrait.js'
+import { cap, complexion, sculptFace, smoothSkin } from './portrait.js'
 import { facialTargets, Expression } from './expression.js'
 import { lobBlade, lobHosel, polishedSteel } from './wedgeSteel.js'
+import { Hand, handMaterial } from './hands.js'
 import { tailor } from './tailor.js'
 import { swingPose, jointBetween } from './swing.js'
 
@@ -24,40 +25,6 @@ function taper(group,material,a,b,r1,r2,segments=16) {
   obj.position.lerpVectors(a,b,.5)
   obj.quaternion.copy(qBetween(up.clone(),b.clone().sub(a)))
   return obj
-}
-
-// The club grip is closed through impact. When he acknowledges the
-// crowd his right hand turns palm down with the fingers slightly flexed.
-function openHand(parent,skin){
-  const group=new T.Group()
-  parent.add(group)
-  ellipse(group,skin,0,0,.004,.042,.023,.054)
-  ellipse(group,skin,.011,-.009,-.028,.025,.018,.038)
-  for(let i=0;i<5;i++){
-    const x=(i-1.5)*.019,len=[.056,.075,.08,.074][i]
-    const path=i===4?
-      [V(.024,-.003,-.025),V(.042,-.021,.002),V(.044,-.035,.031),V(.033,-.042,.049)]:
-      [V(x,0,.024),V(x*1.15,.003,.04),V(x*1.16,-.003,.037+len*.54),V(x*1.22,-.012,.037+len*.78),V(x*1.26,-.026,.037+len*.96)]
-    const curve=new T.CatmullRomCurve3(path)
-    const radius=i===4?.012:i===0?.0086:.0095
-    const tube=new T.TubeGeometry(curve,16,radius,8,false)
-    const p=tube.attributes.position
-    for(let j=0;j<=16;j++){
-      const center=curve.getPointAt(j/16)
-      const scale=1.15-.4*j/16+.063*Math.cos(j*1.15)
-      for(let k=0;k<=8;k++){
-        const idx=j*9+k
-        const a=V().fromBufferAttribute(p,idx).sub(center).multiplyScalar(scale).add(center)
-        p.setXYZ(idx,a.x,a.y,a.z)
-      }
-    }
-    tube.computeVertexNormals()
-    mesh(group,tube,skin)
-    const end=path.at(-1),r=radius*.81
-    ellipse(group,skin,end.x,end.y,end.z,r,r,r)
-  }
-  group.visible=false
-  return group
 }
 
 function shoes(bone,side,black,trim) {
@@ -155,6 +122,39 @@ export async function loadPlayer() {
   return buildPlayer(rig,data,texture('complexion.webp'))
 }
 
+// The base figure has separate cut-off fingers and feet under the old
+// mitts and shoes, plus a patch between the lips. Remove the hidden
+// islands before computing the skin and facial expression normals.
+function trimSkin(geo,rig){
+  const {position,uv,skinIndex}=geo.attributes
+  const index=geo.index.array,faces=[]
+  for(let i=0;i<index.length;i+=3){
+    const a=index[i],x=position.getX(a),y=position.getY(a)
+    if(y<.95)continue
+    if(Math.abs(x)>.48&&uv.getY(a)<.23)continue
+    if(y>1.56&&uv.getX(a)>.75&&uv.getY(a)<.14)continue
+    faces.push(a,index[i+1],index[i+2])
+  }
+  geo.setIndex(faces)
+  // Leave the open ends of the forearms on the lower arm bones. The
+  // fitted wrists bridge to the moving palms and cover these edges.
+  for(const side of ['L','R']){
+    const hand=rig.names.indexOf('hand'+side),arm=rig.names.indexOf('lower'+side)
+    const end=V(...rig.pivots[hand])
+    for(let i=0;i<position.count;i++){
+      let wrist=false
+      for(let j=0;j<4;j++)if(skinIndex.getComponent(i,j)===hand){
+        skinIndex.setComponent(i,j,arm)
+        wrist=true
+      }
+      if(!wrist)continue
+      const p=V().fromBufferAttribute(position,i)
+      p.lerp(end,.37*(1-T.MathUtils.smoothstep(p.distanceTo(end),.023,.038)))
+      position.setXYZ(i,p.x,p.y,p.z)
+    }
+  }
+}
+
 export function buildPlayer(rig,data,skinMap){
   let offset=0
   function read(type,count,n) {
@@ -197,7 +197,10 @@ export function buildPlayer(rig,data,skinMap){
       }
     }
     tailor(g,name)
-    if(name==='skin')sculptFace(g)
+    if(name==='skin'){
+      trimSkin(g,rig)
+      sculptFace(g)
+    }
     g.computeVertexNormals()
     if(name==='skin'){
       smoothSkin(g)
@@ -253,29 +256,19 @@ export class Golfer {
     }
     const {head,torso,pelvis}=this.bones
     cap(head,caddie)
-    eyes(head)
     if(caddie){
       // The gap above the adjustable strap reveals a patch of dark hair.
       ellipse(head,leather,0,.079,-.102,.038,.026,.013)
       ellipse(head,mat(0xefefe9),0,.057,-.11,.057,.009,.005)
       ellipse(head,leather,0,.012,-.071,.064,.042,.027)
     }
+    const handSkin=handMaterial(caddie),handGlove=handMaterial(false,true)
+    this.hands={}
     for(let side of [-1,1]) {
       const tag=side===1?'L':'R'
       shoes(this.bones['foot'+tag],side,leather,caddie?glove:trim)
       if(caddie)mesh(this.bones['foot'+tag],new T.CylinderGeometry(.047,.043,.066,16),glove,0,.047,.008)
-      const hand=this.bones['hand'+tag]
-      const handMat=caddie?skin:side===1?glove:mat(0x78412d)
-      this['wrist'+tag]=taper(this.root,handMat,V(),up.clone(),.032,.039)
-      const grip=new T.Group()
-      hand.add(grip)
-      if(side<0&&!caddie){
-        this.relaxed=openHand(hand,handMat)
-        this.fist=grip
-      }
-      ellipse(grip,handMat,0,0,0,.038,.052,.036)
-      for(let j=0;j<4;j++)ellipse(grip,handMat,-.018*side,-.03+j*.019,.014,.028,.012,.023)
-      ellipse(grip,handMat,side*.019,.007,.023,.015,.041,.019).rotation.z=-side*.28
+      this.hands[tag]=new Hand(this.root,this.bones['hand'+tag],side,caddie,handSkin,handGlove)
     }
     collar(torso,caddie)
     waistband(pelvis,leather,trim,caddie?leather:slacks)
@@ -325,10 +318,6 @@ export class Golfer {
     this.root.position.copy(origin).setY(groundY)
     if(pose.origin)this.root.position.copy(pose.origin)
     else this.root.position.addScaledVector(forward.clone().applyQuaternion(this.root.quaternion),-reach)
-    if(this.relaxed){
-      this.relaxed.visible=!!pose.relaxed
-      this.fist.visible=!pose.relaxed
-    }
     const b=this.bones,p=this.bind
     function place(name,position,q) {
       b[name].position.copy(position)
@@ -386,11 +375,7 @@ export class Golfer {
       segment(lower,hand,elbow,wrist)
       place(hand,palm,this.club.quaternion)
       pose.hand?.(sign,b[hand].quaternion)
-      const cuff=this['wrist'+side]
-      cuff.position.lerpVectors(wrist,palm,.49)
-      cuff.scale.x=cuff.scale.z=pose.relaxed?.82:1
-      cuff.scale.y=wrist.distanceTo(palm)+(pose.relaxed?.001:.014)
-      cuff.quaternion.copy(qBetween(up.clone(),palm.clone().sub(wrist)))
+      this.hands[side].fit(elbow,from(lower,hand),this.club,club.index===13,pose)
     }
   }
 }
