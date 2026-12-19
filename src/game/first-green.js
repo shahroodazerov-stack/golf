@@ -101,7 +101,10 @@ export function firstApproach(x,z,putting,ground,edge){
   const approach=smooth(-33,-23,z)*smooth(36,22,z)*width
   const centre=smooth(.96,4,Math.abs(x))
   const blend=Math.max(centre,smooth(-11,-6,z),smooth(-16,-24,z))
-  return ground+(surround-ground)*approach*blend
+  // The roofs behind the oak sit on higher ground. Leave the foot of
+  // the bank and the fairway trap in front at their surveyed elevation.
+  const ridge=smooth(-23.5,-37,x)*smooth(-72,-48,x)*smooth(-82,-69,z)*smooth(-22,-41,z)
+  return ground+(surround-ground)*approach*blend+2.61*ridge
 }
 
 // The sand follows the upslope of the bank, then hooks behind the

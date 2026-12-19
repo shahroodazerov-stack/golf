@@ -32,6 +32,19 @@ test('the first green has one long bank and two traps divided by a strip of gras
   assert.ok(lip.y>c.pin.y+1.95)
 })
 
+test('the rise behind the oak tapers into the left bank',()=>{
+  const c=new Course(1)
+  const oak=onApproach(c,-23,-53),ridge=onApproach(c,-35,-53)
+  assert.ok(Math.abs(oak.y-3)<.1)
+  assert.ok(Math.abs(ridge.y-5.5)<.15)
+  let prev=oak
+  for(let i=1;i<=100;i++){
+    const p=onApproach(c,-23-i/4,-53)
+    assert.ok(Math.abs(p.y-prev.y)<.09)
+    prev=p
+  }
+})
+
 // Follow both tips of the bank and the inner sand edges as the player
 // changes aim. The camera pans about the ball, before the wedge swing.
 test('the approach survey follows the first three greenside bunker rims',()=>{
