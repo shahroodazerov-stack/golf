@@ -5,6 +5,8 @@ import { BallFlight, DT, RADIUS, simulate } from '../src/game/physics.js'
 import { Round } from '../src/game/round.js'
 import { Replay, shots } from '../src/game/replay.js'
 import { cameraPose, cutTime } from '../src/render/director.js'
+import { doglegRope } from '../src/render/gallery.js'
+import { doglegWoods } from '../src/render/landscape.js'
 
 const near=(a,b,t)=>assert.ok(Math.abs(a-b)<t,a+' vs '+b)
 
@@ -96,6 +98,19 @@ test('the two lower tracer arcs on fourteen stay in the launch view',()=>{
     const highest=[...r.trail,r.current].map(p=>p.clone().project(lens)).reduce((a,b)=>a.y>b.y?a:b)
     assert.ok(Math.hypot((1+highest.x)*320-x,(1-highest.y)*180-y)<2.5,'frame '+f)
   }
+  // Four sand patches separated by three short strips of turf at
+  // the end of the lower pan. Sample the same bank used for play.
+  replay.seek(29842)
+  cameraPose(lens,r)
+  const c=r.course
+  for(const [x,y,sand] of [[58,191,true],[121,190,false],[156,189,true],
+    [202,190,false],[236,188.75,true],[264,189,false],[331,187,true]]){
+    const axis=new Vector3(x/320-1,1-y/180,.27).unproject(lens).sub(lens.position).normalize()
+    const p=lens.position.clone()
+    for(let i=0;i<2000&&p.y>c.height(p.x,p.z);i++)p.addScaledVector(axis,.03)
+    assert.ok(p.y<=c.height(p.x,p.z))
+    assert.equal(c.surface(p.x,p.z)==='Bunker',sand,'column '+x)
+  }
 })
 
 test('the live reverse views follow shifted fairway and rough landings on both grades',()=>{
@@ -122,5 +137,37 @@ test('the live reverse views follow shifted fairway and rough landings on both g
     }
     assert.equal(r.state,'result')
     assert.equal(r.ball.phase,'rest')
+  }
+})
+
+test('a shot into the corner bunker loses its rebound, then plays out of sand',()=>{
+  const r=new Round(14)
+  r.aim+=.038
+  r.fire(1.05)
+  r.tick(45)
+  assert.equal(r.ball.lie,'Bunker')
+  assert.equal(r.ball.bounces,1)
+  near(r.current.x,-14.97,.05)
+  near(-r.current.z,240.96,.05)
+  r.advance()
+  assert.equal(r.lie,'Bunker')
+  assert.ok(r.predicted.carry>65)
+})
+
+test('the outside rope and trees stay off the turning fairway',()=>{
+  const c=new Round(14).course
+  for(let j=0;j<198;j++){
+    const d=272+.86*j
+    const x=doglegRope(c,d,0)+.43
+    assert.ok(c.cut(x,d)>1.7)
+    assert.ok(c.sand(x,d)>1)
+  }
+  const trees=doglegWoods(c)
+  assert.ok(trees.length>500)
+  for(const {x,y,d,h} of trees){
+    const depth=c.height(x,-d)-y
+    assert.ok(depth>=0&&depth<.2*h,'roots '+x+', '+d)
+    assert.ok(c.cut(x,d)>1.5&&c.sand(x,d)>1.5)
+    assert.ok(d< -25||d>25||Math.abs(x)>7,'tee corridor')
   }
 })

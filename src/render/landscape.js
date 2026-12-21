@@ -122,6 +122,22 @@ export function lighting(scene,c) {
         front+=.23*(1.-smoothstep(.022,.186,dir.y));
         col=mix(front,dome+.138*veil+.074*(1.-smoothstep(.08,.31,dir.y)),toward);
         ` : ''}
+        ${c.number===14?`
+        // A low sun faces the tee. The far side of the dogleg
+        // looks back across a hazy band below the inland hills.
+        float altitude=asin(dir.y);
+        float az=dir.x*(1.+.42*abs(dir.x));
+        vec2 windUv=vec2(.193-.194*az,.383+1.62*altitude-.022*az);
+        float cloudLayer=smoothstep(.27,.72,texture2D(env,windUv,2.5).r);
+        float haze=.043*(1.-smoothstep(.021,.23,altitude));
+        vec3 air=mix(vec3(.534,.658,.706),vec3(.069,.186,.358),smoothstep(-.048,.49,altitude));
+        float glowSun=exp(-6.8*r);
+        float flecks=smoothstep(.18,.61,texture2D(env,vec2(.641+.192*az,.456+1.29*altitude),4.1).b);
+        air+=(.101*cloudLayer+.119*flecks)*(1.-smoothstep(.113,.302,altitude))+haze;
+        air+=.039*smoothstep(.59,.91,dir.z);
+        air+=vec3(.286,.213,.178)*glowSun+.49*exp(-16330.*r*r);
+        col=mix(col,air,.94-.377*smoothstep(.36,.84,dir.x));
+        `:''}
         ${c.number===13?`
         float altitude=asin(dir.y);
         float yaw=atan(dir.x,-dir.z);
@@ -177,7 +193,7 @@ export function lighting(scene,c) {
   const glow=new T.ShaderMaterial({
     // The sky shader has already integrated the glow of the morning
     // sun. Apply veiling glare only to the foreground on shots facing the low sun.
-    transparent:true,depthTest:first||c.number===9||c.number===10||c.number===13,depthFunc:T.GreaterDepth,depthWrite:false,
+    transparent:true,depthTest:first||c.number===9||c.number===10||c.number===13||c.number===14,depthFunc:T.GreaterDepth,depthWrite:false,
     blending:first?T.CustomBlending:T.AdditiveBlending,
     blendSrc:T.OneFactor,blendDst:T.OneMinusSrcAlphaFactor,
     uniforms:{onBank,sun:{value:direction}},
@@ -220,6 +236,9 @@ export function lighting(scene,c) {
         float haze=smoothstep(.88,.97,sun.z);
         float veil=.186*exp(-13.*d*d)+.024*exp(-3.1*d);
         gl_FragColor=vec4(vec3(1.,.72,.39),strength*(mix(scatter,veil,haze)+.078*ghost));
+        ` : c.number===14 ? `
+        float veil=.29*exp(-10.6*d*d)+.047*exp(-5.4*d);
+        gl_FragColor=vec4(vec3(1.,.683,.324),strength*veil);
         ` : c.number===13 ? `
         float low=smoothstep(.96,.994,-viewSun.z);
         float veil=.284*exp(-10.4*d*d)+.115*exp(-14.*d);
@@ -263,7 +282,7 @@ export function updateLight(light,c,origin,round){
   if(c.number===14){
     const turn=smooth(64,217,-origin.z)
     const near=smooth(306,435,-origin.z)
-    direction.set(-.279-.037*turn-.26*near,.15+.068*turn,-1+.17*turn).normalize()
+    direction.set(-.289-.027*turn-.26*near,.191+.027*turn,-1+.17*turn).normalize()
     light.intensity=7.85
   }
   if(c.number===13){
@@ -415,6 +434,96 @@ export function ocean(scene,c,sun=c.sun) {
   const sea=mesh(scene,new T.PlaneGeometry(4500,4500),mat,0,c.sea,-c.length*.5,false)
   sea.rotation.x=-Math.PI/2
   return time
+}
+
+// The reverse angles on either side of the dogleg share the same
+// stands of trees. Root each tree in the bank, including the far ridge.
+export function doglegWoods(c){
+  const rng=random(7414)
+  const forest=[]
+  for(let j=0;j<64;j++){
+    const x=-164+.96*j,d=117+13*rng()
+    const h=2+4*rng()
+    forest.push({x,d,y:c.height(x,-d)-.2,h,w:h*1.21,type:j%3,light:.47})
+  }
+  const bank=random(1492)
+  for(let i=0;i<74;i++){
+    const d=328+62*bank(),x=c.center(d)+43+31*bank()
+    if(d>374&&x>127&&x<161||d>344&&x>99&&x<137&&d<366||d<346&&x<105)continue
+    const h=8+11*bank()
+    forest.push({x,d,y:c.height(x,-d)-.06*h,h,w:.88*h,type:i%3,light:.72+.39*bank()})
+  }
+  for(let i=0;i<38;i++){
+    const d=355+26*bank(),x=131+41*bank(),h=11+13*bank()
+    forest.push({x,d,y:c.height(x,-d)-.07*h,h,w:h*.96,type:i%3,light:.89})
+  }
+  for(let i=0;i<43;i++){
+    const d=189+51*bank(),x=c.center(d)+35+13*bank()
+    const h=7+10*bank()
+    forest.push({x,d,y:c.height(x,-d)-.05*h,h,w:.85*h,type:i%3,light:1.06})
+  }
+  for(let i=0;i<55;i++){
+    const d=111+71*bank(),x=12+15*bank(),h=10+13*bank()
+    forest.push({x,d,y:c.height(x,-d)-.09*h,h,w:h*1.1,type:i%3,light:.94})
+  }
+  for(let i=0;i<72;i++){
+    const d=259+65*bank(),x=87+26*bank(),h=11.7+12*bank()
+    forest.push({x,d,y:c.height(x,-d)-.08*h,h,w:h*.97,type:i%3,light:.72+.21*bank()})
+  }
+  for(let i=0;i<92;i++){
+    const d=258+i*1.2,x=c.center(d)-44-19*bank(),h=3.32+5.6*bank()
+    forest.push({x,d,y:c.height(x,-d)-.08*h,h,w:h*1.12,type:i%3,light:.66+.23*bank()})
+  }
+  for(let i=0;i<102;i++){
+    const x=-3+i*1.25,d=52+37*bank(),h=5.3+5.1*bank()
+    if(c.cut(x,d)<2.25)continue
+    forest.push({x,d,y:c.height(x,-d)-.16*h,h,w:h*1.15,type:i%3,light:.47+.17*bank()})
+  }
+  // Pines across the bend, and the inland ridge beyond the tee.
+  for(let i=0;i<35;i++){
+    const d=229+27*bank(),x=32+23*bank(),h=12+12*bank()
+    forest.push({x,d,y:c.height(x,-d)-.08*h,h,w:h*1.03,type:i%3,light:.74+.17*bank()})
+  }
+  for(let i=0;i<107;i++){
+    const d=-64+14*bank(),x=-116+i*1.46,h=5+8.6*bank()
+    forest.push({x,d,y:c.height(x,-d)-.11*h,h,w:h*1.38,type:i%3,light:.54+.24*bank()})
+  }
+  for(let j=0;j<48;j++){
+    const x=c.center(230)+54+46*rng(),d=140+85*rng()
+    const h=7+9*rng()
+    forest.push({x,d,y:c.height(x,-d),h,w:1.14*h,type:j%3,light:.86})
+  }
+  for(let j=0;j<52;j++){
+    const d=335+45*rng(),x=140+54*rng(),h=7+12*rng()
+    forest.push({x,d,y:c.height(x,-d),h,w:1.21*h,type:j%3,light:.91})
+  }
+  for(let j=0;j<85;j++){
+    const x=87+144*rng(),d=537+24*rng(),h=3+7*rng()
+    forest.push({x,d,y:c.height(x,-d),h,w:1.2*h,type:j%3,light:.82})
+  }
+  return forest
+}
+
+// Hills across the water in both views back down the fourteenth.
+// Keep the foot of the ridge beyond the western edge of the course.
+function inlandRidge(scene,c){
+  const ridge=new T.PlaneGeometry(1,1,218,8)
+  const pos=ridge.attributes.position
+  const color=new T.BufferAttribute(new Float32Array(pos.count*3),3)
+  const rng=random(14213)
+  for(let i=0;i<pos.count;i++){
+    const t=pos.getX(i)+.5,h=pos.getY(i)+.5
+    const x=59-802*t-38*h
+    const z=94+76*h-394*smooth(.54,1,t)
+    const peak=16+16*Math.exp(-75*(t-.475)**2)-8*smooth(.65,.9,t)
+    const crest=peak+2.31*Math.sin(t*24)+1.27*Math.sin(t*46)
+    const y=c.sea-4+smooth(0,1,h)*(crest-c.sea+4)+1.52*rng()
+    const light=.9+.14*rng()+.17*smooth(.71,1,h)+.1*Math.cos(45*t+2.71*h)
+    pos.setXYZ(i,x,y,z)
+    color.setXYZ(i,.098*light,.151*light,.133*light)
+  }
+  ridge.setAttribute('color',color)
+  mesh(scene,ridge,new T.MeshBasicMaterial({vertexColors:true,fog:false,side:T.DoubleSide}),0,0,0,false)
 }
 
 export function forest(scene,c,shade) {
@@ -709,24 +818,8 @@ export function forest(scene,c,shade) {
     }
   }
   if(c.number===14){
-    for(let j=0;j<64;j++){
-      const x=-164+.96*j,d=117+13*rng()
-      const h=2+4*rng()
-      forest.push({x,d,y:10.8-4*Math.pow((j-32)/32,2),h,w:h*.91,type:j%3,light:.47})
-    }
-    for(let j=0;j<48;j++){
-      const x=c.center(230)+54+46*rng(),d=140+85*rng()
-      const h=7+9*rng()
-      forest.push({x,d,y:c.height(x,-d),h,w:1.14*h,type:j%3,light:.86})
-    }
-    for(let j=0;j<52;j++){
-      const d=335+45*rng(),x=140+54*rng(),h=7+12*rng()
-      forest.push({x,d,y:c.height(x,-d),h,w:1.21*h,type:j%3,light:.91})
-    }
-    for(let j=0;j<85;j++){
-      const x=87+144*rng(),d=537+24*rng(),h=3+7*rng()
-      forest.push({x,d,y:c.height(x,-d),h,w:1.2*h,type:j%3,light:.82})
-    }
+    forest.push(...doglegWoods(c))
+    inlandRidge(scene,c)
   }
   if(c.number===13){
     for(let i=0;i<125;i++){

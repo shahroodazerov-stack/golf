@@ -426,6 +426,10 @@ export function firstApproachGallery(c){
   return fans
 }
 
+export function doglegRope(c,d,row){
+  return c.center(d)-c.width(d)-2.16-row*.72-4.48*smooth(354,299,d)
+}
+
 export function gallery(scene,c,models,shade){
   const rng=random(c.number*19223)
   const time={value:0},cheer={value:0,target:{value:new T.Vector3()}}
@@ -759,21 +763,18 @@ export function gallery(scene,c,models,shade){
   }
   if(c.number===14){
     for(let j=0;j<3;j++){
-      for(let i=0;i<147;i++){
-        const d=326+i*.69
-        const x=81+.45*(d-326)-.83*j+rng()*.31
-        if(rng()>.13)far.push({x,y:c.height(x,-d),z:-d,yaw:.96})
-      }
       for(let i=0;i<55;i++){
         const d=9.7+i*.67
-        const x=4.01-.056*d+j*.68+rng()*.24
+        const x=5.13-.108*d+j*.69+rng()*.29
         if(d>12&&rng()>.21)near.push({x,y:c.height(x,-d),z:-d,yaw:-1.31})
-        const left=-5.49-.166*d-j*.64
+        const left=-5.73-.212*d-j*.64
         if(rng()>.09)fan(left,d,1.1)
       }
+      // Follow the outside of the dogleg. A straight row would
+      // cut through the fairway below the green.
       for(let i=0;i<198;i++){
         const d=272+i*.86
-        const x=c.center(d)-23.81-j*.72-11*smooth(354,299,d)
+        const x=doglegRope(c,d,j)+rng()*.43
         if(rng()>.16)fan(x,d,.75)
       }
       for(let i=0;i<42;i++){
@@ -841,6 +842,12 @@ export function gallery(scene,c,models,shade){
       const marker=mesh(scene,shape,cube,x,c.height(x,-d)+.094,-d)
       marker.rotation.y=angle
     }
+  }else if(c.number===14){
+    cube.color.setScalar(.49)
+    for(const [x,d,angle] of [[-1.734,-.1,.32],[1.66,.28,-.34]]){
+      const marker=box(scene,cube,x,c.height(x,-d)+.104,-d,.207,.207,.207)
+      marker.rotation.y=angle
+    }
   }else for(const x of [-1.72,1.665]){
     const marker=box(scene,cube,x,c.height(x,0)+.094,0,.188,.188,.188)
     marker.rotation.y=x<0?.53:-.47
@@ -890,40 +897,87 @@ export function gallery(scene,c,models,shade){
     letters.emissive.setScalar(.29)
     const board=mesh(scene,new T.PlaneGeometry(8.98,2.63),letters,165.9,c.height(165.9,-489)+1.59,-489)
     board.rotation.y=-.57
-    const placard=mesh(scene,new T.PlaneGeometry(.88,1.96),sign,2.56,.99,-10.01)
+    const placard=mesh(scene,new T.PlaneGeometry(.88,1.74),sign,2.56,1.29,-10.01)
     placard.rotation.y=-.36
     const pieces=new T.Group()
-    for(const [x,d,w] of [[7.75,18.31,5.87],[6.74,25.96,5.96],[4.29,31.6,6.22],[85,323,9.3],[77,318,10.12]]){
+    for(const [x,d,w] of [[5.9,21.51,5.17],[4.99,27.4,5.07],[2.48,36.1,4.99]]){
       const y=c.height(x,-d)
-      const roof=mesh(pieces,new T.ConeGeometry(w*.79,w*.334,4),0xf9f7ed,x,y+2.3+w*.167,-d)
-      roof.rotation.y=.78
+      // Stretched fabric slopes more steeply beside the mast.
+      const top=new T.ConeGeometry(w*.758,w*.34,4,9)
+      const p=top.attributes.position
+      for(let i=0;i<p.count;i++){
+        const t=Math.max(0,.5+p.getY(i)/(w*.34))
+        p.setY(i,w*.34*t**1.71)
+      }
+      top.computeVertexNormals()
+      const roof=mesh(pieces,top,0xfffef5,x,y+2.27,-d)
+      roof.rotation.y=Math.PI*.25
       for(const sx of [-1,1])for(const sz of [-1,1])box(pieces,0xe1e0d5,x+sx*w*.49,y+1.11,-d+sz*w*.49,.067,2.54,.067)
     }
-    for(const [x,d,w,yaw] of [[39.5,250.74,18,-3.74],[166,388,15.1,3.23],[180,389,12.3,3.02],[174,407,13.14,3.44],[20,41,15.7,-.57]]){
+    for(const [x,d,w,yaw,tall] of [
+      [29.88,238.89,10.32,-1.91],[29.22,251.29,9.47,-1.78],
+      [154,395,14.1,-2.65,true],[83.6,345.6,15.47,-.76],[95,334.6,12.53,-.68],
+      [136,385,10.2,-2.89],[144,389,7.42,-2.67],[166,388,15.1,3.23],
+      [180,389,12.3,3.02],[174,407,13.14,3.44],[20,41,15.7,-.57]
+    ]){
       const y=c.height(x,-d)
       const house=new T.Group()
       pieces.add(house)
       house.position.set(x,y,-d)
       house.rotation.y=yaw
-      box(house,0xe9e7db,0,.83,0,w,6.33,8)
+      const facade=tall?0x999f9a:x<100?0xb6b9b4:0x909493
+      house.scale.y=tall?1.23:x<100?.61:.56
+      box(house,facade,0,.63,0,w,6.93,8)
+      const gable=new T.CylinderGeometry(4.62,4.62,w,3)
+        .rotateX(-Math.PI*.5).rotateY(Math.PI*.5).scale(1,.173,1)
+      mesh(house,gable,facade,0,4.3,0)
       for(const k of [-1,1]){
         const roof=box(house,0x4c4b40,0,4.54,k*2.14,w+.7,.24,4.63)
         roof.rotation.x=k*.284
       }
-      for(const q of [-.38,-.16,.08,.34]){
-        box(house,0x414944,w*q,2.69,4.01,1.77,1.44,.11)
-        for(const k of [-1,1])box(house,0x8daba5,w*q+k*.42,2.71,4.08,.73,1.21,.05)
+      for(const side of [-1,1]){
+        const z=4*side
+        for(const q of [-.38,-.16,.08,.34]){
+          const width=w*.168
+          box(house,0x354344,w*q,2.83,z*1.01,width,1.49,.11)
+          for(const k of [-1,1])box(house,0x274657,w*q+k*width*.236,2.85,z*1.02,width*.43,1.27,.05)
+          box(house,facade,w*q,2.02,z*1.036,width+.12,.098,.31)
+        }
+        box(house,0x423d35,0,3.87,z*1.042,w+.28,.14,.36)
+        for(const k of [-1,1])box(house,0x5a3329,w*k*.219,.62,z*1.015,2.41,2.54,.067)
       }
-      box(house,0x7e3a27,w*.19,.34,4.05,2.14,2.4,.067)
       box(house,0xccc3a8,w*.26,5,.63,1.2,2.5,1.48)
     }
     for(const side of [-1,1]){
-      const panel=mesh(scene,new T.PlaneGeometry(4.26,.91),tournamentBanner(),3.82*side,.49,-.53)
-      panel.rotation.y=-1.48*side
+      const right=side>0
+      const banner=tournamentBanner()
+      banner.color.setScalar(right?.69:.54)
+      if(right){
+        banner.emissiveMap=banner.map
+        banner.emissive.setRGB(.38,.41,.48)
+      }
+      const panel=mesh(scene,new T.PlaneGeometry(right?5.31:6.08,.94),banner,right?3.47:-5.63,.479,right?-4.55:-4.61)
+      panel.rotation.set(-.21,right?-1.46:1.96,0,'YXZ')
       for(const d of [17.3,27.31,43.29]){
         const x=-d*.118+side*1.41
         box(scene,cube,x,c.height(x,-d)+.09,-d,.18,.18,.18)
       }
+    }
+    // Fence on the right boundary, above the trap at the dogleg.
+    let previousPost
+    for(let j=0;j<=18;j++){
+      const x=67+.79*j,d=322.3-3.61*j
+      const h=c.height(x,-d)
+      box(pieces,0xc2bca7,x,h+.72,-d,.205,1.88,.23)
+      const p=new T.Vector3(x,h+.12,-d)
+      if(previousPost){
+        const mid=p.clone().lerp(previousPost,.5)
+        for(const up of [.17,1.34]){
+          const rail=box(pieces,0xb9b49f,mid.x,mid.y+up,mid.z,.13,.13,p.distanceTo(previousPost)+.09)
+          rail.lookAt(p.x,p.y+up,p.z)
+        }
+      }
+      previousPost=p
     }
     mergeStructures(scene,pieces)
     return {time,cheer}

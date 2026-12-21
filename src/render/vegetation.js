@@ -123,10 +123,18 @@ export function foreground(scene,c,model){
     }
   }
   if(c.number===14){
-    for(const [x,d,h] of [[5.9,28,8.2],[2.9,39,10],[16,255,9.3],[22,249,13.2],
-      [161,388,11.4],[120,390,9.46],[97,373,11.67],[103,432,10.82],[151,417,9.26],
+    for(const [x,d,h] of [[9.16,28,8.86],[3.26,43,10.3],[16,238,10.3],[29,254,14.2],
+      [161,388,11.4],[118.4,380.33,10.58],[100,366,12.67],[96.5,450,10.82],[151,417,9.26],
       [152,500,10.43],[168,501,9.7],[181,492,10.39],[189,488,13.8]]){
       tree(x,d,h,randomize()*3.14)
+    }
+    // Low bushes and clumps beneath the house windows.
+    for(const [x,d,dx,dd,n] of [[129,390,.86,.44,31],[10,224,.2,.85,42]]){
+      for(let i=0;i<n;i++){
+        const px=x+dx*i+randomize()*.78,pd=d+dd*i+.88*randomize()
+        const w=.69+randomize()*.77
+        bush(px,c.height(px,-pd)+.58,-pd,w,w*.77,61)
+      }
     }
     for(let i=0;i<37;i++){
       const x=149+i*1.13,d=494-.46*(x-149)+1.3*randomize()
@@ -293,6 +301,18 @@ export function foreground(scene,c,model){
       tee.spray(root,.86,.47,56,.41+.27*rng(),1.24)
     }
     tee.finish(scene,{clip:.28,shadow:false})
+  }
+  if(c.number===14){
+    const pos=(x,d)=>new T.Vector3(x,c.height(x,-d)-.068,-d)
+    const stand=canopy(14305),rng=random(7481)
+    layeredPine(pos(.97,61),11.1,11.46,.184,stand,rng,-.84)
+    layeredPine(pos(84.26,354.8),15.58,16.2,.147,stand,rng,.95)
+    stand.oak(pos(114.36,384.78),11.96,13.1,{light:1.15,density:34})
+    stand.oak(pos(134.66,399.15),8.39,9.1,{light:1.13,density:31})
+    for(const [x,d,h] of [[140.32,394.8,2.68],[151.43,402.25,2.31],[127.8,388.7,3.24]]){
+      stand.oak(pos(x,d),h,h*.9,{light:.98,density:21})
+    }
+    stand.finish(scene,{clip:.29,shadow:false})
   }
   if(c.number===16){
     const pos=(x,d)=>new T.Vector3(x,c.height(x,-d),-d)

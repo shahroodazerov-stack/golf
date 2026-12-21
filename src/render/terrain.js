@@ -26,7 +26,7 @@ export function surfaceMesh(course) {
       d=243
     }
     rows.push(d)
-    const dense=d<14||course.number===13&&d>232&&d<321||course.number===16&&d>220&&d<302||course.number===3&&d>242&&d<285||course.number===2&&d>235&&d<311||d>course.length-28||sixth&&d>240&&d<304||eighth&&d>203&&d<339
+    const dense=d<14||course.number===14&&d>232&&d<267||course.number===13&&d>232&&d<321||course.number===16&&d>220&&d<302||course.number===3&&d>242&&d<285||course.number===2&&d>235&&d<311||d>course.length-28||sixth&&d>240&&d<304||eighth&&d>203&&d<339
     if(d<-8||d>course.length+32)d+=course.number===9&&d>0?(d<600?1.12:2.7):3.6
     else d+=dense?.32:.74
   }
@@ -428,6 +428,32 @@ const terrainColor = `
     float farShade=(1.-smoothstep(.5,2.47,abs(branch-12.2+2.66*broad)))*.72;
     canopy=mix(max(.81,canopy),1.-max(.84*canopyEdge,farShade),shortGrass);
     base*=mix(vec3(1.17,1.16,.97),vec3(.77,.79,.76),putting);
+    float shade=1.-smoothstep(2.6,8.4,dTee+.22*q.x);
+    float outside=smoothstep(4.9,8.2,abs(q.x+.121*dTee));
+    float slope=smoothstep(219.,281.,dTee)*(1.-smoothstep(427.,446.,dTee));
+    float inside=smoothstep(310.,360.,dTee)*(1.-smoothstep(404.,425.,dTee));
+    float branchShade=1.-smoothstep(.86,3.1,abs(q.x-.67*(dTee-404.)-106.+7.3*broad+2.*noise));
+    float textureWeight=1.73*mottling+.52*noise+.93*grain;
+    float corner=smoothstep(151.,206.,dTee)*(1.-smoothstep(307.,379.,dTee));
+    float apronShade=smoothstep(11.,24.,q.x)*smoothstep(269.,277.,dTee)*(1.-smoothstep(284.,296.,dTee));
+    float sand=mix(.38,1.,smoothstep(.01,.8,trap));
+    base*=mix(vec3(1.),vec3(1.06,1.067,1.087),corner*sand);
+    canopy*=1.-.89*apronShade;
+    base*=mix(vec3(1.),vec3(.76,.776,.957),apronShade*(1.-sand));
+    base*=mix(vec3(1.),vec3(.785,.86,.884),slope);
+    base*=1.+textureWeight*(1.-shortGrass);
+    base*=mix(vec3(1.),vec3(.53,.57,.55),shade*outside);
+    float grassEdge=smoothstep(437.27,437.68,dTee+.49*(q.x-131.)+.087*noise+.13*broad);
+    float left=smoothstep(125.,128.,q.x)*(1.-smoothstep(133.,138.,q.x));
+    float crown=smoothstep(377.,391.,dTee)*(1.-smoothstep(419.,432.,dTee));
+    float gap=abs(dTee+.63*q.x-482.46+1.94*broad+.64*noise);
+    float leafShade=1.-smoothstep(3.5,9.3,gap);
+    float farShadeLine=1.-smoothstep(.84,3.,abs(gap-10.44+3.1*mottling));
+    float branches=max(leafShade,farShadeLine*.73);
+    float treeShade=crown*branches*(1.-smoothstep(7.,14.,abs(q.x-.33*(dTee-412.)-110.)));
+    base*=1.-.63*left*grassEdge*(1.-smoothstep(440.,444.,dTee));
+    base*=mix(vec3(1.),vec3(.686,.702,.757),1.-smoothstep(1.8,5.1,dTee));
+    canopy*=1.-max(treeShade*.88,inside*branchShade*.87);
     float hay=smoothstep(17.,19.,uv.y+noise*4.+broad*7.)*(1.-smoothstep(23.,26.,uv.y+broad*8.))*smoothstep(-4.,3.,uv.x);
     base=mix(base,vec3(.41,.349,.1)*(1.+grain*4.+mottling*2.8+noise*3.),hay);
   }

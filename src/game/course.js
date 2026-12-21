@@ -42,7 +42,7 @@ const drives = [
   [],
   [],
   [],
-  [[220,-24,4.2,5.9],[202,20,5.1,8.3],[212,20,4.2,7.5],[224,21,6,8.8],[243,17,5,4.2],[260,28,4.2,7.1]],
+  [[220,-24,4.2,5.9],[243,14.19,4.12,2.7],[247.9,19.31,1.48,1.18],[251,26.41,3.17,2.25],[256.43,31.12,4.21,4.29],[281,38.91,4.72,7.66]],
   [[252,-21,4.6,8],[264,-21,4.16,5.2],[268,-12,3.7,8.1],[276,-21,4.2,4.1],[285,-19,4.6,5.22],[292,-19,3.8,4.8],[324,12,5,5.5]],
   [],
   [],
@@ -1305,6 +1305,14 @@ export class Course {
       const valley=9.42+.044*(along+33)+.13*grain+.022*across
       surround+=back*(valley-surround)
       surround-=.89*smooth(-5,-13,across)*smooth(3,14,along)*smooth(41,31,along)
+      // The cart path and crowd run down the left bank into
+      // the hollow. The homes on the other side follow the ridge.
+      surround-=2.4*smooth(-15,-32,side)*smooth(246,279,d)*smooth(384,345,d)
+      surround+=1.9*smooth(31,51,side)*smooth(275,343,d)*smooth(405,373,d)
+      const grove=smooth(45,89,d)*smooth(153,111,d)
+      surround-=1.93*grove*smooth(-13,-44,x)
+      surround-=3.19*smooth(75,118,d)*smooth(174,128,d)*smooth(.2,-47,x)
+      surround+=1.07*smooth(9,19,d)*smooth(50,24,d)*smooth(.4,6,x)
     }
     if(this.number===13){
       const side=x-this.center(d)
@@ -1450,6 +1458,12 @@ export class Course {
         const shoulder=-.96+.78*smooth(232,254,d)+.078*4.5*Math.tanh(side/4.5)
         ground+=w*(shoulder-.25*(1-smooth(0,13,Math.abs(d-244))))
       }
+      // Lower the right shoulder into a string of small traps.
+      if(x> -19.75&&x<20&&d>229&&d<273){
+        const shelf=smooth(-19.75,-8,x)*smooth(20,7,x)*smooth(229,242,d)*smooth(273,258,d)
+        const level=.213-.037*(d-251)+.004*x+.051*grain+.016*smooth(2,7,x)
+        ground+=shelf*(level-ground)
+      }
       const along=.458*u+.889*v,across=.889*u-.458*v
       if(along> -80&&along< -30.65){
         const w=smooth(-80,-53,along)*smooth(-30.65,-40,along)*smooth(22,11,Math.abs(across))
@@ -1499,6 +1513,9 @@ export class Course {
       const shelf=smooth(251,261,d)*smooth(286,281,d)*smooth(5,9,x)*smooth(24,20,x)
       const depth=.76-.64*shelf
       return ground-depth*smooth(1.9,-1.7,bunker)+(.10-.082*shelf)*smooth(1.6,.25,Math.abs(bunker))
+    }
+    if(this.number===14&&d>231&&d<295&&bunker<2){
+      return ground-.52*smooth(.91,-1.8,bunker)+.094*smooth(.88,.13,Math.abs(bunker))
     }
     if(this.number===13&&d>218&&d<330&&bunker<2){
       return ground-.68*smooth(1.04,-1.94,bunker)+.096*smooth(1.42,.17,Math.abs(bunker))
