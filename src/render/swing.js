@@ -1,7 +1,7 @@
 import { Euler,Matrix4,Quaternion,Vector3 } from 'three'
 import { clamp, smooth, RADIUS, puttSpeed, launch } from '../game/physics.js'
 import { chipClub, chipImpact, chipBody, shortChip } from './chip.js'
-import { wedgeBody, wedgeClub } from './wedge.js'
+import { fullTake, wedgeBody, wedgeClub } from './wedge.js'
 import { woodBody, woodClub, woodStrike, driverOffset } from './wood.js'
 import { lobFull, lobPitch, fullBody, pitchBody, sandLow, sandHigh } from './lob.js'
 import { ironBody, ironClub, pwClub, nineClub, nineCarry } from './iron-motion.js'
@@ -128,9 +128,14 @@ function ironSlide(t,shaft,length,sand=false){
 
 // The sand wedge sets the wrists earlier than the woods. Return the
 // club to vertical before letting the right arm fall away from the grip.
-function wedgePose(t,height){
+function wedgePose(t,height,raised,amount){
   const [,x,y,z,hip,pitch,chest,roll,nod,turn,...bends]=interpolate(t,wedgeBody)
-  const [,gx,gy,gz,sx,sy,sz,twist]=interpolate(t,wedgeClub)
+  const row=interpolate(t,wedgeClub)
+  if(raised){
+    const blend=amount*(1-smooth(-2.2,-.86,t))
+    for(let i=1;i<row.length;i++)row[i]+=blend*(raised[i-1]-row[i])
+  }
+  const [,gx,gy,gz,sx,sy,sz,twist]=row
   const reach=.493
   const grip=vector(gx,gy,gz)
   const shaft=vector(sx,sy,sz).normalize()
@@ -843,10 +848,102 @@ export function shotPose(r,time,ground){
     flight?.launchSpeed,flight?.launchLoft,flight?.launchYaw,flight?.firstBounce)
 }
 
+// At the shorter setting the club starts three frames later
+// and skips the pause at the top. Interpolate the poses so that
+// crossing into a full backswing never snaps the wrists.
+const halfTake=fullTake.filter(([t])=>t<=-9.5||t>=-5.5)
+  .map(([t,...row])=>[t+(t<=-9.5?3:0),...row])
+
+function highTime(t,power,speed,wide){
+  const clock=t*(1+.54*(speed/38-1)*smooth(-7,-11,t))
+  const a=interpolate(clock,halfTake),b=interpolate(t,fullTake)
+  const w=smooth(.98,1,power)
+  const [,frame,...values]=a.map((v,i)=>v+w*(b[i]-v))
+  const rest=t*(1+(strokeTempo(11,'Full',power)-1)*smooth(-22,-6,t))
+  return [rest+wide*(frame-rest)*(1-smooth(-.5,-.15,t)),values]
+}
+
+// The high releases are set up farther from the ball.
+function openWedge(p,t,height,loft,yaw,wide){
+  const scale=vector(1,.906,1)
+  const reach=.17*wide
+  p.reach+=reach
+  const crouch=1-smooth(-.2,8.5,t)
+  const wait=1-smooth(-18,-15.2,t)
+  p.pelvis.y-=.053*wide*crouch
+  p.pelvis.z-=.064*wide*crouch
+  p.stance+=.005*wide
+  p.armEase=.0025*wide
+  p.extendShoulder=wide
+  // Shift the weight and trail shoulder into an open face.
+  const shift=wide*smooth(-6,-.4,t)*(1-smooth(.9,4.3,t))
+  const across=clamp(yaw,-.28,.46)*shift
+  p.pelvis.x+=.232*across
+  p.pelvis.y-=.044*Math.abs(across)
+  p.pelvis.z+=.063*Math.abs(across)
+  p.shoulder=(sign,point)=>{
+    if(sign<0)point.x+=.073*Math.max(0,across)
+  }
+  p.bends[2]-=.06*crouch*wide
+  p.bends[3]-=.09*crouch*wide
+  const after=smooth(6,15,t)
+  p.grip.z-=wide*(.018*after+.045*smooth(.9,3,t)*(1-smooth(6.5,11,t)))
+  const ground=wait+smooth(-2.9,-.71,t)*(1-smooth(.44,3.75,t))
+  if(!ground)return p
+  // Set loft first. Change lie about that face normal so the
+  // grooves stay tangent to the ball as the hands come in.
+  const base=48*rad
+  const turn=new Quaternion().setFromAxisAngle(vector(0,0,1),ground*wide*clamp(loft-base,-.12,.14))
+  const face=vector(Math.cos(base),Math.sin(base),0).applyQuaternion(turn)
+  turn.premultiply(new Quaternion().setFromAxisAngle(face,-(.352-.067*smooth(.04,.142,loft-base)+.076*wait)*wide*ground))
+  const up=p.shaft.clone().multiply(scale).normalize()
+  const x=vector(1,0,0).applyQuaternion(p.clubQ).multiply(scale).projectOnPlane(up)
+  // Transport the swing plane to the new lie in metres. Turning
+  // only the shaft would send the head across the line at impact.
+  const origin=vector(.062,.804*.906-RADIUS,-.232)
+  const rest=origin.clone().normalize().negate()
+  const normal=rest.clone().applyQuaternion(turn)
+  const forward=vector(1,0,0)
+  const tangent=forward.clone().projectOnPlane(rest).normalize()
+  const target=forward.clone().projectOnPlane(normal).normalize()
+  const orient=(a,b)=>new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(a,b,vector().crossVectors(a,b)))
+  const path=orient(target,normal).multiply(orient(tangent,rest).invert())
+  const track=up.clone().applyQuaternion(path)
+  const adjust=new Quaternion().setFromUnitVectors(up.applyQuaternion(turn),track)
+  const axis=track.divide(scale).normalize()
+  x.applyQuaternion(turn).applyQuaternion(adjust)
+  const moved=origin.clone().applyQuaternion(turn).sub(origin)
+  p.grip.add(moved.divide(scale))
+  p.grip.z+=ground*reach
+  // Take out the change in tangent speed, then lift the heel
+  // after contact. The more open shots descend less steeply.
+  const stroke=t*(1-smooth(.025,.55,Math.abs(t)))*wide
+  p.grip.addScaledVector(tangent.sub(target).divide(scale),1.18*origin.length()*stroke)
+  p.grip.y+=wait*.016*wide-stroke*(.024-.013*smooth(.04,.10,loft-base)-.18*t)
+  const twist=-yaw*wide*(1-smooth(.15,2.5,Math.abs(t)))
+  if(twist){
+    const vertical=vector(0,1,0)
+    const ball=vector(0,height/.906,p.reach)
+    p.grip.sub(ball).applyAxisAngle(vertical,twist).add(ball)
+    axis.applyAxisAngle(vertical,twist)
+    x.applyAxisAngle(vertical,twist)
+  }
+  x.divide(scale).projectOnPlane(axis).normalize()
+  const q=orient(x,axis)
+  return {...p,clubQ:q,shaft:axis}
+}
+
 export function swingPose(time, club, type, power=1, height=.054, tapIn=false, speed, loft, yaw=0, firstBounce) {
   const t=time*30
   if(type==='Putt')return puttingPose(t,club,power,height,tapIn)
-  if(t<=-25.125&&type!=='Chip')return strokePose(t,club,type,power,height)
+  // Keep the measured checking wedge and the short partial stroke.
+  const sand=club.index===11&&type==='Full'&&height<=.039&&loft!==undefined
+  if(sand)speed??=launch({club,power,type}).v.length()
+  const high=sand?smooth(40,49,loft/rad)*smooth(.77,.92,speed/club.speed):0
+  if(t<=-25.125&&type!=='Chip'){
+    const p=strokePose(t,club,type,power,height)
+    return high?openWedge(p,t,height,loft,yaw,high):p
+  }
   speed??=launch({club,power,type}).v.length()
   // An almost stationary ball drops off its tee. Keep the leading
   // edge clear as it falls past the face.
@@ -877,11 +974,11 @@ export function swingPose(time, club, type, power=1, height=.054, tapIn=false, s
     const kick=.21*yaw*yaw+.08*Math.max(0,(standardLoft[club.index]-3)*rad-loft)
     frame*=1+kick*smooth(.1,.4,velocity)*(1-smooth(.01,1.72,Math.abs(t)))
   }
-  const p=strokePose(frame,club,type,power,height,firstBounce)
+  const [phase,raised]=high&&f<-.15?highTime(f,power,speed,high):[frame]
+  const p=raised?wedgePose(phase,height,raised,high):strokePose(phase,club,type,power,height,firstBounce)
   p.grip.x-=drawBack
   p.heel*=smooth(.07,.51,velocity)
-  // Only the pitching wedge currently has the trailing sole relief
-  // and wrist motion for this range of delivery off tight turf.
+  // The pitching wedge uses the shallower delivery off tight turf.
   const turf=club.index===9&&type==='Full'&&loft!==undefined&&height<=.039
   if((tee||turf)&&Math.abs(t)<4.1){
     const wedge=turf?smooth(.02,.12,velocity):0
@@ -895,7 +992,7 @@ export function swingPose(time, club, type, power=1, height=.054, tapIn=false, s
     const rest=1-smooth(-25.125,-25.125+20*compact,t)
     if(rest)return takeBack(p,strokePose(-30,club,type,power,height),rest,club.index<=10)
   }
-  return p
+  return high?openWedge(p,phase,height,loft,yaw,high):p
 }
 
 function strokePose(t,club,type,power,height,firstBounce){

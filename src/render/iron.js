@@ -26,13 +26,14 @@ function blade(index){
   const depth=width*.001
   // Relieve the wider sole on the two approach clubs. Their lower
   // contact leaves less room towards the toe on a cross-slope.
-  const floor=-RADIUS+(index===12?.00086:index===9||index===10?.0032:.0016)
+  // The opened 56° lands heel-first, so give the neck more relief.
+  const floor=-RADIUS+(index===12?.00086:index===9||index===10?.0032:index===11?.00262:.0016)
   function section(u){
     const f=sin(PI*(u-.5)),z=f*(f<0?.038:toe*.001)
     const arch=(1-abs(f)**3.1)**(1/3.1)
     const span=height*cs*.001*(1+.235*f)
     const middle=floor+.5*span+.0032*f*f
-    const relief=index===12&&f<0?.0088*f*f*arch:0
+    const relief=index>=11&&f<0?(index===11?.015:.0088)*f*f*arch:0
     const top=middle+.5*arch*span,base=middle-.5*arch*span+relief
     return {arch,z,top,base}
   }
@@ -56,9 +57,9 @@ function blade(index){
     const lip=.0015*arch,wall=.0056
     const y=t=>T.MathUtils.lerp(top,base,t)
     const point=(y,d)=>{
-      // A trailing grind on the pitching wedge leaves room to add
+      // A trailing grind on the wedges leaves room to add
       // loft from grass without changing the face or the shaft.
-      const grind=index===9?.249*d*arch*(1-T.MathUtils.smoothstep(y-base,.001,.017)):0
+      const grind=index===9||index===11?.249*d*arch*(1-T.MathUtils.smoothstep(y-base,.001,.017)):0
       return [faceX(y)-d*arch,y+grind,z]
     }
     return [

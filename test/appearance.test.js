@@ -957,3 +957,46 @@ test('the bare fingers open around the shaft before the blade is caught',()=>{
     }
   }
 })
+
+test('the sand wedge opens about the strike and clears the slope between ticks',()=>{
+  const r=new Round(),replay=new Replay(r)
+  const actor=new Golfer(new Scene(),asset)
+  const point=new Vector3()
+  for(const frame of [7319,23813,27768]){
+    replay.seek(frame)
+    const {origin,aim,club,type,power,course,predicted}=r
+    const ground=course.height(origin.x,origin.z)
+    const at=t=>{
+      const p=swingPose(t,club,type,power,origin.y-ground,false,
+        predicted.launchSpeed,predicted.launchLoft,predicted.launchYaw)
+      actor.update(origin,aim,club,type,t,power,ground,p,course)
+      actor.root.updateMatrixWorld(true)
+    }
+    at(0)
+    const {nearest,touch}=clubClearance(actor,origin)
+    assert.equal(touch.material.customProgramCacheKey(),'iron-face')
+    const normal=origin.clone().sub(nearest)
+    assert.ok(Math.abs(normal.length()-RADIUS)<1e-5)
+    assert.ok(Math.abs(Math.asin(normal.normalize().y)-predicted.launchLoft)<.0001)
+    const contact=touch.worldToLocal(nearest)
+    at(-1e-6)
+    const before=touch.localToWorld(contact.clone())
+    at(1e-6)
+    const velocity=touch.localToWorld(contact).sub(before).divideScalar(2e-6)
+    const down=new Vector3(Math.sin(aim),0,-Math.cos(aim))
+    assert.ok(velocity.dot(down)>32&&velocity.dot(down)<34)
+    assert.ok(velocity.y<-.7&&velocity.y>-1.5)
+    assert.ok(Math.abs(velocity.dot(new Vector3(-down.z,0,down.x)))<.18)
+    // The low point falls between the 240 Hz solver samples.
+    for(const offset of [-.125,-.08,-.04,-.02,0,.02,.04,.06,.08,.125]){
+      at(offset/30)
+      for(const part of actor.club.children.slice(-2)){
+        const pos=part.geometry.attributes.position
+        for(let i=0;i<pos.count;i++){
+          point.fromBufferAttribute(pos,i).applyMatrix4(part.matrixWorld)
+          assert.ok(point.y-course.height(point.x,point.z)>.0003,'heel at '+frame)
+        }
+      }
+    }
+  }
+})

@@ -1381,6 +1381,15 @@ function seventhTee(camera,frame){
 // Down-the-line iron views. Track static detail outside the player,
 // tracer and HUD. For each hole store the club, airborne frames and
 // [frames after impact, yaw, pitch] in focal-length-scaled radians.
+const highWedges={
+  3:[11,176,[[0,0,0],[4,0.2,2.7],[9,1.6,16.9],[14,4.1,39.8],[21,7.4,68.6],[31,9.8,92.3],[45,10.7,105.8],
+    [61,9.9,108.9],[78,8.2,103.3],[100,5.1,83],[124,2.8,59.5],[132,2.3,51.2]]],
+  11:[11,188,[[0,0,0],[4,0.3,2.7],[9,2.1,17.4],[14,5.3,40.8],[21,9.5,70.4],[31,12.7,95.8],[45,14.3,112.8],
+    [61,14.2,121.4],[78,13.2,123.3],[100,11,113.3],[124,8.9,94.9],[145,7.3,73.7]]],
+  13:[11,177.5,[[0,0,0],[4,-0.3,2.7],[9,-2.5,17.4],[14,-6.2,40.5],[21,-11,69.8],[31,-15.1,94.3],[45,-16.3,109.6],
+    [61,-16,115.5],[78,-14,113.4],[100,-9.8,97.8],[124,-6.3,76.1],[136,-4.8,63.5]]],
+}
+
 const irons={
   2:[5,213,[[0,0,0],[4,0.8,2.4],[9,6.2,12.8],[14,14.3,26.6],[21,23,40.9],[31,28.5,51.3],[45,30.4,58],
     [61,29.5,62],[78,26.4,63.6],[100,20.7,61],[124,15.9,54.3],[145,11.9,45.8],[162,8.9,37.6]]],
@@ -1405,7 +1414,7 @@ const irons={
 function ironPanTilt(r,t){
   if(!t)return [0,0]
   const i=r.club.index
-  const [club,duration,path]=irons[r.hole]??irons[i<=3?3:i<=6?8:17]
+  const [club,duration,path]=i===11?highWedges[r.hole]:irons[r.hole]??irons[i<=3?3:i<=6?8:17]
   // A short flight comes back down sooner. Keep the initial move
   // synchronized with the hands as they follow the ball up.
   const flight=30*(r.predicted.firstBounce??r.predicted.time)
@@ -1431,7 +1440,8 @@ export function cameraPose(camera,round) {
   const onPoint=c.number===17&&r.lie==='Tee Box'
   const fov=onPoint?2*Math.atan(180/634)*180/Math.PI:shortSix?2*Math.atan(180/407)*180/Math.PI:36
   const iron=r.type==='Full'&&r.club.index>=2&&r.club.index<=10
-  const [pan,lift,rise=0]=iron?ironPanTilt(r,t):[
+  const high=r.club.index===11&&r.type==='Full'&&r.lie!=='Tee Box'&&highWedges[r.hole]
+  const [pan,lift,rise=0]=iron||high?ironPanTilt(r,t):[
     (wedge?.055:.012)*smooth(.1,1.1,t),
     smooth(0,1.04,t)*(r.putt?.017:wedge||pitchShot?.161:chip?.056:.071)+.008*smooth(1,4,t)
   ]
@@ -1465,7 +1475,15 @@ export function cameraPose(camera,round) {
     camera.position.copy(tee)
     camera.rotation.x+=.081-(iron?0:.033*smooth(.2,1.18,t))
   }
-  if(c.number===3&&r.lie==='Fairway'&&wedge){
+  if(high){
+    // Keep the wider stance clear of the range labels. The camera
+    // on three sits lower, looking up the slope towards the green.
+    const third=c.number===3
+    tee.addScaledVector(forward,-.114*portrait).addScaledVector(right,.094)
+    tee.y=height+(third?1.047:1.412)
+    camera.position.copy(tee)
+    camera.rotation.set((third?.026:-.047)+lift,-axis+pan,0)
+  }else if(c.number===3&&r.lie==='Fairway'&&wedge){
     tee.y=height+1.026
     camera.position.copy(tee)
     camera.rotation.x+=.078-.019*smooth(.2,1.18,t)

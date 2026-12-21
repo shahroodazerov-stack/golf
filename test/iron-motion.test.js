@@ -224,3 +224,35 @@ test('the elbow follows the shoulder through a full turn without reversing the s
     }
   }
 })
+
+test('the high 56° approaches keep their own takeaway timing and follow the ball up',()=>{
+  const r=new Round(),replay=new Replay(r)
+  const actor=new Golfer(new Scene(),{rig,geometry:{}},true)
+  const lens=new PerspectiveCamera(36,16/9,.04,3000)
+  const project=p=>{
+    p.project(lens)
+    return v(320*(1+p.x),180*(1-p.y),0)
+  }
+  // Hand and blade centres at 640 × 360. On eleven the player
+  // starts earlier and holds the top of the swing a little longer.
+  for(const [frame,x,y,u,w] of [
+    [7298,272,236,320,316],[7305,272,236,312,317],[7309,259,201,208,126],
+    [7314,241,137,220,80],[7319,275,235,288,319],[7327,238,140,298,130],
+    [7364,248,235,339,256],[7400,230,281,237,194],
+    [23803,247,156,198,61],[23805,244,138,223,76],[23813,276,238,296,325],
+    [23818,247,139,234,55],[23894,240,296,245,212],
+    [27747,271,238,320,316],[27755,271,236,307,307],[27756,271,233,286,284],
+    [27763,241,140,213,75],[27765,247,189,184,110],[27849,211,292,215,204]
+  ]){
+    replay.seek(frame)
+    assert.ok(cameraPose(lens,r))
+    const {origin,aim,club,type,swingTime,power,course}=r
+    const g=course.height(origin.x,origin.z)
+    const p=shotPose(r,swingTime,g)
+    actor.update(origin,aim,club,type,swingTime,power,g,p,course)
+    actor.root.updateMatrixWorld(true)
+    const hands=project(actor.club.getWorldPosition(v()))
+    assert.ok(hands.distanceTo(v(x,y,0))<9,'hands at '+frame)
+    assert.ok(bladeCentre(actor,project).distanceTo(v(u,w,0))<10,'blade at '+frame)
+  }
+})
