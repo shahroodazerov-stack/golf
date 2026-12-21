@@ -102,7 +102,10 @@ const flights={
     lift:[.220441657243944,-.193514253433708,.0435806189863488,.0836174917513951]
   },
   openLob:{center:26,width:14,drag:[.410302,.16],lift:[.288528,.30,-.5],rpm:7770,max:1.5},
-  flatDrive:{center:45,width:30,drag:[.246569,-.0844454],lift:[.16151,.023857,.06551],rpm:2290,max:1.5},
+  downhillDrive:{center:45,width:30,rpm:2290,max:1.5,
+    drag:[.236346350220562,-.0810550439014658,.0773702429728314,.0141795791289891],
+    lift:[.189590106811896,-.041228774696637,-.0731540314983671,.000395944950895138]
+  },
   longPitch:{center:20,width:12,drag:[.376284,-.145262],lift:[.06,-.00245,-.49999],rpm:4600,max:1.5},
   softPitch:{center:13,width:7,drag:[.543917826,-.15],lift:[.532752705,.298032352,-.518579419],rpm:4100,max:1.5},
   runningDrive:{center:45,width:30,rpm:2290,max:1.5,
@@ -181,8 +184,11 @@ function calibratedFlight(index,loft){
     if(loft<=.78)return high
     const coast={curve:flights.coastDrive,velocity:3.1102841794153,fairway:-0.02071638697}
     if(loft<=1)return blendFlight(high,coast,smooth(.78,.959,loft))
+    const downhill={curve:flights.downhillDrive,velocity:5.05588402407109,
+      heading:1.36481259266242,tilt:-.146042428127158}
+    if(loft<=1.35)return blendFlight(coast,downhill,smooth(1,1.33,loft))
     const long={curve:flights.longDrive,velocity:7.553,fairway:-0.02830494308}
-    if(loft<=2.5)return blendFlight(coast,long,smooth(1,2.3,loft))
+    if(loft<=2.5)return blendFlight(downhill,long,smooth(1.35,2.45,loft))
     return blendFlight(long,{curve:flights.climbingDrive,velocity:7.10018,fairway:-0.03923728084},smooth(2.5,10.7,loft))
   }
   if(index===4 && loft>0)return {curve:flights.fiveIron,mix:smooth(0,1.24,loft),velocity:-.973,green:-0.00104449466,rebound:1.87}
@@ -195,11 +201,8 @@ function calibratedFlight(index,loft){
     if(loft===-5.8)return low
     const power={curve:flights.powerDrive,mix:smooth(0,-1.26,loft),velocity:.55889,fairway:-0.0131454225}
     if(loft<=-1.92){
-      const flat={curve:flights.flatDrive,velocity:0.745431445834,fairway:-0.02649110689}
-      if(loft< -5.45)return blendFlight(flat,low,smooth(-5.45,-5.8,loft))
-      if(loft<=-5.3)return {...flat,mix:1}
       const inland={curve:flights.inlandDrive,velocity:2.56907921886}
-      if(loft< -4.98)return blendFlight(inland,flat,smooth(-4.98,-5.3,loft))
+      if(loft< -4.98)return blendFlight(inland,low,smooth(-4.98,-5.8,loft))
       if(loft<=-4.79)return {...inland,mix:1}
       // The tenth starts left and turns back to the right. Fade
       // the spin axis and face angle with the measured lift curve.
@@ -501,6 +504,7 @@ export class BallFlight {
         this.rim??=v.clone().negate()
         this.spin=this.rim.length()/RADIUS
         this.crestBounces=this.bounces
+        this.unloaded=0
       }
     }
     const startY=p.y
@@ -649,6 +653,9 @@ export class BallFlight {
       this.rim.multiplyScalar(Math.exp(-dt/23))
       lift*=clamp(this.rim.dot(a)/Math.max(.001,this.rim.length()*speed),-1,1)
     }
+    // A gripped ball also has forward roll during the fraction
+    // of a tick between a short hop and continuous contact.
+    if(this.unloaded&&!this.rim)lift=-lift
     const up = Math.cos(this.tilt) * lift
     const curve = Math.sin(this.tilt) * lift * speed
     const k = AERO * speed * dt
@@ -820,10 +827,10 @@ export class BallFlight {
     else {
       this.phase='roll'
       this.shear=0
-      // A hop shorter than one tick rises less than 22 µm. For
-      // a ball still sliding, delay traction for that fraction of
-      // the tick without manufacturing another visible bounce.
-      if(this.rim&&(firm||rough||response)&&exit>0&&exit<=.5*GRAVITY*DT)this.unloaded=2*exit/GRAVITY
+      // A hop shorter than one tick rises less than 22 µm. Delay
+      // turf drag for its actual duration. Even if the ball gripped
+      // at impact it is still unsupported for this fraction of a tick.
+      if((firm||rough||response)&&exit>0)this.unloaded=2*exit/GRAVITY
     }
   }
 

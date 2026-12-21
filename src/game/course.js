@@ -299,7 +299,7 @@ function climbingFairway(){
   }
   const upper={
     floor:.385676707988368,restitution:.850748349645104,knee:3.72,support:1.4556797982385,
-    mark:.0514391225189774,scuff:.0110000000000622,friction:1.4
+    mark:.0514391225189774,scuff:0.0110000857349363,friction:1.40377331805929
   }
   const climb=d=>smooth(275,410,d)
   const resistance=(x,d)=>lower.friction+climb(d)*(upper.friction-lower.friction)
@@ -351,8 +351,8 @@ export class Course {
       // yardage display and the end of the uphill roll.
       this.fairwayContact={
         floor:0.3796347290,restitution:0.9270880174,knee:4.3010730089,
-        mark:0.034509763720,scuff:0.00900101978,support:1.626823649,
-        resistance:(x,d)=>1.42047560332-0.090020598*smooth(277,291,d)
+        mark:0.034509763720,scuff:0.0090010108244,support:1.626823649,
+        resistance:(x,d)=>1.42048363097618-0.090020598*smooth(277,291,d)
       }
     }
     if(number===3){
@@ -378,13 +378,13 @@ export class Course {
       this.greenResistance=.66328177
       this.greenContact={
         restitution:.63844127,floor:.33987990,knee:2.05182856,
-        scuff:.070282613,mark:-.021025730
+        scuff:.0703913183272896,mark:-.0211358450755568
       }
       // The long, springy release is visible between the two
       // left-hand bunkers. Speeds and rolling losses are in SI units.
       this.fairwayContact={
         restitution:0.9286510,floor:0.3679035,knee:5.0826168,support:2.35,
-        mark:.03571189816,scuff:0.064866742,friction:2.1188706
+        mark:.03571189816,scuff:0.0648568929794503,friction:2.12058971558393
       }
     }
     if (number===7){
@@ -468,6 +468,10 @@ export class Course {
     if(number===15){
       this.sun.set(-.094,.149,-1).normalize()
       this.wind.set(0,0,-1.25)
+      this.fairwayContact={
+        floor:.32626619390212,restitution:.950898025668293,knee:4.72054882733362,exponent:3,
+        mark:.032862786893334,scuff:.063593900731576,support:1.84,friction:1.37789746423162
+      }
     }
     if(number===14){
       this.fairwayContact=climbingFairway()
@@ -1448,6 +1452,16 @@ export class Course {
     if(this.number===10){
       const gallery=smooth(4,11,d)*smooth(41,18,d)
       ground+=gallery*(.84*smooth(-6,-14,x)-1.13*smooth(-1.2,3.6,x))
+    }
+    if(this.number===15&&d>225&&d<312){
+      // Long slope below the gallery. The crossfall kicks a
+      // downrange drive to the left before the shelf levels off.
+      const side=x+4.27
+      const w=smooth(225,259,d)*smooth(312,307,d)*smooth(26,10,Math.abs(side))
+      const bank=-.76*(1-smooth(283,307,d))
+      const grade=(.082-.016*smooth(278,304,d))*(1-smooth(294,311,d))
+      const dip=.31*(smooth(288,305,d)-smooth(277,308,d))
+      ground+=w*(bank+dip+9*grade*Math.tanh(side/9))
     }
     if(this.number===14){
       // A low shoulder on the inside of the turn and a stronger

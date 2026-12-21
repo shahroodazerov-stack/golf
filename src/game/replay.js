@@ -154,7 +154,7 @@ export const shots=[
 
   // Fifteenth. The pitch runs through the back of the green. A short
   // chip from the rough crosses the cup line and leaves four feet.
-  {start:31744,scout:[32099,32186],contact:32244.5,cut:32412,power:1,aim:-0.0258762435085,loft:driverTeeLoft[15],club:0,
+  {start:31744,scout:[32099,32186],contact:32244.75,cut:32412,power:1,aim:teeAim[15],loft:driverTeeLoft[15],club:0,
     target:308,addressPower:100,meter:{face:-5.45,path:2.92,power:100,transition:'PERFECT'}},
   {start:32724,scout:[32760,32909],contact:32951.5,cut:33030,power:.99,offset:0.0402069223526,loft:10.525343454273,club:12,
     target:54,addressPower:99,adjust:[32782,32869,44,95],meter:{face:0,path:0,power:99,transition:'PERFECT'}},

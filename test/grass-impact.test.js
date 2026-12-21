@@ -173,3 +173,34 @@ test('a high steep drive compresses firm turf without producing an eight metre r
   }
   assert.ok(high>.4&&high<1)
 })
+
+test('a ball rolling through the last skip also coasts for the unsupported part of a tick',()=>{
+  const turf=new Course(15).fairwayContact
+  for(const grade of [-.08,0,.08]){
+    for(const [lie,first] of [['Fairway',880],['Light Rough',2273],['Rough',3538],['Green',329]]){
+      const c=bank(lie,lie==='Green'?grade/4:grade,turf)
+      c.greenContact=new Course(6).greenContact
+      const n=c.normal(0,0,new Vector3())
+      const tangent=new Vector3(0,n.z,-n.y)
+      let last
+      for(const i of [first-1,first]){
+        const shot=launch({club:clubs[1]})
+        shot.v.copy(tangent).multiplyScalar(4).addScaledVector(n,-i/1000)
+        const b=new BallFlight(start,shot,c)
+        b.bounces=4
+        b.rim=tangent.clone().multiplyScalar(-4)
+        b.spin=4/RADIUS
+        b.bounce()
+        if(i===first)assert.equal(b.phase,'flight')
+        else {
+          assert.equal(b.phase,'roll')
+          assert.equal(b.rim,null)
+          assert.ok(b.unloaded>.004)
+        }
+        while(!b.done)b.step()
+        if(last)assert.ok(Math.abs(last-b.distance)<.009,lie+' on '+grade)
+        last=b.distance
+      }
+    }
+  }
+})
