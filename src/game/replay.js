@@ -1,4 +1,4 @@
-import { Round, CONTACT, driverTeeLoft, teeAim, thirdTeeLoft, lowWedgeLoft, lowNineLoft, raisedWoodLoft, uphillFiveLoft } from './round.js'
+import { Round, CONTACT, driverTeeLoft, teeAim, thirdTeeLoft, lowWedgeLoft, lowNineLoft, raisedWoodLoft, runningWoodLoft, uphillFiveLoft } from './round.js'
 import { CHECK_LOFT, clamp, clubs, smooth } from './physics.js'
 
 // Absolute frame numbers from the 30 Hz reference. Meter readings describe
@@ -165,7 +165,7 @@ export const shots=[
 
   // Sixteenth. The wood runs down the bank into heavy rough. After the
   // wedge reaches the back fringe the player chips past the flag.
-  {start:34227,scout:[34597,34716],contact:34756.5,cut:34921,power:.98,aim:0.01751909465809,loft:11.004894211504,club:1,
+  {start:34227,scout:[34597,34716],contact:34756.5,cut:34921,power:.98,aim:teeAim[16],loft:runningWoodLoft,club:1,
     target:289,addressPower:99,meter:{face:-2.88,path:4.19,power:98,transition:'UNDERSWING'}},
   {start:35201,scout:[35219,35350],contact:35386.5,cut:35474,power:0.78000000000000,offset:0.02563434368107,loft:4.36062888938392,club:12,
     target:69,addressPower:78,adjust:[35294,35310,73,81],meter:{face:0,path:0,power:78,transition:'PERFECT'}},

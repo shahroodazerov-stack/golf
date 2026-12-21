@@ -78,6 +78,11 @@ const flights={
     drag:[.360201602985,.357754655114,.237820962101,.234131000273],
     lift:[.195768776385,-.646346373138,.113194142520,.764283608441]
   },
+  runningWood:{
+    center:45,width:25,rpm:3060,max:1.5,
+    drag:[.245789062289564,-.029613238516731,-.0343344347537118,-.0682146589864611],
+    lift:[.208828509621966,-.214759077159167,.0553235653918814,.254465533898245]
+  },
   highWood:{center:45,width:30,drag:[.218172,-.06168],lift:[.14626,.013416,-.060213],rpm:3040,max:1.5},
   openLob:{center:26,width:14,drag:[.410302,.16],lift:[.288528,.30,-.5],rpm:7770,max:1.5},
   flatDrive:{center:45,width:30,drag:[.246569,-.0844454],lift:[.16151,.023857,.06551],rpm:2290,max:1.5},
@@ -123,6 +128,7 @@ function blendFlight(a,b,t){
 
 function calibratedFlight(index,loft){
   if(!loft)return null
+  if(index===1&&loft<0)return {curve:flights.runningWood,mix:smooth(0,-.3,loft),velocity:-2.96173844713705}
   if(index===1&&loft>0){
     const raised={curve:flights.raisedWood,mix:smooth(0,1.32,loft),velocity:0.6468017103}
     if(loft<=1.5)return raised
@@ -262,7 +268,7 @@ export function launch({ club, power = 1, aim = 0, face = 0, path = 0,
   const flight=full ? calibratedFlight(club.index,profileLoft) : pitch ? pitchFlight(profileLoft) : null
   // The carry fits use near-full swings. Fade their correction towards
   // the stock ball for partial strokes and large changes of launch angle.
-  if(flight&&(club.index===0||club.index===2||club.index===8||club.index===9)){
+  if(flight&&(club.index===0||wood&&profileLoft<0||club.index===2||club.index===8||club.index===9)){
     flight.mix*=smooth(10,0,Math.abs(degrees-nominal))*smooth(.12,.9,power)
   }
   // The low nine and PW start left and fade back. Blend their
@@ -528,6 +534,18 @@ export class BallFlight {
           p.addScaledVector(v,.5*residual)
           this.air(residual)
           p.addScaledVector(v,.5*residual)
+          // A rising bank can catch a very low skip within the
+          // remaining fraction of this tick. Treat it as supported
+          // contact instead of starting the next step underground.
+          const bottom=c.height(p.x,p.z)+RADIUS
+          if(p.y<bottom){
+            p.y=bottom
+            const up=c.normal(p.x,p.z,this.normal)
+            v.addScaledVector(up,-v.dot(up))
+            this.phase='roll'
+            this.shear=0
+            this.lastTakeoff=undefined
+          }
         }else{
           this.roll(residual)
           p.addScaledVector(v,residual)
@@ -572,8 +590,8 @@ export class BallFlight {
       const u=clamp((speed-curve.center)/curve.width,-1,curve.max)
       const spin=clamp(this.spin*Math.exp(this.time*this.clockScale/23)/(curve.rpm*Math.PI/30))
       const [l,m,n]=curve.lift,[base,slope]=curve.drag
-      if(curve===flights.lowNine||curve===flights.pitchingWedge){
-        // These approaches pass through the same airspeed twice. The
+      if(curve===flights.lowNine||curve===flights.pitchingWedge||curve===flights.runningWood){
+        // These shots pass through the same airspeed twice. The
         // tracer, reverse descent and distance readings constrain
         // different effective lift on the way up and down. The last
         // coefficient multiplies the sine of the flight path angle.

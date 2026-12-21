@@ -400,6 +400,20 @@ export class Course {
     if(number===16){
       this.sun.set(.92,.224,-.394).normalize()
       this.wind.set(.1,0,-1.30)
+      // A running wood checks on the shelf, then skips down the bank.
+      // Extra rolling drag on the steep face keeps a slow shot from
+      // coasting indefinitely. The bunker collar and foot yield more.
+      this.fairwayContact={
+        floor:.44950947400601,restitution:.97185291493944,knee:4.3304184831864,exponent:4.3749601736979,
+        mark:.033739029219915,scuff:.068961857148539,support:2.6728882666572,
+        verge:.6,
+        resistance:(x,d)=>1.5874741945211+.39*smooth(269,280,d)*smooth(292.7,289,d),
+        recovery:(x,d)=>{
+          const sand=this.sand(x,d)
+          const foot=1-.044492580609292*smooth(288.96730549503,294.96730549503,d)
+          return foot*(.3+.7*smooth(0,1.4,sand))
+        }
+      }
     }
     if(number===15){
       this.sun.set(-.094,.149,-1).normalize()
@@ -1106,8 +1120,15 @@ export class Course {
     }
     if(this.number===16){
       const side=x-this.center(d)
-      const ramp=at=>((d-at)+Math.hypot(d-at,1.65))*.5
-      const base=-9.98-.008*(d-262)-.205*(ramp(273)-ramp(296))+.003*side+.053*Math.max(0,Math.abs(side)-18)
+      // The slope changes little at first, then turns sharply
+      // downhill before levelling in the rough. Integrate the grade
+      // so the ball can cross either shoulder without a hard seam.
+      const ramp=(at,w=1.65)=>((d-at)+Math.hypot(d-at,w))*.5
+      const outside=-9.98-.205*(ramp(273)-ramp(296))
+      const shelf=-10.572338715182-.0028772617257979*x
+        -.22899853514142*(ramp(277.54076126817,1.16)-ramp(295.4026788713,.89))
+      const inside=smooth(219,246,d)*smooth(323,309,d)*smooth(29,13,Math.abs(x-5))
+      const base=outside+(shelf-outside)*inside-.008*(d-262)+.003*side+.053*Math.max(0,Math.abs(side)-18)
       surround+=(base-surround)*smooth(106,242,d)
       const farBank=smooth(12,38,.543*u+.84*v)
       surround+=(this.rise+2.92+grain-surround)*farBank

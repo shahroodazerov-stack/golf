@@ -14,9 +14,10 @@ export const driverTeeLoft=Object.freeze({
   11:11.2253494481,13:-.75999086531,15:-5.430312863620,18:.96385526395976
 })
 export const teeAim=Object.freeze({
-  1:.01158725622,2:-.0751287004669,3:-.0929436538412,4:.04831787141
+  1:.01158725622,2:-.0751287004669,3:-.0929436538412,4:.04831787141,16:.016203875587316
 })
 export const thirdTeeLoft=7.29245
+export const runningWoodLoft=-.334663956961245
 export const raisedWoodLoft=1.43645386
 export const uphillFiveLoft=1.44960907
 export const lowWedgeLoft=-10.055258626442
@@ -207,6 +208,7 @@ export class Round {
     if(this.type==='Full'){
       if(this.lie==='Tee Box'&&this.club.index===0)preset=driverTeeLoft[this.hole]??0
       if(this.lie==='Tee Box'&&this.hole===3&&this.club.index===2)preset=thirdTeeLoft
+      if(this.lie==='Tee Box'&&this.hole===16&&this.club.index===1)preset=runningWoodLoft
       if(this.lie==='Tee Box'&&this.hole===8&&this.club.index===1)preset=raisedWoodLoft
       if(this.lie==='Fairway'&&this.hole===6&&this.club.index===4)preset=uphillFiveLoft
       if(this.lie==='Rough'&&this.hole===9&&this.club.index===9)preset=lowWedgeLoft
@@ -237,6 +239,7 @@ export class Round {
     // Leave room for rollout before the edge, including on a re-tee.
     if(this.hole===8&&this.lie==='Tee Box'&&this.club.index===1)this.power=.94
     else if(this.teed&&this.hole===1) this.power=.97
+    else if(this.teed&&this.hole===16&&this.club.index===1)this.power=.98
     else if(this.teed&&this.hole===3&&this.club.index===2)this.power=.98
     else if(this.hole===1&&this.strokes===1&&this.club.index===11)this.power=1
     else if(this.type!=='Full'||this.distance<this.range*1.16){

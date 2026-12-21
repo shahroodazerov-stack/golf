@@ -511,9 +511,9 @@ function lowWedgeView(r){
 function chaseLanding(camera,r,elapsed,wedge=false){
   const {firstBounce,landing}=r.predicted
   if(!landing||!wedge&&r.course.surface(landing.x,landing.z)!=='Fairway')return false
-  const opening=r.hole===1,ninth=r.hole===9
-  const track=wedge?ninthWedge:opening?firstShelf:ninth?ninthDrive:ledge
-  const frame=30*(elapsed-firstBounce)+(wedge?-.138886:opening?-.041:ninth?-.266:.121)
+  const opening=r.hole===1,ninth=r.hole===9,sixteenth=r.hole===16
+  const track=wedge?ninthWedge:opening?firstShelf:ninth?ninthDrive:sixteenth?sixteenthDrive:ledge
+  const frame=30*(elapsed-firstBounce)+(wedge?-.138886:opening?-.041:ninth?-.266:sixteenth?.226406:.121)
   const [,right,height,back,yaw,pitch,focal]=samplePath(track,clamp(frame,track[0][0],track.at(-1)[0]))
   // Smooth the horizontal velocity through each impact. Leave height
   // entirely to the camera path so the ball arcs freely in the frame.
@@ -548,15 +548,16 @@ function chaseLanding(camera,r,elapsed,wedge=false){
   const ball=r.current
   const dx=ball.x-eye.x,dz=ball.z-eye.z
   eye.y=Math.max(eye.y,course.height(eye.x,eye.z)+.86)
-  const rays=ninth?32:16
+  // A narrow sand lip can pass between adjacent terrain samples.
+  const rays=sixteenth&&r.predicted.lie==='Bunker'?64:ninth||sixteenth?32:16
   for(let j=1;j<rays;j++){
     const t=j/rays
     const shelf=course.height(eye.x+t*dx,eye.z+t*dz)
     eye.y=Math.max(eye.y,(shelf+.018-ball.y*t)/(1-t))
   }
   const tilt=Math.atan2(ball.y-eye.y,Math.hypot(dx,dz))
-  camera.fov=2*Math.atan(180/(wedge?focal:opening?534.49:ninth?446.388625:478.5414))*180/Math.PI
-  const limit=(opening?.247:.274)-.231*turn*smooth(.8,1.9,elapsed-firstBounce)
+  camera.fov=2*Math.atan(180/(wedge?focal:opening?534.49:ninth?446.388625:sixteenth?587.252996:478.5414))*180/Math.PI
+  const limit=(opening?.247:sixteenth?.218:.274)-.231*turn*smooth(.8,1.9,elapsed-firstBounce)
   // Keep the rightward run inside the crop on tall phone screens.
   const pan=aim+yaw
   const offset=Math.atan2(dx,-dz)-pan
@@ -830,15 +831,55 @@ const thirteenthWedge=[
 // the camera. Keep a continuous bearing across the whole arc.
 // The shot on sixteen starts with an aerial above the right traps,
 // descends to the mowing line, then follows the ball down the slope.
+// Frames relative to the first contact. The camera tilts past
+// the landing shelf and descends behind the ball on the lower bank.
 const sixteenthDrive=[
-  [34921,.134,-.476,52,320,235],[34935,.129,-.521,46,320,226],
-  [34950,.127,-.552,39,320,215],[34965,.127,-.601,35,320,210],
-  [34980,.135,-.619,31,320,204],[34995,.138,-.534,26,323,161],
-  [35010,.141,-.399,22,324,158],[35025,.148,-.255,19,325,169],
-  [35040,.16,-.195,17.1,316,183],[35055,.172,-.182,16.5,313,192],
-  [35085,.197,-.174,15.4,309,209],[35115,.204,-.184,13.6,305,222],
-  [35145,.204,-.102,10.4,309,241],[35160,.212,-.079,8.7,316,268],
-  [35175,.213,-.056,7.82,320,278],[35193,.213,-.056,7.82,320,278]
+  [-57,-2.785594,46.660367,43.227327,0.063414,-0.415627],
+  [-55,-3.01073,45.848141,42.638574,0.068304,-0.437494],
+  [-52,-3.310782,44.666049,41.723545,0.075797,-0.466477],
+  [-48,-3.594388,43.193863,40.436041,0.08585,-0.490457],
+  [-44,-3.776764,41.6873,39.130183,0.094284,-0.499163],
+  [-38,-3.908631,39.124445,37.206856,0.103647,-0.503065],
+  [-31,-3.899699,35.755988,35.028926,0.109966,-0.508475],
+  [-23,-3.765322,31.700139,32.794772,0.113895,-0.517484],
+  [-15,-3.651637,27.408285,31.142535,0.115927,-0.526657],
+  [-8,-3.530832,23.651579,30.269666,0.115652,-0.535227],
+  [-3,-3.435485,21.075328,29.875758,0.114045,-0.54373],
+  [0,-3.386413,19.622086,29.446009,0.112656,-0.550449],
+  [2,-3.319935,18.799651,28.883159,0.11225,-0.550284],
+  [5,-3.197433,17.74092,27.681523,0.112318,-0.543634],
+  [10,-3.02867,15.983048,25.759683,0.113181,-0.530874],
+  [15,-2.948357,14.271556,24.265512,0.114614,-0.515314],
+  [22,-2.874946,12.162616,22.638022,0.117963,-0.478251],
+  [30,-2.770622,9.854515,21.074471,0.122128,-0.425193],
+  [38,-2.660755,7.799981,19.665091,0.124635,-0.374282],
+  [44,-2.564721,6.609057,18.668674,0.126103,-0.342655],
+  [49,-2.421969,5.901772,17.898673,0.12803,-0.317616],
+  [55,-2.279522,5.101132,17.13652,0.130685,-0.283467],
+  [62,-2.174795,4.435749,16.495485,0.133775,-0.246784],
+  [67,-2.126519,4.240677,16.07845,0.13628,-0.223913],
+  [72,-2.070087,4.009002,15.795691,0.138973,-0.207576],
+  [79,-2.017595,3.787496,15.501419,0.142032,-0.189388],
+  [84,-1.9864,3.773083,15.288433,0.143852,-0.180551],
+  [90,-1.970366,3.645036,15.131641,0.145646,-0.173408],
+  [99,-1.986842,3.562274,15.030538,0.14898,-0.164412],
+  [106,-2.051617,3.462123,15.238499,0.152577,-0.158787],
+  [113,-2.170189,3.645456,15.70006,0.15675,-0.159629],
+  [121,-2.322495,4.048556,16.50297,0.160573,-0.168995],
+  [127,-2.426781,4.355761,17.124576,0.162927,-0.177845],
+  [134,-2.493165,4.668685,17.584603,0.16511,-0.187848],
+  [143,-2.393247,4.848791,17.079465,0.16753,-0.200886],
+  [154,-2.102148,3.929154,14.550905,0.173158,-0.182944],
+  [164,-1.735746,2.898276,11.585704,0.178373,-0.161194],
+  [172,-1.484094,2.180751,9.339796,0.184478,-0.135146],
+  [178,-1.295486,1.7388,7.89141,0.186246,-0.116239],
+  [184,-1.176577,1.639119,6.815284,0.187831,-0.109282],
+  [190,-1.127282,1.605168,6.288525,0.188403,-0.107775],
+  [195,-1.103112,1.624935,6.01724,0.188423,-0.109436],
+  [200,-1.084529,1.630929,5.834681,0.188254,-0.109789],
+  [205,-1.074178,1.628733,5.715107,0.188218,-0.109722],
+  [211,-1.067383,1.638555,5.642726,0.188239,-0.110174],
+  [221,-1.065854,1.638459,5.616753,0.188378,-0.110054]
 ]
 const sixteenthWedge=[
   [35474,0.6041,-0.8591,8.336,319.9,210.7],[35490,0.6174,-0.8918,11.625,319.7,206.9],
@@ -974,7 +1015,7 @@ function landingCamera(camera,r,path){
   const frame=clamp(r.replay.frame,path[0][0],path.at(-1)[0])
   const [,yaw,pitch,depth,x,y]=samplePath(path,frame)
   const approach=path===sixteenthChip||path===fourteenthPitch||path===thirteenthWedge||path===eleventhWedge||path===tenthWedge||path===thirdWedge||path===fourthPitch||path===fifthIron
-  const sixteenth=path===sixteenthWedge||path===sixteenthChip||path===sixteenthDrive
+  const sixteenth=path===sixteenthWedge||path===sixteenthChip
   camera.fov=sixteenth||path===fifteenthPitch?2*Math.atan(180/520)*180/Math.PI:path===fourteenthPitch?2*Math.atan(180/510)*180/Math.PI:path===thirteenthWedge?2*Math.atan(180/502)*180/Math.PI:path===eleventhWedge?2*Math.atan(180/520)*180/Math.PI:path===fourthPitch?39.598:path===tenthWedge?43.16:approach?36:43.16
   camera.rotation.set(pitch,-yaw-(approach||path===fifteenthPitch||sixteenth?0:r.aim),0)
   const focal=180/Math.tan(camera.fov*Math.PI/360)
@@ -1306,7 +1347,6 @@ function chase(camera,r,elapsed){
   if(shot===19)return trackingCamera(camera,r,sixthDrive,v(-32.575624,-17.188330,199.429856),432.8137)
   if(shot===20)return trackingCamera(camera,r,sixthIron,v(7.914238,2.427584,-11.626259),433.27855)
   if(shot===22)return seventhWedge(camera,r)
-  if(shot===57)return landingCamera(camera,r,sixteenthDrive)
   if(shot===58)return landingCamera(camera,r,sixteenthWedge)
   if(shot===59)return landingCamera(camera,r,sixteenthChip)
   if(shot===53)return trackingCamera(camera,r,fifteenthDrive,v(11.6,.81,76.53),460)
@@ -1323,7 +1363,7 @@ function chase(camera,r,elapsed){
   if(shot===34)return trackingCamera(camera,r,tenthDrive,v(5.707,2.868,82),395.39)
   if(shot===35)return landingCamera(camera,r,tenthWedge)
   if(lowWedgeView(r))return chaseLanding(camera,r,elapsed,true)
-  const wood=(r.hole===1||r.hole===8)&&r.club.index===1
+  const wood=(r.hole===1||r.hole===8||r.hole===16)&&r.club.index===1
   const driver=r.hole===9&&r.club.index===0&&r.predicted.phase!=='penalty'
   if((wood||driver)&&r.lie==='Tee Box'&&chaseLanding(camera,r,elapsed))return
   if(shot===26)return eighthIron(camera,r)
@@ -1359,6 +1399,8 @@ export function cutTime(r){
   if(r.hole===1&&r.predicted.check>.5&&r.predicted.firstBounce>2.5){
     return r.predicted.firstBounce-(1516.375-1469)/30
   }
+  if(r.hole===16&&r.lie==='Tee Box'&&r.club.index===1&&r.predicted.firstBounce>4)
+    return r.predicted.firstBounce-57.226407/30
   if(lowWedgeView(r))return r.predicted.firstBounce-36.864239/30
   if(r.hole===17&&reverseView(r)){
     const landing=r.predicted.firstBounce
@@ -1399,9 +1441,14 @@ function seventhTee(camera,frame){
   camera.rotation.set(-.031-.185*t,.242*t-.081,0,'YXZ')
 }
 
-// Down-the-line iron views. Track static detail outside the player,
+// Down-the-line views. Track static detail outside the player,
 // tracer and HUD. For each hole store the club, airborne frames and
 // [frames after impact, yaw, pitch] in focal-length-scaled radians.
+const sixteenthFlight=[1,222,[
+  [0,0,0],[4,.4,2.5],[9,1.9,12.5],[14,4.2,24.4],[21,5.9,34.8],[31,6.7,41.1],
+  [45,6.6,44],[61,5.9,44.6],[78,4.9,44.3],[100,3.4,40.5],[124,2.5,35.3],
+  [145,1.5,29.4],[164,1,22.9]
+]]
 const highWedges={
   3:[11,176,[[0,0,0],[4,0.2,2.7],[9,1.6,16.9],[14,4.1,39.8],[21,7.4,68.6],[31,9.8,92.3],[45,10.7,105.8],
     [61,9.9,108.9],[78,8.2,103.3],[100,5.1,83],[124,2.8,59.5],[132,2.3,51.2]]],
@@ -1435,7 +1482,7 @@ const irons={
 function ironPanTilt(r,t){
   if(!t)return [0,0]
   const i=r.club.index
-  const [club,duration,path]=i===11?highWedges[r.hole]:irons[r.hole]??irons[i<=3?3:i<=6?8:17]
+  const [club,duration,path]=i===1?sixteenthFlight:i===11?highWedges[r.hole]:irons[r.hole]??irons[i<=3?3:i<=6?8:17]
   // A short flight comes back down sooner. Keep the initial move
   // synchronized with the hands as they follow the ball up.
   const flight=30*(r.predicted.firstBounce??r.predicted.time)
@@ -1462,7 +1509,8 @@ export function cameraPose(camera,round) {
   const fov=onPoint?2*Math.atan(180/634)*180/Math.PI:shortSix?2*Math.atan(180/407)*180/Math.PI:36
   const iron=r.type==='Full'&&r.club.index>=2&&r.club.index<=10
   const high=r.club.index===11&&r.type==='Full'&&r.lie!=='Tee Box'&&highWedges[r.hole]
-  const [pan,lift,rise=0]=iron||high?ironPanTilt(r,t):[
+  const wood=c.number===16&&r.lie==='Tee Box'&&r.club.index===1
+  const [pan,lift,rise=0]=iron||high||wood?ironPanTilt(r,t):[
     (wedge?.055:.012)*smooth(.1,1.1,t),
     smooth(0,1.04,t)*(r.putt?.017:wedge||pitchShot?.161:chip?.056:.071)+.008*smooth(1,4,t)
   ]
@@ -1508,6 +1556,10 @@ export function cameraPose(camera,round) {
     tee.y=height+1.026
     camera.position.copy(tee)
     camera.rotation.x+=.078-.019*smooth(.2,1.18,t)
+  }
+  if(wood){
+    camera.position.addScaledVector(right,.027*portrait)
+    camera.rotation.y+=.0062
   }
   if(c.number===8&&r.lie==='Tee Box'&&r.club.index===1&&t>0&&t<cutTime(r)){
     camera.rotation.x+=.012*(smooth(.02,.6,t)-smooth(.6,1.15,t))-.024*smooth(2.7,4.75,t)

@@ -852,7 +852,9 @@ test('sixteenth camera descends over the flag and turns to watch the chip',async
       replay.seek(f)
       assert.equal(cameraPose(camera,r),f>=35935)
       const pos=toScreen(r.current,camera)
-      assert.ok(pos.inFront&&pos.x>42&&pos.x<58&&pos.y>37&&pos.y<94,'framing at '+f)
+      // At frame 35005 the filmed ball is at y=126 on a 360 px frame.
+      const firstHop=f>=34997&&f<=35012
+      assert.ok(pos.inFront&&pos.x>42&&pos.x<58&&pos.y>(firstHop?34:37)&&pos.y<94,'framing at '+f)
       if(r.ball.phase==='sink')continue
       const steps=Math.ceil(camera.position.distanceTo(r.current)/.2)
       for(let j=0;j<=steps;j++){

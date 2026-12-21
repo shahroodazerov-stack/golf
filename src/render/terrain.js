@@ -26,7 +26,7 @@ export function surfaceMesh(course) {
       d=243
     }
     rows.push(d)
-    const dense=d<14||course.number===3&&d>242&&d<285||course.number===2&&d>235&&d<311||d>course.length-28||sixth&&d>240&&d<304||eighth&&d>203&&d<339
+    const dense=d<14||course.number===16&&d>267&&d<302||course.number===3&&d>242&&d<285||course.number===2&&d>235&&d<311||d>course.length-28||sixth&&d>240&&d<304||eighth&&d>203&&d<339
     if(d<-8||d>course.length+32)d+=course.number===9&&d>0?(d<600?1.12:2.7):3.6
     else d+=dense?.32:.74
   }

@@ -103,7 +103,8 @@ export class Tracer {
     // The short blue tail fades on the way down the ninth bank.
     // Clear the pitch mark before the first skip.
     const bankDrive=chase&&r.hole===9&&r.club?.index===0&&r.lie==='Tee Box'&&r.predicted.firstBounce!=null
-    const fade=bankDrive?smooth(-1.04,-.78,r.ball.time-r.predicted.firstBounce):green?smooth(.64,1.36,age):reverse?smooth(.28,1.72,age):bank?smooth(.58,.95,age):0
+    const wood=chase&&r.hole===16&&r.club.index===1&&r.lie==='Tee Box'
+    const fade=wood?smooth(.12,.57,age):bankDrive?smooth(-1.04,-.78,r.ball.time-r.predicted.firstBounce):green?smooth(.64,1.36,age):reverse?smooth(.28,1.72,age):bank?smooth(.58,.95,age):0
     const splash=r.type==='Splash'&&live
     const tail=splash&&r.replay?.highlight?Math.max(2,23-Math.floor(Math.max(0,r.ball.time-1.32)*15)):9
     const start=!chase&&splash?Math.max(0,count-tail):0
