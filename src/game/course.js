@@ -253,6 +253,9 @@ const peninsulaSand=sections([
   [[-14.22,7.28,2.5],[-11.02,12.87,1.11]]
 ])
 
+// Trunk position, height and crown width of the pine at the final dogleg.
+export const closingPine=Object.freeze([16.82,236.2,13.61,11.43])
+
 // Local green coordinates are measured from the downhill putt and the
 // tower. Register that survey to the course using the 6 iron's approach.
 export const GREEN_TURN=1
@@ -612,7 +615,11 @@ export class Course {
     if(this.number===18){
       // A projecting tee and a diagonal breakwater leave open water
       // directly below the first half of the drive.
-      const rocks=10-14*smooth(6,22,d)+38*smooth(23,177,d)-11*smooth(226,327,d)-5*smooth(397,440,d)
+      const gap=10-16.93*smooth(6,22,d)+3.62*smooth(28,67,d)+21.38*smooth(59,177,d)
+      const notch=9.97*smooth(103,199,d)*smooth(263,219,d)
+      const bank=gap-notch+6.8*smooth(186,249,d)-4.53*smooth(245,269,d)
+      const back=34-11*smooth(226,327,d)-5*smooth(397,440,d)
+      const rocks=bank+(back-bank)*smooth(273,309,d)
       const beach=offset+rocks+.37*ripple
       const corner=.833*(x-this.turn)+.554*(d-this.length)+16.75+.168*ripple
       return beach+smooth(380,426,d)*(corner-beach)
@@ -933,6 +940,9 @@ export class Course {
   }
 
   path(d) {
+    if(this.number===18)return 16.6+8*smooth(4,27,d)+7.06*smooth(76,143,d)
+      +.58*Math.sin(.059*d)+16.4*smooth(74,111,d)*smooth(179,131,d)
+      +(this.center(d)+5)*smooth(301,369,d)
     if(this.number===17)return 39+17*smooth(50,95,d)
     if(this.number===16)return this.center(d)+7.8+23*smooth(21,174,d)+8.1*smooth(160,230,d)*smooth(326,257,d)
     if(this.number===15)return this.center(d)+18.41+17.4*smooth(15,91,d)
@@ -1387,7 +1397,10 @@ export class Course {
       surround-=1.32*smooth(-3,-19,side)*smooth(296,303,d)*smooth(422,399,d)
       const green=this.rise+.012*v+.17*grain+.027*Math.max(0,u-14)
       surround+=(green-surround)*smooth(83,27,Math.hypot(u,v))
-      surround-=.72*smooth(4,21,d)*smooth(139,52,d)
+      surround+=.223*smooth(9,21,d)*smooth(82,38,d)
+      const lawn=smooth(166,234,d)*smooth(328,302,d)*smooth(23-14*smooth(267,282,d),28,x)
+      const height=.344+.007*(x-25)+.006*(282-d)+.091*grain
+      surround+=lawn*(height-surround)
     }
     let putting = this.rise + .063*Math.sin(u*.21+this.number)*Math.cos(v*.29)
       + u*.004*Math.cos(this.number) + v*(.004+.006*Math.sin(this.number*2))
@@ -1584,6 +1597,14 @@ export class Course {
       return ground-.23*smooth(.63,-1.17,bunker)+.114*smooth(.86,.01,Math.abs(bunker))
     }
     const edge=this.shore(x,d)
+    if(this.number===18&&d>114&&d<309&&x< -7){
+      // Beyond the tee the outer bank falls to the lower foreshore.
+      // Continue the crossfall beside the drive into the rocks.
+      const cut=10*smooth(229,202,d)
+      const w=smooth(114,192,d)*smooth(309,284,d)*smooth(-17+cut,-26+cut,x)
+      const bank=-.45-2.12*smooth(192,265,d)+.048*(x+27)+.12*grain
+      ground+=w*(bank-ground)
+    }
     if(this.number===18&&edge<2){
       // A narrow shelf of sand sits above the rocks. Without the
       // lip a ball in the bunker can finish under the water plane.

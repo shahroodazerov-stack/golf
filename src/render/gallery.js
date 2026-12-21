@@ -4,7 +4,7 @@ import * as T from 'three'
 import {markerPairs, teeRope, clubhouse} from './peninsula.js'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { random, secondPoint, GREEN_TURN } from '../game/course.js'
+import { random, secondPoint, GREEN_TURN, closingPine } from '../game/course.js'
 import { cornerGallery } from './firstBank.js'
 import { teeSpectators, retainingWall } from './firstTeeGallery.js'
 import { villa } from './villa.js'
@@ -466,7 +466,8 @@ export function gallery(scene,c,models,shade){
   const time={value:0},cheer={value:0,target:{value:new T.Vector3()}}
   const far=[],near=[]
   function fan(x,d,yaw,style,exposure){
-    if(c.number===18&&(d>325||x<c.center(d)+4||d<19))return
+    if(c.number===18&&(x<c.center(d)+4||d<29||d>38))return
+    if(c.number===18)x+=3.28
     if(c.number===17&&(d>93||x<0))return
     if(c.number===16&&(d>289||d>90&&d<208||d>206&&x<c.center(d)+1))return
     if(c.number===15&&(d>92||x>0||d<25))return
@@ -873,7 +874,7 @@ export function gallery(scene,c,models,shade){
       const marker=mesh(scene,shape,cube,x,c.height(x,-d)+.094,-d)
       marker.rotation.y=angle
     }
-  }else if(c.number===15){
+  }else if(c.number===15||c.number===18){
     cube.color.setScalar(.47)
     for(const [x,d,yaw] of [[-1.79,.07,.42],[1.81,.056,-.32]]){
       const marker=box(scene,cube,x,c.height(x,-d)+.096,-d,.195,.194,.195)
@@ -890,9 +891,12 @@ export function gallery(scene,c,models,shade){
     marker.rotation.y=x<0?.53:-.47
   }
   if(c.number===18){
-    for(const d of [7.42,21.5])for(const side of [-1,1]){
-      const x=side*1.64+1.88+.08*d
-      box(scene,cube,x,c.height(x,-d)+.084,-d,.185,.175,.18)
+    cube.color.setScalar(.61)
+    for(const [first,d] of [[2.29,5.68],[8.39,22.42]]){
+      for(const x of [first,first+3.71]){
+        const block=box(scene,cube,x,c.height(x,-d)+.095,-d,.192,.19,.19)
+        block.rotation.y=-.29
+      }
     }
     return {time,cheer}
   }
@@ -2044,7 +2048,7 @@ function seatDetail(scene,c,rng,model,time,cheer){
 function finalGallery(scene,c,far,rng){
   const root=new T.Group(),pieces=new T.Group(),crowd=[]
   const white=0xf3f1e9,steel=0x434c52,slate=0x313e46
-  for(const [x,d,h,w] of [[10.09,236.2,12.7,12.54],[c.turn+22.3,c.length+2.2,11.97,10.08]]){
+  for(const [x,d,h,w] of [closingPine,[c.turn+22.3,c.length+2.2,11.97,10.08]]){
     cypress(scene,x,c.height(x,-d),-d,h,w,18)
   }
   root.rotation.y=.587
@@ -2152,7 +2156,7 @@ function finalGallery(scene,c,far,rng){
   // the small dynamic map used for the player and pine.
   root.traverse(part=>{part.castShadow=false})
   const villas=new T.Group()
-  for(const d of [169,203,229,261,283,345,389]){
+  for(const d of [345,389]){
     const wing=new T.Group()
     const x=c.center(d)+42.62
     wing.position.set(x,c.height(x,-d)-.62,-d)
@@ -2160,13 +2164,92 @@ function finalGallery(scene,c,far,rng){
     villas.add(wing)
     hospitality(wing,base,0,0,21.43,1)
   }
-  hospitality(villas,base,3,-17,33.82,2)
-  hospitality(villas,base,28,-21,18.18,2)
-  mergeStructures(scene,villas)
-  box(scene,white,10.76,1.64,-7.1,5.7,4.68,11.2)
-  for(let j=0;j<4;j++){
-    const x=18.7+.85*j,d=25.8+j*6.6
-    box(scene,white,x,1.08,-d,6,3.62,6.2)
-    mesh(scene,new T.ConeGeometry(4.46,1.83,4),white,x,3.8,-d).rotation.y=Math.PI/4
+  const stand=random(77618)
+  for(let row=0;row<3;row++){
+    for(let d=151+stand();d<307;d+=.58+.31*stand()){
+      if(stand()<.26+row*.14)continue
+      const x=26.47+1.86*Math.sin(d*.083)+.71*row+.35*stand()
+      far.push({x,y:c.height(x,-d),z:-d,yaw:-1.47+.52*stand(),exposure:.82})
+    }
   }
+  // Low, shaded gallery beside the back of the second fairway bunker.
+  const wing=new T.Group()
+  wing.position.set(39.56,.27,-289.32)
+  wing.rotation.y=-1.57
+  villas.add(wing)
+  box(wing,0x364340,0,1.4,0,31.2,4.1,9.1)
+  for(let j=-14;j<=14;j+=2){
+    box(wing,0xbdb9a8,j,1.65,5.85,.13,3.61,.13)
+    box(wing,0x192b34,j,1.85,4.62,1.92,2.19,.16)
+  }
+  for(const side of [-1,1]){
+    const roof=box(wing,0x999e94,0,4.04,3.4*side,32.4,.17,7.31)
+    roof.rotation.x=side*.15
+  }
+  for(const j of [-12,0,12]){
+    box(wing,0x52605d,j,3.67,5.46,4.6,.54,4.78)
+    for(const side of [-1,1]){
+      box(wing,0x9ba497,j+side*2.11,1.76,7.61,.31,3.81,.37)
+      box(wing,0xe6e4db,j+side*1.1,4.34,5.42,2.64,.118,5.01).rotation.z=-side*.31
+    }
+  }
+  const tower=new T.Group()
+  tower.position.set(34.3,1.06,-121)
+  tower.rotation.y=Math.PI-.28
+  villas.add(tower)
+  box(tower,0xa4aabe,0,3.2,0,19,8.9,8.62)
+  for(let j=0;j<8;j++){
+    box(tower,slate,-7.64+j*2.21,6.29,4.33,1.33,.51,.087)
+    box(tower,0xbdc6ce,-7.64+j*2.21,7.7,4.21,.078,1.13,.08)
+  }
+  box(tower,0x8e9fae,0,7.88,4.21,18.99,.063,.075)
+  box(tower,0x324354,3.51,2.7,4.44,8.27,.21,.46).rotation.z=.66
+  box(tower,0xb7c6d4,3.46,3.38,4.62,8.27,.69,.35).rotation.z=.66
+  for(let j=0;j<16;j++){
+    const x=.35+.402*j
+    box(tower,0x75818a,x,.48+j*.31,4.92,.399,.14,.82)
+    box(tower,slate,x-7.24,5.91,4.31,.17,.16,.11)
+    if(j%4===0)box(tower,steel,x,.99+j*.31,5.14,.052,1.09,.044)
+  }
+  for(const side of [-1,1]){
+    box(tower,0x75818a,side*9.41,5.87,0,.24,.946,7.83)
+    box(tower,0x617177,side*9.43,6.76,0,.32,.28,8.53)
+  }
+  for(let j=-8;j<=8;j+=2){
+    box(tower,slate,j,5.82,-4.37,1.84,1.62,.24)
+    box(tower,0x617177,j,3.47,-4.32,1.81,1.51,.36)
+  }
+  box(tower,0x75818a,0,6.94,-4.43,19.61,.17,1.16)
+  // Stagger the low shelters along the strip of rough.
+  for(const [x,d] of [[23.61,110],[18.62,100],[15.83,90],[13.08,80]]){
+    const y=c.height(x,-d)
+    box(villas,0xa4aabe,x,y+1.32,-d,7.71,3.03,9.41)
+    box(villas,0x75818a,x,y+2.86,-d,7.78,.174,9.72)
+    box(villas,0x36434b,x,y+1.39,-d-4.81,3.93,.335,.24).rotation.z=.73
+    for(const side of [-1,1]){
+      box(villas,0x36434b,x+1.84*side,y+1.3,-d+4.76,3.16,1.94,.19)
+      for(let j=-3;j<=3;j+=2){
+        box(villas,slate,x+side*3.88,y+1.32,-d+j,.19,1.91,1.79)
+      }
+    }
+    box(villas,0x75818a,x,y+2.48,-d+4.82,7.78,.18,.47)
+  }
+  // White tee-side scoring platform and the marquees beyond it.
+  box(villas,0xe4eced,13.26,1.57,-12.4,3.94,4.23,10.9)
+  box(villas,0xc6d0d3,13.26,3.73,-12.4,4.12,.14,11.14)
+  box(villas,0x839398,11.27,1.62,-16.97,.129,4.07,2.44)
+  box(villas,0x617177,11.21,1.22,-16.95,.104,.055,2.59)
+  for(const y of [4.23,4.62])box(villas,steel,11.31,y,-12.4,.052,.056,10.9)
+  for(let j=0;j<9;j++){
+    box(villas,steel,11.31,4.22,-7.28-1.32*j,.05,.92,.057)
+  }
+  for(let j=0;j<3;j++){
+    const x=17.69+1.93*j,d=26.52+j*5.8
+    box(villas,white,x,.87,-d,5.41,2.96,5.62)
+    box(villas,0x36434b,x-2.74,1.08,-d,.084,2.35,4.97)
+    for(const side of [-1,1]){
+      box(villas,white,x,2.79,-d+1.44*side,5.67,.117,3.15).rotation.x=side*.35
+    }
+  }
+  mergeStructures(scene,villas)
 }

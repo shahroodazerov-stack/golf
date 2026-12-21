@@ -96,13 +96,33 @@ export function coast(scene,c,model){
   if(c.number===7)return carmelBay(scene,c,rng)
   if(c.number===17)return
   if(c.number===18){
+    // The sloped revetment is below the grass lip. Follow the actual
+    // shoreline and the broken top of the cliff around both bends.
+    const toss=random(7398)
+    const blocks=new T.InstancedMesh(new T.IcosahedronGeometry(1,0),new T.MeshStandardMaterial({roughness:.39,metalness:.17}),3640)
+    const color=new T.Color()
+    for(let i=0;i<blocks.count;i++){
+      const d=i<2800?21.36+132*toss()**2.11:151+116*toss()
+      const step=toss()*4.71+.16
+      let x=c.center(d)
+      for(let k=0;k<5;k++)x-=c.shore(x,d)+step
+      const r=(.215+.34*toss())*(1.+.38*smooth(29,81,d))
+      obj.position.set(x,c.height(x,-d)-.036*r,-d)
+      obj.scale.set(r*(.81+.73*toss()),r*.69,r*(1.36+1.23*toss()))
+      obj.rotation.set(toss()*1.81,2.6*toss(),.52+1.11*toss())
+      obj.updateMatrix()
+      blocks.setMatrixAt(i,obj.matrix)
+      blocks.setColorAt(i,color.setRGB(.413,.398,.341).multiplyScalar((.24+3.67*toss()**2)*(1-.689*smooth(52,146,d))))
+    }
+    cullInstances(blocks)
+    scene.add(blocks)
     // Looking back toward the tee, the far shore is a low, dark ridge.
     const land=new T.PlaneGeometry(1590,281,245,14)
     land.rotateX(-Math.PI/2)
     const attr=land.attributes.position
     for(let i=0;i<attr.count;i++){
       const x=attr.getX(i),z=attr.getZ(i)
-      const profile=7+28*Math.exp(-((x+151)**2)/34101)+3*Math.cos(.036*x)+1.57*rng()
+      const profile=5+24*Math.exp(-((x+151)**2)/34101)+1.92*Math.cos(.036*x)+3.14*rng()
       attr.setY(i,yHill(z,profile))
     }
     function yHill(z,height){

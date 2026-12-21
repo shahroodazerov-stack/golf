@@ -347,6 +347,16 @@ const terrainColor = `
     base*=mix(vec3(1.),vec3(.64,1.07,.93),apron*(1.-shade));
     float rocks=1.-smoothstep(-.61,1.2,vShore.x+noise*.6);
     base=mix(base,stone*stone*1.37,rocks);
+    float inlet=1.-smoothstep(281.,324.,dTee);
+    float bankShade=smoothstep(166.,239.,dTee)*(1.-smoothstep(294.,356.,dTee));
+    float lightPool=1.-smoothstep(2.,29.,abs(q.x+13.-.34*(dTee-270.)));
+    base*=mix(vec3(1.),vec3(.634,.674,.502)+.203*lightPool,bankShade);
+    float walk=smoothstep(.6,8.,q.x)*(1.-smoothstep(21.,28.,q.x));
+    base*=1.+(.17+.291*rough*walk)*bankShade;
+    canopy=max(canopy,.944*bankShade);
+    base*=1.+(.61*grain+.55*blade+.73*noise+.71*mottling)*inlet;
+    base*=mix(vec3(1.),vec3(.815,.856,.91)*(1.+.25*grain+.52*broad),inlet);
+    base=mix(base,vec3(.273,.274,.22)*(1.+1.96*grain+.31*noise),rocks*.67*inlet);
   }
   if(sixteenthHole>.5){
     float shadeLine=q.x-.24*dTee+.63+mottling+noise;

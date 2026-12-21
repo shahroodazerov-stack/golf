@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { PerspectiveCamera, Vector3 } from 'three'
 import { BallFlight, DT, RADIUS, simulate } from '../src/game/physics.js'
+import { closingPine } from '../src/game/course.js'
 import { Round } from '../src/game/round.js'
 import { Replay, shots } from '../src/game/replay.js'
 import { cameraPose, cutTime } from '../src/render/director.js'
@@ -136,4 +137,54 @@ test('a rightward drive reaches the sand on its first skip and stops in the bunk
   assert.equal(b.lie,'Bunker')
   assert.equal(b.phase,'rest')
   assert.equal(b.spin,0)
+})
+
+test('the inlet is open between the near bank and the closing tee in the reverse view',()=>{
+  const r=new Round(),replay=new Replay(r),lens=new PerspectiveCamera(36,16/9,.04,3000)
+  for(const [f,x,y] of [[39260,234,122],[39321,289,108],[39460,450,105]]){
+    replay.seek(f)
+    cameraPose(lens,r)
+    const [px,d,h]=closingPine
+    const p=new Vector3(px,r.course.height(px,-d)+h,-d).project(lens)
+    near((1+p.x)*320,x,3)
+    near((1-p.y)*180,y,3)
+  }
+  replay.seek(39321)
+  cameraPose(lens,r)
+  function seesWater(x,y){
+    const p=new Vector3(),eye=lens.position
+    const ray=new Vector3(x/320-1,1-y/180,.5).unproject(lens).sub(eye).normalize()
+    const far=(r.course.sea-eye.y)/ray.y
+    assert.ok(far>0&&far<400)
+    for(let t=0;t<far;t+=.5){
+      p.copy(eye).addScaledVector(ray,t)
+      if(p.y<r.course.height(p.x,p.z))return false
+    }
+    return true
+  }
+  assert.ok(seesWater(603,207))
+  assert.ok(!seesWater(603,226))
+  assert.ok(!seesWater(480,207))
+})
+
+test('a short drive on eighteen can catch water or rocks before clearing the inlet',()=>{
+  const r=new Round(18),tee=r.origin.clone()
+  for(const [power,lie] of [[.36,'Water'],[.46,'Rocks']]){
+    r.fire(power)
+    r.tick(25)
+    assert.equal(r.state,'result')
+    assert.equal(r.ball.phase,'penalty')
+    assert.equal(r.ball.lie,lie)
+    r.advance()
+    assert.equal(r.lie,'Tee Box')
+    assert.ok(r.origin.equals(tee))
+    assert.equal(r.loft,drive.loft)
+    assert.equal(r.aim,drive.aim)
+  }
+  assert.equal(r.strokes,4)
+  r.fire(.51)
+  r.tick(25)
+  assert.equal(r.ball.phase,'rest')
+  assert.equal(r.ball.lie,'Fairway')
+  assert.equal(r.strokes,5)
 })

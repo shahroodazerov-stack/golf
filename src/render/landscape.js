@@ -1,14 +1,14 @@
 import * as T from 'three'
 import {headland} from './peninsula.js'
 import { mesh, texture } from './common.js'
-import { random, secondPoint, GREEN_TURN } from '../game/course.js'
+import { random, secondPoint, GREEN_TURN, closingPine } from '../game/course.js'
 import { smooth } from '../game/physics.js'
 import { aboveFifteenth, fifteenthGrove } from './fifteenthGrove.js'
 import { openingSky, morningSky, fifteenthSky, fifteenthSun } from './openingSky.js'
 import { onFirstApproach, woodland, firstRidge } from './woodland.js'
 
 export function lighting(scene,c) {
-  scene.fog=new T.FogExp2(0xb6cbd3,c.number===1?.00085:.00168)
+  scene.fog=new T.FogExp2(0xb6cbd3,c.number===1?.00085:c.number===18?.00097:.00168)
   const ambient=new T.HemisphereLight(0xd6e5ff,0xb2ab73,1.12)
   const sun=new T.DirectionalLight(0xffebca,6.7)
   scene.add(ambient,sun,sun.target)
@@ -122,6 +122,29 @@ export function lighting(scene,c) {
         front+=.23*(1.-smoothstep(.022,.186,dir.y));
         col=mix(front,dome+.138*veil+.074*(1.-smoothstep(.08,.31,dir.y)),toward);
         ` : ''}
+        ${c.number===18?`
+        // Low cloud above the inlet and thin streaks over the far hills.
+        float e=asin(dir.y);
+        float yaw=atan(dir.x,-dir.z);
+        float towards=smoothstep(-.25,.74,-dir.z);
+        vec3 air=mix(vec3(.615,.731,.752),vec3(.097,.236,.374),smoothstep(-.039,.509,e));
+        vec2 cloudUv=vec2(.277+.27*yaw,.596+.78*e);
+        float bank=smoothstep(.27,.64,texture2D(env,cloudUv,1.18).r);
+        float mist=smoothstep(.01,.074,e)*(1.-smoothstep(.143,.196,e));
+        float streaks=texture2D(env,vec2(.196+.222*dir.x,.528+1.23*e),1.93).r;
+        air+=.104*streaks*(1.-smoothstep(.1,.54,e));
+        air*=mix(vec3(.724,.866,.971),vec3(.937,.956,.982),towards);
+        vec2 hazeUV=vec2(.743+.31*dir.x,.572+.98*e);
+        float cirrus=smoothstep(.29,.76,texture2D(env,hazeUV,1.65).r)*(1.-smoothstep(.107,.328,e));
+        air+=mix(.063,.111,towards)*cirrus;
+        float edge=(1.-towards)*(1.-smoothstep(.0,.189,e));
+        air+=vec3(.24,.178,.131)*edge;
+        air*=mix(1.-.136*smoothstep(.211,.439,e),1.,towards);
+        air+=towards*(vec3(.153,.098,.063)*exp(-3.77*r)+.023);
+        air=mix(air,vec3(.936,.919,.86),bank*mist*towards*.88);
+        air+=vec3(.071,.053,.041)*exp(-8.*r)+.438*exp(-9420.*r*r)+.09*exp(-440.*r*r);
+        col=mix(col,air,1.-smoothstep(210.,355.,-cameraPosition.z)*towards);
+        `:''}
         ${c.number===14?`
         // A low sun faces the tee. The far side of the dogleg
         // looks back across a hazy band below the inland hills.
@@ -193,7 +216,7 @@ export function lighting(scene,c) {
   const glow=new T.ShaderMaterial({
     // The sky shader has already integrated the glow of the morning
     // sun. Apply veiling glare only to the foreground on shots facing the low sun.
-    transparent:true,depthTest:first||c.number===9||c.number===10||c.number===13||c.number===14||fifteenth,depthFunc:T.GreaterDepth,depthWrite:false,
+    transparent:true,depthTest:first||c.number===9||c.number===10||c.number===13||c.number===14||c.number===18||fifteenth,depthFunc:T.GreaterDepth,depthWrite:false,
     blending:first?T.CustomBlending:T.AdditiveBlending,
     blendSrc:T.OneFactor,blendDst:T.OneMinusSrcAlphaFactor,
     uniforms:{onBank,sun:{value:direction}},
@@ -240,6 +263,10 @@ export function lighting(scene,c) {
         float veil=.416*exp(-17.4*d*d)+.038*exp(-6.*d);
         veil*=1.-.64*smoothstep(.2,.242,sun.y)*(1.-smoothstep(.261,.278,sun.y));
         gl_FragColor=vec4(vec3(1.,.689,.316),strength*(veil+.052*ghost));
+        ` : c.number===18 ? `
+        float front=1.-smoothstep(180.,268.,-cameraPosition.z);
+        float veil=.468*exp(-17.*d*d)+.025*exp(-6.*d);
+        gl_FragColor=vec4(vec3(1.,.672,.293),strength*mix(.287*exp(-17.8*d*d)+.046*ghost,veil,front));
         ` : c.number===14 ? `
         float veil=.29*exp(-10.6*d*d)+.047*exp(-5.4*d);
         gl_FragColor=vec4(vec3(1.,.683,.324),strength*veil);
@@ -261,8 +288,8 @@ export function updateLight(light,c,origin,round){
   const direction=light.userData.direction.copy(c.sun)
   if(c.number===18){
     const bend=smooth(65,261,-origin.z),green=smooth(57,15,origin.distanceTo(c.pin))
-    direction.set(-.151-.071*bend-.099*green,.201-.019*bend-.016*green,-.98).normalize()
-    light.intensity=7.15
+    direction.set(-.186-.024*bend-.111*green,.238-.028*bend-.044*green,-.98).normalize()
+    light.intensity=5.95+1.2*bend
   }
   if(c.number===10){
     const green=smooth(46,12,origin.distanceTo(c.pin))
@@ -402,9 +429,13 @@ export function ocean(scene,c,sun=c.sun) {
         }
         if(bay>.5){
           float land=1.-smoothstep(.26,.54,eye.z);
-          float reflection=clamp(.64-.34*land+coarse*1.6+2.21*slope,.08,1.);
-          vec3 water=mix(vec3(.033,.071,.052),vec3(.51,.656,.721),reflection);
-          water+=vec3(1.,.87,.61)*glitter*(1.84+slope);
+          float reflection=clamp(.516-.25*land+coarse*2.71+4.42*slope,.08,1.);
+          vec3 water=mix(vec3(.022,.061,.044),vec3(.49,.672,.756),reflection);
+          water+=vec3(1.,.87,.61)*pow(glitter,1.86)*(2.36+2.1*slope);
+          water*=.66+.84*coarse+1.1*slope;
+          float shore=smoothstep(.026,.12,eye.y);
+          water+=vec3(.126,.211,.24)*land*(.6+shore+5.72*coarse);
+          water+=vec3(1.,.856,.643)*glitter*.655;
           sea=mix(sea,water,.86);
           haze*=.37;
         }
@@ -741,25 +772,40 @@ export function forest(scene,c,shade) {
   if(c.number===18){
     // A pair of pines marks the change of direction. Keep the end of
     // the tee and the wooded point across the inlet in the reverse angles.
-    for(const [x,d,h,w] of [[10.09,236.2,12.19,10.81]]){
-      shade.shadow(x,-d,h,w*.48)
+    const [pineX,pineD,pineH,pineW]=closingPine
+    shade.shadow(pineX,-pineD,pineH,pineW*.462)
+    const cluster=random(47231)
+    for(let j=0;j<62;j++){
+      const d=72+cluster()*37,x=19.8+cluster()*26,h=5.35+cluster()*4.74
+      if(x<27||Math.abs(c.path(d)-x)<2.8)continue
+      forest.push({x,d,y:c.height(x,-d)-.31,h,w:h*(.78+.59*cluster()),type:j%3,light:.43+.36*cluster()})
+    }
+    for(let j=0;j<61;j++){
+      const d=52+cluster()*20,x=10.66+.21*j+1.1*cluster(),h=2.95+cluster()**2*3.62
+      forest.push({x,d,y:c.height(x,-d)-1.23,h,w:h*(1.21+.91*cluster()),type:j%3,light:.69})
+    }
+    for(let j=0;j<218;j++){
+      const d=-71-27*cluster(),x=-311+j*1.33,h=5+cluster()*7.14
+      forest.push({x,d,y:-6.4,h,w:h*(.98+.64*cluster()),type:j%3,light:.41+.25*cluster()})
     }
     for(let j=0;j<470;j++){
-      const d=65+rng()*401,x=c.center(d)+38+rng()*43,h=6+11.2*rng()
+      const d=65+rng()*401,x=c.center(d)+38+rng()*43,h=5.25+9.2*rng()
       if(d>391&&d<471&&x<c.turn+93)continue
-      if(d<288&&d>163&&x<42)continue
+      if(d<308&&d>170&&x<51)continue
+      if(d<200&&d>27&&x<43)continue
+      if(d<155&&x<58)continue
       forest.push({x,d,y:c.height(x,-d)-1,h,w:h*(.75+.53*rng()),type:j%3,light:.91})
     }
     for(let i=0;i<270;i++){
-      const x=-188-1.13*i,d=432+54*rng()-.41*i,h=7+rng()*14
+      const x=-188-1.13*i,d=432+54*rng()-.41*i,h=18+rng()*18
       forest.push({x,d,y:-5.6,h,w:h*1.2,type:i%3,light:.54})
     }
     for(let j=0;j<311;j++){
-      const d=476+92*rng(),x=-309+j*1.16,h=8+rng()*15
+      const d=476+92*rng(),x=-309+j*1.16,h=12+rng()*18
       forest.push({x,d,y:-4+.035*(d-475),h,w:h*(.76+.4*rng()),type:j%3,light:.81})
     }
     for(let j=0;j<156;j++){
-      const d=-28-19*rng(),x=-35+j*.97,h=7+14*rng()
+      const d=-28-19*rng(),x=10+j*.97,h=6+6*rng()
       forest.push({x,d,y:-2,h,w:h*.98,type:j%3,light:.74})
     }
   }

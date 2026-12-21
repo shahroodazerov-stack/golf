@@ -1645,7 +1645,7 @@ export function cameraPose(camera,round) {
   const climbing=longWood(r),uphill=climbing&&r.lie==='Fairway'
   const downhillTee=r.hole===15&&r.lie==='Tee Box'&&r.club.index===0
   const closingTee=r.hole===18&&r.lie==='Tee Box'&&r.club.index===0
-  const axis=aim+(closingTee?-.01733518:downhillTee?-.01162876:climbing?(uphill?-.0025687:-.0150832):r.replay?.index===58?-.021:r.replay?.index===59?.005:r.replay?.index===45?-.031:r.replay?.index===7?.19:r.replay?.index===18?-.053:r.replay?.index===24?-.141:r.replay?.index===23?.032:r.replay?.index===22?-.021:0)
+  const axis=aim+(closingTee?-0.022465062:downhillTee?-.01162876:climbing?(uphill?-.0025687:-.0150832):r.replay?.index===58?-.021:r.replay?.index===59?.005:r.replay?.index===45?-.031:r.replay?.index===7?.19:r.replay?.index===18?-.053:r.replay?.index===24?-.141:r.replay?.index===23?.032:r.replay?.index===22?-.021:0)
   const forward=v(Math.sin(axis),0,-Math.cos(axis)),right=v(-forward.z,0,forward.x)
   const t=r.ball?.time??0
   const elapsed=t+(r.state==='result'?r.elapsed:0)
@@ -1655,7 +1655,7 @@ export function cameraPose(camera,round) {
   const distance=r.putt?4.5:chip||wedge?4.55:4.34
   const shortSix=c.number===6&&chip&&r.distance<9
   const onPoint=c.number===17&&r.lie==='Tee Box'
-  const fov=onPoint?2*Math.atan(180/634)*180/Math.PI:shortSix?2*Math.atan(180/407)*180/Math.PI:36
+  const fov=closingTee?2*Math.atan(180/470)*180/Math.PI:onPoint?2*Math.atan(180/634)*180/Math.PI:shortSix?2*Math.atan(180/407)*180/Math.PI:36
   const iron=r.type==='Full'&&r.club.index>=2&&r.club.index<=10
   const high=r.club.index===11&&r.type==='Full'&&r.lie!=='Tee Box'&&highWedges[r.hole]
   const wood=c.number===16&&r.lie==='Tee Box'&&r.club.index===1
@@ -1718,9 +1718,10 @@ export function cameraPose(camera,round) {
     camera.rotation.x+=0.061294
     camera.rotation.y+=0.000821
   }else if(closingTee){
-    camera.position.addScaledVector(forward,-.00606588*portrait)
-    camera.position.y=height+.94768614
-    camera.rotation.set(.04152579+lift,-axis-.02164573+pan,0)
+    const gain=554/470,tip=.0058*smooth(.11,.47,t)*smooth(1.47,.54,t)
+    camera.position.addScaledVector(forward,0.60631363*portrait)
+    camera.position.y=height+1.09745602
+    camera.rotation.set(0.01327263+lift*gain+tip,-axis-0.02515299+pan*gain,0)
   }else if(downhillTee){
     camera.position.addScaledVector(forward,-.3445024*portrait)
     camera.position.y=height+.9783122

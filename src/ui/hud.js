@@ -223,7 +223,7 @@ export class HUD {
       if(frame>=39075&&frame<39194){
         u.bonus.hidden=false
         u.bonus.querySelector('span').textContent='Score an Eagle or better on Hole 18.'
-        u.bonus.querySelector('b').textContent='60 XP'
+        u.bonus.querySelector('b').textContent='65 XP'
       }
       u.help.hidden=frame<292||walk||!!cue?.name
       const identity=walk&&frame<8634?smooth(8353,8385,frame):cue?.player??1
