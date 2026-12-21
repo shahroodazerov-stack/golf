@@ -416,16 +416,14 @@ function ironStroke(t,index,height,power){
   const body=interpolate(f,ironBody)
   const finish=interpolate(f,wedgeBody)
   const club=interpolate(f,wedgeClub)
-  let slide=0
+  let slide=0,rollHead=0
   const oneHand=early?smooth(14,26,f):0
   if(oneHand){
-    const [,x,y,z,dx,dy,dz,slip]=interpolate(f,nineCarry)
+    const [,x,y,z,dx,dy,dz,slip,degrees]=interpolate(f,nineCarry)
+    rollHead=degrees*rad
     shaft.lerp(vector(dx,dy,dz),oneHand).normalize()
     slide=clamp(slip,0,.66)/Math.hypot(shaft.x,shaft.y*scale,shaft.z)
     const hand=vector(x,y,z+reach-.748).addScaledVector(shaft,.043-slide)
-    const swingOut=.404*smooth(75,88.5,f)*(1-smooth(89,95.5,f))
-    hand.x+=swingOut
-    hand.z-=.185*swingOut+.031*smooth(87,94,f)
     grip.lerp(hand,oneHand)
   }
   if(carry){
@@ -433,6 +431,20 @@ function ironStroke(t,index,height,power){
     const down=smooth(100,114,f)*(1-smooth(136,149,f))
     grip.lerp(vector(x,y+down*(.025+(length-.73)/scale),z+.039),carry)
     shaft.lerp(vector(dx,dy,dz),carry).normalize()
+  }
+  // The nine iron passes behind the neck. Tilt the shaft at the
+  // same time as the grip moves back to keep the blade in its arc.
+  if(early&&f>7&&f<55){
+    const turning=smooth(8,13,f)*(1-smooth(40,50,f))
+    const fold=smooth(7,10.5,f)*(1-smooth(10.5,16,f))
+    shaft.y+=.038*turning+.045*smooth(9,15,f)*(1-smooth(22,34,f))
+    shaft.x+=.131*fold
+    shaft.y+=.058*fold
+    grip.x-=.067*fold
+    grip.y-=.043*fold
+    grip.z+=.048*fold
+    grip.z-=.032*smooth(16,24,f)*(1-smooth(39,44,f))+.05*smooth(44,51,f)*(1-smooth(51,55,f))
+    shaft.normalize()
   }
   const shaftLength=length/Math.hypot(shaft.x,shaft.y*scale,shaft.z)
   const twist=f<0?interpolate(f*20.25/16.5,wedgeClub)[7]:club[7]
@@ -443,15 +455,26 @@ function ironStroke(t,index,height,power){
   const pelvis=vector(x-.057*stand,y-.017*stand,z-.074*stand+.04*long*smooth(114,146,f))
   if(early){
     bends[0]-=.72*smooth(56,69,f)+.45*smooth(83,89,f)+.22*smooth(91,97,f)-.56*smooth(109,135,f)
-    bends[1]-=.28*smooth(48,63,f)
+    // Straighten the left arm as the glove catches the shaft.
+    bends[0]+=1.12*smooth(82,88,f)*(1-smooth(90,94,f))
+    bends[1]-=.4*smooth(48,63,f)
   }else{
     bends[0]-=.29*smooth(102,125,f)
     bends[1]-=.39*smooth(27,42,f)*(1-smooth(43,68,f))
   }
-  bends[3]-=.66*smooth(3,14,f)
-  const hipQ=rotation(7,hip-17*stand,0)
-  const chest=yaw+(86-yaw)*stand
-  const torsoQ=rotation(pitch-7*stand,chest,roll*(1-stand))
+  bends[3]-=.28*smooth(3,14,f)
+  // Shift the weight over the front knee, then let the hip come
+  // back under the right hand as the arms lower.
+  const settle=stand*(1-smooth(93,140,f))
+  const hold=smooth(5,13,f)*(1-smooth(38,60,f))
+  pelvis.z+=.069*settle-.024*hold
+  pelvis.y+=.004*settle-.025*hold
+  bends[0]-=.23*hold
+  bends[1]+=.09*smooth(-15,-10,f)*(1-smooth(-7,-2.5,f))
+  const hipQ=rotation(7,hip-18*smooth(2.4,10,f)-5*stand-3*settle,0)
+  const chest=yaw+(87-yaw)*stand+4*hold
+  const torsoQ=rotation(pitch-7*stand,chest,roll*(1-stand)-3.7*settle-1.6*stand)
+
   const headQ=rotation(nod-7*stand,turn-7*stand,0)
   const release=early?smooth(45,57,f):smooth(104.75,119.75,f)
   const outward=smooth(115.75,128.75,f)*(1-smooth(128.75,144.75,f))
@@ -461,6 +484,15 @@ function ironStroke(t,index,height,power){
     shoulder(sign,point){
       // Protract the shoulder on the outside of the arc as the
       // opposite arm folds. Keep the upper arm within reach.
+      if(sign>0){
+        point.x+=.047*hold-.006*settle
+        point.y+=.02*hold-.012*stand
+        point.z+=.019*stand+.016*hold
+      }else{
+        const wind=smooth(-15,-10,f)*(1-smooth(-7,-3.5,f))
+        point.z+=.055*wind-.058*hold-.012*stand
+        point.y-=.002*wind+.006*hold+.02*stand
+      }
       if(f>9)return
       const extend=grip.clone().sub(point)
       if(extend.length()>.63)point.add(extend.setLength(Math.min(.069,(extend.length()-.63)*.68)*(1-smooth(5,9,f))))
@@ -473,6 +505,8 @@ function ironStroke(t,index,height,power){
       ankle.sub(toe.applyQuaternion(q))
       ankle.z+=.026*this.heel
     },
+    relaxAmount:release*(1-.089*stand),
+    clubRoll:early?.1*hold+rollHead:0,leftGripRoll:.52*hold,
     carryByShaft:oneHand,leftRelaxAmount:early?.18*smooth(66,75,f)*(1-smooth(86,90,f)):0,
     palm(sign,point,axis=shaft){
       if(sign>0){
@@ -481,8 +515,8 @@ function ironStroke(t,index,height,power){
       }
       if(early){
         point.x+=.16*Math.sin(Math.PI*release)
-        point.z+=.023*release
-        point.y+=.048*release
+        point.z+=.023*release+.005*stand
+        point.y+=.048*release+.034*stand
         return
       }
       point.y+=.072*release

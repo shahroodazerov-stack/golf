@@ -293,8 +293,15 @@ export class Golfer {
     function from(parent,child){
       return p[child].clone().sub(p[parent]).applyQuaternion(b[parent].quaternion).add(b[parent].position)
     }
-    function segment(name,next,start,end) {
-      place(name,start,qBetween(p[next].clone().sub(p[name]),end.clone().sub(start)))
+    // The bones share a parent in this rig. Carry the proximal
+    // rotation down each arm before aiming at the next joint. Aiming
+    // both segments from rest can twist the elbow nearly 180 degrees.
+    function segment(name,next,start,end,parent){
+      const axis=p[next].clone().sub(p[name])
+      if(parent)axis.applyQuaternion(parent)
+      const q=qBetween(axis,end.clone().sub(start))
+      if(parent)q.multiply(parent)
+      place(name,start,q)
     }
     place('pelvis',pelvis,hipQ)
     place('torso',pelvis,torsoQ)
@@ -315,6 +322,8 @@ export class Golfer {
     if(handAxis!==shaft)handQ=qBetween(shaft.clone(),handAxis.clone()).multiply(clubQ)
     const raised=this.materials.polo.userData.raised
     const torsoUp=raised&&up.clone().applyQuaternion(torsoQ)
+    // Some of the turn comes from the hip as the feet stay planted.
+    const pivot=new T.Quaternion().slerp(hipQ,.69)
     for(let sign of [-1,1]) {
       const left=sign===1
       const side=left?'L':'R'
@@ -333,7 +342,7 @@ export class Golfer {
       if(course)plantFoot(course,this.root,ankle,footQ,this.contacts[side],lift,ankle.y>restY)
       const knee=jointBetween(hip,ankle,V(sign*.12+heel*2.9,0,1-heel*.87),.439,.464,pose.bends?.[left?2:3])
       place(foot,ankle,footQ)
-      segment(thigh,shin,hip,knee)
+      segment(thigh,shin,hip,knee,pivot)
       segment(shin,foot,knee,ankle)
       const shoulder=from('torso',upper)
       pose.shoulder?.(sign,shoulder)
@@ -357,13 +366,17 @@ export class Golfer {
       pose.pole?.(sign,pole)
       const elbow=jointBetween(shoulder,wrist,pole,.291,.303,pose.bends?.[left?0:1],pose.armEase)
       if(raised){
-        const lift=elbow.clone().sub(shoulder).normalize().dot(torsoUp)
+        const direction=elbow.clone().sub(shoulder).normalize()
+        const lift=direction.dot(torsoUp)
+        // Don't raise a point of fabric above the shoulder as the
+        // elbow folds across the chest under the opposite arm.
+        const inside=direction.dot(V(-sign,0,0).applyQuaternion(torsoQ))
         const i=left?0:1
         raised.setComponent(i,T.MathUtils.smoothstep(lift,-.81,.56))
-        if(this.yoke)this.yoke[i]=T.MathUtils.smoothstep(lift,-.47,.19)
+        if(this.yoke)this.yoke[i]=T.MathUtils.smoothstep(lift,-.47,.19)*(1-T.MathUtils.smoothstep(inside,0,.48))
       }
-      segment(upper,lower,shoulder,elbow)
-      segment(lower,hand,elbow,wrist)
+      segment(upper,lower,shoulder,elbow,torsoQ)
+      segment(lower,hand,elbow,wrist,b[upper].quaternion)
       place(hand,palm,handQ)
       pose.hand?.(sign,b[hand].quaternion)
       this.hands[side].fit(elbow,from(lower,hand),handGrip,club.index===13,pose)

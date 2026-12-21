@@ -34,7 +34,7 @@ test('the long and middle irons lower together while the nine iron turns in the 
     [37512,263,198,216,272,220,351],
     [37520,262,198,227,303,218,222],
     [37540,257,193,227,296,157,297],
-    [37562,255,188,221,292,150,318]
+    [37562,255,188,221,292,147,333]
   ]
   for(const [f,x,y,u,w,tx,ty] of marks){
     replay.seek(f)
@@ -81,6 +81,70 @@ test('the club stays on the palm and clears the head and hip throughout the carr
         assert.ok(old.end.distanceTo(shaft.end)*240<53)
       }
       old=shaft
+    }
+  }
+})
+
+test('the nine-iron blade settles behind the neck before the handle turns over',()=>{
+  const r=new Round(),replay=new Replay(r)
+  const actor=new Golfer(new Scene(),{rig,geometry:{}},true)
+  const lens=new PerspectiveCamera(36,16/9,.04,3000)
+  // Centres of the visible blade and ends of the black grip, respectively.
+  const blade=[
+    [37434,333,179],[37437,336,186],[37440,338,193],
+    [37446,340,208],[37455,342,220],[37467,343,224],[37473,328,192]
+  ]
+  const handle=[
+    [37542,161,325],[37545,160,337],[37548,160,345],[37553,163,349],
+    [37557,159,347],[37562,147,333],[37569,141,329]
+  ]
+  for(const [frame,x,y] of [...blade,...handle]){
+    replay.seek(frame)
+    assert.ok(cameraPose(lens,r))
+    const {origin,club,type,swingTime,power,course}=r
+    const ground=course.height(origin.x,origin.z)
+    actor.update(origin,r.aim,club,type,swingTime,power,ground,undefined,course)
+    actor.root.updateMatrixWorld(true)
+    const project=p=>{
+      p.project(lens)
+      return v(320*(1+p.x),180*(1-p.y),0)
+    }
+    let mark
+    if(frame<37500){
+      const low=v(Infinity,Infinity,0),high=v(-Infinity,-Infinity,0)
+      for(const part of actor.club.children.slice(-2)){
+        const position=part.geometry.attributes.position
+        for(let i=0;i<position.count;i++){
+          const p=project(part.localToWorld(v().fromBufferAttribute(position,i)))
+          low.min(p)
+          high.max(p)
+        }
+      }
+      mark=low.lerp(high,.5)
+    }else{
+      mark=project(actor.club.localToWorld(v(0,-.132,0)))
+    }
+    const error=mark.distanceTo(v(x,y,0))
+    assert.ok(error<3,'frame '+frame+', '+error.toFixed(2)+' pixels')
+  }
+})
+
+test('the elbow follows the shoulder through a full turn without reversing the sleeve',()=>{
+  const r=new Round(),replay=new Replay(r)
+  const actor=new Golfer(new Scene(),{rig,geometry:{}},true)
+  // Include the high backswing on the first wedge, both arms folded
+  // after impact, the long iron, driver and the one-handed release.
+  for(const frame of [491,506,525,1312,1325,3160,6656,6683,7312,10893,14595,23203,23806,27815,37512,37520]){
+    replay.seek(frame)
+    const {origin,aim,club,type,swingTime,power,course}=r
+    const ground=course.height(origin.x,origin.z)
+    actor.update(origin,aim,club,type,swingTime,power,ground,undefined,course)
+    const {bones}=actor
+    for(const side of ['L','R']){
+      const upper=bones['upper'+side].quaternion
+      const lower=bones['lower'+side].quaternion
+      assert.ok(bones.torso.quaternion.angleTo(upper)<160*Math.PI/180)
+      assert.ok(upper.angleTo(lower)<140*Math.PI/180)
     }
   }
 })

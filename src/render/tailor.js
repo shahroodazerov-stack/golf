@@ -102,7 +102,7 @@ function fitSleeve({position,skinIndex,skinWeight},i,skin){
   }else{
     const gather=fade(.081,.126,d)*(1-fade(.164,.19,d))
     const crush=.019*Math.sin(194*d+21*u+16*w)*gather
-    const width=1-.036*gather+crush
+    const width=1-.061*fade(.084,.155,d)-.05*gather+crush
     position.setXYZ(i,Math.sign(x)*(shoulderX+ax*d+ay*u*width),
       shoulderY-ay*d+ax*u*width,.016+w*width)
   }
@@ -152,7 +152,7 @@ export function tailor(geo,part){
       // The cloth hangs from the clavicle, bridging the hollow between
       // the pecs. Leave some ease around the ribcage above the belt.
       const loose=fade(1.056,1.152,y)*(1-fade(1.237,1.375,y))
-      x*=1+.048*loose*torso
+      x*=1+(.018*loose-.066*fade(1.078,1.174,y)*(1-fade(1.45,1.561,y)))*torso
       const chest=fade(.041,.107,z)*(1-fade(.14,.205,Math.abs(x)))*
         fade(1.094,1.223,y)*(1-fade(1.463,1.506,y))
       const front=.143-.047*fade(1.353,1.513,y)-.073*(Math.abs(x)/.196)**2.8
@@ -189,11 +189,11 @@ export function shoulderTargets(geo){
     for(let i=0;i<position.count;i++){
       const x=position.getX(i)*sign,y=position.getY(i)
       const side=fade(.094,.16,x)*(1-fade(.22,.305,x))
-      const rise=.049*side*fade(1.344,1.53,y)
+      const rise=.04*side*fade(1.344,1.53,y)
       if(!rise)continue
       let bend=0
       for(let j=0;j<4;j++)if(skinIndex.getComponent(i,j)===upper)bend+=skinWeight.getComponent(i,j)
-      const tilt=1.13*bend
+      const tilt=.8*bend
       lifted.setXY(i,sign*(x+rise*Math.sin(tilt)),y+rise*Math.cos(tilt))
     }
     shape.setIndex(geo.index)
