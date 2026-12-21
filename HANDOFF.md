@@ -10,6 +10,7 @@
 * On 9 the downslope push, green contour, three putts and player turn now follow the coastward miss. Across frames 19790–20160 the mean absolute ball-centre offsets were 0.26 pixels horizontally and 0.41 vertically. The previous wedge trajectory was unchanged.
 * Steep sand impacts now bury the ball on 12. Shallow entries still skip. Subsequent impacts within a physics tick preserve the remaining time. In a flat-green sweep at 5 m/s tangent speed and 245 radians/s of backspin, the largest rollout change between adjacent 1 mm/s descent speeds fell from 1.11 m to 7 mm. See `test/rebound.test.js`.
 * On 17 the green response and fixed tripod were fitted to the four visible contacts of the nine iron. The live tee uses the same loft as the replay. The model contacts at 37617.1, 37649.6, 37662.2 and 37667.5 and the ball drops at 37683.5. The mean projected centre error over 37617–37664 fell from 10.58 to 0.53 pixels at 640 × 360. The contact heights and turf coefficients are inferred from the timing. This measurement covers one tracked point. The bunker outlines, building, tree shadows and flag still differ.
+* The driver now uses a rigid 456 cm³ head, scored face with bulge and roll, graphite shaft and fitted rubber grip. At full power on a tee its fitted strike point moves at about 51.6 m/s downrange. WebGL checks cover the address, backswing and strike on 2 and 18. The recording shows a dark head about 15 pixels wide. The exact model, dimensions, engraving and sole construction cannot be recovered from that view. The downswing before contact remains an approximation.
 
 ## Run the latest build
 
@@ -41,7 +42,7 @@ The [changes since the earlier stop](https://github.com/shahroodazerov-stack/gol
 
 | Area | Integrated work and primary files |
 | --- | --- |
-| Golfer and equipment | Revised the face, eyes, jaw, gloved fingers, seams, folds and shoes. Fitted a machined putter, wedge and separate tee and fairway three-wood heads. See `golfer.js`, `portrait.js`, `tailor.js` and `threeWood.js` under `src/render/`. |
+| Golfer and equipment | Revised the face, eyes, jaw, gloved fingers, seams, folds and shoes. Fitted a machined putter, wedge and separate tee and fairway three-wood heads. See `golfer.js`, `portrait.js`, `tailor.js` and `woods.js` under `src/render/`. |
 | Motion | Reworked the opening glance, three-wood strike, wrist release, checking wedge, chip finish, first-green reactions and ace salute. See `swing.js`, `wood.js`, `first-reactions.js` and `turn.js`. Three-wood contact is at 498.125. The final address sequence is wired in `src/main.js`. |
 | Spectators | Added distance-dependent facial detail, clothing, stances, gaze, clapping and phones. Repositioned spectators around the first tee and green, the 15th bank and 17th stands. See `gallery.js`, `firstTeeGallery.js` and the `spectator*` modules. |
 | Terrain and scenery | Reshaped the tee lip and rough, sloped the cart path, added the rail, tee furniture, oak, pine and hospitality suites, and revised the first bunkers, green, villas, skyline and morning light. The 15th has a revised grove and buildings. Check both copies of `first-tee.js` in `src/game/` and `src/render/` when editing the surface. |

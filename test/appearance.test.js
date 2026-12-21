@@ -526,3 +526,49 @@ test('the three-wood meets the ball on its lofted face on both the tee and fairw
     }
   }
 })
+
+test('the driver head is rigid and the same lofted face meets the tee and fairway strikes',()=>{
+  const actor=new Golfer(new Scene(),asset)
+  const club=clubs[0]
+  const apply=(f,h)=>{
+    const ball=new Vector3(0,h,0)
+    actor.update(ball,Math.PI/2,club,'Full',f/30,1,0)
+    actor.root.updateMatrixWorld(true)
+    return ball
+  }
+  const byName=name=>actor.club.children.find(part=>part.material.customProgramCacheKey()===name)
+  const point=(part,index)=>new Vector3().fromBufferAttribute(part.geometry.attributes.position,index).applyMatrix4(part.matrixWorld)
+  let span
+  for(const h of [RADIUS+.033,RADIUS,RADIUS+.033]){
+    const ball=apply(0,h)
+    const {nearest,touch,lowest}=clubClearance(actor,ball)
+    const loft=(10.5*Math.PI/180)-(h===RADIUS?Math.atan(.015/.255):0)
+    const expected=ball.clone().addScaledVector(new Vector3(Math.cos(loft),Math.sin(loft),0),-RADIUS)
+    assert.equal(touch,byName('wood-face'))
+    assert.ok(nearest.distanceTo(expected)<.0001)
+    assert.ok(h===RADIUS?lowest>.002&&lowest<.004:lowest>.018&&lowest<.023)
+    const grip=byName('club-grip'),crown=byName('driver-crown')
+    for(const frame of [-30,-25,-17,-11,-6,-1,-.5,0,.05,1,3,10,25,91,-30]){
+      apply(frame,h)
+      const d=point(grip,0).distanceTo(point(crown,200))
+      span??=d
+      assert.ok(Math.abs(d-span)<1e-6)
+    }
+    const address=clubClearance(actor,ball)
+    assert.ok(address.lowest>0)
+    assert.ok(address.nearest.distanceTo(ball)>RADIUS+.002)
+    // Sweep the actual shell, including the trailing edge after contact.
+    const p=new Vector3(),positions=crown.geometry.attributes.position
+    for(const [a,b,step] of [[-25.125,-20,.125],[-.4,.4,.0125]]){
+      for(let t=a;t<b;t+=step){
+        apply(t,h)
+        let min=Infinity
+        for(let i=0;i<positions.count;i++){
+          p.fromBufferAttribute(positions,i).applyMatrix4(crown.matrixWorld)
+          min=Math.min(min,p.y)
+        }
+        assert.ok(min>0,'sole at '+t+' on ball height '+h+' cleared '+min)
+      }
+    }
+  }
+})

@@ -4,7 +4,8 @@ import { poloMaterial, pantsMaterial, collar, waistband } from './apparel.js'
 import { cap, complexion, sculptFace, smoothSkin } from './portrait.js'
 import { facialTargets, Expression } from './expression.js'
 import { lobBlade, lobHosel, polishedSteel } from './wedgeSteel.js'
-import { threeWood } from './threeWood.js'
+import { driver, threeWood } from './woods.js'
+import { holdClub } from './club-fit.js'
 import { putterHead } from './putter.js'
 import { Hand, handMaterial } from './hands.js'
 import { shoes, plantFoot } from './footwear.js'
@@ -54,14 +55,15 @@ function wedgeBlade(holder){
 // The same club uses a different fit for a raised tee, a full swing
 // with the lob wedge, or an address with the putter.
 function equipmentFit(index,type,height,rotation,pose){
-  if(index===1&&height>.039)return 'tee'
+  if(index<=1&&height>.039)return 'tee'
   if(index===12&&!rotation)return 'full'
   if(index===13&&type==='Putt'&&!rotation&&(!pose.palm||pose.putterStroke))return 'stroke'
   return 'standard'
 }
 
-function addEquipment(holder,club,fit) {
+function addEquipment(holder,club,fit,height) {
   disposeScene(holder)
+  if(club.index===0)return driver(holder,swingPose(0,club,'Full',1,height),height)
   const grip=mat(0x191919)
   taper(holder,grip,V(0,-.12,0),V(0,.16,0),.014,.011)
   if(club.index===1)return threeWood(holder,fit==='tee')
@@ -88,16 +90,11 @@ function addEquipment(holder,club,fit) {
     return
   }
   const steel=mat(0xc7ccce,.22,.65),black=mat(0x272936,.23,.64)
-  const driver=club.index===0
   const wedge=club.index===11
   if(wedge)steel.color.set(0x5c636a)
   taper(holder,steel,V(0,.153,0),V(0,.992,0),.005,.0034)
   taper(holder,steel,V(0,.94,0),V(0,.99,0),.006,.009)
-  if(driver) {
-    ellipse(holder,black,-.037,1,-.021,.049,.029,.044)
-    const face=ellipse(holder,steel,.007,1,-.018,.009,.023,.036)
-    face.rotation.z=.18
-  }else if(wedge){
+  if(wedge){
     wedgeBlade(holder)
   }else{
     const blade=box(holder,steel,-.005,.99,0,.014,.037,.102)
@@ -304,7 +301,9 @@ export class Golfer {
     const rotation=pose.clubQ
     const fit=equipmentFit(club.index,type,origin.y-groundY,rotation,pose)
     if(this.index!==club.index||this.fit!==fit) {
-      this.squareRoll=addEquipment(this.club,club,fit)??0
+      const equipment=addEquipment(this.club,club,fit,origin.y-groundY)
+      this.fitted=typeof equipment==='object'?equipment:null
+      this.squareRoll=this.fitted?0:equipment??0
       this.fit=fit
       this.parts=this.club.children.map(part=>({
         part,position:part.position.clone(),rotation:part.quaternion.clone()
@@ -323,7 +322,7 @@ export class Golfer {
       const line=V(1,0,0).applyQuaternion(clubQ.clone().invert())
       roll+=Math.atan2(-line.z,line.x)
     }
-    if(this.clubRoll!==roll){
+    if(!this.fitted&&this.clubRoll!==roll){
       const angle=new T.Quaternion().setFromAxisAngle(up,roll)
       for(const {part,position,rotation} of this.parts){
         part.position.copy(position).applyQuaternion(angle)
@@ -355,8 +354,14 @@ export class Golfer {
     place('neck',from('torso','neck'),neckQ)
     place('head',from('neck','head'),headQ)
     this.club.position.copy(grip)
-    this.club.quaternion.copy(clubQ)
-    this.club.scale.y=shaftLength
+    let handAxis=shaft,handQ=clubQ
+    if(this.fitted){
+      handAxis=holdClub(this.club,this.parts,this.fitted,pose,this.root.scale,roll)
+      handQ=qBetween(shaft.clone(),handAxis.clone()).multiply(clubQ)
+    }else{
+      this.club.quaternion.copy(clubQ)
+      this.club.scale.set(1,shaftLength,1)
+    }
     const raised=this.materials.polo.userData.raised
     const torsoUp=raised&&up.clone().applyQuaternion(torsoQ)
     for(let sign of [-1,1]) {
@@ -381,7 +386,7 @@ export class Golfer {
       segment(shin,foot,knee,ankle)
       const shoulder=from('torso',upper)
       pose.shoulder?.(sign,shoulder)
-      const palm=grip.clone().addScaledVector(shaft,-sign*.043)
+      const palm=grip.clone().addScaledVector(handAxis,-sign*.043)
       palm.x+=sign*.012
       if(!left)palm.lerp(shoulder.clone().add(V(-.019,-.621,.046)),release)
       pose.palm?.(sign,palm)
@@ -400,7 +405,7 @@ export class Golfer {
       }
       segment(upper,lower,shoulder,elbow)
       segment(lower,hand,elbow,wrist)
-      place(hand,palm,this.club.quaternion)
+      place(hand,palm,handQ)
       pose.hand?.(sign,b[hand].quaternion)
       this.hands[side].fit(elbow,from(lower,hand),this.club,club.index===13,pose)
     }

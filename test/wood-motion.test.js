@@ -60,3 +60,24 @@ test('the three-wood passes the ball at its low point with a square face',()=>{
     assert.ok(speed>45&&speed<53)
   }
 })
+
+test('the teed driver accelerates through a rising strike with a constant grip-to-ball span',()=>{
+  const driver=clubs[0]
+  let last=0
+  for(const power of [.2,.64,.92,1,1.07]){
+    const at=t=>swingPose(t/30,driver,'Full',power,tee)
+    const length=p=>tip(p).distanceTo(p.grip.clone().multiply(scale))
+    const strike=at(0)
+    assert.ok(tip(strike).distanceTo(new Vector3(0,tee,strike.reach))<1e-9)
+    for(let f=-30;f<120;f+=.25){
+      assert.ok(Math.abs(length(strike)-length(at(f)))<1e-9)
+    }
+    const velocity=tip(at(.001)).sub(tip(at(-.001))).multiplyScalar(30/.002)
+    assert.ok(velocity.x>last&&velocity.y>0)
+    if(power===1){
+      assert.ok(velocity.x>50&&velocity.x<53)
+      assert.ok(velocity.y>2&&velocity.y<3)
+    }
+    last=velocity.x
+  }
+})

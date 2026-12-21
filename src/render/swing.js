@@ -2,10 +2,10 @@ import { Euler,Quaternion,Vector3 } from 'three'
 import { clamp, smooth, RADIUS } from '../game/physics.js'
 import { chipClub, chipImpact, chipBody, shortChip } from './chip.js'
 import { wedgeBody, wedgeClub } from './wedge.js'
-import { woodBody, woodClub, woodStrike } from './wood.js'
+import { woodBody, woodClub, woodStrike, driverOffset } from './wood.js'
 import { CONTACT } from '../game/round.js'
 
-// Base motion for irons and driver. +X points downrange and +Z runs from the feet to the ball.
+// Base motion for irons. +X points downrange and +Z runs from the feet to the ball.
 // Frame, pelvis XYZ, hip/chest yaw, tilt, roll, grip XYZ, shaft direction.
 // Grip and club head positions use rays through the measured screen positions
 // at 640x360. Depth and occluded poses are inferred from reach and club length.
@@ -263,10 +263,10 @@ function chipPose(t,height,power){
     }}
 }
 
-function woodPose(t,power,height){
+function woodPose(t,power,height,driver=false){
   // Keep the address and strike at the same instants for every power.
   // A shorter shot slows the transition at the top and the club at impact.
-  const tempo=.28+.72*Math.sqrt(clamp(power/.97,0,1.12))
+  const tempo=.28+.72*Math.sqrt(clamp(power/(driver?1:.97),0,1.12))
   const f=t*(1+(tempo-1)*smooth(-25.125,-8,t)*(1-smooth(10,60,t)))
   const frame=CONTACT+f
   const [,x,y,z,hx,hy,hz,tx,ty,tz,nx,ny,nz,ax,ay,az,el,er,kl,kr,pl,pr,ll,lr]=interpolate(frame,woodBody)
@@ -274,8 +274,14 @@ function woodPose(t,power,height){
   const orient=(x,y,z)=>new Quaternion().setFromEuler(new Euler(x*rad,y*rad,z*rad,'YXZ'))
   const hipQ=orient(hx,hy,hz),torsoQ=orient(tx,ty,tz)
   const neckQ=orient(nx,ny,nz),headQ=orient(ax,ay,az)
-  const reach=.94,scale=.906
-  const [,cx,cy,cz,,,face]=woodStrike
+  const reach=driver?.955:.94,scale=.906
+  let [,cx,cy,cz,,,face]=woodStrike
+  if(driver){
+    const [dx,dy]=driverOffset(height>.039,RADIUS)
+    cx=.079+dx
+    cy=.79+(height-RADIUS-.033+dy)/scale
+    cz=.307
+  }
   const length=Math.hypot(cx,cy*scale-height,reach-cz)
   const a=sweep*rad,b=tilt*rad
   const grip=vector(gx,gy,gz)
@@ -287,24 +293,30 @@ function woodPose(t,power,height){
   if(f<-20){
     const weight=1-smooth(-25.125,-20,f)
     const [,x,y,z,,,face]=woodClub[0]
-    const addressY=(height+Math.sqrt(length*length-x*x-(reach-z)**2))/scale
-    grip.x-=.0011*weight
+    // Rest the longer club behind the ball before the takeaway.
+    const rest=height+(driver?(height>.039?.031:.004):0)
+    const addressZ=driver?.277:z
+    const addressY=(rest+Math.sqrt(length*length-x*x-(reach-addressZ)**2))/scale
+    grip.x-=(driver?.009:.0011)*weight
     grip.y+=(addressY-y)*weight
-    const direction=vector(-x,height/scale-addressY,reach-z).normalize()
+    grip.z+=(addressZ-z)*weight
+    const direction=vector(-x,rest/scale-addressY,reach-addressZ).normalize()
     shaft.lerp(direction,weight).normalize()
     roll+=(square(direction)-face*rad)*weight
   }
+  if(driver)grip.y+=.018*smooth(-25.125,-22.5,f)*(1-smooth(-22.5,-19,f))
   if(Math.abs(f)<1){
     // Resolve the interval around contact in metres. The club is
     // accelerated along its tangent while the hands lead the face.
     const weight=1-smooth(.45,1,Math.abs(f))
     const strike=vector(-cx,height-cy*scale,reach-cz).divideScalar(length)
     const tangent=vector(1,0,0).addScaledVector(strike,-strike.x).normalize()
-    const rate=1.45
+    const rate=driver?1.605:1.45
     const angle=f*(rate-.19*f-.14*f*f)
     const arc=strike.clone().multiplyScalar(Math.cos(angle)).addScaledVector(tangent,Math.sin(angle))
+    const attack=driver&&height>.039?.078:0
     const hand=vector(cx+f*(.235-.025*f),
-      cy+f*(-length*rate*tangent.y+f*(.136-.06*f))/scale,
+      cy+f*(attack-length*rate*tangent.y+f*(.136-.06*f))/scale,
       cz+f*(-.047-length*rate*tangent.z+.059*f*f))
     arc.y/=scale
     strike.y/=scale
@@ -365,7 +377,7 @@ export function woodAddress(frame,club,power,height){
 export function swingPose(time, club, type, power=1, height=.054, tapIn=false) {
   if(type==='Splash')return splashPose(time*30,height,power)
   if(type==='Chip')return chipPose(time*30,height,power)
-  if(club.index===1&&type!=='Putt')return woodPose(time*30,power,height)
+  if(club.index<=1&&type!=='Putt')return woodPose(time*30,power,height,club.index===0)
   const putt=type==='Putt'
   const t=time*30
   const iron=clamp((club.index-1)/10)

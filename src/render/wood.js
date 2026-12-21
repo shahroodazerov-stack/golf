@@ -1,3 +1,15 @@
+// The face rolls on a 255 mm radius. When played off turf the ball
+// meets it 15 mm lower. Translate the whole club to put that part of
+// the face tangent to the ball, including the change in local loft.
+export const driverLoft=10.5*Math.PI/180
+export function driverOffset(teed,radius){
+  if(teed)return [0,0]
+  const drop=.015,slope=drop/.255
+  const normal=radius/Math.hypot(1,slope)
+  const x=radius-normal+drop*drop/.51,y=drop+normal*slope
+  return [x*Math.cos(driverLoft)-y*Math.sin(driverLoft),x*Math.sin(driverLoft)+y*Math.cos(driverLoft)]
+}
+
 // Three-wood motion, frame numbers at 30 Hz. +X is downrange and +Z
 // points from the feet to the ball. Each club sample gives the grip
 // in rig space, sweep from vertical, shaft tilt and face roll in degrees.
