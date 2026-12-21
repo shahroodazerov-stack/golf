@@ -58,8 +58,8 @@ export function clubPose(age,portrait=false){
 
 // Menu artwork is generated from the current Three.js assets, including
 // on a direct seek. No video frames, remote profile or image service.
-export function createMenuArt(renderer,scene,c,actor){
-  const source=renderer.domElement
+export function createMenuArt(pipeline,scene,c,actor,light){
+  const source=pipeline.renderer.domElement
   function crop(w,h){
     const canvas=document.createElement('canvas')
     canvas.width=w
@@ -72,11 +72,12 @@ export function createMenuArt(renderer,scene,c,actor){
   camera.position.copy(c.pin).add(V(-73,34,-18))
   camera.lookAt(c.pin.clone().add(V(63,3,47)))
   actor.root.visible=false
-  renderer.render(scene,camera)
+  pipeline.render(scene,camera,{light})
   const coast=crop(550,302)
   const headshot=new T.Scene()
   const key=new T.DirectionalLight(0xffecdb,3.9)
   key.position.set(3,3,5)
+  key.userData.direction=key.position.clone().normalize()
   headshot.add(key,new T.HemisphereLight(0xe4eeff,0xb89c8a,1.72),actor.root)
   actor.root.visible=true
   const p=clubPose(20,true)
@@ -89,7 +90,7 @@ export function createMenuArt(renderer,scene,c,actor){
   camera.lookAt(target)
   camera.fov=10.86
   camera.updateProjectionMatrix()
-  renderer.render(headshot,camera)
+  pipeline.render(headshot,camera,{light:key,automatic:.5})
   const portrait=crop(192,192)
   scene.add(actor.root)
   return {portrait,coast}
@@ -207,6 +208,7 @@ export class Clubhouse {
     this.actor.setExposure(1)
     const key=new T.DirectionalLight(0xffe7cc,2.78)
     key.position.set(-4.31,1.72,-2.19)
+    key.userData.direction=key.position.clone().normalize()
     key.castShadow=true
     key.shadow.mapSize.set(1536,1536)
     Object.assign(key.shadow.camera,{left:-5,right:5,top:5,bottom:-5,near:.1,far:18})

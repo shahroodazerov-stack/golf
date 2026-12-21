@@ -26,21 +26,24 @@ import { cameraPose } from './render/director.js'
 import { coast } from './render/coast.js'
 import { foreground, greenRough } from './render/vegetation.js'
 import { gallery,galleryReaction,loadFans } from './render/gallery.js'
-import { PortraitLens } from './render/focus.js'
+import { Pipeline } from './render/pipeline.js'
+import { preloadSkies, sunlight } from './render/sky.js'
 import { Dissolve } from './render/dissolve.js'
 import { Sound } from './audio/sound.js'
 import { HUD } from './ui/hud.js'
 
 const params=new URLSearchParams(location.search)
-const renderer=new T.WebGLRenderer({canvas:document.querySelector('#course'),antialias:true,powerPreference:'high-performance'})
+// The pipeline resolves its own multisampled surface before the last pass.
+const renderer=new T.WebGLRenderer({canvas:document.querySelector('#course'),antialias:false,powerPreference:'high-performance'})
+renderer.info.autoReset=true
 renderer.shadowMap.enabled=true
 renderer.shadowMap.type=T.PCFShadowMap
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(36,16/9,.04,3000)
 const round=new Round(clamp(Math.round(+params.get('hole'))||1,1,18))
-const portraits=new PortraitLens()
+const pipeline=new Pipeline(renderer,params.get('quality')??'high')
 const hud=new HUD()
 const sound=new Sound()
-const game={round,scene,camera,renderer,hud,sound,help:false,draw,
+const game={round,scene,camera,renderer,pipeline,hud,sound,help:false,draw,
   syncSound(){
     sound.pause(this.help||!!this.replay?.paused)
   },
@@ -74,6 +77,7 @@ const input=controls(game)
 let golfer,ground,waves,light,ball,tracer,sandSpray,splash,course,flag,shade
 const [asset,fans,trunk,rocks]=await Promise.all([loadPlayer(),loadFans(),fetch(import.meta.env.BASE_URL+'assets/trunk.json').then(r=>r.json()),fetch(import.meta.env.BASE_URL+'assets/outcrop.json').then(r=>r.json())])
 let crowd,caddie,insert
+preloadSkies()
 
 function build(){
   if(course){
@@ -131,14 +135,13 @@ function renderView(showOverlay){
   }
   if(cue?.name==='results'||cue?.name==='club'){
     if(course!==round.course)build()
-    hud.art??=createMenuArt(renderer,scene,course,golfer)
+    hud.art??=createMenuArt(pipeline,scene,course,golfer,light)
   }
   if(cue?.name&&!cue.course){
     insert??=cutaway(cue.name)
     insert.update(camera,cue)
     if(showOverlay)hud.update(round,camera,cue)
-    portraits.release()
-    renderer.render(insert.scene,camera)
+    pipeline.render(insert.scene,camera,{light:sunOf(insert.scene),dt:step,time:round.time,haze:insert.scene.userData.haze??1,automatic:insert.name==='club'?.4:1})
     return
   }
   if(course!==round.course)build()
@@ -188,28 +191,15 @@ function renderView(showOverlay){
   if(player){
     pose??=shotPose(r,time,height)
     golfer.update(r.origin,r.aim,r.club,r.type,time,r.power,height,pose,c)
-    const u=r.origin.x-c.pin.x,v=c.pin.z-r.origin.z
-    const edge=.537*u+.844*v-.54*(.844*u-.537*v)+2.4
-    const shade=c.number===1&&r.distance<22&&edge<0
-    const downNinth=c.number===9&&r.putt&&Math.cos(r.aim)<-.76
-    const backlit=c.number===15&&r.type!=='Chip'&&!afterPitch
-    const finalExposure=r.tapIn?1.21:r.putt?(v>0?.23:.186):r.lie==='Tee Box'?.146:.321
-    if(onPeninsulaTee(r))golfer.setExposure(.815/(1-.48*teeAdaptation(r)),.51)
-    // A backlit player still casts a shadow across the short grass.
-    else if(backlit)golfer.setExposure(r.putt?.162:.119,1.06,true)
-    else golfer.setExposure(openingReaction?(inShade?.514:.98):c.number===18?finalExposure:ace?.94:c.number===17?.57:finish?.94:c.number===16?(r.type==='Chip'?.96:r.lie==='Tee Box'?.49:.26):downNinth?.344:c.number===15?(r.type==='Chip'?1.14:1.01):c.number===14?(r.lie==='Tee Box'?.23:.52):c.number===11&&!r.putt?.49:c.number===6&&r.lie==='Tee Box'?.069:c.number===3?(r.lie==='Tee Box'?.356:r.lie==='Fairway'?.198:.115):shade?.072:1)
   }
   const onBank=courseLight(light,r,cue,player)
   if(c.number===1){
-    light.color.setHex(inShade?0xb4ceff:openingReaction?0xffddb2:0xffebca)
-    scene.fog.density=inShade?.006:openingReaction?.003:.00085
     if(openingReaction){
       const direction=light.userData.direction
       if(inShade)direction.set(.72,.61,.38)
       else direction.set(-.68,.22,.642)
       light.target.position.copy(pose.origin)
       light.position.copy(direction.normalize()).multiplyScalar(72).add(light.target.position)
-      light.intensity=inShade?2.55:7.9
     }
   }
   if(cue?.name==='lastGreen'){
@@ -225,33 +215,28 @@ function renderView(showOverlay){
   if(frame>=28625&&frame<28899||frame>=28048&&frame<28199){
     const direction=light.userData.direction.set(.33,.31,-.84).normalize()
     light.position.copy(direction).multiplyScalar(72).add(light.target.position)
-    light.intensity=5.23
   }
   if(frame>=20635&&frame<20832){
     const direction=light.userData.direction.set(.36,.34,.87).normalize()
     light.position.copy(direction).multiplyScalar(72).add(light.target.position)
-    light.intensity=6.41
   }
   if(afterPitch){
     const direction=light.userData.direction.set(-.41,.338,-.96).normalize()
     light.position.copy(direction).multiplyScalar(72).add(light.target.position)
-    light.intensity=8.32
   }
   if(finish){
     const direction=light.userData.direction.set(.84,.36,.63).normalize()
     light.position.copy(direction).multiplyScalar(72).add(light.target.position)
-    light.intensity=6.7
   }
   if(ace){
     const direction=light.userData.direction.set(.94,.33,-.23).normalize()
     light.position.copy(direction).multiplyScalar(72).add(light.target.position)
-    light.intensity=6.8
   }
   if(clip?.scene==='walk'){
     const direction=light.userData.direction.set(.85,.39,.54).normalize()
     light.position.copy(direction).multiplyScalar(72).add(light.target.position)
-    light.intensity=5.67
   }
+  sunlight(light)
   ground.lightDir.value.copy(light.userData.direction)
   ball.position.copy(r.current)
   const wet=r.ball?.phase==='penalty'&&r.ball.lie==='Water'
@@ -286,18 +271,21 @@ function renderView(showOverlay){
   sandSpray.update(r,renderer.domElement.height)
   if(exchange||cue?.name||frame>=15739&&frame<16053||clip&&!r.ball)tracer.mesh.visible=false
   if(showOverlay)hud.update(r,camera,cue)
-  if(openingReaction||afterPitch||ace){
-    portraits.render(renderer,scene,camera,golfer.bones.head,openingReaction?8.2:afterPitch?10.5:9)
-  }else{
-    portraits.release()
-    renderer.render(scene,camera)
-  }
+  const portrait=openingReaction||afterPitch||ace
+  pipeline.render(scene,camera,{light,dt:step,time:r.time,
+    focus:portrait?{object:golfer.bones.head,aperture:openingReaction?3.4:afterPitch?4.2:3.8}:player?{object:golfer.bones.torso,aperture:2.8}:null})
+}
+function sunOf(scene){
+  return scene.userData.light??=scene.children.find(o=>o.isDirectionalLight)
 }
 
-let last
+// Seconds since the last presented frame. Undefined for a seek or a still,
+// which must not carry motion or exposure over from an unrelated view.
+let last,step
 function animate(now) {
   const dt=last?Math.min(.25,(now-last)/1000):0
   last=now
+  step=game.replay?.paused?undefined:dt
   if(game.help)return
   if(game.replay)game.replay.tick(dt)
   else {
@@ -307,6 +295,7 @@ function animate(now) {
   game.syncSound()
   sound.tick(round)
   draw()
+  step=undefined
 }
 function ready(){
   T.DefaultLoadingManager.onLoad=()=>{if(params.has('still')||game.replay?.paused)draw()}

@@ -12,6 +12,7 @@ import { people, signage, emblem, peninsula, grandstand, gallery } from './galle
 import { bluffCamera } from './director.js'
 import { foreground } from './vegetation.js'
 import { coast } from './coast.js'
+import { sunlight } from './sky.js'
 
 const V=(x,y,z)=>new T.Vector3(x,y,z)
 const cream=0xece9df,slate=0x283237,rail=0x8a9094
@@ -339,7 +340,7 @@ export class Broadcast {
       light.intensity=9.07
       light.shadow.radius=3.3
       this.peninsulaLight=light
-      scene.fog.density=.00068
+      scene.userData.haze=.8
       scene.children.find(o=>o.isHemisphereLight).intensity=1.09
       this.time=ocean(scene,c)
       coast(scene,c,rocks)
@@ -393,10 +394,10 @@ export class Broadcast {
     if(this.peninsulaLight){
       // The sunlit haze fades as the lens pans away from the bay.
       const sunward=1-smooth(36,183,cue.age)
-      this.scene.fog.color.setRGB(.534,.682,.756)
-      this.scene.fog.density=.00028+.00141*sunward
-      this.peninsulaLight.intensity=7.48+3.62*sunward
+      this.scene.userData.haze=.7+.9*sunward
     }
+    this.sun??=this.scene.children.find(o=>o.isDirectionalLight)
+    sunlight(this.sun)
     camera.updateProjectionMatrix()
     camera.updateMatrixWorld()
     this.time.value=cue.age/30
