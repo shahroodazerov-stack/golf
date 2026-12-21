@@ -924,7 +924,7 @@ test('the seventeenth lands at 166 yards and drops for a hole in one',()=>{
   }
   assert.equal(r.club.name,'9 Iron')
   assert.equal(r.power,.98)
-  assert.ok(Math.abs(r.ball.firstBounce*30+37423.5-37617)<.5)
+  assert.ok(Math.abs(r.ball.firstBounce*30+37423.5-37616.13)<.25)
   assert.equal(Math.round(r.ball.carry/.9144),166)
   replay.seek(37685)
   assert.ok(Math.abs(r.ball.sinkTime*30+37423.5-37683.5)<.75)

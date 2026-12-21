@@ -19,7 +19,7 @@ export const teeAim=Object.freeze({
 export const thirdTeeLoft=7.29245
 export const raisedWoodLoft=1.43645386
 export const uphillFiveLoft=1.44960907
-export const highNineLoft=3.238491462649
+export const lowNineLoft=-7.3650376122
 const lieFactor={'Tee Box':1,Fairway:1,'Light Rough':.93,Rough:.78,Fringe:.97,Green:1,Bunker:.72,Path:1}
 const horizontal=(p,q)=>Math.hypot(q.x-p.x,q.z-p.z)
 const bearing=(p,q)=>Math.atan2(q.x-p.x,p.z-q.z)
@@ -205,7 +205,7 @@ export class Round {
       if(this.lie==='Tee Box'&&this.hole===3&&this.club.index===2)preset=thirdTeeLoft
       if(this.lie==='Tee Box'&&this.hole===8&&this.club.index===1)preset=raisedWoodLoft
       if(this.lie==='Fairway'&&this.hole===6&&this.club.index===4)preset=uphillFiveLoft
-      if(this.lie==='Tee Box'&&this.hole===17&&this.club.index===8)preset=highNineLoft
+      if(this.lie==='Tee Box'&&this.hole===17&&this.club.index===8)preset=lowNineLoft
       if(this.hole===1&&this.strokes===1&&this.club.index===11)preset=CHECK_LOFT
     }
     if(this.profileLoft!==preset)this.loft=preset

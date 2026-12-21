@@ -44,7 +44,7 @@ export class Tracer {
     // The pre-shot guide is flatter than the launched ball's path.
     // Keep the endpoints on the predicted line. The live tracer always
     // follows samples straight from the flight integrator.
-    if(!live&&(r.hole===18||r.hole===17||r.hole===9||r.hole===13||r.hole===15||r.hole===16&&r.type!=='Chip'||(r.hole===10||r.hole===11)&&r.lie==='Tee Box')&&r.replay&&!r.putt&&!r.scout){
+    if(!live&&(r.hole===18||r.hole===9||r.hole===13||r.hole===15||r.hole===16&&r.type!=='Chip'||(r.hole===10||r.hole===11)&&r.lie==='Tee Box')&&r.replay&&!r.putt&&!r.scout){
       const tee=r.lie==='Tee Box'
       const carry=r.predicted.carry||r.distance
       points=points.map(point=>{
@@ -52,8 +52,8 @@ export class Tracer {
         const d=Math.hypot(p.x-r.origin.x,p.z-r.origin.z)
         const t=Math.min(1,d/carry)
         const chord=r.origin.y+t*(r.targetPoint.y-r.origin.y)
-        const bend=(r.hole===18?(tee?.046:.037):r.hole===17?.011:r.hole===16?(tee?-.014:-.026):r.hole===15?.021:r.hole===13?(tee?.037:.013):r.hole===11?.005:tee?-.037:-.071)*d*Math.sin(Math.PI*Math.sqrt(t))
-        p.y-=(r.hole===18?(tee?.408:.48):r.hole===17?.435:r.hole===16?(tee?.48:.44):r.hole===15?(tee?.8:.55):r.hole===13?(tee?.57:.24):r.hole===11?.535:tee?.36:.27)*Math.max(0,p.y-chord)
+        const bend=(r.hole===18?(tee?.046:.037):r.hole===16?(tee?-.014:-.026):r.hole===15?.021:r.hole===13?(tee?.037:.013):r.hole===11?.005:tee?-.037:-.071)*d*Math.sin(Math.PI*Math.sqrt(t))
+        p.y-=(r.hole===18?(tee?.408:.48):r.hole===16?(tee?.48:.44):r.hole===15?(tee?.8:.55):r.hole===13?(tee?.57:.24):r.hole===11?.535:tee?.36:.27)*Math.max(0,p.y-chord)
         p.x+=bend*Math.cos(r.aim)
         p.z+=bend*Math.sin(r.aim)
         return p
@@ -77,7 +77,10 @@ export class Tracer {
     }
     const chase=live && r.ball.time>=cutTime(r)
     const bank=chase&&r.hole===6&&r.club?.index===0
-    const reverse=chase&&reverseView(r)
+    // On the reverse nine-iron cut the bright ribbon carries
+    // through the first rebound and fades around the second.
+    const green=chase&&r.hole===17&&reverseView(r)&&!r.replay?.highlight
+    const reverse=chase&&r.hole!==17&&reverseView(r)
     if(chase){
       // The reverse tracer fades at the pitch mark. Leave the ball
       // free to rebound away from the end of the line.
@@ -86,20 +89,21 @@ export class Tracer {
         points=points.slice(Math.max(0,stop-64),stop)
       }else{
         // Include the ball itself between the trail's distance samples.
-        points=points.slice(reverse?-64:bank?-37:-12)
+        points=points.slice(reverse?-64:green?-40:bank?-37:-12)
         if(r.ball.position&&points.at(-1)?.distanceToSquared(r.ball.position)>1e-8)points.push(r.ball.position)
       }
     }
     const count=Math.min(4095,points.length)
     this.mesh.visible=!(r.type==="Chip" && live && r.ball.bounces) && r.state!=='result' && !r.scout && !r.putt && count>1
     if(r.replay?.frame>=36959&&r.replay.frame<37222||r.replay?.frame>=15739&&r.replay.frame<16053||r.replay?.frame>=29385&&r.replay.frame<29428||r.replay?.frame<292||r.replay?.frame>=8312&&r.replay.frame<8634)this.mesh.visible=false
+    if(r.hole===17&&r.state==='swing'&&r.swingTime>-.03)this.mesh.visible=false
     if(!this.mesh.visible)return
     const age=live&&r.ball.bounces?r.ball.time-r.ball.firstBounce:0
-    const fade=reverse?smooth(.28,1.72,age):bank?smooth(.58,.95,age):0
+    const fade=green?smooth(.64,1.36,age):reverse?smooth(.28,1.72,age):bank?smooth(.58,.95,age):0
     const splash=r.type==='Splash'&&live
     const tail=splash&&r.replay?.highlight?Math.max(2,23-Math.floor(Math.max(0,r.ball.time-1.32)*15)):9
     const start=!chase&&splash?Math.max(0,count-tail):0
-    if(fade===1||chase&&!reverse&&r.ball.bounces>1||splash&&r.ball.phase==='roll'&&r.ball.time>2.51){
+    if(fade===1||chase&&!green&&!reverse&&r.ball.bounces>1||splash&&r.ball.phase==='roll'&&r.ball.time>2.51){
       this.mesh.visible=false
       return
     }
@@ -117,9 +121,11 @@ export class Tracer {
       // change the apparent width of a fixed segment as the ball flies.
       const depth=eye.length()
       const near=full?1-smooth(6,72,depth):0
-      const w=depth*(teeReplay?.00056+.00044*near:full?.00068+.00225*near:reverse?.00158:bank?.00242:chase?.00096:.0025-.0016*f)
+      const close=green?smooth(26,13,depth):0
+      const w=depth*(green?.0011+.0013*close:teeReplay?.00056+.00044*near:full?.00068+.00225*near:reverse?.00158:bank?.00242:chase?.00096:.0025-.0016*f)
       let alpha=chase?.66*f*(1-fade):live?.33+.38*f:.63-.43*f
       if(reverse)alpha*=.74
+      if(green)alpha=(.2+.36*close)*smooth(.08,.57,f)*smooth(35,23,depth)*(1-fade)
       if(preview){
         const fno=r.replay.frame
         const fading=fno<1817?1-smooth(1698,1705,fno):smooth(1817,1825,fno)*(1-smooth(1855,1857,fno))

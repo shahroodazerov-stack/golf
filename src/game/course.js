@@ -390,10 +390,12 @@ export class Course {
       this.sun.set(-.205,.208,-.98).normalize()
     }
     if (number===17){
-      this.wind.set(0,0,-2.6)
+      this.wind.set(0.7195533791,0,-2.5742899940)
       // The long rebound, second skip and short final hop are all
-      // visible on this green. Compression and loss have units s/m.
-      this.greenContact={restitution:.454,compression:.032,markLoss:.02075}
+      // visible on this green. Knee is in m/s and losses in s/m.
+      this.greenResistance=0.54619729022
+      this.greenContact={restitution:0.56441218930,floor:0.21788349305,knee:4.50784331550,
+        scuff:0.09912647498,mark:-0.02459816188,absorbShortHops:true}
     }
   }
 

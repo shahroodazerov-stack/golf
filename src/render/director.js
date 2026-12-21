@@ -839,13 +839,30 @@ function landingCamera(camera,r,path){
 // From just behind and right of the cup. The fixed tripod follows the
 // descent, brakes near the first bounce and settles on the flagstick.
 const seventeenthIron=[
-  [37570,3.29028,.51049],[37575,3.30209,.50518],[37590,3.34380,.46148],
-  [37605,3.42895,.30368],[37610,3.47305,.22275],[37614,3.52013,.13878],
-  [37617,3.57751,.02739],[37620,3.60939,-.02940],[37625,3.63493,-.04346],
-  [37634,3.67449,-.04650],[37640,3.70418,-.04531],[37645,3.73104,-.04395],
-  [37649,3.75440,-.04281],[37650,3.76144,-.04473],[37653,3.77732,-.04606],[37660,3.80285,-.04844],
-  [37665,3.81798,-.04971],[37672,3.83233,-.05030],[37680,3.84490,-.05147],
-  [37685,3.84933,-.05240],[37694,3.84933,-.05240]
+  [37570,3.279025,0.449576],
+  [37578,3.292247,0.447272],
+  [37590,3.331650,0.418801],
+  [37600,3.391346,0.365307],
+  [37606,3.437920,0.311683],
+  [37611,3.488936,0.236308],
+  [37614,3.525899,0.166989],
+  [37616,3.559426,0.100883],
+  [37617,3.577965,0.065106],
+  [37619,3.605651,0.016145],
+  [37622,3.628853,-0.012332],
+  [37626,3.649947,-0.022016],
+  [37634,3.691215,-0.029048],
+  [37641,3.732831,-0.028898],
+  [37646,3.765767,-0.025577],
+  [37649,3.788765,-0.025004],
+  [37651,3.803642,-0.025881],
+  [37655,3.821747,-0.028149],
+  [37662,3.846748,-0.029165],
+  [37668,3.865743,-0.030049],
+  [37676,3.887494,-0.030890],
+  [37683,3.903393,-0.035700],
+  [37688,3.913989,-0.036204],
+  [37693,3.915935,-0.035951]
 ]
 
 // Reverse angles on eighteen. Use a separate tripod on the fairway,
@@ -963,7 +980,12 @@ function clearTripod(r,eye,start){
       if(clearance<.032)eye.y+=(.034-clearance)/(1-j/40)
     }
   }
-  for(let i=Math.max(0,Math.floor(start*20));i<line.length;i++)check(line[i])
+  for(let i=Math.max(0,Math.floor(start*20));i<line.length;i++){
+    const point=line[i]
+    // Follow a holed approach only as far as the rim. The bottom of
+    // the cup is meant to be hidden by the surface.
+    check(predicted.phase==='holed'&&point.y<c.pin.y&&point.distanceToSquared(c.pin)<.02 ? c.pin : point)
+  }
   // A fractional contact falls below both neighbouring flight samples.
   for(const e of predicted.events)if(e.type==='bounce')check(e.position)
   tripods.set(predicted,eye)
@@ -1016,12 +1038,15 @@ function bankCamera(camera,r,elapsed){
 const reverseAngles={
   2:[6.166,-6.193,2.483,432.64],
   3:[8.028,8.232,2.017,433.87],
-  4:[9.499,10.112,2.827,430.66]
+  4:[9.499,10.112,2.827,430.66],
+  17:[5.753,5.632,1.607,429.33]
 }
 
 export function reverseView(r){
-  return !!reverseAngles[r.hole]&&r.lie==='Tee Box'&&r.club.index===r.course.club&&
-    r.predicted.firstBounce>2&&r.predicted.phase==='rest'
+  const b=r.predicted
+  if(!reverseAngles[r.hole]||r.lie!=='Tee Box'||r.club.index!==r.course.club||!(b.firstBounce>2))return false
+  if(r.hole===17)return b.carry>120&&Math.abs(b.position.x)<12&&(b.phase==='rest'||b.phase==='holed')
+  return b.phase==='rest'
 }
 
 // Stand beyond the rollout. If the ball rolls back off a steep slope,
@@ -1031,13 +1056,14 @@ function reverseTripod(r){
   const along=b.landing.clone().sub(r.origin).setY(0).normalize()
   const right=v(-along.z,0,along.x)
   const [forward,across,height]=reverseAngles[r.hole]
-  const eye=b.position.clone().addScaledVector(along,forward).addScaledVector(right,across)
+  const end=b.phase==='holed'?course.pin:b.position
+  const eye=end.clone().addScaledVector(along,forward).addScaledVector(right,across)
   const start=cutTime(r)
   for(let i=Math.floor(start*20);i<line.length;i++){
     const margin=eye.dot(along)-line[i].dot(along)
     if(margin<5)eye.addScaledVector(along,5-margin)
   }
-  eye.y=Math.max(b.position.y+height,course.height(eye.x,eye.z)+1.45)
+  eye.y=Math.max(end.y+height,course.height(eye.x,eye.z)+1.45)
   return clearTripod(r,eye,start)
 }
 
@@ -1051,13 +1077,15 @@ function reverseCamera(camera,r,elapsed){
   const dx=p.x-eye.x,dz=p.z-eye.z,range=Math.hypot(dx,dz)
   const angle=Math.atan2(p.y-eye.y,range)
   const [,across,,focal]=reverseAngles[r.hole]
-  const lead=-Math.sign(across)*.02*smooth(-.6,4.5,sec)*smooth(.05,1.9,b.time-elapsed)
-  const lag=.99*smooth(-1.68,-.64,sec)+2.3*smooth(-1.08,.14,sec)
+  const green=r.hole===17
+  const lead=green ? -.016-.037*smooth(-.8,.02,sec)+.043*smooth(0,.18,sec)+.01*smooth(1.2,2.26,sec) :
+    -Math.sign(across)*.02*smooth(-.6,4.5,sec)*smooth(.05,1.9,b.time-elapsed)
+  const lag=green ? 1.24+1.74*smooth(-.64,.01,sec) : .99*smooth(-1.68,-.64,sec)+2.3*smooth(-1.08,.14,sec)
   const down=Math.atan2(p.y+lag-eye.y,range)
-  const rise=1.58+.65*smooth(.2,1.8,sec)*smooth(4.2,2,sec)
+  const rise=green ? 1.3 : 1.58+.65*smooth(.2,1.8,sec)*smooth(4.2,2,sec)
   const ground=r.course.height(p.x,p.z)
   const level=Math.atan2(ground+rise-eye.y,range)
-  const pitch=down+(level-down)*smooth(-.035,.21,sec)
+  const pitch=down+(level-down)*(green?smooth(-.052,.18,sec):smooth(-.035,.21,sec))
   camera.position.copy(eye)
   camera.fov=2*Math.atan(180/focal)*180/Math.PI
   camera.rotation.set(clamp(pitch,angle-.29,angle+.29),-Math.atan2(dx,-dz)-lead*Math.min(1,camera.aspect),0)
@@ -1066,7 +1094,7 @@ function reverseCamera(camera,r,elapsed){
 function chase(camera,r,elapsed){
   if(r.replay?.index===62)return trackingCamera(camera,r,eighteenthDrive,v(85.93706,1.04708,133.35836),511)
   if(r.replay?.index===63)return trackingCamera(camera,r,eighteenthIron,v(1.38007,3.44798,-17.55801),520)
-  if(r.replay?.index===61)return trackingCamera(camera,r,seventeenthIron,v(6.40593,1.81556,-7.34325),530.86)
+  if(r.replay?.index===61)return trackingCamera(camera,r,seventeenthIron,v(5.632132,1.607197,-5.753112),429.326287)
   const shot=r.replay?.index
   if(!r.replay&&reverseView(r))return reverseCamera(camera,r,elapsed)
   if(!r.replay&&r.hole===6&&r.club.index===0&&r.lie==='Tee Box'&&bankCamera(camera,r,elapsed))return
@@ -1131,6 +1159,10 @@ export function cutTime(r){
   }
   if(r.hole===1&&r.predicted.check>.5&&r.predicted.firstBounce>2.5){
     return r.predicted.firstBounce-(1516.375-1469)/30
+  }
+  if(r.hole===17&&reverseView(r)){
+    const landing=r.predicted.firstBounce
+    return landing-Math.min(1.54,.31*landing)
   }
   return Math.min(5.35,(r.predicted.firstBounce??r.predicted.time)*.78,r.distance*.036)
 }
@@ -1237,6 +1269,12 @@ export function cameraPose(camera,round) {
   camera.rotation.order='YXZ'
   const ironPan=c.number===17&&!iron?.086*smooth(.33,1.38,t)-.049*smooth(1.6,3.81,t):0
   camera.rotation.set(pitch+ironPan+(c.number===7?.028:c.number===8&&!r.putt?.007:0),-axis-.02165+pan,0)
+  if(c.number===17&&r.lie==='Tee Box'&&r.club.index===8){
+    // The tee lens is centred on the pin behind the fading nine.
+    tee.addScaledVector(right,.094)
+    camera.position.copy(tee)
+    camera.rotation.y+=.02165
+  }
   if(c.number===3&&r.lie==='Tee Box'){
     // Looking across the lower tee markers, the horizon is just
     // below centre. Hold the ball at the same height in frame.

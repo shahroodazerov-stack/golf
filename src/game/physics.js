@@ -73,7 +73,11 @@ function coefficient(table,speed,start=20,spacing=6.25){
 // setup has a reference loft. Nearly identical lofts can have very different
 // arcs, so select a profile from the setup once, before manual adjustments.
 const flights={
-  highNine:{center:34,width:21,drag:[.3654545,.0584401],lift:[.273306,-.064396,.299463],rpm:8070,max:1.5},
+  lowNine:{
+    center:34,width:21,rpm:7936,max:1.5,
+    drag:[.360201602985,.357754655114,.237820962101,.234131000273],
+    lift:[.195768776385,-.646346373138,.113194142520,.764283608441]
+  },
   highWood:{center:45,width:30,drag:[.218172,-.06168],lift:[.14626,.013416,-.060213],rpm:3040,max:1.5},
   openLob:{center:26,width:14,drag:[.410302,.16],lift:[.288528,.30,-.5],rpm:7770,max:1.5},
   flatDrive:{center:45,width:30,drag:[.246569,-.0844454],lift:[.16151,.023857,.06551],rpm:2290,max:1.5},
@@ -127,8 +131,9 @@ function calibratedFlight(index,loft){
     const floating={curve:flights.highWood,velocity:1.2717991681175,fairway:-0.04065353668}
     return blendFlight(high,floating,smooth(10,11,loft))
   }
-  if(index===8 && loft>0)return {curve:flights.highNine,mix:smooth(0,3.17,loft),
-    velocity:1.123604873664}
+  if(index===8 && loft<0)return {curve:flights.lowNine,mix:smooth(0,-6,loft),
+    velocity:1.33931382053,rpm:8044.645091268,clock:.931493992939,
+    heading:-1.7553326377,tilt:1.4318255103}
   if(index===6 && loft>0)return {curve:flights.sevenIron,mix:smooth(0,11.5,loft),velocity:4.589,green:0.01163444856}
   if(index===12 && loft<0)return {curve:flights.lowLob,mix:smooth(0,-1.8,loft),velocity:-1.224164,green:0.02904687654,rebound:1.6207627594254619}
   if(index===12 && loft>0){
@@ -246,15 +251,19 @@ export function launch({ club, power = 1, aim = 0, face = 0, path = 0,
   // launch and spin axis together as the player takes loft off.
   const wedge56=full && club.index===11
   const check=wedge56 ? smooth(0,CHECK_LOFT,loft) : 0
-  const heading = aim + RAD * (face * .8 + path * .2)-.0614980452387083*check
   const wood = club.index === 1 && type === 'Full'
   // Opening the loft on a sand wedge produces a higher, spinning approach.
   // Keep the stock club calibration at neutral loft.
   const high = wedge56 ? smooth(7.5,9.8,loft) : 0
   const flight=full ? calibratedFlight(club.index,profileLoft) : pitch ? pitchFlight(profileLoft) : null
-  // The drive fits use near-full swings. Fade their correction towards
+  // The tee fits use near-full swings. Fade their correction towards
   // the stock ball for partial strokes and large changes of launch angle.
-  if(flight&&(club.index===0||club.index===2))flight.mix*=smooth(10,0,Math.abs(degrees-nominal))*smooth(.12,.9,power)
+  if(flight&&(club.index===0||club.index===2||club.index===8))flight.mix*=smooth(10,0,Math.abs(degrees-nominal))*smooth(.12,.9,power)
+  // The low nine starts slightly left and fades back. Blend its
+  // launch direction and spin axis with the measured speed correction.
+  const startAngle=flight?.heading ? flight.heading*flight.mix : 0
+  const axis=flight?.tilt ? flight.tilt*flight.mix : 0
+  const heading = aim + RAD * (face * .8 + path * .2 + startAngle)-.0614980452387083*check
   const adjustment=flight?flight.velocity*flight.mix:0
   const effort=clamp(power, 0, 1.1)
   const scale = Math.pow(effort, wood ? .80 : .67) * Math.sqrt(lie)
@@ -277,8 +286,9 @@ export function launch({ club, power = 1, aim = 0, face = 0, path = 0,
   // A buried ball moving with the sand picks up little spin until it
   // clears the plug. The weak filmed splash emerges at 3.43 m/s.
   const spinTransfer=sand*smooth(0,3.4,speed)+(1-sand)*spinFactor*retention
-  const rpm = (chip ? 1500 : pitch || splash ? 4700 : club.rpm-262.58326684*check) * scale * spinTransfer
-  const tilt=RAD*(shape+5.15091001*check+(face-path)*2.4)
+  const spinChange=flight?.rpm ? flight.mix*(flight.rpm-club.rpm) : 0
+  const rpm = (chip ? 1500 : pitch || splash ? 4700 : club.rpm+spinChange-262.58326684*check) * scale * spinTransfer
+  const tilt=RAD*(shape+axis+5.15091001*check+(face-path)*2.4)
   const wedge=full && club.index>=10 && !flight
   return { v, wood, high, check, chip, wedge, pitchOrSplash:pitch||splash, flight, spin: rpm * Math.PI / 30, tilt, wind, putt }
 }
@@ -317,7 +327,7 @@ function longGrass(lie){
 // Deep grass, fitted fairways and greens carry a signed spin vector
 // between contacts. Keep its decay in sync with the scalar speed.
 function signedSkip(course,lie){
-  return longGrass(lie)||lie==='Fairway'&&course.fairwayContact || lie==='Green'&&course.greenContact?.knee
+  return longGrass(lie)||lie==='Fairway'&&course.fairwayContact || lie==='Green'&&course.greenContact
 }
 
 function freeFall(p,v,t){
@@ -351,6 +361,7 @@ export class BallFlight {
     this.pitchOrSplash = shot.pitchOrSplash
     this.wedge = shot.wedge
     this.flight = shot.flight
+    this.clockScale = this.flight?.clock ? 1+(this.flight.clock-1)*this.flight.mix : 1-.13078763*this.check
     this.spin = shot.spin
     this.tilt = shot.tilt
     this.phase = shot.putt ? 'roll' : 'flight'
@@ -400,7 +411,7 @@ export class BallFlight {
     // Approximate the filmed timing with slow motion in flight and
     // real-time hops. Integrate position, velocity and spin on one
     // physical clock. Events and the camera stay on the 240 Hz timeline.
-    const dt = this.bounces ? DT : DT*(1-.13078763*this.check)
+    const dt = this.bounces ? DT : DT*this.clockScale
     // A convex slope can drop away faster than gravity. The roll
     // velocity is tangent at the previous step. On a quadratic hill
     // the next height differs from that extrapolation by 3*a*dt²/2.
@@ -476,6 +487,9 @@ export class BallFlight {
         return
       }
       p.y=residual?c.height(p.x,p.z)+RADIUS:y
+      // The rewind above uses physical time. The outgoing hop and
+      // its timestamp use the remaining fraction of the display tick.
+      if(residual>0&&dt!==DT)residual*=DT/dt
       if(this.phase==='flight')this.bounce(this.time-residual)
       // Spend the remainder with the new velocity. Otherwise a tiny
       // change in contact time can buy a full extra tick of rollout.
@@ -526,10 +540,20 @@ export class BallFlight {
     if(this.flight && !this.bounces){
       const {curve,mix}=this.flight
       const u=clamp((speed-curve.center)/curve.width,-1,curve.max)
-      const spin=clamp(this.spin*Math.exp(this.time/23)/(curve.rpm*Math.PI/30))
-      const [l,m,n]=curve.lift,[a,b]=curve.drag
-      lift+=mix*(clamp(l+m*u+n*u*u,0,.6)*Math.sqrt(spin)-lift)
-      drag+=mix*(a+b*u-drag)
+      const spin=clamp(this.spin*Math.exp(this.time*this.clockScale/23)/(curve.rpm*Math.PI/30))
+      const [l,m,n]=curve.lift,[base,slope]=curve.drag
+      if(curve===flights.lowNine){
+        // The nine iron passes through the same airspeed twice. The
+        // tracer, reverse descent and distance readings constrain
+        // different effective lift on the way up and down. The last
+        // coefficient multiplies the sine of the flight path angle.
+        const gradient=a.y/Math.max(1,speed)
+        lift+=mix*(clamp(l+m*u+n*u*u+curve.lift[3]*gradient,0,.68)*Math.sqrt(spin)-lift)
+        drag+=mix*(clamp(base+slope*u+curve.drag[2]*u*u+curve.drag[3]*gradient,.08,.68)-drag)
+      }else{
+        lift+=mix*(clamp(l+m*u+n*u*u,0,.6)*Math.sqrt(spin)-lift)
+        drag+=mix*(base+slope*u-drag)
+      }
     }
     const horizontal = Math.hypot(a.x,a.z) || 1
     const dx = a.x / horizontal, dz = a.z / horizontal
@@ -578,7 +602,6 @@ export class BallFlight {
     const firstGreen=this.bounces===1&&green
     const firm=this.lie==='Fairway'&&this.course.fairwayContact
     const response=green&&this.course.greenContact
-    const firmGreen=response?.knee
     const spring = firstGreen ? 1+.02593855*this.check+((this.flight?.rebound??1)-1)*(this.flight?.mix??0) : 1
     const sand=this.lie==='Bunker'
     // A steep entry displaces loose sand instead of compressing an
@@ -602,26 +625,23 @@ export class BallFlight {
         const soft=normalExit(impact*e/(1+impact*compression),this.lie)
         rebound+=this.shear*(Math.min(rebound,soft)-rebound)
       }
-    }else if(firmGreen){
-      // The sixth green recovers more energy on each shallower
+    }else if(response){
+      // These greens recover more energy on each shallower
       // contact. Fade out as the turf supports the whole ball.
       const elastic=1/(1+impact/response.knee)
       const restitution=response.floor+(response.restitution-response.floor)*elastic
       rebound=impact*restitution*smooth(.23,.72,impact)
-    }else if(response){
-      // The fitted green compression applies to each skip, independent
-      // of club selection.
-      rebound=impact*response.restitution/(1+impact*response.compression)
     }else rebound=impact*e*spring*(1-.82*buried)/(1+impact*compression)
     // The ball is supported once the return arc lasts less than a
     // simulation tick (flight time about twice normal speed over g).
-    const exit=firm||firmGreen?rebound:normalExit(rebound,this.lie,this.chip,this.pitchOrSplash)
+    const exit=response?.absorbShortHops ? rebound*smooth(.48,.93,rebound) :
+      firm||response ? rebound : normalExit(rebound,this.lie,this.chip,this.pitchOrSplash)
     // Let the surface and incident velocity decide when the ball
     // settles. Fast shots on firm turf can clear a ninth skip.
     const hop=exit>.5*GRAVITY*DT
     // Closely spaced skips share one compression of the turf. Scale
     // the second traction impulse by the time the ball was unsupported.
-    const load=this.lastTakeoff===undefined?1:smooth(0,firm||firmGreen ? .062 : .013,time-this.lastTakeoff)
+    const load=this.lastTakeoff===undefined?1:smooth(0,firm||response ? .062 : .013,time-this.lastTakeoff)
     this.lastTakeoff=hop?time:undefined
     v.addScaledVector(n,impact)
     if(firm){
@@ -657,7 +677,7 @@ export class BallFlight {
       // can lose most of its spin in long grass without biting back.
       this.rim??=v.clone().setLength(Math.min(this.spin*RADIUS,2*v.length()))
     }
-    if(firmGreen){
+    if(response){
       // Apply the friction impulse before turf drag. Once the ball
       // grips, decelerate the contact patch and the centre together.
       // Losing the sign here would brake every later skip as if the
@@ -679,9 +699,7 @@ export class BallFlight {
       const mix=this.flight?.mix??0
       const woodLoss=0.05658145605*(1-mix)+.05842*mix
       const fairwayLoss=(this.wood?woodLoss:.048)+(this.flight?.fairway||0)*mix
-      // A steep strike can leave a pitch mark even on firm turf.
-      // The shallower skips pass over the grass without digging in.
-      const mark=response?response.markLoss*smooth(6,18,impact):(this.flight?.green||0)*mix
+      const mark=(this.flight?.green||0)*mix
       const loss=green?0.05366518118+mark:this.lie==='Fairway'?fairwayLoss:turfLoss
       const turf=Math.exp(-load*impact*loss*(this.chip?1.79600156683:1))
       v.multiplyScalar((speed-grip) * turf / Math.max(.001,speed))
@@ -694,7 +712,7 @@ export class BallFlight {
       // A hop shorter than one tick rises less than 22 µm. For
       // a ball still sliding, delay traction for that fraction of
       // the tick without manufacturing another visible bounce.
-      if(this.rim&&(firm||rough)&&exit>0&&exit<=.5*GRAVITY*DT)this.unloaded=2*exit/GRAVITY
+      if(this.rim&&(firm||rough||response)&&exit>0&&exit<=.5*GRAVITY*DT)this.unloaded=2*exit/GRAVITY
     }
   }
 
@@ -740,11 +758,19 @@ export class BallFlight {
     if(this.rim){
       // Grass drag slows the centre before the rim has gripped, even
       // when the slide carries a ball across a change of cut.
-      const grass=longGrass(this.lie)||this.lie==='Fairway'
+      const grass=longGrass(this.lie)||this.lie==='Fairway'||
+        this.lie==='Green'&&this.course.greenContact
       this.grip(n,surfaces[this.lie][2]*(grass?1:.44)*GRAVITY*dt)
       if(!grass)return
     }
     const speed=v.length()
+    if(this.rim&&this.lie==='Green'){
+      // The centre can stop while the ball is still spinning. Keep
+      // resolving slip through the reversal until the turf grips.
+      // Ease turf drag to zero below 0.52 m/s to let spin pull it back.
+      v.multiplyScalar(Math.max(0,1-(friction/Math.max(.52,speed)+.013*speed)*dt))
+      return
+    }
     // On a steep shelf, gravity can exceed rolling resistance. A ball
     // coming uphill can reverse at the crest instead of freezing there.
     const steep=slope.lengthSq()*(25/49)>friction*friction
@@ -849,7 +875,7 @@ export class BallFlight {
       }
     }
     if(!this.rim)this.spin=speed/RADIUS
-    if (speed===0) {
+    if (speed===0&&!(this.rim&&this.lie==='Green')) {
       this.rim=null
       this.spin=0
       this.phase='rest'

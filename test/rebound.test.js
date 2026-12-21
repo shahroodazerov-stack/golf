@@ -151,8 +151,11 @@ test('the live nine iron follows the four contacts measured on the seventeenth g
   }
   const contacts=b.events.filter(e=>e.type==='bounce')
   assert.equal(contacts.length,4)
-  // Heights are estimates from time aloft, not measured elevations.
-  for(const [i,frame,height] of [[0,37617.1,1.44],[1,37649.55,.216],[2,37662.2,.039],[3,37667.5,0]]){
+  assert.equal(b.bounces,4)
+  assert.ok(Math.abs(30*(contacts[1].time-contacts[0].time)-33.3)<.25)
+  // Removing the pan against fixed landmarks puts the change of
+  // direction between 37616 and 37617. Heights use time aloft.
+  for(const [i,frame,height] of [[0,37616.13,1.52],[1,37649.43,.212],[2,37662.08,.044],[3,37667.78,0]]){
     assert.ok(Math.abs(37423.5+contacts[i].time*30-frame)<.4)
     assert.ok(Math.abs(peaks[i]-height)<.012)
   }
@@ -287,4 +290,43 @@ test('the inland tee boxes and the outer sand on 18 stay above the rendered ocea
   assert.equal(b.phase,'rest')
   assert.equal(b.bounces,1)
   assert.ok(b.position.y-RADIUS>c.sea+.15)
+})
+
+test('the signed-spin greens slow a glancing skid and let backspin reverse a short check',()=>{
+  const up=new Vector3(0,1,0)
+  for(const number of [6,17]){
+    const course=new Course(number)
+    const flat={
+      surface:()=> 'Green',height:()=>0,normal:(x,z,n)=>n.copy(up),
+      pin:new Vector3(0,0,-400),greenContact:course.greenContact,
+      greenResistance:course.greenResistance
+    }
+    // Artificially extend the green to isolate the transition from
+    // sliding to pure roll, with no fringe or change of cut.
+    const skid=(down,speed,rim)=>{
+      const shot=launch({club:clubs[8]})
+      shot.v.set(0,-down,-speed)
+      shot.spin=rim
+      const b=new BallFlight(new Vector3(0,RADIUS,0),shot,flat)
+      b.bounce()
+      let furthest=0
+      while(!b.done){
+        b.step()
+        furthest=Math.max(furthest,-b.position.z)
+      }
+      assert.equal(b.rim,null)
+      assert.equal(b.phase,'rest')
+      return {travel:-b.position.z,back:furthest+b.position.z}
+    }
+    let previous
+    for(let i=0;i<36;i++){
+      const impact=(number===6?523:1170)+i
+      const {travel}=skid(impact/1000,18,600)
+      assert.ok(travel>10&&travel<55)
+      if(previous)assert.ok(Math.abs(travel-previous)<.025)
+      previous=travel
+    }
+    const reversal=number===6?4.165:4.647
+    for(const d of [-.001,0,.001])assert.ok(skid(reversal+d,3,600).back>.25)
+  }
 })

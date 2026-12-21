@@ -218,3 +218,71 @@ test('the fixed seventeenth tripod tracks the first rebound, skips and roll',()=
     at(r.course.pin,pinX,pinY,4)
   }
 })
+
+test('the nine iron keeps the preview, tracer and low flight together on seventeen',async()=>{
+  const {Scene}=await import('three')
+  const {Tracer}=await import('../src/render/guide.js')
+  const tracer=new Tracer(new Scene())
+  for(const [frame,x,y] of [[37415,310,20],[37443,316,93],[37512,317,95],[37557,314,70]]){
+    view(frame)
+    tracer.update(r,camera)
+    assert.ok(tracer.mesh.visible)
+    let peak=Infinity,col
+    for(let i=0;i<=tracer.geo.drawRange.count;i+=6){
+      const center=new Vector3().fromArray(tracer.vertices,i)
+        .lerp(new Vector3().fromArray(tracer.vertices,i+3),.5)
+      const sample=(r.ball?r.trail:r.line)[i/6]
+      assert.ok(sample.distanceTo(center)<.00002)
+      center.project(camera)
+      const row=180*(1-center.y)
+      if(row<peak){peak=row;col=320*(1+center.x)}
+    }
+    assert.ok(Math.abs(peak-y)<4&&Math.abs(col-x)<3,'peak at '+frame)
+  }
+  for(const [frame,x,y] of [[37605,329,216],[37614,341,262],[37616,346,278]]){
+    view(frame)
+    at(r.current,x,y,3.5)
+  }
+  view(37634)
+  tracer.update(r,camera)
+  assert.equal(r.ball.bounces,1)
+  let corner=false
+  for(let i=0;i<=tracer.geo.drawRange.count;i+=6){
+    const center=new Vector3().fromArray(tracer.vertices,i)
+      .lerp(new Vector3().fromArray(tracer.vertices,i+3),.5)
+    if(center.distanceTo(r.ball.landing)<.00002)corner=true
+  }
+  assert.ok(corner)
+  view(37662)
+  tracer.update(r,camera)
+  assert.equal(tracer.mesh.visible,false)
+})
+
+test('the live seventeenth keeps its tripod on the ace and the misses to the left',async()=>{
+  const {cutTime}=await import('../src/render/director.js')
+  const live=new Round(17),eye=new Vector3()
+  for(const [aim,loft,power] of [[-.000298171058,live.loft,.98],[-.058,5,1],[-.058,0,.94]]){
+    live.load(17)
+    live.aim=aim
+    live.loft=loft
+    live.fire(power)
+    live.tick(live.windup+cutTime(live)+1/240)
+    let first=true
+    const p=new Vector3()
+    while(live.state==='flight'){
+      cameraPose(camera,live)
+      if(first){eye.copy(camera.position);first=false}
+      assert.ok(eye.distanceTo(camera.position)<1e-7)
+      const q=p.copy(live.current).project(camera)
+      assert.ok(Math.max(Math.abs(q.x),Math.abs(q.y))<.78)
+      if(live.ball.phase!=='sink'){
+        for(let j=1;j<40;j++){
+          p.lerpVectors(eye,live.current,j/40)
+          assert.ok(p.y>live.course.height(p.x,p.z))
+        }
+      }
+      live.tick(1/60)
+    }
+    if(power===.98)assert.equal(live.ball.phase,'holed')
+  }
+})
