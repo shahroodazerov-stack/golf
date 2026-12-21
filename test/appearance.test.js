@@ -621,3 +621,30 @@ test('each iron delivers its own loft and a descending strike on both flat lies'
     }
   }
 })
+
+test('the post-round lobby carries the fitted driver through the last replay frame',async()=>{
+  const {PerspectiveCamera,Line3}=await import('three')
+  const {Clubhouse}=await import('../src/render/clubhouse.js')
+  const {broadcastAt}=await import('../src/game/broadcast.js')
+  // Exercise the real room update without loading its garden textures.
+  const room=Object.create(Clubhouse.prototype)
+  const actor=room.actor=new Golfer(new Scene(),asset)
+  const camera=new PerspectiveCamera(36,16/9,.04,3000)
+  for(const frame of [41841,41842,41852,41888,41935,41842]){
+    room.update(camera,broadcastAt(frame))
+    assert.equal(actor.root.visible,frame>=41842)
+    if(!actor.root.visible)continue
+    actor.root.updateMatrixWorld(true)
+    const find=name=>actor.club.children.find(part=>part.material.customProgramCacheKey()===name+'-exposed')
+    assert.ok(find('driver-crown').visible&&find('wood-face').visible)
+    // Recover the shaft axis from opposite vertices on its end rings.
+    const shaft=find('wood-shaft'),attr=shaft.geometry.attributes.position
+    const point=i=>new Vector3().fromBufferAttribute(attr,i).applyMatrix4(shaft.matrixWorld)
+    const centre=i=>point(i).lerp(point(i+14),.5)
+    const line=new Line3(centre(0),centre(attr.count-29))
+    const palm=actor.hands.L.closed.getWorldPosition(new Vector3())
+    const nearest=line.closestPointToPoint(palm,true,new Vector3())
+    assert.ok(palm.distanceTo(nearest)<.0001)
+    assert.ok(Math.abs(line.end.distanceTo(palm)-.365)<.001)
+  }
+})

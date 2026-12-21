@@ -41,10 +41,17 @@ export function clubPose(age,portrait=false){
     q.multiply(Q(.5*lift*(1-1.55*action),.094*sign*(1-action)-p.yaw,0))
   }
   p.grip.set(.271+.01*transfer,.872+.008*breath,.081+.168*right-.073*settle)
-  const sway=-.322+.397*shift-.286*step(57,79)+.241*settle
+  const sway=-.076+.123*shift-.216*step(57,79)+.199*settle
   p.shaft.set(sway,-.636-.303*travel,.494-.29*step(26,57)+.43*step(63,82)-.35*settle).normalize()
-  p.shaftLength=.374
-  p.palm=(side,hand)=>hand.copy(side===1?p.grip:V(-.274-.013*shift,.846,.081+.14*left-.13*right))
+  // The player carries the driver by the graphite, well below the
+  // grip. Keep the full handle up behind his arm as he walks.
+  const handPosition=p.grip.clone()
+  const metres=p.shaft.clone().multiply(p.scale).length()
+  p.grip.addScaledVector(p.shaft,-.54/metres)
+  p.shaftLength=.905/metres
+  p.carryByShaft=true
+  p.clubRoll=2.68
+  p.palm=(side,hand)=>hand.copy(side===1?handPosition:V(-.274-.013*shift,.846,.081+.14*left-.13*right))
   p.hand=(side,q)=>{if(side<0)q.copy(Q(.079,.56,-.21))}
   return p
 }
@@ -240,25 +247,6 @@ export class Clubhouse {
     const p=clubPose(cue.age)
     this.actor.update(p.origin,0,clubs[0],'Normal',-1,1,0,p)
     this.actor.setExposure(1.14)
-    // At rest the golfer holds the shaft well below the grip. Keep the
-    // size of the driver head independent of the visible shaft length.
-    const [handle,shaft,socket,head,face]=this.actor.club.children
-    for(const part of [head,face])part.visible=false
-    if(!this.cover){
-      const cover=this.cover=new T.Group()
-      const charcoal=new T.MeshStandardMaterial({color:0x14141c,roughness:.46})
-      const body=mesh(cover,new T.SphereGeometry(1,24,16),charcoal)
-      body.scale.set(.061,.068,.047)
-      mesh(cover,new T.CylinderGeometry(.055,.011,.084,24),charcoal,0,.051,0).rotation.x=Math.PI
-      const badge=mesh(cover,new T.PlaneGeometry(.035,.026),0xb9b2a8,0,.009,.047)
-      badge.rotation.z=.81
-      this.actor.root.add(cover)
-    }
-    this.cover.position.copy(p.grip).addScaledVector(p.shaft,p.shaftLength)
-    this.cover.rotation.z=p.shaft.x
-    handle.scale.x=handle.scale.z=.66
-    socket.material.color.setHex(0x1d1e21)
-    shaft.scale.x=shaft.scale.z=1.35
   }
   dispose(){
     this.actor.skeleton.dispose()

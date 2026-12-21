@@ -40,6 +40,13 @@ export function holdClub(holder,parts,fit,pose,scale,roll){
   holder.quaternion.identity()
   holder.scale.set(1,1,1).divide(scale)
   const motion=frame(pose,scale,roll).multiply(fit.inverse)
+  if(pose.carryByShaft){
+    // A carry key defines the line of the actual shaft at the hand,
+    // instead of the usual ray to the ball from the grip.
+    const from=fit.shaft.clone().applyQuaternion(motion)
+    const to=pose.shaft.clone().multiply(scale).normalize()
+    motion.premultiply(new T.Quaternion().setFromUnitVectors(from,to))
+  }
   for(const {part,position,rotation} of parts){
     part.position.copy(position).applyQuaternion(motion)
     part.quaternion.multiplyQuaternions(motion,rotation)
