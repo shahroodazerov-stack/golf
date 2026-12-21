@@ -91,11 +91,11 @@ export const shots=[
   {start:18818,scout:[18843,19028],contact:19068.5,cut:19193,power:.96,offset:.0042399304,loft:-6.9828466658,club:9,
     target:137,addressPower:96,adjust:[18921,18945,140,98],range:142,
     meter:{face:12.61,path:0,power:96,transition:'PERFECT'}},
-  {start:19607,contact:19767.5,power:.0655024022,offset:.0404663994,target:8,addressPower:46,
+  {start:19607,contact:19767.5,power:.0671059174,offset:.039825015,target:8,addressPower:46,
     meter:{face:0,path:0,power:51,transition:'OVERSWING'}},
-  {start:20162,contact:20391.5,power:.201491518,offset:-.0086770298,target:18,addressPower:55,adjust:[20179,20243,28,64],
+  {start:20162,contact:20391.5,power:.2002519176,offset:-.020026889,target:16,addressPower:55,adjust:[20183,20239,29,65],
     meter:{face:-7.36,path:-5.70,power:64,transition:'OVERSWING'}},
-  {start:20546,contact:20584.5,power:.0166390936,offset:.002616252,target:4,addressPower:36,
+  {start:20546,contact:20584.5,power:.0215635489,offset:.0109408187,target:4,addressPower:36,
     meter:{face:3.35,path:0,power:38,transition:'OVERSWING'}},
 
   // Tenth. The downhill tee shot stays inside the first cut. From

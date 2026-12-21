@@ -1,3 +1,4 @@
+import { ninthPuttCamera } from './ninth-green.js'
 import { lastGreenCamera } from './last-green.js'
 import { samplePath } from './camera-path.js'
 import { firstChipCamera, firstPuttCamera } from './first-short-game.js'
@@ -937,10 +938,6 @@ export function cameraPose(camera,round) {
     camera.position.addScaledVector(forward,-.19)
     camera.rotation.x+=.009
   }
-  if(r.replay?.index===31){
-    camera.rotation.x+=.049
-    camera.position.y-=.208
-  }
   if(c.number===9&&!r.putt){
     camera.position.y-=r.strokes&&r.lie!=='Tee Box'?.12:.02
     if(r.lie==='Rough')camera.position.addScaledVector(forward,-.34)
@@ -980,6 +977,8 @@ export function cameraPose(camera,round) {
     showPlayer=firstChipCamera(camera,c,r.replay.frame)
   }else if(r.replay?.index===3){
     firstPuttCamera(camera,r,r.replay.frame)
+  }else if(c.number===9&&r.putt&&r.replay?.frame<20635){
+    showPlayer=ninthPuttCamera(camera,r)
   }else if(r.replay?.frame>=41520){
     const t=(r.replay.frame-41520)/305
     camera.position.copy(c.pin).add(v(-9.76+5.4*t,4.85+.39*t,18.74-.19*t))
@@ -1155,12 +1154,6 @@ export function cameraPose(camera,round) {
     const ball=r.ball.position
     if(splash&&r.replay){
       showPlayer=r.replay.index===42||r.replay.frame<26059
-    }else if(r.replay?.index===31){
-      const push=smooth(19983,20087,r.replay.frame)
-      camera.position.addScaledVector(forward,6.28*push)
-      camera.position.y-=.19*push
-      camera.rotation.x-=.014*push
-      showPlayer=r.replay.frame<20065
     }else if(r.putt && r.replay && t>=cutTime(r)){
       puttingCamera(camera,r)
       showPlayer=r.replay.frame<5070

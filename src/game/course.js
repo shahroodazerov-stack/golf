@@ -879,6 +879,13 @@ export class Course {
     if(this.number===9 && g<1){
       const bank=(x,w)=>.5*(x+Math.hypot(x,w))
       putting=this.rise+.045*v-.001*u+.034*bank(v-3.45,.11)-.018*bank(-v-1.5,.98)
+      // The downslope beyond the cup falls toward the water. Round
+      // the join with the flat shoulder so the ball can cross it in
+      // either direction without a step in the surface normal.
+      const shoulder=.4-u
+      const fall=shoulder<-.09?0:shoulder>.09?shoulder:(shoulder+.09)**2/.36
+      putting+=.011*fall*smooth(.32,3.28,-v)
+        +.00205*smooth(3.55,6.1,-v)*smooth(.7,.32,u)
     }
     if(this.number===8 && g<1){
       putting=this.rise+.012*v-.006*u

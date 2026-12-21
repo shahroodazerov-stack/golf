@@ -150,8 +150,8 @@ export function updateLight(light,c,origin,round){
   }
   if(c.number===9){
     const back=smooth(49,15,origin.distanceTo(c.pin))
-    direction.set(.81-.64*back,.24-.048*back,.56+.415*back).normalize()
-    light.intensity=8.14
+    direction.set(.81-.6785*back,.24-.0826*back,.56+.4187*back).normalize()
+    light.intensity=8.14+1.28*back
   }
   if(c.number===16){
     direction.set(.921,.20,-.391).normalize()

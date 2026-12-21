@@ -132,3 +132,33 @@ test('the tee lift passes the retaining wall and stool before crossing the galle
     at(stool,u,v,3)
   }
 })
+
+test('the ninth push follows the miss over the crest as the cup passes below the frame',()=>{
+  for(const [frame,x,y,cx,cy] of [
+    [19767,320,316,315,262],[19841,320,271,316,271],[19930,320,245,320,267],
+    [19980,319,231,325,260],[20030,319,233,334,286],[20070,319,239,344,327],
+    [20155,320,260]
+  ]){
+    assert.equal(view(frame),frame<20066)
+    at(r.current,x,y,1.5)
+    if(cx)at(r.course.pin,cx,cy,1)
+    else assert.ok(r.course.pin.clone().project(camera).y< -1)
+  }
+  // The fall carries the ball east of the cup before it stops.
+  assert.ok(r.current.x>r.course.pin.x+.32)
+  assert.ok(r.current.z>r.course.pin.z+5)
+  const stopEye=camera.position.clone()
+  view(20175)
+  at(r.course.pin,320,232)
+  view(20390)
+  at(r.course.pin,326,232)
+  at(r.current,320,316)
+  view(20489)
+  at(r.course.pin,321,247)
+  at(r.current,320,251)
+  view(20584)
+  at(r.course.pin,320,303)
+  view(20155)
+  assert.ok(camera.position.distanceTo(stopEye)<1e-6)
+  at(r.current,320,260)
+})
