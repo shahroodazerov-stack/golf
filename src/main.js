@@ -15,7 +15,8 @@ import { mesh,disposeScene } from './render/common.js'
 import { loadPlayer, Golfer } from './render/golfer.js'
 import { walkIn, fourthWalk, seventeenthWalk, eighthWalk, handoff, Caddie } from './render/opening.js'
 import { swingPose, woodAddress } from './render/swing.js'
-import { aceSalute, finishWalk, turnPose, watchPutt, fistPump, salute, pitchReaction } from './render/turn.js'
+import { watchPutt } from './render/putt-reaction.js'
+import { aceSalute, finishWalk, turnPose, fistPump, salute, pitchReaction } from './render/turn.js'
 import { firstReaction, isFirstReaction } from './render/first-reactions.js'
 import { eagleWalk } from './render/highlight.js'
 import { Tracer } from './render/guide.js'
@@ -173,7 +174,7 @@ function renderView(showOverlay){
   else if(frame>=28048&&frame<28199)pose=fistPump(r,frame-28048)
   else if(frame>=22374&&frame<22521)pose=fistPump(r,frame-22374)
   else if(frame>=20635&&frame<20832)pose=turnPose(r,frame)
-  else if(frame>=19992&&frame<20065)pose=watchPutt(r,frame)
+  else if(frame>=19978&&frame<20066)pose=watchPutt(r,frame)
   else if(exchange)pose=handoff(r,frame)
   else if(frame>=15739&&frame<15952)pose=eighthWalk(r,frame)
   else if(r.tapIn)pose=swingPose(r.swingTime,r.club,r.type,r.power,r.origin.y-height,true)
@@ -187,9 +188,10 @@ function renderView(showOverlay){
     const u=r.origin.x-c.pin.x,v=c.pin.z-r.origin.z
     const edge=.537*u+.844*v-.54*(.844*u-.537*v)+2.4
     const shade=c.number===1&&r.distance<22&&edge<0
+    const downNinth=c.number===9&&r.putt&&Math.cos(r.aim)<-.76
     const backlit=c.number===15&&r.type!=='Chip'&&!afterPitch
     const finalExposure=r.tapIn?1.21:r.putt?(v>0?.23:.186):r.lie==='Tee Box'?.146:.321
-    golfer.setExposure(openingReaction?(inShade?.514:.98):c.number===18?finalExposure:ace?.94:c.number===17?.57:finish?.94:c.number===16?(r.type==='Chip'?.96:r.lie==='Tee Box'?.49:.26):backlit?.203:c.number===15?(r.type==='Chip'?1.14:1.01):c.number===14?(r.lie==='Tee Box'?.23:.52):c.number===11&&!r.putt?.49:c.number===6&&r.lie==='Tee Box'?.069:c.number===3?.115:shade?.072:1)
+    golfer.setExposure(openingReaction?(inShade?.514:.98):c.number===18?finalExposure:ace?.94:c.number===17?.57:finish?.94:c.number===16?(r.type==='Chip'?.96:r.lie==='Tee Box'?.49:.26):downNinth?.344:backlit?.203:c.number===15?(r.type==='Chip'?1.14:1.01):c.number===14?(r.lie==='Tee Box'?.23:.52):c.number===11&&!r.putt?.49:c.number===6&&r.lie==='Tee Box'?.069:c.number===3?.115:shade?.072:1)
   }
   courseLight(light,r,cue,player)
   if(c.number===1){

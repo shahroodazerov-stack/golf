@@ -56,7 +56,7 @@ function wedgeBlade(holder){
 function equipmentFit(index,type,height,rotation,pose){
   if(index===1&&height>.039)return 'tee'
   if(index===12&&!rotation)return 'full'
-  if(index===13&&type==='Putt'&&!rotation&&!pose.palm)return 'stroke'
+  if(index===13&&type==='Putt'&&!rotation&&(!pose.palm||pose.putterStroke))return 'stroke'
   return 'standard'
 }
 

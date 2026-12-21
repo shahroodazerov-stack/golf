@@ -1,11 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { DirectionalLight, PerspectiveCamera, Vector3 } from 'three'
+import { DirectionalLight, PerspectiveCamera, Quaternion, Vector3 } from 'three'
 import { Round } from '../src/game/round.js'
 import { Replay } from '../src/game/replay.js'
 import { cameraPose } from '../src/render/director.js'
 import { courseLight } from '../src/render/shadows.js'
 import { chipLabels } from '../src/render/first-short-game.js'
+import { watchPutt } from '../src/render/putt-reaction.js'
 
 const r=new Round(), replay=new Replay(r)
 const camera=new PerspectiveCamera(36,16/9,.04,3000)
@@ -161,4 +162,43 @@ test('the ninth push follows the miss over the crest as the cup passes below the
   view(20155)
   assert.ok(camera.position.distanceTo(stopEye)<1e-6)
   at(r.current,320,260)
+})
+
+test('the golfer releases the trail hand and turns toward the downhill miss',()=>{
+  const up=new Vector3(0,1,0)
+  const scale=new Vector3(1,.906,1)
+  let previous
+  for(let f=19978;f<=20065;f++){
+    assert.equal(view(f),true)
+    const p=watchPutt(r,f)
+    const world=v=>v.clone().multiply(scale).applyAxisAngle(up,p.yaw).add(p.origin)
+    const hand=sign=>p.palm(sign,new Vector3())
+    const shoe=sign=>{
+      const ankle=new Vector3(sign*p.stance,.078,.03)
+      p.step(sign,ankle,new Quaternion())
+      return world(ankle)
+    }
+    const lead=hand(1),trail=hand(-1)
+    const distance=lead.clone().sub(p.grip)
+    const tip=world(p.grip.clone().addScaledVector(p.shaft,p.shaftLength))
+    const butt=world(p.grip.clone().addScaledVector(p.shaft,-.12*p.shaftLength))
+    const left=shoe(1),right=shoe(-1)
+    assert.ok(distance.clone().cross(p.shaft).length()<.013)
+    if(previous){
+      assert.ok(previous.tip.distanceTo(tip)<.09)
+      if(f<=20004||f>20020&&f<=20034)assert.ok(previous.left.distanceTo(left)<1e-6)
+      if(f<=20017||f>20038)assert.ok(previous.right.distanceTo(right)<1e-6)
+    }
+    if(f===20004)at(tip,324,220,4)
+    if(f===20016)at(butt,140,315,2)
+    if(f===20030){
+      const facing=new Vector3(0,0,1).applyQuaternion(p.headQ).applyAxisAngle(up,p.yaw)
+      assert.ok(facing.z>.9)
+      assert.ok(distance.dot(p.shaft)>.53)
+      assert.ok(lead.distanceTo(trail)>.54)
+      at(world(lead),158,292,4)
+      at(world(trail),270,316,4)
+    }
+    previous={left,right,tip}
+  }
 })

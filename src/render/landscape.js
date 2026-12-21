@@ -95,8 +95,8 @@ export function lighting(scene,c) {
   // so it moves with camera pan and respects the current field of view.
   const glow=new T.ShaderMaterial({
     // The sky shader has already integrated the glow of the morning
-    // sun. Apply veiling glare only in front of that sky on the first.
-    transparent:true,depthTest:first,depthFunc:T.GreaterDepth,depthWrite:false,
+    // sun. Apply veiling glare only to the foreground on the first and ninth.
+    transparent:true,depthTest:first||c.number===9,depthFunc:T.GreaterDepth,depthWrite:false,
     blending:first?T.CustomBlending:T.AdditiveBlending,
     blendSrc:T.OneFactor,blendDst:T.OneMinusSrcAlphaFactor,
     uniforms:{sun:{value:direction}},
@@ -127,6 +127,12 @@ export function lighting(scene,c) {
         float beam=.69*exp(-20.*d*d)+.032*exp(-1.6*d);
         float alpha=strength*(mix(scatter,beam,uphill)+.109*ghost);
         gl_FragColor=vec4(vec3(1.,.77,.361)*alpha,.937*uphill*alpha);
+        ` : c.number===9 ? `
+        // The sun is just above the brim on the downhill putt. Its
+        // light spreads through the lens over the player's silhouette.
+        float haze=smoothstep(.88,.97,sun.z);
+        float veil=.186*exp(-13.*d*d)+.024*exp(-3.1*d);
+        gl_FragColor=vec4(vec3(1.,.72,.39),strength*(mix(scatter,veil,haze)+.078*ghost));
         ` : 'gl_FragColor=vec4(vec3(1.,.74,.34),strength*(scatter+.105*ghost));'}
       }`
   })

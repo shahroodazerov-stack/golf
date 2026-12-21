@@ -6,33 +6,6 @@ const V=(...xyz)=>new Vector3(...xyz)
 const Q=(...xyz)=>new Quaternion().setFromEuler(new Euler(...xyz,'YXZ'))
 const up=V(0,1,0)
 
-// Push past the player after the downhill miss. The left hand takes the
-// putter as his weight shifts and his shoulders turn toward the cup.
-export function watchPutt(round,frame){
-  const t=smooth(19992,20023,frame),c=round.course
-  const p=swingPose(round.swingTime,round.club,round.type,round.power,round.origin.y-c.height(round.origin.x,round.origin.z))
-  const old=Math.PI/2-round.aim
-  p.yaw=old-1.38*t
-  p.origin=round.origin.clone().addScaledVector(V(0,0,1).applyAxisAngle(up,old),-p.reach)
-  p.origin.x+=.09*t
-  p.origin.y=c.height(p.origin.x,p.origin.z)
-  p.pelvis.lerp(V(.016,.982,0),t)
-  p.hipQ.slerp(Q(.045,.12,0),t)
-  p.torsoQ.slerp(Q(.094,-.11,.062),t)
-  p.neckQ.slerp(Q(.058,-.036,0),t)
-  p.headQ.slerp(Q(.285,-.122,0),t)
-  p.grip.lerp(V(-.26,.865,-.056),t)
-  p.shaft.lerp(V(-.68,-.368,-.63),t).normalize()
-  p.shaftLength+=t*(.82-p.shaftLength)
-  p.palm=(sign,palm)=>palm.lerp(sign<0?p.grip:V(.254,.814,.138),t)
-  p.step=(sign,ankle,rotation)=>{
-    ankle.z-=sign*.15*t
-    ankle.y+=.07*Math.sin(Math.PI*t)
-    rotation.multiply(Q(0,.64*t,0))
-  }
-  return p
-}
-
 // A long lens follows the player from the pickup to the gallery salute.
 // Pose, gaze and camera share a reference bearing toward the far headland.
 export function turnPose(r,frame){
