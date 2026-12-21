@@ -123,3 +123,40 @@ test('the live bank camera leaves room to see the arc at different powers and be
     assert.ok(high-low>.55)
   }
 })
+
+test('the five hillside bunkers and grass gaps line up behind the release',()=>{
+  const r=new Round(),replay=new Replay(r),lens=camera()
+  for(const [frame,regions] of [
+    [12295,[[300,251,'Bunker'],[447,241,'Rough']]],
+    [12315,[[245,195,'Rough'],[370,183,'Bunker'],[557,220,'Bunker']]],
+    [12337,[[177,146,'Bunker'],[185,174,'Rough'],[333,181,'Bunker'],
+      [389,168,'Rough'],[429,160,'Bunker'],[475,187,'Bunker'],[406,285,'Fairway']]],
+    [12360,[[251,173,'Bunker'],[253,188,'Bunker'],[299,196,'Rough']]]
+  ]){
+    replay.seek(frame)
+    cameraPose(lens,r)
+    for(const [x,y,surface] of regions){
+      // March a ray through sample pixels from the 640 × 360 recording.
+      const p=lens.position.clone()
+      const ray=new Vector3(x/320-1,1-y/180,.1).unproject(lens).sub(p).normalize()
+      for(let i=0;i<3000&&p.y>r.course.height(p.x,p.z);i++)p.addScaledVector(ray,.02)
+      assert.ok(p.y<=r.course.height(p.x,p.z))
+      assert.equal(r.course.surface(p.x,p.z),surface,'frame '+frame+' near '+x+','+y)
+    }
+  }
+})
+
+test('live drives can plug in all five traps on the sixth bank',()=>{
+  const r=new Round(6)
+  for(const [power,aim,station] of [
+    [.82,-.013,249],[.94,.009,276],[.99,.008,284],[1,.029,287],[1.05,.024,295]
+  ]){
+    r.aim=aim
+    const b=simulate(r.origin,r.shot(power),r.course)
+    near(-b.landing.z,station,.6)
+    assert.equal(b.lie,'Bunker')
+    assert.equal(b.phase,'rest')
+    assert.equal(b.bounces,1)
+    assert.ok(b.landing.distanceTo(b.position)<.005)
+  }
+})

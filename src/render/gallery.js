@@ -441,7 +441,7 @@ export function gallery(scene,c,models,shade){
   }
   for(let d=126;d<c.length-10;d+=.71+rng()*.37){
     if(rng()<.27)continue
-    if(c.number===1&&d>226||c.number===2&&d>c.length-30)break
+    if(c.number===1&&d>226||c.number===2&&d>c.length-30||c.number===6&&d>200)break
     const side=c.coast===1 || c.number===13?-1:1
     const rope=c.number===1?c.path(d)-2.3-rng()*.89:c.center(d)+side*(c.width(d)+4.9+rng()*1.8)
     fan(rope,d,-side*1.73)
@@ -489,9 +489,14 @@ export function gallery(scene,c,models,shade){
         const d=4+i*.61,x=-3.74-.074*d-row*.72
         fan(x,d,1.31)
       }
-      for(let i=0;i<88;i++){
-        const d=201+i*1.21
-        fan(c.center(d)-25.8-row*.77-rng(),d,1.49)
+      for(let i=0;i<231;i++){
+        const d=200+i*.72+rng()*.13
+        const gaps=Math.sin(.51*d)+.57*Math.cos(1.23*d)+rng()*.71
+        if(d>242&&d<291&&(row>0||gaps<.38))continue
+        if(d>=291&&d<310&&rng()<.41)continue
+        if(d>310&&rng()<(row===0?.15:.6))continue
+        const x=-13.12-10.6*smooth(224,252,d)+12.4*smooth(281,298,d)-row*.82-rng()*.29
+        fan(x,d,1.18+rng()*.6,undefined,1.31)
       }
       for(let i=0;i<100;i++){
         const v=-44+i*.58,x=c.turn-16.8-row*.63+rng()*.43+6.5*Math.min(1,Math.max(0,(v-5)/8))
@@ -1402,12 +1407,34 @@ function sixthGallery(scene,c,cube){
   const frost=0xdfe6e6,rail=0x949799
   // A run of canvas hospitality suites is visible across the drive.
   for(let j=0;j<4;j++){
-    const d=234+j*6.66,x=c.center(d)-36,y=c.height(x,-d)-1.31
-    box(pieces,frost,x,y+2.27,-d,12.2,4.73,6.62)
+    const d=245.6+j*5.97,x=-38.64,y=4.42
+    box(pieces,0xffffff,x,y+2.33,-d,12.2,4.79,5.84)
+    // Vertical canvas gable behind the overhang.
+    const gable=new T.PlaneGeometry(5.84,1.33,2,1)
+    gable.attributes.position.setY(0,-.665)
+    gable.attributes.position.setY(2,-.665)
+    mesh(pieces,gable,0xffffff,x+6.1,y+5.21,-d).rotation.y=Math.PI*.5
+    for(let k=0;k<3;k++)box(pieces,rail,x+6.12,y+2.33,-d+1.43-.47*k,.061,.51,.31)
+    if(j<3)box(pieces,0x59616a,x+6.01,y+3.61,-d-2.98,.11,2.31,.19)
     for(const s of [-1,1]){
-      const top=box(pieces,frost,x,y+5.24,-d+s*1.71,12.66,.18,3.74)
+      const top=box(pieces,0xffffff,x,y+5.24,-d+s*1.49,12.35,.18,3.28)
       top.rotation.x=s*.388
     }
+  }
+  const mark=signage(1024,182,(g,w,h)=>{
+    g.fillStyle='#fff'
+    g.font='bold 158px Arial'
+    g.fillText('#FEDEXCUP',w*.5,h*.52)
+  })
+  mark.alphaTest=.26
+  mark.emissive.setScalar(.24)
+  const x=-20,d=329,y=c.height(x,-d)+2.18
+  const letters=mesh(scene,new T.PlaneGeometry(8.6,1.56),mark,x,y,-d)
+  letters.rotation.y=.68
+  for(let j=-3;j<=3;j++){
+    const sx=x+.958*j,sd=d+.775*j
+    const base=c.height(sx,-sd)-.15
+    box(pieces,rail,sx,(base+y)*.5,-sd,.058,y-base,.059)
   }
   // Terrace and access ramp beyond the green, behind the flag.
   const z=-c.length-18.38

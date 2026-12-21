@@ -34,7 +34,7 @@ const drives = [
   [[160,21,6,9],[182,17,8,10],[202,20,5,11],[217,16,6,9]],
   [[164,-9,9,6],[185,18,5,14],[222,-17,9,7]],
   [],
-  [[199,-19,10,16],[232,-24,8,11],[257,-21,7,14],[285,-21,6.2,7]],
+  [],
   [],
   [],
   [[281,-19,8,5],[297,-17,7,6],[304,-20,6,4]],
@@ -75,6 +75,21 @@ const sections=groups=>groups.flatMap(points=>points.slice(1).map(([x,z,r],i)=>{
   const [a,b,r0]=points[i]
   return [a,b,r0,x-a,z-b,r-r0,1/((x-a)**2+(z-b)**2)]
 }))
+
+// Hole six. Metres across and along the drive. The hillside has two
+// rows of sand separated by thin tongues of grass. The low camera
+// shows their edges between the first bounce and the second.
+const sixthBank=sections([
+  [[-4.58,246.22,1.16],[-2.7,249.24,2.04],[-0.61,255.89,2.38],[-0.42,262.18,2.89]],
+  [[-4.77,261.23,1.04],[-1.28,260.7,1.69]],
+  [[-0.39,270.23,0.56],[0.46,272.26,1.15],[0.17,274.93,2.16],[3.38,278.04,1.04]],
+  [[6.33,273.69,0.29],[7.63,277.04,0.84],[8.75,280.56,1.4],[9.84,282.68,0.61]],
+  [[1.18,274.41,2.28],[5.45,277.35,2.23]],
+  [[1.92,282.15,0.29],[2.83,283.93,0.41],[0.42,285.67,0.54],[2.59,286.02,0.35]],
+  [[7.86,285.59,0.32],[8.84,286.93,1.21],[10.81,288.31,0.29],[11.24,293.34,0.45],[11.51,296.11,0.45]],
+  [[7.16,289.48,1.0],[9.93,287.56,0.96]],
+  [[7.4,294.34,0.94],[9.09,294.65,0.29],[9.57,296.22,0.37],[9.58,300.62,0.71],[11.56,298.92,0.29]]
+])
 
 // Survey the three eleventh greenside bunkers from the scout and
 // reverse views. Positive V runs uphill, past the cup.
@@ -190,7 +205,7 @@ export const GREEN_TURN=1
 const ca=Math.cos(GREEN_TURN),sa=Math.sin(GREEN_TURN)
 export const secondPoint=(u,v)=>[ca*u+sa*v,ca*v-sa*u]
 
-function contourSand(traps,x,z){
+function contourSand(traps,x,z,texture=.16){
   let best=50
   for(const [a,b,r,dx,dz,dr,inv] of traps){
     const t=clamp(((x-a)*dx+(z-b)*dz)*inv)
@@ -198,7 +213,7 @@ function contourSand(traps,x,z){
     const blend=Math.max(.72-Math.abs(dist-best),0)
     best=Math.min(dist,best)-blend*blend/2.88
   }
-  return best+.16*Math.sin(x*1.62)*Math.cos(z*1.1)
+  return best+texture*Math.sin(x*1.62)*Math.cos(z*1.1)
 }
 
 export const scorecard = holes.map(([par,yards],i)=>({number:i+1,par,yards}))
@@ -533,6 +548,9 @@ export class Course {
     if(this.number===5 && d>this.length-34 && d<this.length+10 && x>-21 && x<15){
       best=contourSand(fifthTraps,x,this.length-d)
     }
+    if(this.number===6&&d>240&&d<304&&x>-11&&x<16){
+      best=contourSand(sixthBank,x,d,.092)
+    }
     if(this.number===7 && Math.abs(d-this.length)<26 && x>-23 && x<12){
       best=contourSand(seventhTraps,x,this.length-d)
     }
@@ -570,6 +588,11 @@ export class Course {
   cut(x,d) {
     let edge=Math.min(this.teeEdge(x,d),Math.max(12-d,d-this.length,
       Math.abs(x-this.center(d))-this.width(d)))
+    if(this.number===6&&d>160&&d<395){
+      const left=10.34+.134*(d-274)+.46*Math.sin(.131*d)+1.64*smooth(273,285,d)+3.8*smooth(298,318,d)
+      const shoulder=smooth(161,241,d)*smooth(395,318,d)
+      edge+=(Math.max(left-x,x-this.center(d)-this.width(d))-edge)*shoulder
+    }
     if(this.number===1&&d>51&&d<278){
       // The mower turns on the right before the centre of the dogleg.
       const margin=this.center(d)+this.width(d)
@@ -600,7 +623,7 @@ export class Course {
     if(this.number===9)return this.center(d)-6-39*smooth(15,123,d)
     if(this.number===8)return -12.4-31*smooth(0,14,-d)-15*smooth(7,89,d)+this.center(d)-46*smooth(205,284,d)*smooth(341,301,d)
     if(this.number===7)return -9.48-3*smooth(15,39,d)-12*smooth(35,74,d)
-    if(this.number===6)return this.center(d)-42-11*smooth(52,243,d)
+    if(this.number===6)return this.center(d)-42-31*smooth(95,260,d)
     if(this.number===4)return this.center(d)-6.08-28*smooth(8,68,d)+1.4*Math.sin(.067*d)
     if(this.number===2)return this.center(d)-5.76-24*smooth(7,66,d)-.24*Math.sin(.17*d)
     if(this.number===1){
@@ -719,7 +742,27 @@ export class Course {
       const across=x-16-10*t
       const slope=-0.117999189+t*(0.055448301+0.016437382*t)
       const grade=-3.333995150+t*(-2.068278250+t*(3.853772908-3.649037822*t))+across*slope
-      surround+=(grade-surround)*shelf
+      const approach=-3.72+.017*(d-246)-.076*(x-10)
+      const entrance=grade+(approach-grade)*smooth(273,246,d)
+      surround+=(entrance-surround)*shelf
+      const climb=-4.62-.086*(x-26)+.158*(d-320)+.14*grain
+      surround+=(climb-surround)*smooth(310,326,d)*smooth(406,353,d)
+      // Preserve the measured crossfall through the release. From
+      // the left edge the turf rises towards the hospitality ridge.
+      const foot=12.43+.237*(d-273)+12*smooth(267,233,d)+9*smooth(309,336,d)
+      const width=5+8*smooth(267,233,d)+6*smooth(286,300,d)+21*smooth(296,320,d)
+      const bank=smooth(196,239,d)*smooth(425,385,d)*smooth(foot,foot-width,x)*smooth(-82,-49,x)
+      if(bank>0){
+        const face=-3.26+.176*(13-x)+.036*(d-275)
+        const gallery=.63+.026*(d-268)-.022*(x+20)+.15*grain
+        const ridge=5.61+.19*grain+.25*Math.sin(.057*d)
+        let hill=face+(gallery-face)*smooth(-2,-18,x)
+        hill+=(ridge-hill)*smooth(-20,-36,x)
+        const crest=6.1+.043*(d-351)-.139*Math.max(-11,x+8)+.17*grain
+        hill+=(crest-hill)*smooth(300,364,d)
+        hill-=1.89*smooth(-24,-48,x)*smooth(315,355,d)
+        surround+=(hill-surround)*bank
+      }
       const edge=smooth(45,19,Math.hypot(u,v))
       const crown=16.04+.19*Math.sin(.21*u+.16*v)+.126*Math.sin(.24*v)
       surround+=(crown-surround)*edge
@@ -952,6 +995,11 @@ export class Course {
       const shelf=smooth(251,261,d)*smooth(286,281,d)*smooth(5,9,x)*smooth(24,20,x)
       const depth=.76-.64*shelf
       return ground-depth*smooth(1.9,-1.7,bunker)+(.10-.082*shelf)*smooth(1.6,.25,Math.abs(bunker))
+    }
+    if(this.number===6&&d>240&&d<304&&bunker<2){
+      // The traps follow the slope. Leave a shallow face below a
+      // raised rim so the upper edge remains exposed from the tee.
+      return ground-.23*smooth(.63,-1.17,bunker)+.114*smooth(.86,.01,Math.abs(bunker))
     }
     const grass = ground - .76*smooth(1.9,-1.7,bunker) + .10*smooth(1.6,.25,Math.abs(bunker))
     const edge=this.shore(x,d)

@@ -362,7 +362,7 @@ export function forest(scene,c,shade) {
       if(x>0 && d<264||d>216 && x>-26 && d<c.length+64)return
       if(d>c.length+64){h*=.45;w*=.65}
     }
-    if(c.number===6 && (d>c.length-65||d>172&&x>c.center(d)-65))return
+    if(c.number===6 && (d>242||d>172&&x>c.center(d)-65))return
     if(c.number===5 && x>0 && d<140)return
     if(c.number===5 && x<0 && d>c.length-54){
       if(x>-54)return
@@ -601,14 +601,11 @@ export function forest(scene,c,shade) {
     }
   }
   if(c.number===6){
-    for(let i=0;i<116;i++){
-      const x=c.turn-120+1.81*i
-      const d=c.length-104-rng()*60,h=12+rng()*13
-      if(c.shore(x,d)>8&&x<8)forest.push({x,d,h,w:h*1.26,type:i%3,y:4.25,light:.85})
-    }
-    for(let i=0;i<65;i++){
-      const x=c.turn-55+rng()*26,d=c.length-50+rng()*65,h=6.3+rng()*5.46
-      if(c.shore(x,d)>4)forest.push({x,d,h,w:h*1.22,type:i%3,y:c.height(x,-d),light:.77})
+    // The tree line ends at the suites. The bank beyond them is
+    // open all the way up to the green.
+    for(let i=0;i<60;i++){
+      const x=-153+1.65*i,d=187-.30*x+rng()*21,h=9+rng()*7
+      forest.push({x,d,h,w:h*1.12,type:i%3,y:c.height(x,-d),light:.87})
     }
   }
   if(!c.coast)for(let j=0;j<240;j++){

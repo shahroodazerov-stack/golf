@@ -10,9 +10,18 @@ export function surfaceMesh(course) {
   // Dense samples across sand lips, tee boxes and the putting surface.
   // Columns follow each dogleg so extra precision stays near the player.
   const cols=[],rows=[]
-  for(let x=-187;x<189;x+=Math.abs(x)<9?.34:Math.abs(x)<34?.52:Math.abs(x)<68?1.35:6)cols.push(x)
-  for(let d=-93;d<course.length+138;d+=d<-8||d>course.length+32?(course.number===9&&d>0?1.12:3.6):
-    d<14||d>course.length-28?.32:.74)rows.push(d)
+  const sixth=course.number===6
+  for(let x=-187;x<189;){
+    cols.push(x)
+    const dense=Math.abs(x)<9||sixth&&x>-34&&x<-11
+    x+=dense?.34:Math.abs(x)<34?.52:Math.abs(x)<68?1.35:6
+  }
+  for(let d=-93;d<course.length+138;){
+    rows.push(d)
+    const dense=d<14||d>course.length-28||sixth&&d>240&&d<304
+    if(d<-8||d>course.length+32)d+=course.number===9&&d>0?1.12:3.6
+    else d+=dense?.32:.74
+  }
   const n=cols.length*rows.length, xyz=new Float32Array(n*3), cut=new Float32Array(n*4)
   const coast=new Float32Array(n*2),indices=[]
   let i=0
@@ -397,6 +406,13 @@ const terrainColor = `
     float sunlit=1.-smoothstep(9.,18.,abs(q.x-.14*dTee));
     canopy=max(canopy,sunlit*(1.-sideShade)*.82);
     base*=1.-.44*putting;
+    float slope=smoothstep(210.,246.,dTee)*(1.-smoothstep(321.,371.,dTee));
+    float fringe=slope*smoothstep(13.,23.,cut+grain*1.5+1.4*broad)*(1.-smoothstep(285.,316.,dTee));
+    float stalks=clamp(1.+1.8*grain+1.5*noise+1.28*broad+2.87*mottling,.12,2.13);
+    base=mix(base,vec3(.327,.286,.098)*stalks,fringe);
+    float bankSand=slope*(1.-band(trap,0.));
+    base*=mix(vec3(1.),mix(vec3(.73,.846,.67),vec3(1.15,1.18,1.05),rough),slope*(1.-bankSand)*(1.-fringe));
+    base*=mix(vec3(1.),vec3(1.71,1.68,1.44),bankSand);
     float face=1.-smoothstep(1.3,4.2,vShore.x+noise*1.75);
     vec3 granite=texture2D(rocks,vec2(q.x*.14-q.y*.061,vTerrain.y*.101)).rgb;
     float ledge=clamp(1.+4.35*(granite.g-.375)+1.8*noise+3.1*broad,.12,1.78);

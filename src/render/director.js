@@ -767,7 +767,7 @@ function bankTripod(r){
   const eye=landing.clone().addScaledVector(along,8).addScaledVector(right,6.6)
   eye.y=Math.max(landing.y+1.75,c.height(eye.x,eye.z)+1.45)
   const sight=v()
-  for(let i=Math.max(0,Math.floor((firstBounce-.65)*20));i<line.length;i+=2){
+  for(let i=Math.max(0,Math.floor((firstBounce-.65)*20));i<line.length;i++){
     for(let j=1;j<40;j++){
       sight.lerpVectors(eye,line[i],j/40)
       const clearance=sight.y-c.height(sight.x,sight.z)
@@ -801,8 +801,11 @@ function bankCamera(camera,r,elapsed){
   const lag=r.line[i].y+(r.line[i+1].y-r.line[i].y)*(u-i)
   const height=lag+(ground+rise-lag)*smooth(-.075,.16,sec)
   const tilt=Math.atan2(height-eye.y,range),ball=Math.atan2(p.y-eye.y,range)
-  camera.fov=45
-  camera.rotation.set(clamp(tilt,ball-.29,ball+.31),-yaw+pan*Math.min(1,camera.aspect),0)
+  // A high tripod has to clear the coast when an overhit drive runs
+  // over the lip. Zoom in to retain the vertical sweep of the first hop.
+  const zoom=1-.42*smooth(3,9,eye.y-landing.y)
+  camera.fov=45*zoom
+  camera.rotation.set(clamp(tilt,ball-.29*zoom,ball+.31*zoom),-yaw+pan*zoom*Math.min(1,camera.aspect),0)
   return true
 }
 
