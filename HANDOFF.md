@@ -2,7 +2,7 @@
 
 **Development resumed on 21 December 2026.** Start from `main`. The earlier six workstreams are already integrated. The latest priorities are realistic ball rebounds and replicating the clubs throughout the bag.
 
-[Play the public build](https://pebble-golf-18-shahrood.azerish25.chatgpt.site/) or [watch its replay](https://pebble-golf-18-shahrood.azerish25.chatgpt.site/?replay). Public version 4 served e6dbd8f (game ef58580), version 5 served c2c8fa8 and version 6 was verified at [90358cd](https://github.com/shahroodazerov-stack/golf/commit/90358cd). GitHub commits and site deployments are separate.
+[Play the public build](https://pebble-golf-18-shahrood.azerish25.chatgpt.site/) or [watch its replay](https://pebble-golf-18-shahrood.azerish25.chatgpt.site/?replay). Public version 4 served e6dbd8f (game ef58580), version 5 served c2c8fa8, version 6 served 90358cd and version 7 was verified at [af47f35](https://github.com/shahroodazerov-stack/golf/commit/af47f35). GitHub commits and site deployments are separate.
 
 ## Current measurements
 
@@ -11,6 +11,8 @@
 * Steep sand impacts now bury the ball on 12. Shallow entries still skip. Subsequent impacts within a physics tick preserve the remaining time. In a flat-green sweep at 5 m/s tangent speed and 245 radians/s of backspin, the largest rollout change between adjacent 1 mm/s descent speeds fell from 1.11 m to 7 mm. See `test/rebound.test.js`.
 * On 17 the green response and fixed tripod were fitted to the four visible contacts of the nine iron. The live tee uses the same loft as the replay. The model contacts at 37617.1, 37649.6, 37662.2 and 37667.5 and the ball drops at 37683.5. The mean projected centre error over 37617–37664 fell from 10.58 to 0.53 pixels at 640 × 360. The contact heights and turf coefficients are inferred from the timing. This measurement covers one tracked point. The bunker outlines, building, tree shadows and flag still differ.
 * The driver now uses a rigid 456 cm³ head, scored face with bulge and roll, graphite shaft and fitted rubber grip. At full power on a tee its fitted strike point moves at about 51.6 m/s downrange. WebGL checks cover the address, backswing and strike on 2 and 18. The recording shows a dark head about 15 pixels wide. The exact model, dimensions, engraving and sole construction cannot be recovered from that view. The downswing before contact remains an approximation.
+* The 3-iron through 56° wedge now have separate blade profiles, stepped shafts and tapered grips. A flat lie test tracks the nearest triangle of each fitted face. The previous models overlapped the ball by 17–21 mm at impact. The fitted faces are tangent within 0.01 mm. The full-power strike point travels at 43.2 m/s for the 3-iron down to 33.2 m/s for the 56°. These are animation speeds. Ball speed and spin still use the launch model.
+* Ten measured 9-iron frames on 17 project the virtual grip and tip within 0.5 and 1.4 pixels respectively at 640 × 360. The club head extends beyond that tip. The body, wrists and lighting still differ. The footage leaves the exact dynamic loft, lie, groove pattern and cavity design uncertain. The pitching wedge clears the slope on 9 by only 0.3 mm just before contact, so recheck it after terrain changes.
 
 ## Run the latest build
 

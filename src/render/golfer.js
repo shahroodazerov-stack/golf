@@ -1,11 +1,12 @@
 import * as T from 'three'
-import { mesh, box, texture, disposeScene } from './common.js'
+import { mesh, texture, disposeScene } from './common.js'
 import { poloMaterial, pantsMaterial, collar, waistband } from './apparel.js'
 import { cap, complexion, sculptFace, smoothSkin } from './portrait.js'
 import { facialTargets, Expression } from './expression.js'
 import { lobBlade, lobHosel, polishedSteel } from './wedgeSteel.js'
 import { driver, threeWood } from './woods.js'
 import { holdClub } from './club-fit.js'
+import { iron } from './iron.js'
 import { putterHead } from './putter.js'
 import { Hand, handMaterial } from './hands.js'
 import { shoes, plantFoot } from './footwear.js'
@@ -31,31 +32,10 @@ function taper(group,material,a,b,r1,r2,segments=16) {
   return obj
 }
 
-// The toe is taller than the heel. Round the sole and topline so a
-// glint follows the edge as the player hinges and releases the wrists.
-function wedgeBlade(holder){
-  const satin=mat(0x6b767c,.37,.68)
-  const profile=new T.Shape()
-  profile.moveTo(-.019,.006)
-  profile.lineTo(-.015,-.015)
-  profile.quadraticCurveTo(.011,-.021,.048,-.037)
-  profile.quadraticCurveTo(.069,-.044,.067,-.016)
-  profile.quadraticCurveTo(.065,.012,.045,.014)
-  profile.lineTo(.002,.014)
-  profile.closePath()
-  const face=new T.ExtrudeGeometry(profile,{
-    depth:.006,bevelThickness:.0018,bevelSize:.0022,bevelSegments:3,curveSegments:8
-  })
-  face.rotateY(-Math.PI/2)
-  face.rotateZ(.75)
-  mesh(holder,face,satin,.009,1,0)
-  taper(holder,satin,V(0,.95,0),V(.015,.993,-.012),.006,.009)
-}
-
 // The same club uses a different fit for a raised tee, a full swing
 // with the lob wedge, or an address with the putter.
 function equipmentFit(index,type,height,rotation,pose){
-  if(index<=1&&height>.039)return 'tee'
+  if(index<=11&&height>.039)return 'tee'
   if(index===12&&!rotation)return 'full'
   if(index===13&&type==='Putt'&&!rotation&&(!pose.palm||pose.putterStroke))return 'stroke'
   return 'standard'
@@ -63,7 +43,10 @@ function equipmentFit(index,type,height,rotation,pose){
 
 function addEquipment(holder,club,fit,height) {
   disposeScene(holder)
-  if(club.index===0)return driver(holder,swingPose(0,club,'Full',1,height),height)
+  if(club.index<=11&&club.index!==1){
+    const impact=swingPose(0,club,'Full',1,height)
+    return club.index===0?driver(holder,impact,height):iron(holder,club.index,impact,height)
+  }
   const grip=mat(0x191919)
   taper(holder,grip,V(0,-.12,0),V(0,.16,0),.014,.011)
   if(club.index===1)return threeWood(holder,fit==='tee')
@@ -87,19 +70,6 @@ function addEquipment(holder,club,fit,height) {
     const steel=polishedSteel('shaft')
     taper(holder,steel,V(0,.153,0),V(0,.934,0),.005,.0037)
     putterHead(holder,steel,fit==='stroke')
-    return
-  }
-  const steel=mat(0xc7ccce,.22,.65),black=mat(0x272936,.23,.64)
-  const wedge=club.index===11
-  if(wedge)steel.color.set(0x5c636a)
-  taper(holder,steel,V(0,.153,0),V(0,.992,0),.005,.0034)
-  taper(holder,steel,V(0,.94,0),V(0,.99,0),.006,.009)
-  if(wedge){
-    wedgeBlade(holder)
-  }else{
-    const blade=box(holder,steel,-.005,.99,0,.014,.037,.102)
-    blade.rotation.z=.51
-    box(holder,black,-.011,.99,0,.004,.011,.085)
   }
 }
 

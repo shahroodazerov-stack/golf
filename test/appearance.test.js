@@ -572,3 +572,52 @@ test('the driver head is rigid and the same lofted face meets the tee and fairwa
     }
   }
 })
+
+test('each iron delivers its own loft and a descending strike on both flat lies',()=>{
+  const actor=new Golfer(new Scene(),asset)
+  const delivered=[18,20,22.5,25,28,31,34,37,41,48]
+  const point=(part,i)=>new Vector3().fromBufferAttribute(part.geometry.attributes.position,i)
+    .applyMatrix4(part.matrixWorld)
+  for(const h of [RADIUS,RADIUS+.033]){
+    const ball=new Vector3(0,h,0)
+    let previousSpeed=Infinity
+    for(const [i,degrees] of delivered.entries()){
+      const club=clubs[i+2]
+      function apply(frame,power=1){
+        actor.update(ball,Math.PI/2,club,'Full',frame/30,power,0)
+        actor.root.updateMatrixWorld(true)
+      }
+      apply(-30)
+      const rest=clubClearance(actor,ball)
+      assert.ok(rest.lowest>0&&rest.nearest.distanceTo(ball)>RADIUS+.002,club.name)
+      apply(0)
+      const {nearest,touch,lowest}=clubClearance(actor,ball)
+      const loft=degrees*Math.PI/180
+      const expected=ball.clone().addScaledVector(new Vector3(Math.cos(loft),Math.sin(loft),0),-RADIUS)
+      assert.equal(touch.material.customProgramCacheKey(),'iron-face')
+      assert.ok(nearest.distanceTo(expected)<.00001,club.name)
+      assert.ok(lowest>0&&lowest<h-RADIUS+.004)
+      const grip=actor.club.children.find(part=>part.material.customProgramCacheKey()==='club-grip')
+      const span=()=>point(grip,0).distanceTo(point(touch,200))
+      const length=span()
+      const marker=touch.worldToLocal(nearest)
+      for(const frame of [-13,-7,-1,5,15,45]){
+        apply(frame)
+        assert.ok(Math.abs(span()-length)<1e-6,club.name)
+      }
+      // Track the point on the actual face, including wrist roll, on
+      // either side of impact. A weaker input should slow the delivery.
+      function velocity(power){
+        apply(-.001,power)
+        const start=touch.localToWorld(marker.clone())
+        apply(.001,power)
+        return touch.localToWorld(marker.clone()).sub(start).multiplyScalar(30/.002)
+      }
+      const full=velocity(1),partial=velocity(.45)
+      assert.ok(full.x>32&&full.x<44&&full.x<previousSpeed,club.name)
+      assert.ok(full.y<-.4&&full.y>-1.5&&Math.abs(full.z)<.25,club.name)
+      assert.ok(partial.x>full.x*.68&&partial.x<full.x*.82,club.name)
+      previousSpeed=full.x
+    }
+  }
+})

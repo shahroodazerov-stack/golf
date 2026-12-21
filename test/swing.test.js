@@ -149,3 +149,32 @@ test('three-wood tracer bends right over the apex before the landing cut',()=>{
     }
   }
 })
+
+test('the long, middle and short irons clear the neck and release without snapping',async()=>{
+  const {Line3}=await import('three')
+  const closest=new Vector3()
+  for(const index of [2,5,8,10])for(const power of [.19,.98,1.075]){
+    let previous,tip,span
+    for(let step=-200;step<=600;step++){
+      const p=swingPose(step/240,clubs[index],'Full',power,RADIUS)
+      const neck=new Vector3(0,.592246,.009027).applyQuaternion(p.torsoQ).add(p.pelvis)
+      const head=new Vector3(0,.102427,.038811).applyQuaternion(p.neckQ).add(neck)
+      const crown=new Vector3(0,.055,.009).applyQuaternion(p.headQ).add(head)
+      const shaft=new Line3(p.grip,p.grip.clone().addScaledVector(p.shaft,p.shaftLength))
+      for(const [point,radius] of [[neck,.093],[head,.124],[crown,.132]]){
+        shaft.closestPointToPoint(point,true,closest)
+        assert.ok(closest.distanceTo(point)>radius,'shaft clearance at step '+step)
+      }
+      shaft.start.y*=.906
+      shaft.end.y*=.906
+      span??=shaft.distance()
+      assert.ok(Math.abs(shaft.distance()-span)<1e-8)
+      if(previous){
+        assert.ok(p.clubQ.angleTo(previous.clubQ)<.27)
+        assert.ok(tip.distanceTo(shaft.end)*240<52)
+      }
+      previous=p
+      tip=shaft.end
+    }
+  }
+})
