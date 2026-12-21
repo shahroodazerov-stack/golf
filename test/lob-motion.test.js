@@ -7,7 +7,7 @@ import { Round } from '../src/game/round.js'
 import { Replay } from '../src/game/replay.js'
 import { cameraPose } from '../src/render/director.js'
 import { Golfer } from '../src/render/golfer.js'
-import { swingPose } from '../src/render/swing.js'
+import { shotPose, swingPose } from '../src/render/swing.js'
 
 const rig=JSON.parse(readFileSync(new URL('../public/assets/player.json',import.meta.url)))
 const wedge=clubs[12]
@@ -97,5 +97,50 @@ test('both bunker swings skim the bank and take a shallow cut through the sand',
     for(let j=-10;j<=10;j++)min=Math.min(min,lowest(j/20))
     assert.ok(min>-.015&&min<-.003)
     for(const t of [.5,.75,1,1.5,2])assert.ok(lowest(t)>.012)
+  }
+})
+
+test('the full wedge stance follows the opening of the face and the delivery separates the elbows',()=>{
+  const r=new Round(),replay=new Replay(r),actor=golfer()
+  const camera=new PerspectiveCamera(36,16/9,.04,3000)
+  // Approximate elbow and ankle centres in the native 640 by 360 image.
+  for(const [frame,left,right,front,back] of [
+    [14551,268,269,251,245],[22088,278,279,262,256],
+    [22120,284,271,263,258],[35354,258,259,246,239]
+  ]){
+    replay.seek(frame)
+    assert.ok(cameraPose(camera,r))
+    const ground=r.course.height(r.origin.x,r.origin.z)
+    const p=shotPose(r,r.swingTime,ground)
+    actor.update(r.origin,r.aim,r.club,r.type,r.swingTime,r.power,ground,p,r.course)
+    const x=bone=>320*(1+actor.bones[bone].getWorldPosition(v()).project(camera).x)
+    assert.ok(Math.abs(x('lowerL')-left)<8&&Math.abs(x('lowerR')-right)<6,'arms at '+frame)
+    assert.ok(Math.abs(x('footL')-front)<5&&Math.abs(x('footR')-back)<5,'feet at '+frame)
+    if(frame===22120)assert.ok(x('lowerL')-x('lowerR')>8)
+  }
+})
+
+test('both palms turn with the lob wedge through impact and the trail hand releases smoothly',()=>{
+  const r=new Round(),replay=new Replay(r),actor=golfer()
+  for(const frame of [14583,22120,30640,35386]){
+    replay.seek(frame)
+    const {club,type,power,origin,aim,course}=r
+    const ground=course.height(origin.x,origin.z),previous={}
+    for(let i=-16*8;i<=130*8;i++){
+      const t=i/240
+      actor.update(origin,aim,club,type,t,power,ground,shotPose(r,t,ground))
+      for(const side of ['L','R']){
+        const {bone,closed}=actor.hands[side]
+        const q=bone.quaternion.clone().multiply(closed.quaternion)
+        const arm=actor.bones['upper'+side].position.distanceTo(bone.position)
+        assert.ok(arm<.695,'reach at '+frame+' + '+i/8)
+        // Use rotation per 30 Hz source frame, sampled at physics rate.
+        if(previous[side]){
+          const speed=previous[side].angleTo(q)*8*180/Math.PI
+          assert.ok(speed<(i>34*8?15:67),'wrist at '+frame+' + '+i/8)
+        }
+        previous[side]=q
+      }
+    }
   }
 })

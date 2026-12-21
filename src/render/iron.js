@@ -59,7 +59,8 @@ function blade(index){
     const point=(y,d)=>{
       // A trailing grind on the wedges leaves room to add
       // loft from grass without changing the face or the shaft.
-      const grind=index===9||index===11?.249*d*arch*(1-T.MathUtils.smoothstep(y-base,.001,.017)):0
+      const edge=index===12?.256:index===9||index===11?.249:0
+      const grind=edge*d*arch*(1-T.MathUtils.smoothstep(y-base,.001,.017))
       return [faceX(y)-d*arch,y+grind,z]
     }
     return [
@@ -74,7 +75,7 @@ function blade(index){
       point(base+.0019*arch,depth*.978),point(base+.00072*arch,depth*.917),
       point(base+.00019*arch,depth*.787),point(base,depth*.52),
       point(base+.00015*arch,depth*.24),point(base+(index===9?.00039:.00055)*arch,.0013),
-      point(base+.00092*arch,.00036),point(base+.00135*arch,0)
+      point(base+(index===12?.000073:.00092)*arch,index===12?.000131:.00036),point(base+.00135*arch,0)
     ]
   })
   const body=panel(columns,profiles[0].length-1,(u,v)=>{

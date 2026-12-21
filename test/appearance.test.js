@@ -1018,3 +1018,38 @@ test('the sand wedge opens about the strike and clears the slope between ticks',
     }
   }
 })
+
+test('full and pitched lob wedges match all six deliveries and clear their actual lies',()=>{
+  const r=new Round(),replay=new Replay(r),actor=new Golfer(new Scene(),asset)
+  const point=new Vector3()
+  for(const frame of [9455,14583,22120,30640,32951,35386]){
+    replay.seek(frame)
+    const {origin,aim,club,type,power,course,predicted}=r
+    const ground=course.height(origin.x,origin.z)
+    function apply(offset){
+      const p=shotPose(r,offset/30,ground)
+      actor.update(origin,aim,club,type,offset/30,power,ground,p,course)
+      actor.root.updateMatrixWorld(true)
+    }
+    apply(0)
+    const {nearest,touch}=clubClearance(actor,origin)
+    assert.equal(touch.material.customProgramCacheKey(),'lob-face')
+    const normal=origin.clone().sub(nearest)
+    assert.ok(Math.abs(normal.length()-RADIUS)<1e-5)
+    const az=aim+predicted.launchYaw,loft=predicted.launchLoft
+    const expected=new Vector3(Math.sin(az)*Math.cos(loft),Math.sin(loft),-Math.cos(az)*Math.cos(loft))
+    assert.ok(normal.angleTo(expected)<.0001,'delivery at '+frame)
+    // Never infer clearance from the ball centre. On 14 the lower
+    // edge passes closest to the bank after the face has moved on.
+    for(const offset of [-30,-.08,0,.02,.04,.06,.08,.125]){
+      apply(offset)
+      for(const part of actor.club.children.slice(-2)){
+        const pos=part.geometry.attributes.position
+        for(let i=0;i<pos.count;i++){
+          point.fromBufferAttribute(pos,i).applyMatrix4(part.matrixWorld)
+          assert.ok(point.y-course.height(point.x,point.z)>.0003,'sole at '+frame+' + '+offset)
+        }
+      }
+    }
+  }
+})

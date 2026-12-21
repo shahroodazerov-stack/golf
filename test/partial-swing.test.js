@@ -157,3 +157,37 @@ test('the launch speed used in the strike stays fixed after the ball starts slow
   assert.equal(r.ball.launchSpeed,speed)
   assert.ok(r.ball.velocity.length()<speed)
 })
+
+test('partial lob shots start without an elbow jump and the opened blade clears the grass',()=>{
+  const actor=golfer(),club=clubs[12],aim=Math.PI/2,course=surface('Fairway')
+  const origin=v(0,RADIUS,0)
+  for(const [type,power,loft,shape,face] of [
+    ['Full',.001,12,0,0],['Full',.12,12,-18,0],['Full',.21,12,0,0],
+    ['Full',.35,-8,-36,-12],['Pitch',.001,0,0,0],['Pitch',.35,-8,36,12]
+  ]){
+    const shot=launch({club,type,power,aim,loft,shape,face,path:-1.5*face})
+    checkStrike(actor,club,type,power,shot,origin,course,36)
+    const b=new BallFlight(origin,shot,course)
+    function apply(f){
+      const p=swingPose(f/30,club,type,power,RADIUS,false,b.launchSpeed,b.launchLoft,b.launchYaw)
+      actor.update(origin,aim,club,type,f/30,power,0,p)
+      actor.root.updateMatrixWorld(true)
+    }
+    apply(-25.125)
+    const arms=['upperL','upperR','lowerL','lowerR'].map(k=>actor.bones[k])
+    const start=arms.map(a=>a.position.clone())
+    apply(-25.12499)
+    arms.forEach((a,i)=>assert.ok(start[i].distanceTo(a.position)<.00001))
+    const point=v()
+    for(const frame of [-21,-17,-14.5,-1,-.67,-.5,-.125,-.06,0,.06,.125]){
+      apply(frame)
+      for(const part of actor.club.children.slice(-2)){
+        const pos=part.geometry.attributes.position
+        for(let i=0;i<pos.count;i++){
+          point.fromBufferAttribute(pos,i).applyMatrix4(part.matrixWorld)
+          assert.ok(point.y>0,type+' at '+power+' frame '+frame)
+        }
+      }
+    }
+  }
+})

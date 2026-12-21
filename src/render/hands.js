@@ -347,6 +347,11 @@ export class Hand {
     const roll=this.left?0:fade(open,.05,.95)
     let yaw=Math.atan2(-forearm.z,forearm.x)
     if(yaw<0&&pose.release&&pose.relaxed!==undefined)yaw+=2*PI
+    if(pose.gripLock&&(!pose.palm||pose.carryByShaft===0)){
+      // Both hands turn with the grip. The projected wrist vector can
+      // vanish when the forearm passes almost parallel to the shaft.
+      yaw=this.left?-1.98:-.88
+    }
     const twist=this.left?pose.leftGripRoll??0:0
     this.closed.rotation.set(0,yaw*(1-roll)+twist,roll*.5*PI,'YXZ')
     // Roll the heel of the palm away from the shaft as the fingers
