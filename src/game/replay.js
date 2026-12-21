@@ -102,7 +102,7 @@ export const shots=[
   // there a 60° wedge checks just left of the pin for a short birdie.
   {start:20832,scout:[21217,21320],contact:21368.5,cut:21529,power:1.07,aim:teeAim[10],loft:driverTeeLoft[10],club:0,
     target:302,addressPower:100,meter:{face:-4.17,path:0,power:107,transition:'OVERSWING'}},
-  {start:21918,scout:[21938,22081],contact:22120.5,cut:22235,power:.86,offset:-.01744279981,loft:-1.980111036,club:12,
+  {start:21918,scout:[21938,22081],contact:22121,cut:22235,power:.86,offset:-.01744279981,loft:-1.980111036,club:12,
     target:89,addressPower:86,adjust:[22013,22050,91,88],
     meter:{face:-6.93,path:0,power:86,transition:'PERFECT'}},
   {start:22521,contact:22676.5,power:.02795056894,offset:-.02947589113,target:3,addressPower:32,

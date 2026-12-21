@@ -3,7 +3,7 @@ import { clamp, smooth, RADIUS, puttSpeed, launch } from '../game/physics.js'
 import { chipClub, chipImpact, chipBody, shortChip } from './chip.js'
 import { fullTake, wedgeBody, wedgeClub } from './wedge.js'
 import { woodBody, woodClub, woodStrike, driverOffset } from './wood.js'
-import { lobFull, lobPitch, fullBody, pitchBody, sandLow, sandHigh } from './lob.js'
+import { lobFull, lobHigh, lobShort, lobPitch, fullBody, pitchBody, sandLow, sandHigh } from './lob.js'
 import { ironBody, ironClub, pwClub, nineClub, nineCarry } from './iron-motion.js'
 import { CONTACT } from '../game/round.js'
 
@@ -19,6 +19,11 @@ export function interpolate(f,keys) {
     const m0=dt*(c[j]-a[j])/(c[0]-a[0]),m1=dt*(d[j]-v)/(d[0]-b[0])
     return v+(c[j]-v)*t*t*(3-2*t)+t*(1-t)*((1-t)*m0-t*m1)
   })
+}
+
+// Blend pose channels, leaving the frame column alone.
+function mix(a,b,w){
+  for(let i=1;i<a.length;i++)a[i]+=(b[i]-a[i])*w
 }
 
 // Around contact use an arc, with a non-zero angular velocity through
@@ -196,9 +201,6 @@ function chipPose(t,height,power,speed,through){
   const drive=clamp((power-.28)/.69)
   const club=interpolate(t,chipClub)
   const body=interpolate(t,chipBody)
-  const mix=(a,b,w)=>{
-    for(let i=1;i<a.length;i++)a[i]+=(b[i]-a[i])*w
-  }
   // Keep the lower finish on a three-yard chip while the ball rolls.
   // Both strokes start to gather the shaft at the same time.
   if(drive<1&&t<55){
@@ -599,12 +601,29 @@ function ironStroke(t,index,height,power,firstBounce){
 // Lob wedge. Keep the same 744 mm span as the measured chip. The
 // longer shot has a larger shoulder turn and an earlier wrist release.
 // A pitch is played with lower hands and a shorter finish.
-function lobPose(t,type,height,power,loft){
+function lobPose(t,type,height,power,loft,yaw){
   const pitch=type==='Pitch'
   const deliveryType=pitch?'Pitch':'Full'
   const tempo=strokeTempo(12,deliveryType,power)
-  const f=t*(1+(tempo-1)*smooth(-21,-7,t)*(1-smooth(9,31,t)))
-  const [,gx,gy,gz,sx,sy,sz,twist]=interpolate(f,pitch?lobPitch:lobFull)
+  const short=pitch?0:1-smooth(.78,.86,power)
+  const turf=height?1-smooth(.022,.054,height):0
+  const long=pitch?0:turf*(1-short)
+  // The bigger shoulder turn starts early. Match the body to it
+  // separately from the wrist set, then share the impact and carry.
+  const beat=t*(1+(tempo-1)*smooth(-21,-7,t)*(1-smooth(9,31,t)))
+  const motion=beat+long*.461*smooth(-19.1,-13.8,beat)*(1-smooth(-3.2,-.16,beat))
+  const early=2.16*smooth(-17.23,-10.21,motion)*(1-smooth(-8.92,-2.48,motion))
+  const finish=(.375*smooth(.12,1.85,motion)+.32*smooth(2.8,5.9,motion))*(1-smooth(6.2,10,motion))
+  const compact=1.42*smooth(-16,-11.9,motion)*(1-smooth(-10,-4.4,motion))
+  const uncoil=.35*smooth(-3.64,-1.72,motion)*(1-smooth(-1.58,-.32,motion))
+  const f=motion+long*(early+finish)-short*(compact-uncoil)
+  const keys=interpolate(f,pitch?lobPitch:lobFull)
+  if(!pitch&&motion<-.06){
+    const take=1-smooth(-.82,-.06,motion)
+    if(turf)mix(keys,interpolate(motion,lobHigh),take*turf)
+    if(short)mix(keys,interpolate(motion,lobShort),take*short)
+  }
+  const [,gx,gy,gz,sx,sy,sz,twist]=keys
   // Use face opening to interpolate between the compact stance on
   // 10 and the wider stance in the rough on 16. Move the feet and
   // the golfer without moving the impact point.
@@ -618,6 +637,14 @@ function lobPose(t,type,height,power,loft){
   const face=vector(.5,Math.sqrt(.75),0).applyQuaternion(delivery)
   delivery.premultiply(rotation(0,Math.atan2(face.z,face.x)/rad,0))
   strikeArc(f,grip,shaft,lobHand.clone().applyQuaternion(delivery),height,reach,deliveryType)
+  // The hands drop inside on the steep downswing, bringing the
+  // shaft closer to vertical before the face meets the ball.
+  const press=long*smooth(-2.52,-.98,f)*(1-smooth(-.96,-.06,f))
+  grip.y-=.039*press
+  grip.z+=.014*press
+  shaft.z+=.144*press
+  shaft.y-=.067*press
+  if(press)shaft.normalize()
   // Bring the hands towards the trailing shoulder to clear the neck.
   const fold=smooth(1.6,4.8,f)*(1-smooth(5.7,8.6,f))
   if(pitch){
@@ -642,6 +669,15 @@ function lobPose(t,type,height,power,loft){
   const up=vector(0,1,0).applyAxisAngle(vector(1,0,0),tiltAxis*rad)
   const still=1-smooth(-14,-11,f)
   const through=smooth(-3.8,-1.45,f)*(1-smooth(.1,2.72,f))
+  const wind=pitch?0:smooth(-13.92,-7.32,f)*(1-smooth(-3.91,-.59,f))
+  const inside=pitch?0:smooth(-4.95,-2.62,f)*(1-smooth(-2.25,-.56,f))
+  // A smaller turn keeps the hips and knees closer to their address
+  // positions. The long turn shifts the weight to the trailing foot.
+  // When the face turns far off line, open up again for the delivery
+  // so the leading arm can still reach the handle.
+  const room=1-smooth(.018,.175,Math.abs(yaw))*smooth(-8.2,-3.5,f)
+  const tuck=short*room*smooth(-13.5,-6.4,f)*(1-smooth(-3.15,-.32,f))
+  const weight=long*smooth(-15.4,-9,f)*(1-smooth(-3.3,-1.4,f))
   const p={
     grip,shaft,shaftLength,reach,delivery,deliveryType,
     pelvis:vector(x,y,z),hipQ:rotation(7,hip,0),torsoQ,neckQ,headQ,heel,chest,
@@ -665,6 +701,15 @@ function lobPose(t,type,height,power,loft){
       if(pitch||!height)return
       point.y+=sign>0?.022*still+.017*through:-.014*still+.004*through+.022*fold
       point.z+=.008*(still+through)-(sign<0?.016*fold:0)
+      if(sign>0){
+        point.x+=.028*wind
+        point.y+=.044*wind-.005*weight-.044*tuck
+        point.z+=.053*wind-.022*weight-.037*tuck
+      }else{
+        point.x+=.019*wind
+        point.y+=.035*wind-.039*weight-.001*tuck
+        point.z+=.038*wind+.053*weight+.038*tuck
+      }
     },
     clubQ:new Quaternion().setFromUnitVectors(up,shaft)
       .multiply(rotation(tiltAxis,twist,0))
@@ -672,7 +717,7 @@ function lobPose(t,type,height,power,loft){
   // Menu and reaction shots reuse the skeleton without addressing a ball.
   if(!height)return p
   p.gripLock=true
-  p.extendShoulder=loft===undefined?through:1
+  p.extendShoulder=loft===undefined?Math.max(through,wind):1
   p.grip.y-=still*(.0054+.024*smooth(.022,.054,height))
   const carry=smooth(80,123,f)
   p.grip.x+=(pitch?.04:.11)*carry
@@ -688,9 +733,21 @@ function lobPose(t,type,height,power,loft){
   p.torsoQ.premultiply(new Quaternion().setFromAxisAngle(vector(1,0,0),-.046*still-.032*through))
   p.neckQ.premultiply(rotation(5*still,0,0))
   p.headQ.premultiply(rotation(7*still,0,0))
-  p.bends=[.761*still+.836*through,-.887*still-.494*through,.41*still,-.38*still]
+  const lag=long*smooth(-3.25,-.95,f)*(1-smooth(-.62,1.42,f))
+  p.bends=[
+    .761*still+.836*through+1.14*wind-.38*inside+.72*tuck-.112*lag,
+    -.887*still-.494*through+.37*wind+.69*inside-.31*tuck-.55*lag,
+    .41*still+.66*tuck-.25*weight,
+    -.38*still-.22*tuck+.31*weight
+  ]
+  p.hipQ.premultiply(rotation(12*wind,15*tuck,0))
+  p.pelvis.y+=.013*wind-.036*tuck
+  p.pelvis.z+=.063*weight+.048*tuck
+  p.torsoQ.premultiply(rotation(-6.5*weight-9.8*tuck,0,0))
+  p.torsoQ.multiply(rotation(0,9*weight+31*tuck,0))
   p.armEase=.0036
   p.step=(sign,ankle)=>{ankle.z+=.017-.006*sign+.011*narrow}
+  p.grip.z+=(.063*long*smooth(3.34,5.73,f)-.059*short*smooth(2.92,5.18,f))*(1-smooth(9,15,f))
   p.grip.z+=.059*narrow*(smooth(-.04,-1.03,f)*(1-still)+smooth(3,10,f))
   if(still&&narrow){
     const q=new Quaternion().setFromAxisAngle(vector(1,0,0),.101*narrow*still)
@@ -1059,7 +1116,7 @@ export function swingPose(time, club, type, power=1, height=.054, tapIn=false, s
     frame*=1+kick*smooth(.1,.4,velocity)*(1-smooth(.01,1.72,Math.abs(t)))
   }
   const [phase,raised]=high&&f<-.15?highTime(f,power,speed,high):[frame]
-  const p=raised?wedgePose(phase,height,raised,high):strokePose(phase,club,type,power,height,firstBounce,loft)
+  const p=raised?wedgePose(phase,height,raised,high):strokePose(phase,club,type,power,height,firstBounce,loft,yaw)
   p.grip.x-=drawBack
   p.heel*=smooth(.07,.51,velocity)
   // A fairway wood sits only a millimetre above short grass. Turn
@@ -1096,6 +1153,11 @@ export function swingPose(time, club, type, power=1, height=.054, tapIn=false, s
       q.pelvis.z+=.008*punch+.008*miss+.009*low-.076*draw
       // Shallow the angle of attack on the most open faces.
       q.grip.y+=.012*frame*smooth(.14,.261,angle)*(1-smooth(.03,.43,Math.abs(frame)))
+      // Leave room at the knees as the handle swings down. The butt
+      // passes close on an open miss and the glove on a low draw.
+      const open=.029*smooth(.18,.41,turn)*smooth(.1,.89,-t)*(1-smooth(1.17,3.42,-t))
+      const closed=type==='Full'?.026*smooth(.004,.048,-yaw)*smooth(.014,.105,base*rad-loft):0
+      q.grip.z+=open+closed*smooth(.2,1.22,-t)*(1-smooth(2.01,3.9,-t))
       q.extendShoulder=1
       return q
     }
@@ -1120,14 +1182,14 @@ export function swingPose(time, club, type, power=1, height=.054, tapIn=false, s
   return high?openWedge(p,phase,height,loft,yaw,high):p
 }
 
-function strokePose(t,club,type,power,height,firstBounce,loft){
+function strokePose(t,club,type,power,height,firstBounce,loft,yaw=0){
   if(type==='Splash')return splashPose(t,height,power)
   if(club.index<=1)return woodPose(t,power,height,club.index===0)
   if(club.index===11){
     const tempo=strokeTempo(11,'Full',power)
     return wedgePose(t*(1+(tempo-1)*smooth(-22,-6,t)*(1-smooth(9,40,t))),height)
   }
-  if(club.index===12)return lobPose(t,type,height,power,loft)
+  if(club.index===12)return lobPose(t,type,height,power,loft,yaw)
   return ironStroke(t,club.index,height,power,firstBounce)
 }
 

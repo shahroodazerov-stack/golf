@@ -144,3 +144,44 @@ test('both palms turn with the lob wedge through impact and the trail hand relea
     }
   }
 })
+
+test('the longer turn on 10 and the compact takeaway on 16 meet the same delivery arc',()=>{
+  const r=new Round(),replay=new Replay(r),actor=golfer()
+  const camera=new PerspectiveCamera(36,16/9,.04,3000)
+  // Estimated grip and end of the swing ray in the 640 by 360 image.
+  // Use the metal shaft itself for the last frame before contact.
+  for(const [frame,gx,gy,tx,ty] of [
+    [22108,285,219,298,276],[22111,277,189,222,107],[22113,265,156,208,57],
+    [22115,258,137,225,65],[22116,258,154,214,94],[22117,263,182,199,102],
+    [22120,288,234],[22121,287,231,318,313],[22127,253,133,290,89],
+    [35377,268,230,281,280],[35380,260,204,212,151],[35382,253,189,200,124],
+    [35383,255,204,184,136],[35385,270,236,253,306],[35396,229,141,307,161]
+  ]){
+    replay.seek(frame)
+    assert.ok(cameraPose(camera,r))
+    const ground=r.course.height(r.origin.x,r.origin.z)
+    const p=shotPose(r,r.swingTime,ground)
+    actor.update(r.origin,r.aim,r.club,r.type,r.swingTime,r.power,ground,p,r.course)
+    const xy=point=>{
+      point.project(camera)
+      return [320*(1+point.x),180*(1-point.y)]
+    }
+    const [x,y]=xy(actor.club.localToWorld(v()))
+    assert.ok(Math.hypot(x-gx,y-gy)<5,'grip at '+frame)
+    if(frame===22120){
+      const [sx,sy]=xy(actor.club.localToWorld(v(0,.709,0)))
+      assert.ok(Math.abs(sx-x-11)<5&&Math.abs(sy-310)<7)
+    }else{
+      const [u,w]=xy(actor.root.localToWorld(p.grip.clone().addScaledVector(p.shaft,p.shaftLength)))
+      assert.ok(Math.hypot(u-tx,w-ty)<8,'swing ray at '+frame)
+    }
+  }
+  // There is still a stationary ball at 22121. The first visible
+  // tracer appears one frame later and the shadow meets it at 22270.
+  for(const [frame,y,tolerance] of [[22121,315,3],[22122,216,15],[22123,164,5]]){
+    replay.seek(frame)
+    assert.ok(cameraPose(camera,r))
+    assert.ok(Math.abs(180*(1-r.ball.position.clone().project(camera).y)-y)<tolerance)
+    assert.ok(Math.abs(22121+30*r.predicted.firstBounce-22270)<.55)
+  }
+})

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
-import { Scene, Triangle, Vector3 } from 'three'
+import { Quaternion, Scene, Triangle, Vector3 } from 'three'
 import { BallFlight, clubs, DT, RADIUS, launch } from '../src/game/physics.js'
 import { Round } from '../src/game/round.js'
 import { Replay } from '../src/game/replay.js'
@@ -186,6 +186,46 @@ test('partial lob shots start without an elbow jump and the opened blade clears 
         for(let i=0;i<pos.count;i++){
           point.fromBufferAttribute(pos,i).applyMatrix4(part.matrixWorld)
           assert.ok(point.y>0,type+' at '+power+' frame '+frame)
+        }
+      }
+    }
+  }
+})
+
+test('live lob strokes blend the full and compact turns without snapping the shaft or overstretching the arms',()=>{
+  const actor=golfer(),club=clubs[12],aim=Math.PI/2,type='Full',course=surface('Fairway')
+  const origin=v(0,RADIUS,0)
+  // Include intermediate powers and both extreme open and closed misses.
+  for(const [power,loft,shape,face] of [
+    [.28,-8,-36,-12],[.41,-8,-36,2],[.49,-8,36,12],[.66,0,0,12],[.78,12,0,0],
+    [.78,6,36,12],[.49,-8,-36,0],[.80,0,-12,0],[.82,6,0,5],
+    [.84,-5,16,0],[.86,-8,0,0],[1.075,-8,36,12]
+  ]){
+    const shot=launch({club,type,power,aim,loft,shape,face,path:-1.5*face})
+    const b=new BallFlight(origin,shot,course)
+    let previous
+    for(let i=-16*8;i<=8*8;i++){
+      const t=i*DT
+      const p=swingPose(t,club,type,power,RADIUS,false,b.launchSpeed,b.launchLoft,b.launchYaw)
+      actor.update(origin,aim,club,type,t,power,0,p)
+      const q=actor.club.getWorldQuaternion(new Quaternion())
+      if(previous)assert.ok(q.angleTo(previous)<.18,'turn at '+power+' + '+i/8)
+      previous=q
+      for(const side of ['L','R']){
+        const span=actor.bones['hand'+side].position.distanceTo(actor.bones['upper'+side].position)
+        assert.ok(span<.695,'arm at '+power+' + '+i/8)
+        if(i>=-24&&i<0){
+          const hand=actor.bones['hand'+side].getWorldPosition(v())
+          // Allow for the width of the folded fingers, the knee and
+          // the lower part of the trouser leg above it.
+          for(const leg of ['L','R']){
+            const hip=actor.bones['thigh'+leg].getWorldPosition(v())
+            const knee=actor.bones['shin'+leg].getWorldPosition(v())
+            for(const along of [0,.2,.4]){
+              const d=hand.distanceTo(knee.clone().lerp(hip,along))
+              assert.ok(d>.11+.035*along,'knee at '+power+' + '+i/8)
+            }
+          }
         }
       }
     }
