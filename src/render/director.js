@@ -762,13 +762,21 @@ const tenthDrive=[
   [21825,1.878,-.006],[21840,1.787,-.013],[21855,1.726,-.018],
   [21870,1.693,-.021],[21885,1.681,-.021]
 ]
+// Reverse view on eleven. The small turquoise mark on the ground
+// is the tail of the tracer. The ball passes above it on the skip.
 const eleventhDrive=[
-  [23359,3.1722,.3323],[23370,3.1812,.2844],[23385,3.1984,.1365],
-  [23394,3.213,-.005],[23400,3.2242,-.0094],[23415,3.2424,-.015],
-  [23430,3.2677,-.0174],[23445,3.2987,-.0185],[23460,3.3315,-.0231],
-  [23475,3.3746,-.0278],[23490,3.4285,-.0268],[23505,3.4874,-.0232],
-  [23520,3.5535,-.0281],[23535,3.6119,-.0305],[23550,3.6544,-.0337],
-  [23565,3.6687,-.0334],[23595,3.6687,-.0334]
+  [23359,3.1897636,0.1734326],[23367,3.1955503,0.1625569],[23374,3.2035375,0.1421569],
+  [23380,3.2115051,0.1156596],[23385,3.2190244,0.0847086],[23390,3.2276581,0.0432369],
+  [23393,3.2333452,0.0115518],[23395,3.2373240,-0.0130141],[23398,3.2423198,-0.0334167],
+  [23402,3.2482087,-0.0393462],[23407,3.2561059,-0.0406715],[23414,3.2675229,-0.0422400],
+  [23423,3.2846406,-0.0434847],[23431,3.3021038,-0.0437021],[23439,3.3216106,-0.0436091],
+  [23448,3.3478087,-0.0429196],[23453,3.3641517,-0.0424584],[23459,3.3846317,-0.0418511],
+  [23465,3.4078198,-0.0417884],[23470,3.4291176,-0.0421062],[23477,3.4615295,-0.0426949],
+  [23482,3.4873266,-0.0420585],[23489,3.5266506,-0.0426059],[23498,3.5834730,-0.0400860],
+  [23508,3.6505928,-0.0361684],[23519,3.7239618,-0.0343559],[23529,3.7854606,-0.0338350],
+  [23539,3.8382340,-0.0350856],[23550,3.8816003,-0.0359241],[23558,3.9012265,-0.0362720],
+  [23564,3.9089127,-0.0364660],[23571,3.9107934,-0.0365230],[23579,3.9109335,-0.0365461],
+  [23597,3.9111022,-0.0365443]
 ]
 
 // The iron comes toward the operator on the back edge of the green.
@@ -1230,6 +1238,7 @@ const reverseAngles={
   2:[6.166,-6.193,2.483,432.64],
   3:[8.028,8.232,2.017,433.87],
   4:[9.499,10.112,2.827,430.66],
+  11:[5.26,5.15,1.54,437.35],
   17:[5.753,5.632,1.607,429.33]
 }
 
@@ -1360,7 +1369,7 @@ function chase(camera,r,elapsed){
   if(shot===44)return landingCamera(camera,r,thirteenthDrive)
   if(shot===45)return landingCamera(camera,r,thirteenthWedge)
   if(shot===41)return trackingCamera(camera,r,twelfthIron,v(-5.534,2.992,-8.613),520)
-  if(shot===37)return trackingCamera(camera,r,eleventhDrive,v(-22.6123,-1.499,86.759),541.4933)
+  if(shot===37)return trackingCamera(camera,r,eleventhDrive,v(-20.45883980,-0.97317118,86.62572364),437.350644)
   if(shot===38)return landingCamera(camera,r,eleventhWedge)
   if(shot===34)return trackingCamera(camera,r,tenthDrive,v(5.707,2.868,82),395.39)
   if(shot===35)return landingCamera(camera,r,tenthWedge)
@@ -1403,6 +1412,7 @@ export function cutTime(r){
   }
   if(r.hole===16&&r.lie==='Tee Box'&&r.club.index===1&&r.predicted.firstBounce>4)
     return r.predicted.firstBounce-57.226407/30
+  if(r.hole===11&&reverseView(r))return r.predicted.firstBounce-34.870586/30
   if(lowWedgeView(r))return r.predicted.firstBounce-36.864239/30
   if(r.hole===17&&reverseView(r)){
     const landing=r.predicted.firstBounce
@@ -1481,10 +1491,15 @@ const irons={
     [61,-3.1,59.3],[78,-2.4,58.9],[100,-1,53.3],[124,0.2,44.6],[145,1.3,34.8],[150,1.4,32.4]]],
 }
 
+const eleventhFlight=[0,184.375,[
+  [0,0,0],[4,.3,2.3],[9,2,12.4],[14,4.1,23.5],[21,5.7,32.5],[31,6.4,37.8],[45,6.4,40.7],
+  [61,5.7,42.2],[78,4.8,42.7],[100,3.2,40.2],[124,2.2,35.6],[145,1.5,30.1],[150,1.4,28.9]
+]]
+
 function ironPanTilt(r,t){
   if(!t)return [0,0]
   const i=r.club.index
-  const [club,duration,path]=i===1?sixteenthFlight:i===11?highWedges[r.hole]:irons[r.hole]??irons[i<=3?3:i<=6?8:17]
+  const [club,duration,path]=i===0?eleventhFlight:i===1?sixteenthFlight:i===11?highWedges[r.hole]:irons[r.hole]??irons[i<=3?3:i<=6?8:17]
   // A short flight comes back down sooner. Keep the initial move
   // synchronized with the hands as they follow the ball up.
   const flight=30*(r.predicted.firstBounce??r.predicted.time)
@@ -1512,7 +1527,8 @@ export function cameraPose(camera,round) {
   const iron=r.type==='Full'&&r.club.index>=2&&r.club.index<=10
   const high=r.club.index===11&&r.type==='Full'&&r.lie!=='Tee Box'&&highWedges[r.hole]
   const wood=c.number===16&&r.lie==='Tee Box'&&r.club.index===1
-  const [pan,lift,rise=0]=iron||high||wood?ironPanTilt(r,t):[
+  const driver=c.number===11&&r.lie==='Tee Box'&&r.club.index===0
+  const [pan,lift,rise=0]=iron||high||wood||driver?ironPanTilt(r,t):[
     (wedge?.055:.012)*smooth(.1,1.1,t),
     smooth(0,1.04,t)*(r.putt?.017:wedge||pitchShot?.161:chip?.056:.071)+.008*smooth(1,4,t)
   ]
@@ -1559,6 +1575,7 @@ export function cameraPose(camera,round) {
     camera.position.copy(tee)
     camera.rotation.x+=.078-.019*smooth(.2,1.18,t)
   }
+  if(driver)camera.rotation.y+=.0082
   if(wood){
     camera.position.addScaledVector(right,.027*portrait)
     camera.rotation.y+=.0062

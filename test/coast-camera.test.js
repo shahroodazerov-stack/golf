@@ -9,7 +9,8 @@ test('live misses stay in view over the lip, down the cliff and through the pena
   for(const [hole,club,angle,loft,power,lie] of [
     [17,0,-.1,-8,1.075,'Water'], // two skips past the towers
     [8,0,0,0,1,'Water'],         // straight over the ravine
-    [8,0,0,8,.77,'Water'],       // rolls off the rim after eight bounces
+    [8,0,0,8,.77,'Rocks'],       // the steep strike catches the cliff
+    [8,0,0,8,.78,'Water'],       // rolls off the rim after eight bounces
     [5,0,.076,-8,.85,'Rocks'],
     [6,1,.212,-8,1,'Rocks'],
     [9,1,.29,8,1,'Rocks'],       // one skip off the widened right bluff

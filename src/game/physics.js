@@ -78,6 +78,11 @@ const flights={
     drag:[.360201602985,.357754655114,.237820962101,.234131000273],
     lift:[.195768776385,-.646346373138,.113194142520,.764283608441]
   },
+  inlandDrive:{
+    center:45,width:30,rpm:2290,max:1.5,
+    drag:[.30032535818539,-.066089840765458,.016142576517217,-.20381503077203],
+    lift:[.22972312981321,-.17755679484025,.048552585101821,0]
+  },
   runningWood:{
     center:45,width:25,rpm:3060,max:1.5,
     drag:[.245789062289564,-.029613238516731,-.0343344347537118,-.0682146589864611],
@@ -120,7 +125,10 @@ const flights={
 // once at launch. The pitch covers two different speed regimes.
 function blendFlight(a,b,t){
   const mix=(x,y)=>x+t*(y-x)
-  const blend=key=>a.curve[key].map((v,i)=>mix(v,b.curve[key][i]))
+  const blend=key=>{
+    const left=a.curve[key],right=b.curve[key]
+    return Array.from({length:Math.max(left.length,right.length)},(_,i)=>mix(left[i]??0,right[i]??0))
+  }
   const curve={center:mix(a.curve.center,b.curve.center),width:mix(a.curve.width,b.curve.width),lift:blend('lift'),drag:blend('drag'),
     rpm:mix(a.curve.rpm,b.curve.rpm),max:mix(a.curve.max,b.curve.max)}
   return {curve,mix:1,velocity:mix(a.velocity,b.velocity),fairway:mix(a.fairway??0,b.fairway??0)}
@@ -174,7 +182,12 @@ function calibratedFlight(index,loft){
     const power={curve:flights.powerDrive,mix:smooth(0,-1.26,loft),velocity:.55889,fairway:-0.0131454225}
     if(loft<=-1.92){
       const flat={curve:flights.flatDrive,velocity:0.745431445834,fairway:-0.02649110689}
-      return loft< -5.45?blendFlight(flat,low,smooth(-5.45,-5.8,loft)):blendFlight(power,flat,smooth(-1.92,-5.3,loft))
+      if(loft< -5.45)return blendFlight(flat,low,smooth(-5.45,-5.8,loft))
+      if(loft<=-5.3)return {...flat,mix:1}
+      const inland={curve:flights.inlandDrive,velocity:2.56907921886}
+      if(loft< -4.98)return blendFlight(inland,flat,smooth(-4.98,-5.3,loft))
+      if(loft<=-4.79)return {...inland,mix:1}
+      return blendFlight(power,inland,smooth(-1.92,-4.79,loft))
     }
     if(loft<=-1.26)return power
     const running={curve:flights.runningDrive,velocity:7.5823,mix:smooth(0,-.62,loft),fairway:-0.02943928128}
@@ -590,7 +603,7 @@ export class BallFlight {
       const u=clamp((speed-curve.center)/curve.width,-1,curve.max)
       const spin=clamp(this.spin*Math.exp(this.time*this.clockScale/23)/(curve.rpm*Math.PI/30))
       const [l,m,n]=curve.lift,[base,slope]=curve.drag
-      if(curve===flights.lowNine||curve===flights.pitchingWedge||curve===flights.runningWood){
+      if(curve.lift.length===4){
         // These shots pass through the same airspeed twice. The
         // tracer, reverse descent and distance readings constrain
         // different effective lift on the way up and down. The last
@@ -674,9 +687,16 @@ export class BallFlight {
       // change of firmness across the same continuous cut of grass.
       const support=border?.support??0
       rebound=impact*restitution*smooth(.78+support,firm.support+support,impact)*(firm.recovery?.(p.x,-p.z)??1)
-      if(this.shear){
+      // The filmed fairway skips carry at most 7.61 m/s back out
+      // of the turf. A much steeper, faster launch can overload the
+      // same grass. Blend into the compressible lie as the normal
+      // load rises, sooner on a direct strike than on a grazing one.
+      const overload=smooth(7.65,12.5,rebound)
+      const steep=smooth(.76,.95,impact/Math.max(1,v.length()))*smooth(13,21,impact)
+      const compressionLoss=1-(1-this.shear)*(1-overload)*(1-steep)
+      if(compressionLoss){
         const soft=normalExit(impact*surfaces.Fairway[0]/(1+impact*compression),'Fairway')
-        rebound+=this.shear*(Math.min(rebound,soft)-rebound)
+        rebound+=compressionLoss*(Math.min(rebound,soft)-rebound)
       }
     }else if(response){
       // These greens recover more energy on each shallower

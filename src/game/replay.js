@@ -110,7 +110,7 @@ export const shots=[
 
   // Eleventh. The elevated drive turns inland. After the 56° wedge,
   // the birdie attempt slides past, leaving ten inches for par.
-  {start:22729,scout:[23082,23163],contact:23209.5,cut:23359,power:1,aim:-.02084291993,loft:driverTeeLoft[11],club:0,
+  {start:22729,scout:[23082,23163],contact:23209.5,cut:23359,power:1,aim:teeAim[11],loft:driverTeeLoft[11],club:0,
     target:257,meter:{face:0,path:2.88,power:100,transition:'PERFECT'}},
   {start:23607,scout:[23628,23772],contact:23813.5,cut:23959,power:1,offset:-.02492923248,loft:7.127464345,club:11,
     target:99,addressPower:100,adjust:[23691,23723,98,100],meter:{face:-20.65,path:0,power:100,transition:'PERFECT'}},

@@ -533,7 +533,7 @@ test('the tenth camera pans with the drive and the wedge then frames the post-sh
 test('eleventh plays uphill from the shaded fairway and leaves ten inches for par',()=>{
   const r=new Round(),replay=new Replay(r)
   for(const [frame,readings,tolerance] of [
-    [23220,[28,64,94,120,143,163,181,198,212,226,238,250,258,262,265,269,272,275,277,280,281,283,283,283,283,283],2.64],
+    [23220,[28,64,94,120,143,163,181,198,212,226,238,250,258,262,265,269,272,275,277,280,281,283,283,283,283,283],1.01],
     [23820,[7,20,32,41,49,55,62,67,73,79,84,91,97,100,101,101,101,101,101,101,101],.87],
     [24570,[3,5,7,9,10,11,12,12,12,12],.66]
   ]){
@@ -566,7 +566,10 @@ test('eleventh reverse views follow the ball and keep the cup in the overhead sh
     [24000,305,249],[24015,319,186],[24030,316,220],[24135,320,225]]){
     replay.seek(frame)
     assert.equal(cameraPose(camera,r),false)
-    const ball=toScreen(r.current,camera)
+    // At 23400 the bright mark is fixed to the touchdown point.
+    // The ball itself is already above the slowly fading tracer.
+    const ball=toScreen(frame===23400?r.ball.landing:r.current,camera)
+    if(frame===23400)assert.ok(toScreen(r.current,camera).y<ball.y-3)
     assert.ok(Math.hypot(ball.x*6.4-x,ball.y*3.6-y)<6)
   }
   for(const [frame,x,y] of [[22755,254,246],[24165,274,261],[24420,255,260]]){

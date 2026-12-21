@@ -837,7 +837,7 @@ test('the teed club presents the fitted face and clears the grass on each record
   for(const [index,angle,speed,yaw=0] of [
     [0,10.99,46.57,.0876],[4,7.55,51.75],[10,25.25,48.66],[13,5.57,51.80],
     [17,22.48,42.07],[19,13.98,52.86],[22,55.40,31.05],[25,12.41,46.09],
-    [29,15.70,57.08],[34,11.81,54.70],[37,24.42,56.87],[41,29.39,42.79],
+    [29,15.70,57.08],[34,11.81,54.70],[37,8.37,53.50],[41,29.39,42.79],
     [44,12.42,57.01],[48,20.82,50.98],[53,7.87,52.26],[57,10.76,46.75],
     [61,25.71,38.63,-1.524],[62,14.22,54.06]
   ]){
@@ -886,7 +886,7 @@ test('shape, face and path turn the metal face around the teed ball',()=>{
   // Expected horizontal direction of the face relative to the stance.
   // Include both limits of the live controls and a spin-only change.
   for(const [hole,power,loft,shape,face,path,yaw] of [
-    [11,1.073,-8,36,12,4,11.104],
+    [11,1.073,-8,36,12,4,11.401],
     [15,.925,12,-36,-12,-18,-14.559],
     [14,1.073,-8,36,12,18,13.753],
     [3,1.073,-8,36,12,-18,8.038],

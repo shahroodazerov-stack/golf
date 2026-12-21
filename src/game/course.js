@@ -398,6 +398,10 @@ export class Course {
     }
     if (number===11){
       this.wind.set(.07,0,1.37)
+      this.fairwayContact={
+        floor:.53103026881523,restitution:.89417204418845,knee:3.3773030398959,exponent:4,
+        mark:.040067077126467,scuff:.009,support:2.1019406229749,friction:1.342981381169
+      }
       this.sun.set(-.92,.211,-.287).normalize()
     }
     if (number===12){
@@ -1131,6 +1135,14 @@ export class Course {
       const bench=smooth(147,210,d)*smooth(331,294,d)*smooth(45,22,Math.abs(x))
       const grade=7.63+.034*(d-234.2)+.004*x
       surround+=(grade-surround)*bench
+      // The reverse angle shows an uphill shoulder with a shallow
+      // hollow before the turf levels for the wedge. The crossfall
+      // eases and reverses as the final skips turn up the slope.
+      const along=d-258.5784565792254,across=x+5.65142045253963
+      const bank=smooth(-70,-48,along)*smooth(22,8,along)*smooth(31,12,Math.abs(across))
+      const tilt=.025588101044447-.037079526992734*smooth(-18,-4,along)
+      const hollow=1-smooth(0,11,Math.abs(along+12))
+      surround+=bank*smooth(0,-5,along)*(.33552671329269*smooth(-4,-26,along)+.028976612816289*along+tilt*across-.10221297898705*hollow)
       const grounds=smooth(66,23,Math.hypot(u,v))
       const backstop=smooth(4,18,v)
       const terrace=smooth(12,25,u)*smooth(28,15,Math.abs(v))

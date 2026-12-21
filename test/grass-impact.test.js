@@ -140,3 +140,36 @@ test('the same impact after any number of contacts gets the same rebound impulse
     }
   }
 })
+
+test('a high steep drive compresses firm turf without producing an eight metre rebound',()=>{
+  for(const hole of [1,2,3,4,6,8,9,11,16]){
+    const turf=new Course(hole).fairwayContact
+    for(const grade of [-.12,0,.12]){
+      const c=bank('Fairway',grade,{...turf,verge:0})
+      const n=c.normal(0,0,new Vector3())
+      let last
+      for(let i=0;i<=360;i++){
+        const shot=launch({club:clubs[0]})
+        const down=12+.05*i
+        shot.v.set(0,grade,-1).setLength(17).addScaledVector(n,-down)
+        const b=new BallFlight(start,shot,c)
+        const energy=()=>b.velocity.lengthSq()+.4*(b.spin*RADIUS)**2
+        const incoming=energy()
+        b.bounce()
+        assert.ok(energy()<=incoming+1e-8)
+        assert.ok(b.velocity.dot(n)<8.2)
+        if(last)assert.ok(b.velocity.distanceTo(last)<.12)
+        last=b.velocity
+      }
+    }
+  }
+  const r=new Round(11)
+  r.loft+=11
+  const b=new BallFlight(r.origin,r.shot(1.1),r.course)
+  let high=0
+  while(!b.done){
+    b.step()
+    if(b.bounces)high=Math.max(high,b.position.y-r.course.height(b.position.x,b.position.z)-RADIUS)
+  }
+  assert.ok(high>.4&&high<1)
+})
