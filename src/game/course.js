@@ -289,6 +289,33 @@ function fairwayBank(x,d,offset,grade,incoming,outgoing,lip){
   return blend*(offset*smooth(-7,-29,d)+grade*d+cross*x+lip*shoulder)
 }
 
+// The two long woods on fourteen leave different marks on the
+// lower fairway and the uphill shelf. Interpolate across the climb
+// for any ball coming to ground between the two landing areas.
+function climbingFairway(){
+  const lower={
+    floor:.387497780543258,restitution:.943884679816503,knee:3.72,support:1.86055472314854,
+    mark:.0410562335038309,scuff:.0465032862849738,friction:1.2262091825286
+  }
+  const upper={
+    floor:.385676707988368,restitution:.850748349645104,knee:3.72,support:1.4556797982385,
+    mark:.0514391225189774,scuff:.0110000000000622,friction:1.4
+  }
+  const climb=d=>smooth(275,410,d)
+  const resistance=(x,d)=>lower.friction+climb(d)*(upper.friction-lower.friction)
+  return {
+    resistance,
+    at(x,d){
+      const t=climb(d)
+      if(!t)return lower
+      if(t===1)return upper
+      const mix=key=>lower[key]+t*(upper[key]-lower[key])
+      return {floor:mix('floor'),restitution:mix('restitution'),knee:lower.knee,
+        support:mix('support'),mark:mix('mark'),scuff:mix('scuff')}
+    }
+  }
+}
+
 export class Course {
   constructor(number = 1) {
     this.number = number
@@ -443,6 +470,7 @@ export class Course {
       this.wind.set(0,0,-1.25)
     }
     if(number===14){
+      this.fairwayContact=climbingFairway()
       this.wind.set(.15,0,-.48)
       this.sun.set(-.273,.151,-1).normalize()
     }
@@ -1412,6 +1440,21 @@ export class Course {
     if(this.number===10){
       const gallery=smooth(4,11,d)*smooth(41,18,d)
       ground+=gallery*(.84*smooth(-6,-14,x)-1.13*smooth(-1.2,3.6,x))
+    }
+    if(this.number===14){
+      // A low shoulder on the inside of the turn and a stronger
+      // right-to-left grade across the approach below the green.
+      if(d>180&&d<260){
+        const side=x+.121*d
+        const w=smooth(180,218,d)*smooth(260,251,d)*smooth(30,12,Math.abs(side))
+        const shoulder=-.96+.78*smooth(232,254,d)+.078*4.5*Math.tanh(side/4.5)
+        ground+=w*(shoulder-.25*(1-smooth(0,13,Math.abs(d-244))))
+      }
+      const along=.458*u+.889*v,across=.889*u-.458*v
+      if(along> -80&&along< -30.65){
+        const w=smooth(-80,-53,along)*smooth(-30.65,-40,along)*smooth(22,11,Math.abs(across))
+        ground+=w*(-.46+.135*5.5*Math.tanh(across/5.5)-.185*(1-smooth(0,8,Math.abs(along+46))))
+      }
     }
     if(this.number===3){
       ground+=fairwayBank(x+30.918366215319,d-250.46114354034,

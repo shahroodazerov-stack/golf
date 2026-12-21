@@ -96,7 +96,7 @@ export class Tracer {
     }
     const count=Math.min(4095,points.length)
     this.mesh.visible=!(r.type==="Chip" && live && r.ball.bounces) && r.state!=='result' && !r.scout && !r.putt && count>1
-    if(r.replay?.frame>=36959&&r.replay.frame<37222||r.replay?.frame>=15739&&r.replay.frame<16053||r.replay?.frame>=29385&&r.replay.frame<29428||r.replay?.frame<292||r.replay?.frame>=8312&&r.replay.frame<8634)this.mesh.visible=false
+    if(r.replay?.frame>=36959&&r.replay.frame<37222||r.replay?.frame>=15739&&r.replay.frame<16053||r.replay?.frame<292||r.replay?.frame>=8312&&r.replay.frame<8634)this.mesh.visible=false
     const lob=r.hole===16&&r.club?.index===12&&r.type==='Full'
     if((r.hole===17||wedge||lob)&&r.state==='swing'&&r.swingTime>-.03)this.mesh.visible=false
     if(!this.mesh.visible)return
@@ -105,7 +105,7 @@ export class Tracer {
     // Clear the pitch mark before the first skip.
     const bankDrive=chase&&(r.hole===9||r.hole===13)&&r.club?.index===0&&r.lie==='Tee Box'&&r.predicted.firstBounce!=null
     const wood=chase&&r.hole===16&&r.club.index===1&&r.lie==='Tee Box'
-    const fade=wood?smooth(.12,.57,age):bankDrive?smooth(-1.04,-.78,r.ball.time-r.predicted.firstBounce):green?smooth(.64,1.36,age):reverse?smooth(.28,1.72,age):bank?smooth(.58,.95,age):0
+    const fade=reverse&&r.hole===14?smooth(.08,.37,age):wood?smooth(.12,.57,age):bankDrive?smooth(-1.04,-.78,r.ball.time-r.predicted.firstBounce):green?smooth(.64,1.36,age):reverse?smooth(.28,1.72,age):bank?smooth(.58,.95,age):0
     const splash=r.type==='Splash'&&live
     const tail=splash&&r.replay?.highlight?Math.max(2,23-Math.floor(Math.max(0,r.ball.time-1.32)*15)):9
     const start=!chase&&splash?Math.max(0,count-tail):0
@@ -130,7 +130,7 @@ export class Tracer {
       const close=green?smooth(26,13,depth):0
       const w=depth*(green?.0011+.0013*close:teeReplay?.00056+.00044*near:full?.00068+.00225*near:reverse?.00158:bank?.00242:chase?.00096:.0025-.0016*f)
       let alpha=chase?.66*f*(1-fade):live?.33+.38*f:.63-.43*f
-      if(reverse)alpha*=.74
+      if(reverse)alpha*=r.hole===14?.44:.74
       if(green)alpha=(.2+.36*close)*smooth(.08,.57,f)*smooth(35,23,depth)*(1-fade)
       if(preview){
         const fno=r.replay.frame
@@ -145,6 +145,9 @@ export class Tracer {
       }
       // The reverse angle shows the full arc against a pale sky. Keep
       // the fine line centred on the same samples as the live drive.
+      if(!live&&r.hole===14&&r.club.index===1&&r.state==='swing'){
+        alpha*=1-smooth(-.116,0,r.swingTime)
+      }
       if(teeReplay)alpha=.072+.105*smooth(16,56,depth)
       dir.subVectors(points[Math.min(j+1,count-1)],points[Math.max(j-1,0)]).cross(eye).setLength(w)
       for(let sign of [-1,1]){

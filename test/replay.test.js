@@ -724,7 +724,8 @@ test('fourteenth reverse angles follow each wood and zoom from the cup toward th
   const r=new Round(),replay=new Replay(r),camera=new PerspectiveCamera(36,16/9,.04,3000)
   for(const [frame,x,y] of [
     [29595,320,173],[29640,318,201],[29760,316,230],[29835,319,254],
-    [30210,320,176],[30255,326,202],[30360,319,245],[30405,320,255],
+    // Follow the moving ball above the fading mark at the first bounce.
+    [30210,320,176],[30252,316.67,194.1],[30360,319,245],[30405,320,255],
     [30690,321,277],[30705,324,225],[30765,329,230],[30840,324,249],[30975,320,279]
   ]){
     replay.seek(frame)

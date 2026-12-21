@@ -7,7 +7,7 @@ import {clubs,RADIUS} from '../src/game/physics.js'
 import {Round} from '../src/game/round.js'
 import {Replay,shots} from '../src/game/replay.js'
 import {openingCamera,walkIn} from '../src/render/opening.js'
-import {swingPose} from '../src/render/swing.js'
+import {shotPose,swingPose} from '../src/render/swing.js'
 
 const source=new URL('../public/assets/',import.meta.url)
 const rig=JSON.parse(readFileSync(new URL('player.json',source)))
@@ -577,26 +577,44 @@ test('one rigid three-wood stays in the hands from inspection through both strik
   }
 })
 
-test('the three-wood sole skims the uphill fairway on 14',()=>{
-  const r=new Round(),actor=new Golfer(new Scene(),asset)
-  new Replay(r).seek(30048)
-  assert.equal(r.club.index,1)
-  assert.equal(r.lie,'Fairway')
-  const ground=r.course.height(r.origin.x,r.origin.z)
+test('both three-woods on 14 clear the actual grade from address to impact',()=>{
+  const r=new Round(),actor=new Golfer(new Scene(),asset),replay=new Replay(r)
   const p=new Vector3()
-  let gap=Infinity
-  for(let i=-5;i<=15;i++){
-    actor.update(r.origin,r.aim,r.club,r.type,i/3000,r.power,ground)
-    actor.root.updateMatrixWorld(true)
-    for(const part of actor.club.children.slice(-2)){
-      const {position}=part.geometry.attributes
-      for(let j=0;j<position.count;j++){
-        p.fromBufferAttribute(position,j).applyMatrix4(part.matrixWorld)
-        gap=Math.min(gap,p.y-r.course.height(p.x,p.z))
+  for(const [frame,lie,address,sole,loft,yaw] of [
+    [29428,'Tee Box',21.33,22.24,12.64,.4363],
+    [30048,'Fairway',4.14,.927,14.56,1.289]
+  ]){
+    replay.seek(frame)
+    assert.equal(r.club.index,1)
+    assert.equal(r.lie,lie)
+    const ground=r.course.height(r.origin.x,r.origin.z)
+    const gap=t=>{
+      const pose=shotPose(r,t,ground)
+      actor.update(r.origin,r.aim,r.club,r.type,t,r.power,ground,pose,r.course)
+      actor.root.updateMatrixWorld(true)
+      let lowest=Infinity
+      for(const part of actor.club.children.slice(-2)){
+        const {position}=part.geometry.attributes
+        for(let j=0;j<position.count;j++){
+          p.fromBufferAttribute(position,j).applyMatrix4(part.matrixWorld)
+          lowest=Math.min(lowest,p.y-r.course.height(p.x,p.z))
+        }
       }
+      return lowest*1000
     }
+    assert.ok(Math.abs(gap(-1)-address)<.06)
+    assert.ok(clubClearance(actor,r.origin).nearest.distanceTo(r.origin)>RADIUS+.0015)
+    let minimum=Infinity
+    for(let i=-5;i<=15;i++)minimum=Math.min(minimum,gap(i/3000))
+    assert.ok(Math.abs(minimum-sole)<.06)
+    gap(0)
+    const {nearest,touch}=clubClearance(actor,r.origin)
+    assert.equal(touch.material.customProgramCacheKey(),'wood-face')
+    const face=r.origin.clone().sub(nearest)
+    assert.ok(Math.abs(face.length()-RADIUS)<1e-6)
+    assert.ok(Math.abs(Math.asin(face.normalize().y)*180/Math.PI-loft)<.02)
+    assert.ok(Math.abs((Math.atan2(face.x,-face.z)-r.aim)*180/Math.PI-yaw)<.005)
   }
-  assert.ok(gap>.00065&&gap<.002)
 })
 
 test('the driver head is rigid and the same lofted face meets the tee and fairway strikes',()=>{
@@ -838,7 +856,7 @@ test('the teed club presents the fitted face and clears the grass on each record
     [0,10.99,46.57,.0876],[4,7.55,51.75],[10,25.25,48.66],[13,5.57,51.80],
     [17,22.48,42.07],[19,13.98,52.86],[22,55.40,31.05],[25,12.41,46.09],
     [29,15.70,57.08],[34,10.20,53.90,-1.3331],[37,8.37,53.50],[41,29.39,42.79],
-    [44,12.29,57.48,2.327],[48,20.82,50.98],[53,7.87,52.26],[57,10.76,46.75],
+    [44,12.29,57.48,2.327],[48,12.64,48.96,.4361],[53,7.87,52.26],[57,10.76,46.75],
     [61,25.71,38.63,-1.524],[62,14.22,54.06]
   ]){
     replay.seek(Math.floor(shots[index].contact))
@@ -888,7 +906,7 @@ test('shape, face and path turn the metal face around the teed ball',()=>{
   for(const [hole,power,loft,shape,face,path,yaw] of [
     [11,1.073,-8,36,12,4,11.401],
     [15,.925,12,-36,-12,-18,-14.559],
-    [14,1.073,-8,36,12,18,13.753],
+    [14,1.073,-8,36,12,18,13.796],
     [3,1.073,-8,36,12,-18,8.038],
     [17,.98,-8,36,-12,-18,-7.996],
     [7,.9,6,36,12,18,25.037],

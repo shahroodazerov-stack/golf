@@ -973,20 +973,33 @@ const fifteenthChip=[
 ]
 
 const fourteenthDrive=[
-  [29590,2.827,.34],[29595,2.81545,.32348],[29610,2.77864,.26040],
-  [29625,2.72996,.14847],[29640,2.66962,.00611],[29655,2.63857,.00389],
-  [29670,2.60466,-.00066],[29685,2.56981,-.012],[29700,2.53225,-.02453],
-  [29715,2.49148,-.03542],[29730,2.44772,-.05073],[29745,2.40186,-.05279],
-  [29760,2.3557,-.04782],[29775,2.31194,-.04237],[29790,2.27154,-.0365],
-  [29805,2.23952,-.03379],[29820,2.21724,-.02708],[29835,2.20761,-.02535],
-  [29845,2.20392,-.02535]
+  [29590,2.8920871,0.2560313],[29595,2.8848428,0.2502740],[29605,2.8664121,0.2446892],
+  [29613,2.8483549,0.2254083],[29619,2.8307458,0.2006237],[29625,2.8101074,0.1682899],
+  [29630,2.7916140,0.1350703],[29634,2.7751189,0.1024609],[29637,2.7610575,0.0726815],
+  [29639,2.7511745,0.0515179],[29642,2.7425501,0.0374516],[29645,2.7371887,0.0372208],
+  [29649,2.7306031,0.0455861],[29656,2.7176488,0.0487336],[29665,2.6990951,0.0498167],
+  [29671,2.6875083,0.0437495],[29675,2.6781624,0.0311203],[29682,2.6633073,0.0310263],
+  [29687,2.6540587,0.0318928],[29692,2.6410050,0.0286064],[29699,2.6242304,0.0272880],
+  [29706,2.6093239,0.0251873],[29717,2.5819126,0.0215471],[29727,2.5564396,0.0186138],
+  [29735,2.5353482,0.0161664],[29745,2.5084108,0.0128192],[29756,2.4784002,0.0093696],
+  [29769,2.4431910,0.0070151],[29781,2.4123339,0.0063387],[29794,2.3827506,0.0054271],
+  [29806,2.3611656,0.0035218],[29816,2.3478164,0.0028050],[29827,2.3391807,0.0017056],
+  [29836,2.3364122,0.0004868],[29845,2.3360805,0.0004088],[29853,2.3350917,0.0003864],
+  [29873,2.3351183,0.0003620]
 ]
 const fourteenthWood=[
-  [30204,3.596,.246],[30210,3.57639,.21404],[30225,3.52008,.10038],
-  [30240,3.44533,-.05037],[30255,3.38558,-.05311],[30270,3.34841,-.06703],
-  [30285,3.31553,-.06573],[30300,3.27379,-.06502],[30315,3.23223,-.05352],
-  [30330,3.19631,-.04448],[30345,3.16392,-.03237],[30360,3.13854,-.02299],
-  [30375,3.12152,-.01276],[30390,3.11403,-.00744],[30405,3.11592,-.00558]
+  [30204,3.7099229,0.2563130],[30210,3.6945782,0.2492393],[30216,3.6747783,0.2437195],
+  [30221,3.6559003,0.2318653],[30226,3.6333495,0.2101190],[30232,3.6024484,0.1740426],
+  [30237,3.5686697,0.1316536],[30241,3.5387880,0.0923296],[30245,3.5022376,0.0429623],
+  [30247,3.4843165,0.0181262],[30249,3.4728852,0.0051027],[30252,3.4623918,0.0021284],
+  [30255,3.4546239,0.0033719],[30261,3.4381657,0.0067403],[30266,3.4232337,0.0056282],
+  [30272,3.4048544,-0.0015063],[30277,3.3880404,-0.0088295],[30282,3.3751557,-0.0056761],
+  [30286,3.3669328,-0.0033548],[30293,3.3500469,-0.0089625],[30299,3.3380140,-0.0067094],
+  [30305,3.3258529,-0.0098091],[30314,3.3093887,-0.0092055],[30322,3.2954909,-0.0093823],
+  [30332,3.2791153,-0.0081930],[30342,3.2647425,-0.0048857],[30352,3.2528602,-0.0029507],
+  [30362,3.2442257,-0.0025291],[30372,3.2386822,-0.0018916],[30382,3.2371651,-0.0002098],
+  [30390,3.2377614,0.0017101],[30398,3.2381534,0.0028670],[30406,3.2397246,0.0031476],
+  [30414,3.2398137,0.0031683],[30425,3.2399187,0.0031162],[30444,3.2398630,0.0031377]
 ]
 const fourteenthPitch=[
   [30687,0.371,-0.356,21.94,350,191],[30690,0.370,-0.382,21.76,349,181],
@@ -1268,11 +1281,17 @@ const reverseAngles={
   4:[9.499,10.112,2.827,430.66],
   10:[6.62,-6.71,2.1,437.16],
   11:[5.26,5.15,1.54,437.35],
+  14:[6.08,-5.14,1.36,438.63],
   17:[5.753,5.632,1.607,429.33]
 }
 
+const upperWood=[5.6,-3.53,1.35,438.25]
+const reverseSetup=r=>r.hole===14&&r.lie==='Fairway'?upperWood:reverseAngles[r.hole]
+const longWood=r=>r.hole===14&&r.club.index===1&&r.type==='Full'&&(r.lie==='Tee Box'||r.lie==='Fairway')
+
 export function reverseView(r){
   const b=r.predicted
+  if(r.hole===14)return longWood(r)&&b.firstBounce>2&&b.phase==='rest'
   if(!reverseAngles[r.hole]||r.lie!=='Tee Box'||r.club.index!==r.course.club||!(b.firstBounce>2))return false
   if(r.hole===17)return b.carry>120&&Math.abs(b.position.x)<12&&(b.phase==='rest'||b.phase==='holed')
   return b.phase==='rest'
@@ -1284,7 +1303,7 @@ function reverseTripod(r){
   const {predicted:b,line,course}=r
   const along=b.landing.clone().sub(r.origin).setY(0).normalize()
   const right=v(-along.z,0,along.x)
-  const [forward,across,height]=reverseAngles[r.hole]
+  const [forward,across,height]=reverseSetup(r)
   const end=b.phase==='holed'?course.pin:b.position
   const eye=end.clone().addScaledVector(along,forward).addScaledVector(right,across)
   const start=cutTime(r)
@@ -1305,7 +1324,7 @@ function reverseCamera(camera,r,elapsed){
   const sec=elapsed-b.firstBounce
   const dx=p.x-eye.x,dz=p.z-eye.z,range=Math.hypot(dx,dz)
   const angle=Math.atan2(p.y-eye.y,range)
-  const [,across,,focal]=reverseAngles[r.hole]
+  const [,across,,focal]=reverseSetup(r)
   const green=r.hole===17
   const lead=green ? -.016-.037*smooth(-.8,.02,sec)+.043*smooth(0,.18,sec)+.01*smooth(1.2,2.26,sec) :
     -Math.sign(across)*.02*smooth(-.6,4.5,sec)*smooth(.05,1.9,b.time-elapsed)
@@ -1392,8 +1411,8 @@ function chase(camera,r,elapsed){
   if(shot===53)return trackingCamera(camera,r,fifteenthDrive,v(11.6,.81,76.53),460)
   if(shot===54)return landingCamera(camera,r,fifteenthPitch)
   if(shot===55)return trackingCamera(camera,r,fifteenthChip,v(5.1,1.65,4.87),472)
-  if(shot===48)return trackingCamera(camera,r,fourteenthDrive,v(-188.43,-7.888,190.828),417.35)
-  if(shot===49)return trackingCamera(camera,r,fourteenthWood,v(-14.274,3.187,-.89),528.53)
+  if(shot===48)return trackingCamera(camera,r,fourteenthDrive,v(-179.18622,-10.319836,196.320765),438.63148)
+  if(shot===49)return trackingCamera(camera,r,fourteenthWood,v(-12.994913,.016181,21.43041),438.25375)
   if(shot===50)return landingCamera(camera,r,fourteenthPitch)
   if(shot===45)return landingCamera(camera,r,thirteenthWedge)
   if(shot===41)return trackingCamera(camera,r,twelfthIron,v(-5.534,2.992,-8.613),520)
@@ -1442,6 +1461,7 @@ export function cutTime(r){
     return r.predicted.firstBounce-57.226407/30
   if(r.hole===13&&r.lie==='Tee Box'&&r.club.index===0&&r.predicted.firstBounce>4)
     return r.predicted.firstBounce-49.95552/30
+  if(r.hole===14&&reverseView(r))return r.predicted.firstBounce-(r.lie==='Tee Box'?47.83:41.29)/30
   if(r.hole===10&&reverseView(r))return r.predicted.firstBounce-50.5/30
   if(r.hole===11&&reverseView(r))return r.predicted.firstBounce-34.870586/30
   if(lowWedgeView(r))return r.predicted.firstBounce-36.864239/30
@@ -1537,11 +1557,25 @@ const eleventhFlight=[0,184.375,[
   [61,5.7,42.2],[78,4.8,42.7],[100,3.2,40.2],[124,2.2,35.6],[145,1.5,30.1],[150,1.4,28.9]
 ]]
 
+const cornerFlight=[1,209.705,[
+  [0,0,0],[2,-0,.9],[5,0,4.7],[8,.1,11.4],[12,.1,21.4],
+  [17,.1,30.8],[22,-.1,36.6],[28,-.3,40.5],[35,-.5,43.2],[46,-1,45.6],
+  [60,-1.5,46.9],[75,-2,47.2],[95,-2.6,45],[122,-2.6,39.3],[139,-2.5,34.6],
+  [150,-2.4,30.9],[161,-2.3,27]
+]]
+const upperFlight=[1,197.04,[
+  [0,0,0],[2,0,.6],[5,0,4],[8,-.1,10.5],[12,-.3,20.5],
+  [17,-.3,30.2],[22,-.5,36.1],[28,-.7,40.2],[35,-.9,42.9],[46,-1.2,45.3],
+  [60,-1.5,46.9],[75,-1.6,47.2],[95,-1.8,45.2],[122,-1.6,39.4],[139,-1.7,34.6],
+  [150,-1.6,31],[155,-1.6,29.3]
+]]
+
 function ironPanTilt(r,t){
   if(!t)return [0,0]
   const i=r.club.index
   const driver=r.hole===10?tenthFlight:r.hole===13?thirteenthFlight:eleventhFlight
-  const [club,duration,path]=i===0?driver:i===1?sixteenthFlight:i===11?highWedges[r.hole]:irons[r.hole]??irons[i<=3?3:i<=6?8:17]
+  const wood=r.hole===14?(r.lie==='Fairway'?upperFlight:cornerFlight):sixteenthFlight
+  const [club,duration,path]=i===0?driver:i===1?wood:i===11?highWedges[r.hole]:irons[r.hole]??irons[i<=3?3:i<=6?8:17]
   // A short flight comes back down sooner. Keep the initial move
   // synchronized with the hands as they follow the ball up.
   const flight=30*(r.predicted.firstBounce??r.predicted.time)
@@ -1555,7 +1589,8 @@ function ironPanTilt(r,t){
 
 export function cameraPose(camera,round) {
   const r=round,c=r.course,aim=r.aim,p=r.origin
-  const axis=aim+(r.replay?.index===58?-.021:r.replay?.index===59?.005:r.replay?.index===45?-.031:r.replay?.index===7?.19:r.replay?.index===18?-.053:r.replay?.index===24?-.141:r.replay?.index===23?.032:r.replay?.index===22?-.021:0)
+  const climbing=longWood(r),uphill=climbing&&r.lie==='Fairway'
+  const axis=aim+(climbing?(uphill?-.0025687:-.0150832):r.replay?.index===58?-.021:r.replay?.index===59?.005:r.replay?.index===45?-.031:r.replay?.index===7?.19:r.replay?.index===18?-.053:r.replay?.index===24?-.141:r.replay?.index===23?.032:r.replay?.index===22?-.021:0)
   const forward=v(Math.sin(axis),0,-Math.cos(axis)),right=v(-forward.z,0,forward.x)
   const t=r.ball?.time??0
   const elapsed=t+(r.state==='result'?r.elapsed:0)
@@ -1570,7 +1605,7 @@ export function cameraPose(camera,round) {
   const high=r.club.index===11&&r.type==='Full'&&r.lie!=='Tee Box'&&highWedges[r.hole]
   const wood=c.number===16&&r.lie==='Tee Box'&&r.club.index===1
   const driver=(c.number===10||c.number===11||c.number===13)&&r.lie==='Tee Box'&&r.club.index===0
-  const [pan,lift,rise=0]=iron||high||wood||driver?ironPanTilt(r,t):[
+  const [pan,lift,rise=0]=iron||high||wood||climbing||driver?ironPanTilt(r,t):[
     (wedge?.055:.012)*smooth(.1,1.1,t),
     smooth(0,1.04,t)*(r.putt?.017:wedge||pitchShot?.161:chip?.056:.071)+.008*smooth(1,4,t)
   ]
@@ -1628,6 +1663,11 @@ export function cameraPose(camera,round) {
     camera.rotation.x+=0.061294
     camera.rotation.y+=0.000821
   }else if(driver)camera.rotation.y+=.0082
+  if(climbing){
+    camera.position.addScaledVector(forward,(distance-(uphill?4.3092772:4.2601982))*portrait)
+    camera.position.y=height+(uphill?.9669895:1.1599473)
+    camera.rotation.set((uphill?.0246895:-.0098172)+lift,-axis-(uphill?.0218295:.0219755)+pan,0)
+  }
   if(wood){
     camera.position.addScaledVector(right,.027*portrait)
     camera.rotation.y+=.0062
@@ -1666,8 +1706,8 @@ export function cameraPose(camera,round) {
       camera.rotation.x-=.015*smooth(.2,1.4,t)
     }
   }
-  if(c.number===14&&r.replay){
-    const shift=[-.019,-.048,-.034,-.067,-.353][r.replay.index-48]??0
+  if(c.number===14&&r.replay&&!climbing){
+    const shift=[-.034,-.067,-.353][r.replay.index-50]??0
     camera.rotation.y-=shift
     camera.position.sub(p).applyAxisAngle(v(0,1,0),-shift).add(p)
     if(pitchShot){

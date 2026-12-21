@@ -15,10 +15,13 @@ export const driverTeeLoft=Object.freeze({
 })
 export const teeAim=Object.freeze({
   1:.01158725622,2:-.0751287004669,3:-.0929436538412,4:.04831787141,
-  10:-.15725059531607,11:-.015446296631111,13:.0453468455144648,16:.016203875587316
+  10:-.15725059531607,11:-.015446296631111,13:.0453468455144648,14:-.11710554086,16:.016203875587316
 })
 export const thirdTeeLoft=7.29245
 export const runningWoodLoft=-.334663956961245
+export const cornerWoodLoft=1.73061867494501
+export const fairwayWoodOffset=.032111274635
+export const fairwayWoodLoft=3.59804648414882
 export const raisedWoodLoft=1.43645386
 export const uphillFiveLoft=1.44960907
 export const lowWedgeLoft=-10.055258626442
@@ -160,6 +163,8 @@ export class Round {
     // bluff with the measured five instead of relying on the slope
     // to kick a shorter club up onto the green.
     if(this.hole===6&&this.lie==='Fairway'&&index===5&&c.pin.y-p.y>15)index=4
+    // Lay up below the uphill green with the second three-wood.
+    if(this.hole===14&&this.lie==='Fairway'&&yards>260&&yards<320)index=1
     if(this.type!=='Full')index=this.putt?13:12
     this.club=clubs[Math.max(0,index)]
     // The opening three-wood starts left of its landing line and fades
@@ -211,6 +216,10 @@ export class Round {
       if(this.lie==='Tee Box'&&this.hole===3&&this.club.index===2)preset=thirdTeeLoft
       if(this.lie==='Tee Box'&&this.hole===16&&this.club.index===1)preset=runningWoodLoft
       if(this.lie==='Tee Box'&&this.hole===8&&this.club.index===1)preset=raisedWoodLoft
+      if(this.hole===14&&this.club.index===1){
+        if(this.lie==='Tee Box')preset=cornerWoodLoft
+        if(this.lie==='Fairway')preset=fairwayWoodLoft
+      }
       if(this.lie==='Fairway'&&this.hole===6&&this.club.index===4)preset=uphillFiveLoft
       if(this.lie==='Rough'&&this.hole===9&&this.club.index===9)preset=lowWedgeLoft
       if(this.lie==='Tee Box'&&this.hole===17&&this.club.index===8)preset=lowNineLoft
@@ -225,6 +234,7 @@ export class Round {
     const d=Math.min(c.length,-this.origin.z+this.range*.93)
     const point=this.type==='Full'&&this.distance>this.range*1.12 ? new Vector3(c.center(d),0,-d) : c.pin
     if(this.teed&&teeAim[this.hole]!==undefined&&(this.hole===1||this.club.index===c.club))this.aim=teeAim[this.hole]
+    else if(this.hole===14&&this.lie==='Fairway'&&this.club.index===1&&this.target>260&&this.target<320)this.aim=bearing(this.origin,c.pin)+fairwayWoodOffset
     else this.aim=bearing(this.origin,point)
   }
 

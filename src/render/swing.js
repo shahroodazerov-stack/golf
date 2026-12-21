@@ -812,7 +812,7 @@ function deliverFace(p,impact,index,t,angle,yaw,turf,velocity){
   // face doesn't force the hands out of reach. Leave less room for
   // roll on a lofted driver to keep its broad sole clear of the turf.
   const face=vector(1,0,0).applyAxisAngle(vector(0,0,1),standardLoft[index]*rad).applyQuaternion(turn)
-  const limit=turf?.025+.10*smooth(.21,-.04,angle):
+  const limit=turf&&index===1?0:turf?.025+.10*smooth(.21,-.04,angle):
     index===0?.16-.093*smooth(.13,.237,angle):index===1?.24:.42
   const lean=Math.min(limit,(yaw>0?1.07:.4)*Math.abs(yaw)*smooth(.015,.085,Math.abs(yaw)))
   turn.premultiply(new Quaternion().setFromAxisAngle(face,lean))
@@ -981,6 +981,14 @@ export function swingPose(time, club, type, power=1, height=.054, tapIn=false, s
   const p=raised?wedgePose(phase,height,raised,high):strokePose(phase,club,type,power,height,firstBounce)
   p.grip.x-=drawBack
   p.heel*=smooth(.07,.51,velocity)
+  // A fairway wood sits only a millimetre above short grass. Turn
+  // the face around the ball without rocking onto the heel or toe.
+  if(club.index===1&&type==='Full'&&height<=.039&&loft!==undefined&&Math.abs(t)<3.8){
+    const turn=yaw*(1-smooth(.13,3.8,Math.abs(t)))*smooth(.1,.32,velocity)
+    const lean=clamp(loft-14*rad,-1.8*rad,.66*rad)
+    const angle=lean*(1-smooth(.16,2.5,Math.abs(t)))*smooth(.4,.9,velocity)
+    if(turn||angle)return deliverFace(p,strokePose(0,club,type,power,height),club.index,t,angle,turn,true,velocity)
+  }
   // The pitching wedge uses the shallower delivery off tight turf.
   const turf=club.index===9&&type==='Full'&&loft!==undefined&&height<=.039
   if((tee||turf)&&Math.abs(t)<4.1){

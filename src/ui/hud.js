@@ -109,10 +109,11 @@ export class HUD {
       marker.y=17.25
     }
     u.pin.hidden=!aim
-    const offset=filmedTee&&r.scout?-.87:r.replay?.index===34&&!r.scout?8:r.replay?.index===29&&!r.scout?12.6:r.replay?.index===1&&!r.scout ? 1.8+2.9*smooth(1050,1130,frame) : 0
+    const uphillWood=hole===14&&r.club.index===1&&r.replay&&!r.scout
+    const offset=uphillWood?(r.strokes?4.6:-7.1):filmedTee&&r.scout?-.87:r.replay?.index===34&&!r.scout?8:r.replay?.index===29&&!r.scout?12.6:r.replay?.index===1&&!r.scout ? 1.8+2.9*smooth(1050,1130,frame) : 0
     u.pin.style.left=approach?approach.pinColumn/6.4+'%':clamp((hole===14||hole===15||hole===18&&r.tapIn)&&r.putt&&r.replay?50:marker.x+offset,10,86)+'%'
     const surveying=filmedTee&&r.scout
-    const top=r.replay?.index===33?17:surveying?marker.y-8.7-3.84*smooth(393,414,frame)+2.67*smooth(417,441,frame):r.scout ? marker.y-7 : hole===18?(r.putt?(r.tapIn?16.4:r.strokes===2?22.8+2.1*smooth(40155,40210,frame):19.1):r.strokes?28:31):hole===17?29.8:hole===16?(r.putt?17:chip?29:r.strokes?27:46): hole===15?(r.putt?18:chip?25:r.strokes?29:39):hole===14?(r.putt?18:r.type==='Pitch'?21:34): hole===13?(r.putt?19:r.strokes?26:39):hole===12?35:hole===9&&r.club.index===9?28:r.putt?20:chip?22+8*smooth(.89,.98,filmedPower):
+    const top=uphillWood?(r.strokes?32.4:39):r.replay?.index===33?17:surveying?marker.y-8.7-3.84*smooth(393,414,frame)+2.67*smooth(417,441,frame):r.scout ? marker.y-7 : hole===18?(r.putt?(r.tapIn?16.4:r.strokes===2?22.8+2.1*smooth(40155,40210,frame):19.1):r.strokes?28:31):hole===17?29.8:hole===16?(r.putt?17:chip?29:r.strokes?27:46): hole===15?(r.putt?18:chip?25:r.strokes?29:39):hole===14?(r.putt?18:r.type==='Pitch'?21:34): hole===13?(r.putt?19:r.strokes?26:39):hole===12?35:hole===9&&r.club.index===9?28:r.putt?20:chip?22+8*smooth(.89,.98,filmedPower):
       r.replay?.index===1?22+4*smooth(1050,1130,frame):marker.y-(r.strokes?19:6)
     u.pin.style.top=approach?approach.pinRow/3.6+'%':clamp(top,surveying?3:11,surveying?55:hole===16?46:39)+'%'
     u.pin.lastElementChild.innerHTML=r.tapIn?Math.round(r.target*12)+' <small>IN</small>':range(r.distance)
@@ -123,7 +124,7 @@ export class HUD {
     u.target.style.left=filmedChip?filmedChip.targetColumn/6.4+'%':clamp(followTarget||r.scout&&!surveying&&!approach?target.x:50,6,89)+'%'
     const seven=hole===7&&r.replay
     const nine=hole===9&&r.replay
-    const placement=hole===18&&r.replay?(r.putt?(r.tapIn?78:65):47):hole===17&&r.replay?48.9:hole===16&&r.replay?(r.putt?71:chip?69:r.strokes?48:53):hole===15&&r.replay?(r.putt?77:chip?66+6*prior:r.strokes?51:53):hole===14&&r.replay?(r.putt?r.target>5?59:77:r.type==='Pitch'?42:r.strokes?43:61):hole===13&&r.replay?(r.putt?r.target>5?66:80:r.strokes?45:49):hole===12&&r.replay?(r.strokes===2?58:53):hole===11&&r.replay?(r.putt?r.tapIn?78:68:r.strokes?42:40):hole===10&&r.replay?(r.putt?78:49):nine?(r.putt?(r.target<3?75:r.target>13?61-6*prior:71):r.strokes?47:49):r.tapIn?78:r.replay?.index===26&&!r.scout?51:seven?(r.putt?(r.target>8?59:78):68):r.putt?69:r.distance<30?58:44
+    const placement=hole===18&&r.replay?(r.putt?(r.tapIn?78:65):47):hole===17&&r.replay?48.9:hole===16&&r.replay?(r.putt?71:chip?69:r.strokes?48:53):hole===15&&r.replay?(r.putt?77:chip?66+6*prior:r.strokes?51:53):hole===14&&r.replay?(r.putt?r.target>5?59:77:r.type==='Pitch'?42:r.strokes?42:46.6):hole===13&&r.replay?(r.putt?r.target>5?66:80:r.strokes?45:49):hole===12&&r.replay?(r.strokes===2?58:53):hole===11&&r.replay?(r.putt?r.tapIn?78:68:r.strokes?42:40):hole===10&&r.replay?(r.putt?78:49):nine?(r.putt?(r.target<3?75:r.target>13?61-6*prior:71):r.strokes?47:49):r.tapIn?78:r.replay?.index===26&&!r.scout?51:seven?(r.putt?(r.target>8?59:78):68):r.putt?69:r.distance<30?58:44
     u.target.style.top=(followTarget?clamp(target.y-3.3,11,83):approach?approach.targetRow/3.6:surveying?openingSurvey(frame)[6]/3.6:r.scout?60:placement)+'%'
     const planned=!r.replay ? r.plannedDistance : filmedTee ? (244-6*smooth(416,450,frame))*YARD : filmedChip ? filmedChip.yards*YARD :
       shot?.target?(prior?shot.target+(adjustment[2]-shot.target)*prior:shot.target)*yards:r.replay?.index===1?(frame<1154?102:101)*YARD:
@@ -145,7 +146,7 @@ export class HUD {
     if(hole===17&&r.replay&&ball)u.meter.hidden=frame>=37640
     if(hole===16&&r.replay&&ball&&!r.putt)u.meter.hidden=ball.time>(chip?6.88:r.strokes===1?7.3:6.51)
     if(hole===15&&r.replay&&ball&&!r.putt)u.meter.hidden=ball.time>(chip?6.83:r.type==='Pitch'?7.17:7.25)
-    if(hole===14&&r.replay&&ball&&!r.putt)u.meter.hidden=ball.time>(r.type==='Pitch'?2.99:7.37)
+    if(hole===14&&r.replay&&ball&&!r.putt)u.meter.hidden=ball.time>(r.type==='Pitch'?2.99:r.predicted.firstBounce+(r.lie==='Tee Box'?.21:.51))
     if(nine&&r.putt&&ball)u.meter.hidden=frame>=19984&&frame<20162||frame>=20635
     if(r.replay?.index===42)u.meter.hidden=false
     if(r.replay?.index===43&&frame>26071)u.meter.hidden=true

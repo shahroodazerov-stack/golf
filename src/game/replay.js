@@ -1,4 +1,4 @@
-import { Round, CONTACT, driverTeeLoft, teeAim, thirdTeeLoft, lowWedgeLoft, lowNineLoft, raisedWoodLoft, runningWoodLoft, uphillFiveLoft } from './round.js'
+import { Round, CONTACT, driverTeeLoft, teeAim, thirdTeeLoft, lowWedgeLoft, lowNineLoft, raisedWoodLoft, runningWoodLoft, cornerWoodLoft, fairwayWoodLoft, fairwayWoodOffset, uphillFiveLoft } from './round.js'
 import { CHECK_LOFT, clamp, clubs, smooth } from './physics.js'
 
 // Absolute frame numbers from the 30 Hz reference. Meter readings describe
@@ -141,9 +141,9 @@ export const shots=[
 
   // Fourteenth. Two 3 woods turn the corner. A pitch onto the upper
   // shelf and two uphill putts complete the par five.
-  {start:28899,scout:[29298,29385],contact:29428.5,cut:29590,power:1,aim:-.11710554086,loft:9.999112053,club:1,
+  {start:28899,scout:[29298,29385],contact:29428.125,cut:29590,power:1,aim:teeAim[14],loft:cornerWoodLoft,club:1,
     target:258,addressPower:100,meter:{face:15.64,path:0,power:100,transition:'PERFECT'}},
-  {start:29890,scout:[29910,30005],contact:30048.5,cut:30204,power:1.01,offset:.032111274635,loft:3.4497517666,club:1,
+  {start:29890,scout:[29910,30005],contact:30048.25,cut:30204,power:1.01,offset:fairwayWoodOffset,loft:fairwayWoodLoft,club:1,
     target:242,addressPower:100,meter:{face:9.5,path:0,power:101,transition:'OVERSWING'}},
   {start:30445,scout:[30476,30603],contact:30640.5,cut:30687,power:.89,offset:.00382234798582,loft:5.10059168502,club:12,
     target:22,adjust:[30487,30547,30,91],addressPower:86,meter:{face:15.24,path:0,power:89,transition:'UNDERSWING'}},

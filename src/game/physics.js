@@ -93,12 +93,17 @@ const flights={
     drag:[.245789062289564,-.029613238516731,-.0343344347537118,-.0682146589864611],
     lift:[.208828509621966,-.214759077159167,.0553235653918814,.254465533898245]
   },
-  highWood:{center:45,width:30,drag:[.218172,-.06168],lift:[.14626,.013416,-.060213],rpm:3040,max:1.5},
+  cornerWood:{center:45,width:30,rpm:3200,max:1.5,
+    drag:[.274241652127891,-.00684902867054898,.121647525378262,-.093231460488531],
+    lift:[.229829983384323,-.20724097693917,.0427548457004404,.0799035682886922]
+  },
+  fairwayWood:{center:45,width:30,rpm:3200,max:1.5,
+    drag:[.280771829083847,-.0352806625316204,.122367530111563,-.104356229221299],
+    lift:[.220441657243944,-.193514253433708,.0435806189863488,.0836174917513951]
+  },
   openLob:{center:26,width:14,drag:[.410302,.16],lift:[.288528,.30,-.5],rpm:7770,max:1.5},
   flatDrive:{center:45,width:30,drag:[.246569,-.0844454],lift:[.16151,.023857,.06551],rpm:2290,max:1.5},
   longPitch:{center:20,width:12,drag:[.376284,-.145262],lift:[.06,-.00245,-.49999],rpm:4600,max:1.5},
-  toweringWood:{center:45,width:30,drag:[.283948,-.096386],lift:[.06,-.018418,.267576],rpm:3200,max:1.5},
-  fairwayWood:{center:45,width:30,drag:[.276539,-.13434],lift:[.087207,.14537,.29994],rpm:3200,max:1.5},
   softPitch:{center:13,width:7,drag:[.543917826,-.15],lift:[.532752705,.298032352,-.518579419],rpm:4100,max:1.5},
   runningDrive:{center:45,width:30,rpm:2290,max:1.5,
     drag:[.238842180617904,-.0434485721408924,.0801388370172387,-.00527800771499978],
@@ -148,13 +153,13 @@ function calibratedFlight(index,loft){
   if(index===1&&loft<0)return {curve:flights.runningWood,mix:smooth(0,-.3,loft),velocity:-2.96173844713705}
   if(index===1&&loft>0){
     const raised={curve:flights.raisedWood,mix:smooth(0,1.32,loft),velocity:0.6468017103}
-    if(loft<=1.5)return raised
-    const wood={curve:flights.fairwayWood,mix:1,velocity:1.07629525832,fairway:-0.03465993795}
-    if(loft<=3.35)return blendFlight(raised,wood,smooth(1.5,3.35,loft))
-    const high={curve:flights.toweringWood,velocity:5.5593167325,fairway:-0.03684591613}
-    if(loft<=10)return blendFlight(wood,high,smooth(3.5,9.9,loft))
-    const floating={curve:flights.highWood,velocity:1.2717991681175,fairway:-0.04065353668}
-    return blendFlight(high,floating,smooth(10,11,loft))
+    if(loft<=1.44)return raised
+    // A small fade from the tee on fourteen and a higher one off
+    // the fairway. Both use the same controls after club selection.
+    const corner={curve:flights.cornerWood,mix:1,velocity:2.74210617539204,heading:.405589170737582,tilt:.769233833718272}
+    if(loft<1.73)return blendFlight(raised,corner,smooth(1.44,1.73,loft))
+    const wood={curve:flights.fairwayWood,mix:1,velocity:.855605646477258,heading:1.25182775281124,tilt:.898970116442334}
+    return blendFlight(corner,wood,smooth(1.75,3.58,loft))
   }
   if(index===8 && loft<0)return {curve:flights.lowNine,mix:smooth(0,-6,loft),
     velocity:1.33931382053,rpm:8044.645091268,clock:.931493992939,
@@ -297,8 +302,12 @@ export function launch({ club, power = 1, aim = 0, face = 0, path = 0,
   const flight=full ? calibratedFlight(club.index,profileLoft) : pitch ? pitchFlight(profileLoft) : null
   // The carry fits use near-full swings. Fade their correction towards
   // the stock ball for partial strokes and large changes of launch angle.
-  if(flight&&(club.index===0||wood&&profileLoft<0||club.index===2||club.index===8||club.index===9)){
-    flight.mix*=smooth(10,0,Math.abs(degrees-nominal))*smooth(.12,.9,power)
+  if(flight&&(club.index===0||wood||club.index===2||club.index===8||club.index===9)){
+    const fullSpeed=smooth(10,0,Math.abs(degrees-nominal))*smooth(.12,.9,power)
+    // The raised wood already includes the short punch and grazing
+    // slide. Preserve that response as the new flight blends in.
+    const fade=wood&&profileLoft>0?smooth(1.44,1.73,profileLoft):1
+    flight.mix*=fade===1?fullSpeed:1+fade*(fullSpeed-1)
   }
   // The drives and low irons can turn in either direction. Blend their
   // launch direction and spin axis with the measured speed correction.
@@ -678,7 +687,8 @@ export class BallFlight {
     const green=this.lie==='Green'
     const firstGreen=this.bounces===1&&green
     const border=verge(this.course,this.lie,p)
-    const firm=(this.lie==='Fairway'||border?.light<1)&&this.course.fairwayContact
+    const turf=(this.lie==='Fairway'||border?.light<1)&&this.course.fairwayContact
+    const firm=turf?.at?.(p.x,-p.z)??turf
     const brush=border?.light??0
     const response=green&&this.course.greenContact
     const spring = firstGreen ? 1+.02593855*this.check+((this.flight?.rebound??1)-1)*(this.flight?.mix??0) : 1
