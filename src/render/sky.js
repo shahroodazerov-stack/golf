@@ -31,8 +31,8 @@ export const skyLookup=/* glsl */`
   uniform vec3 skySun;
   uniform float skyElevation;
   uniform float skyGain;
-  // Slide the photographed sun to the elevation of the light. The horizon
-  // and the zenith stay where they are.
+  // Slide the photographed sun to the elevation of the light. The horizon,
+  // the zenith and the clouds away from the sun stay where they are.
   vec2 skyUV(vec3 d){
     float el=max(asin(clamp(d.y,-1.,1.)),.0035);
     float disc=asin(clamp(skySun.y,.03,.99));
@@ -40,6 +40,7 @@ export const skyLookup=/* glsl */`
       skyElevation+(el-disc)*(1.5707963-skyElevation)/(1.5707963-disc);
     vec2 toward=normalize(skySun.xz);
     float az=atan(dot(d.xz,vec2(-toward.y,toward.x)),dot(d.xz,toward));
+    e=mix(el,e,exp(-az*az*3.1));
     return vec2(.5+az*.15915494,1.-(1.5707963-e)/1.6689711);
   }
   vec3 skyDecode(vec3 e){return e/max(vec3(.015),1.-e);}
@@ -65,9 +66,19 @@ const domeShader=/* glsl */`
     return a.y*(a.x*textureLod(skyMap,at.xy,0.).rgb+b.x*textureLod(skyMap,at.zy,0.).rgb)+
       b.y*(a.x*textureLod(skyMap,at.xw,0.).rgb+b.x*textureLod(skyMap,at.zw,0.).rgb);
   }
+  float puff(vec3 p){
+    vec3 i=floor(p),f=fract(p);
+    f=f*f*(3.-2.*f);
+    vec4 n=vec4(0.,57.,113.,170.)+dot(i,vec3(1.,57.,113.));
+    vec4 a=fract(sin(n)*43758.5453),b=fract(sin(n+1.)*43758.5453);
+    vec4 x=mix(a,b,f.x);
+    return mix(mix(x.x,x.y,f.y),mix(x.z,x.w,f.y),f.z)-.5;
+  }
   void main(){
     vec3 d=normalize(ray);
-    vec3 col=skyGain*skyDecode(cubicSky(skyUV(d)));
+    // Below the grain of the photograph the edge of a cloud keeps curling.
+    vec2 curl=vec2(puff(d*410.)+.55*puff(d*930.),puff(d*410.+37.)+.55*puff(d*930.+19.));
+    vec3 col=skyGain*skyDecode(cubicSky(skyUV(d)+curl*vec2(.00052,.0019)));
     // The disc is a quarter of a degree in radius, darker at the limb.
     float r=acos(clamp(dot(d,skySun),-1.,1.))/.00465;
     float edge=1.-smoothstep(.86,1.14,r);

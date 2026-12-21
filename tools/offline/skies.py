@@ -1,6 +1,8 @@
 """Pack Poly Haven "pure sky" HDRIs into the panoramas used by src/render/sky.js.
 
-    python skies.py hdr4k ../golf/public/assets
+    python skies.py hdr ../golf/public/assets
+
+Use the 8k files for the four skies with clouds and 4k for the other two.
 
 Each panorama is rolled to put its sun in the middle column, scaled to a
 common diffuse irradiance and stored as sRGB(L/(1+L)). The disc itself is
@@ -15,18 +17,21 @@ import numpy as np
 TARGET = 1.15          # horizontal irradiance of the dome without the disc
 SOURCES = {            # name: (file, saturation, gain on RGB)
     'clear':  ('syferfontein_18d_clear', .80, (1.02, 1.0, .97)),
-    'puffs':  ('rustig_koppie', .74, (1.03, 1.0, .96)),
+    'puffs':  ('rustig_koppie', .74, (1.0, 1.035, .97)),
     'marine': ('table_mountain_1', .82, (.99, 1.02, .97)),
     'broken': ('table_mountain_2', .80, (1.0, 1.01, .97)),
     'cirrus': ('hilly_terrain_01', .92, (1.02, .98, 1.02)),
     'haze':   ('qwantani_late_afternoon', 1.0, (1.0, 1.0, 1.0)),
 }
 
-def main(source, out, width=4096, quality=97):
+WIDTH = {'clear': 4096, 'haze': 4096}   # the rest hold clouds
+
+def main(source, out, quality=97):
     table = {}
     for name, (file, saturation, gain) in SOURCES.items():
         im = cv2.imread(f'{source}/{file}.hdr', cv2.IMREAD_UNCHANGED)[:, :, ::-1].astype(np.float32)
         h, w, _ = im.shape
+        width = WIDTH.get(name, 6144)
         lum = im @ np.float32([.2126, .7152, .0722])
         soft = cv2.GaussianBlur(lum, (0, 0), w / 512)
         y, x = np.unravel_index(soft[:h // 2].argmax(), (h // 2, w))
@@ -61,7 +66,8 @@ def main(source, out, width=4096, quality=97):
         s8 = np.clip(s * 255 + rng.random(s.shape[:2])[..., None] - .5 + .5, 0, 255).astype(np.uint8)
         path = f'{out}/sky-{name}.webp'
         cv2.imwrite(path, s8[:, :, ::-1], [cv2.IMWRITE_WEBP_QUALITY, quality])
-        horizon = im[(el[::max(1, w // width), 0] > .01) & (el[::max(1, w // width), 0] < .05)].reshape(-1, 3).mean(0)
+        level = np.interp(np.linspace(0, 1, len(im)), np.linspace(0, 1, rows), el[:, 0])
+        horizon = im[(level > .01) & (level < .05)].reshape(-1, 3).mean(0)
         table[name] = {'elevation': round(float(elevation), 2), 'horizon': [round(float(v), 4) for v in horizon]}
         print(name, table[name], os.path.getsize(path) // 1024, 'KB', s8.shape)
     json.dump(table, open(f'{out}/skies.json', 'w'), indent=1)

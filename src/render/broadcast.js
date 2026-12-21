@@ -5,7 +5,8 @@ import { smooth } from '../game/physics.js'
 import { mesh, box, disposeScene } from './common.js'
 import { lighting, treeBatches, ocean, forest } from './landscape.js'
 import { terrain, shadeMap } from './terrain.js'
-import { cypress } from './cypress.js'
+import { cypress, raise } from './trees.js'
+import { World } from './world.js'
 import { PinFlag } from './flag.js'
 import { people, signage, emblem, peninsula, grandstand, gallery } from './gallery.js'
 
@@ -214,8 +215,6 @@ function clubhouse({scene,objects,place,tree,rng,sign,c,shade}){
   for(let j=0;j<3;j++)for(let d=24;d<51;d+=.63+rng()*.43){
     if(rng()>.21)place(6.8+.208*d+j*.92+rng()*.25,d,-1.18)
   }
-  shade.shadow(12,-40,15,9)
-  shade.shadow(21,-53,18,15)
   cypress(scene,-9.47,c.height(-9.47,-37.1),-37.1,15.06,11.39,324,-.042)
   cypress(scene,7.53,c.height(7.53,-34),-34,7.87,7.73,92,.47)
   for(let i=0;i<43;i++)tree(-64+rng()*39,89+rng()*34,10+rng()*10,12,i%3)
@@ -283,20 +282,20 @@ function grove(models){
   }
   const tree=(x,d,h,type)=>{
     trees.push({x,d,y:c.height(x,-d),h,w:h*(.91+rng()*.29),type,light:.94+rng()*.39})
-    shade.shadow(x,-d,h,h*.42)
   }
   for(let i=0;i<147;i++)tree(-67+rng()*138,78+31*rng(),7+12*rng(),i%3)
   for(let i=0;i<9;i++)tree(-27+rng()*5,20+rng()*12,11+rng()*7,2)
   for(const [x,d,h] of [[-31,66,12],[-35,67,15],[-26,69,11],[-11,65,11],[-2,66,12],[22,55,15],[9,75,13]])tree(x,d,h,2)
   const time={value:0}
   people(scene,fans,models[0],rng,time,{value:0})
-  treeBatches(scene,trees,c.sun)
+  treeBatches(scene,trees)
   terrain(scene,c,shade)
+  raise(scene)
   return {scene,shade,time,flag:new PinFlag(scene,c),pose:groveCamera,name:'grove'}
 }
 
 export class Broadcast {
-  constructor(name,models,rocks,trunk){
+  constructor(name,models,rocks){
     if(name==='grove'){Object.assign(this,grove(models));return}
     const lodge=name==='lodge'||name==='clubhouse'
     const scene=this.scene=new T.Scene()
@@ -309,12 +308,13 @@ export class Broadcast {
       sun.target.position.copy(c.pin)
       sun.position.add(c.pin)
       this.shade=shadeMap(c)
-      forest(scene,c,this.shade)
-      foreground(scene,c,trunk)
+      forest(scene,c)
+      foreground(scene,c)
       gallery(scene,c,models,this.shade)
       this.time=ocean(scene,c,sun.userData.direction)
       coast(scene,c,rocks)
       terrain(scene,c,this.shade)
+      raise(scene)
       return
     }
     if(name==='peninsula'){
@@ -347,6 +347,7 @@ export class Broadcast {
       peninsula(scene,c,fans,random(8192))
       people(scene,fans,models[0],random(19287),this.time,{value:0})
       terrain(scene,c,this.shade)
+      raise(scene)
       this.flag=new PinFlag(scene,c)
       return
     }
@@ -368,7 +369,6 @@ export class Broadcast {
     }
     const tree=(x,d,h,w,type)=>{
       trees.push({x,d,h,w,type,y:c.height(x,-d),light:.75+.57*rng()})
-      if(d<90||x<0)shade.shadow(x,-d,h,w*.68)
     }
     const layout=lodge?clubhouse:valley
     layout({scene,objects,c,place,tree,rng,shade,sign:audienceBanner()})
@@ -385,8 +385,9 @@ export class Broadcast {
     this.time={value:0}
     people(scene,fans,models[0],rng,this.time,{value:0})
     batch(scene,objects)
-    treeBatches(scene,trees,c.sun)
+    treeBatches(scene,trees)
     terrain(scene,c,shade)
+    raise(scene)
     if(!lodge)this.flag=new PinFlag(scene,c)
   }
   update(camera,cue){
@@ -405,6 +406,7 @@ export class Broadcast {
   }
   dispose(){
     this.shade.map.dispose()
+    World.release(this.scene)
     disposeScene(this.scene)
   }
 }

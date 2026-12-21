@@ -1,10 +1,11 @@
 import * as T from 'three'
 import {headland} from './peninsula.js'
 import { mesh, texture } from './common.js'
-import { random, secondPoint, GREEN_TURN, closingPine } from '../game/course.js'
+import { random, secondPoint, GREEN_TURN } from '../game/course.js'
 import { smooth } from '../game/physics.js'
 import { aboveFifteenth, fifteenthGrove } from './fifteenthGrove.js'
 import { skyDome } from './sky.js'
+import { plant } from './trees.js'
 import { onFirstApproach, woodland, firstRidge } from './woodland.js'
 
 export function lighting(scene,c) {
@@ -310,10 +311,10 @@ function inlandRidge(scene,c){
   mesh(scene,ridge,new T.MeshBasicMaterial({vertexColors:true,fog:false,side:T.DoubleSide}),0,0,0,false)
 }
 
-export function forest(scene,c,shade) {
+export function forest(scene,c) {
   const rng=random(c.number*7301)
   const forest=[]
-  function plant(x,d,h,w,type) {
+  function place(x,d,h,w,type) {
     if(c.shore(x,d)<3 || c.green(x,d)<6 || Math.abs(x-c.path(d))<2)return
     if(c.number===16){
       if(d<84||d>201&&d<c.length+51&&x>-83&&x<91||d>356&&x<27||d>c.length+76)return
@@ -470,13 +471,6 @@ export function forest(scene,c,shade) {
       tree.light*=1-.36*view
     }
     forest.push(tree)
-    if(c.number===1){
-      // Register the cast after shaping the saddle and clearing the villas.
-      tree.cast=true
-      return
-    }
-    if(c.number===15&&aboveFifteenth(x,d))return
-    if(c.number!==8||d<119||d>320)shade.shadow(x,-d,h,w*.44)
   }
   for(let side of [-1,1]){
     for(let i=0;i<c.length+190;i++) {
@@ -489,7 +483,7 @@ export function forest(scene,c,shade) {
       if(c.coast && d>22 && c.number!==5)margin+=32
       const x=c.center(Math.min(c.length,d))+side*(margin+Math.pow(rng(),1.4)*85)
       const h=8+rng()*13
-      plant(x,d,h,h*(.78+.68*rng()),Math.floor(rng()*3))
+      place(x,d,h,h*(.78+.68*rng()),Math.floor(rng()*3))
     }
   }
   if(c.number===9){
@@ -521,8 +515,6 @@ export function forest(scene,c,shade) {
   if(c.number===18){
     // A pair of pines marks the change of direction. Keep the end of
     // the tee and the wooded point across the inlet in the reverse angles.
-    const [pineX,pineD,pineH,pineW]=closingPine
-    shade.shadow(pineX,-pineD,pineH,pineW*.462)
     const cluster=random(47231)
     for(let j=0;j<62;j++){
       const d=72+cluster()*37,x=19.8+cluster()*26,h=5.35+cluster()*4.74
@@ -650,11 +642,11 @@ export function forest(scene,c,shade) {
     for(let i=0;i<154;i++){
       const x=c.turn+61+rng()*13,d=c.length-48+116*rng()
       const h=9+rng()*14
-      plant(x,d,h,h*(.66+.36*rng()),i%3)
+      place(x,d,h,h*(.66+.36*rng()),i%3)
     }
     for(let i=0;i<104;i++){
       const x=c.turn-53+i*.91,d=c.length+46+34*rng(),h=10+13*rng()
-      plant(x,d,h,h*.78,i%3)
+      place(x,d,h,h*.78,i%3)
     }
     for(let i=0;i<107;i++){
       const x=c.turn+18+15*rng(),d=c.length+9+24*rng(),h=4.53+rng()*8.9
@@ -674,15 +666,15 @@ export function forest(scene,c,shade) {
     }
     for(let i=0;i<149;i++){
       const x=-111+rng()*118,d=128+45*rng(),h=9+10*rng()
-      if(c.shore(x,d)>6&&Math.abs(x-c.center(d))>12)plant(x,d,h,h*.95,i%3)
+      if(c.shore(x,d)>6&&Math.abs(x-c.center(d))>12)place(x,d,h,h*.95,i%3)
     }
     for(let i=0;i<68;i++){
       const x=c.turn-41+43*rng(),d=c.length+27+31*rng(),h=7+10*rng()
-      plant(x,d,h,h*.77,i%3)
+      place(x,d,h,h*.77,i%3)
     }
     for(let i=0;i<73;i++){
       const x=c.turn-29-26*rng(),d=c.length-86+119*rng(),h=8+10*rng()
-      plant(x,d,h,h*.79,i%3)
+      place(x,d,h,h*.79,i%3)
     }
   }
   if(c.number===8){
@@ -701,11 +693,11 @@ export function forest(scene,c,shade) {
     }
     for(let i=0;i<208;i++){
       const x=c.turn-165+i*1.42,d=c.length+43+rng()*41,h=9+rng()*16
-      plant(x,d,h,h*(.74+rng()*.39),i%3)
+      place(x,d,h,h*(.74+rng()*.39),i%3)
     }
     for(let i=0;i<46;i++){
       const x=c.turn-56+rng()*54,d=c.length+24+rng()*16,h=9.6+rng()*3.72
-      plant(x,d,h,h,i%3)
+      place(x,d,h,h,i%3)
     }
   }
   if(c.number===6){
@@ -745,37 +737,37 @@ export function forest(scene,c,shade) {
   }
   if(!c.coast)for(let j=0;j<240;j++){
     const h=12+rng()*15
-    plant(c.turn+(rng()-.5)*210,c.length+42+rng()*69,h,h*(.8+.55*rng()),j%3)
+    place(c.turn+(rng()-.5)*210,c.length+42+rng()*69,h,h*(.8+.55*rng()),j%3)
   }
   if(!c.coast || c.number===4 || c.number===5){
     for(let d=10;d<140;d+=6+rng()*10) {
       const h=8+rng()*7
-      plant(18+3*rng()+d*.09,d,h,h*1.3,Math.floor(rng()*3))
-      plant(-21-9*rng(),d+3,h*.88,h*1.1,Math.floor(rng()*3))
+      place(18+3*rng()+d*.09,d,h,h*1.3,Math.floor(rng()*3))
+      place(-21-9*rng(),d+3,h*.88,h*1.1,Math.floor(rng()*3))
     }
     if(c.number===4){
       for(let j=0;j<43;j++){
         const d=22+j*2.13
         const h=7.7+rng()*8.6
-        plant(9.22+.135*d+rng()*3,d,h,h*1.19,j%3)
+        place(9.22+.135*d+rng()*3,d,h,h*1.19,j%3)
       }
       for(let j=0;j<65;j++){
         const d=173+j*2.6
         const h=7.7+rng()*9
-        plant(c.center(d)-39-rng()*14,d,h,h*1.18,j%3)
+        place(c.center(d)-39-rng()*14,d,h,h*1.18,j%3)
       }
       for(let j=0;j<64;j++){
         const d=326+rng()*80,h=6.42+rng()*7.41
-        plant(8-rng()*47,d,h,h*1.18,j%3)
+        place(8-rng()*47,d,h,h*1.18,j%3)
       }
       for(let j=0;j<14;j++){
         const h=3.3+rng()*4.2
-        plant(26+rng()*5,353+rng()*21,h,h*.81,j%3)
+        place(26+rng()*5,353+rng()*21,h,h*.81,j%3)
       }
       for(let j=0;j<88;j++){
         const d=375+rng()*54
         const h=3.2+rng()*3.6
-        plant(7+rng()*38,d,h,h*1.33,j%3)
+        place(7+rng()*38,d,h,h*1.33,j%3)
       }
     }
     if(c.number===2){
@@ -808,35 +800,35 @@ export function forest(scene,c,shade) {
         forest.push({x,d,h,w:h*1.4,y:c.height(x,-d)-.07*h,type:j%3,light:.067+.07*grove()})
       }
       for(const [x,d,h] of [[16,290,8.6],[21,280,8],[16,271,7],[23,264,10],[13,250,7.6],[16,244,8.2],[12,234,8.4]]){
-        plant(x,d,h,h*1.14,0)
+        place(x,d,h,h*1.14,0)
       }
       for(let i=0;i<22;i++){
         const d=6+i*2.28
-        plant(6.5+.21*d+2*rng(),d,6+rng()*4,9+rng()*5,i%3)
+        place(6.5+.21*d+2*rng(),d,6+rng()*4,9+rng()*5,i%3)
       }
       for(let i=0;i<12;i++){
         const u=6+i*2.29
         const [dx,dd]=secondPoint(u,-26-rng()*12)
-        plant(c.turn+dx,c.length+dd,4+rng()*3,7+rng()*4,i%3)
+        place(c.turn+dx,c.length+dd,4+rng()*3,7+rng()*4,i%3)
       }
       for(let i=0;i<35;i++){
         const u=-42+i*2.5
         const v=-62-rng()*14
         const h=5+rng()*4
-        plant(c.turn+u,c.length+v,h,h*1.3,i%3)
+        place(c.turn+u,c.length+v,h,h*1.3,i%3)
       }
     }
     if(c.number===1){
-      plant(26,208,13,15,0)
-      plant(31,216,12,13,2)
-      plant(-22,226,12,14,0)
-      plant(-23,254,10,11,2)
+      place(26,208,13,15,0)
+      place(31,216,12,13,2)
+      place(-22,226,12,14,0)
+      place(-23,254,10,11,2)
     }
     if(c.number===3){
-      plant(17.72,19.4,10.9,9.1,0)
+      place(17.72,19.4,10.9,9.1,0)
       for(let i=0;i<35;i++){
         const d=66+rng()*105,x=-17-rng()*64
-        plant(x,d,5.5+rng()*4,10+rng()*6,i%3)
+        place(x,d,5.5+rng()*4,10+rng()*6,i%3)
       }
       const grove=random(22753)
       for(let i=0;i<89;i++){
@@ -857,26 +849,26 @@ export function forest(scene,c,shade) {
         const x=-43+3.71*i,d=339-.42*x+5*grove(),h=14.1+5.2*grove()
         forest.push({x,d,h,w:h*(.79+.46*grove()),type:i%3,y:c.height(x,-d),light:.45+.16*grove()})
       }
-      plant(-65,265,13.4,13,1)
-      plant(-68,258,9,10,0)
+      place(-65,265,13.4,13,1)
+      place(-68,258,9,10,0)
       for(let i=0;i<16;i++){
-        plant(c.turn+19+i*1.6,c.length+9+rng()*25,7+rng()*6,11,i%3)
+        place(c.turn+19+i*1.6,c.length+9+rng()*25,7+rng()*6,11,i%3)
       }
     }
     if(c.number!==1){
-      plant(10.5,14,14,15,0)
-      plant(12.1,16,11,12,0)
+      place(10.5,14,14,15,0)
+      place(12.1,16,11,12,0)
     }
-    if(c.number!==1)plant(-16,21,9,12,1)
+    if(c.number!==1)place(-16,21,9,12,1)
     else {
-      plant(-16.6,21.6,6.05,8.03,0)
-      plant(-8.7,18.78,5.76,4.92,1)
+      place(-16.6,21.6,6.05,8.03,0)
+      place(-8.7,18.78,5.76,4.92,1)
       for(const [x,d,h,w,type] of [
         [-14.15,23,4.43,6.1,0],[-15.14,39.1,4.2,7.11,0],[-13.61,47,4.38,5.1,0],
         [9.44,44.1,7.61,8.31,0],[9.97,55.69,6.11,8,0],[11.5,60,6.11,6.9,0],
         [-37,109,8.47,12,0],[-38,107,9,14,0],[-41,112,8.1,11,1],[23.44,111.11,9.4,14,0],
         [22,124,8.1,11,1],[22.2,114,8.9,11,0]
-      ])plant(x,d,h,w,type)
+      ])place(x,d,h,w,type)
     }
   }
   if(c.number===1){
@@ -884,7 +876,7 @@ export function forest(scene,c,shade) {
     for(let i=0;i<95;i++){
       const across=-93+rng()*166,along=106+rng()*24
       const h=7.2+rng()*7
-      plant(c.turn+across*.844+along*.537,c.length-across*.537+along*.844,h,h*1.5,i%3)
+      place(c.turn+across*.844+along*.537,c.length-across*.537+along*.844,h,h*1.5,i%3)
     }
   }
   if(c.number===1){
@@ -942,9 +934,8 @@ export function forest(scene,c,shade) {
           t.h=Math.max(1.76,limit)
         }
       }
-      if(t.cast)shade.shadow(t.x,-t.d,t.h,t.w*.44)
     }
-    woodland(scene,c,shade)
+    woodland(scene,c)
   }
   if(c.number===15){
     for(const t of forest){
@@ -955,48 +946,13 @@ export function forest(scene,c,shade) {
         t.warm=true
       }
     }
-    fifteenthGrove(scene,c,shade)
+    fifteenthGrove(scene,c)
   }
-  return treeBatches(scene,forest,c.sun)
+  treeBatches(scene,forest)
 }
 
-const names=['tree_small_02','island_tree_01','jacaranda_tree']
-function foliage(name,variant,light){
-  return texture(name+'_'+[0,135,245][variant]+'_'+light+'.webp',true,false)
-}
-
-export function preloadForest(){
-  for(const name of names)for(let v=0;v<3;v++)for(const angle of [-25,-105,-170])foliage(name,v,angle)
-}
-
-export function treeBatches(scene,forest,sun){
-  const groups=[]
-  for(let i=0;i<names.length;i++) for(let variant=0;variant<3;variant++){
-    const items=forest.filter((t,j)=>!t.replaced && t.type===i && Math.floor(j/5)%3===variant)
-    const light=sun.z<-.79?-170:sun.z>.7?-25:-105
-    const map=foliage(names[i],variant,light)
-    const mat=new T.MeshBasicMaterial({map,alphaTest:.33,side:T.DoubleSide,fog:!items.some(t=>t.warm||t.distant)})
-    const geo=new T.PlaneGeometry(1,1)
-    const trees=new T.InstancedMesh(geo,mat,items.length)
-    const matrix=new T.Matrix4(),color=new T.Color()
-    items.forEach((t,j)=>{
-      matrix.makeScale(t.w*1.38,t.h*1.38,1).setPosition(t.x,t.y+t.h*.48,-t.d)
-      trees.setMatrixAt(j,matrix)
-      color.setRGB(t.warm?2.13:1.95,1.94,t.warm?.78:1.48)
-      if(t.distant)color.setRGB(1.49,1.87,1.54)
-      trees.setColorAt(j,color.multiplyScalar(t.light))
-    })
-    mat.onBeforeCompile=shader=>{
-      shader.vertexShader=shader.vertexShader.replace('#include <project_vertex>',`
-        vec3 center=instanceMatrix[3].xyz;
-        vec3 dir=normalize(vec3(cameraPosition.x-center.x,0.,cameraPosition.z-center.z));
-        vec3 offset=vec3(dir.z,0.,-dir.x)*position.x*instanceMatrix[0][0]+vec3(0.,position.y*instanceMatrix[1][1],0.);
-        vec4 mvPosition=modelViewMatrix*vec4(center+offset,1.);
-        gl_Position=projectionMatrix*mvPosition;
-      `)
-    }
-    scene.add(trees)
-    groups.push(trees)
+export function treeBatches(scene,forest){
+  for(const t of forest){
+    if(!t.replaced)plant(scene,{x:t.x,y:t.y,z:-t.d,h:1.1*t.h,w:t.w,light:t.light})
   }
-  return groups
 }

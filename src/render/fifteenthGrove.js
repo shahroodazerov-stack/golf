@@ -1,8 +1,7 @@
 import * as T from 'three'
 import { random } from '../game/course.js'
 import { smooth } from '../game/physics.js'
-import { canopy } from './canopy.js'
-import { treeAtlas } from './treeAtlas.js'
+import { canopy, plant } from './trees.js'
 import { fifteenthHouses } from './fifteenthHouses.js'
 
 // The hollow at the far left of the green opens onto a wooded ridge.
@@ -118,46 +117,13 @@ export function fifteenthTrees(c){
   return trees
 }
 
-export function fifteenthGrove(scene,c,shade){
+export function fifteenthGrove(scene,c){
   fifteenthHouses(scene,c)
-  const trees=fifteenthTrees(c)
-  treeAtlas(scene,trees,{},`
-    attribute vec2 tile;
-    varying vec2 st, tileOrigin;
-    varying vec3 tint;
-    varying float haze;
-    void main(){
-      vec3 center=instanceMatrix[3].xyz;
-      vec3 eye=cameraPosition-center;
-      vec3 right=normalize(vec3(eye.z,0.,-eye.x));
-      vec3 world=center+right*position.x*instanceMatrix[0][0];
-      world.y+=position.y*instanceMatrix[1][1];
-      gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);
-      st=uv;
-      tileOrigin=tile;
-      float distant=smoothstep(51.,177.,length(eye));
-      float backlit=smoothstep(.5,.89,normalize(eye).z);
-      float warm=backlit*(1.-distant);
-      tint=instanceColor*(.79+.28*uv.y)*vec3(1.12+.27*warm,1.21-.125*warm,1.56+.28*warm)*(1.57-.44*backlit);
-      haze=(.019+.086*distant)*(.43+.57*backlit)+.101*warm*smoothstep(.31,.96,instanceColor.g);
-    }`,new T.Vector3(.184,.207,.12))
-
-  const near=canopy(17702)
-  for(const [x,d,h,w] of sycamores){
-    near.sycamore(new T.Vector3(x,c.height(x,-d),-d),h,w)
-    if(d>0)shade.shadow(x,-d,h,w*.42)
-  }
+  for(const {x,d,y,h,w,light} of fifteenthTrees(c))plant(scene,{x,y,z:-d,h:1.05*h,w,light})
+  const near=canopy()
+  for(const [x,d,h,w] of sycamores)near.sycamore(new T.Vector3(x,c.height(x,-d),-d),h,w)
   for(const [x,d,h,w] of [[16.68,263.88,15.73,9.47],[21.61,261.18,16.14,8.6]]){
-    near.pine(new T.Vector3(x,c.height(x,-d),-d),h,w,{density:37,light:.54,tint:1.06})
-    shade.shadow(x,-d,h,w*.48)
+    near.pine(new T.Vector3(x,c.height(x,-d),-d),h,w)
   }
-  const {wood,crown}=near.finish(scene,{shadow:false,clip:.27})
-  wood.material.color.setRGB(.84,1.13,1.19)
-  crown.material.fog=false
-  crown.material.onBeforeCompile=shader=>{
-    shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>',`
-      #include <color_fragment>
-      diffuseColor.rgb=diffuseColor.rgb*vec3(.73,.76,.86)+vec3(.044,.053,.009);
-    `)
-  }
+  near.finish(scene)
 }

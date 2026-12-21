@@ -1,54 +1,22 @@
 import * as T from 'three'
 import { texture } from './common.js'
-import { canopy } from './canopy.js'
+import { canopy, plant } from './trees.js'
 import { greenPoint, bankTrees, galleryTrees } from './woodland.js'
-import { teeTrees, layeredPine } from './teeTrees.js'
+import { teeTrees } from './teeTrees.js'
 import { firstHouses } from './firstHouses.js'
 import { smooth } from '../game/physics.js'
 import { random,secondPoint } from '../game/course.js'
 
-// Three-dimensional foreground trunks and leaf clusters complement distant
-// Cycles tree renders. Keep the nearby trees in world space during camera moves.
-export function foreground(scene,c,model){
-  // Keep the drive's existing branch pattern independent of the tee.
+// Individually surveyed trees and shrubs beside the line of play.
+export function foreground(scene,c){
+  // Keep the drive's existing planting pattern independent of the tee.
   const randomize=random(c.number===1?565576401:c.number*39617)
-  const geo=new T.BufferGeometry()
-  geo.setAttribute('position',new T.Float32BufferAttribute(model.v,3))
-  geo.setAttribute('uv',new T.Float32BufferAttribute(model.uv,2))
-  geo.setIndex(model.f)
-  geo.computeVertexNormals()
-  const bark=texture('trunk.webp')
-  bark.flipY=false
-  const trunks=[],sprigs=[]
-  const dummy=new T.Object3D()
-  function bush(x,y,z,width,h,count){
-    for(let j=0;j<count;j++){
-      const angle=randomize()*Math.PI*2,u=randomize()*2-1
-      const r=Math.sqrt(1-u*u)*(.52+.49*randomize())
-      const dx=Math.cos(angle)*r, dz=Math.sin(angle)*r
-      const length=Math.sqrt(width*h)*(.29+.29*randomize())
-      dummy.position.set(x+dx*width,y+u*h*.94,z+dz*width)
-      dummy.rotation.set(randomize()*.84+.32,angle,randomize()*2-1,'YXZ')
-      const size=c.number===17?length*.765:length
-      dummy.scale.set(size*.98,size*1.4,1)
-      dummy.updateMatrix()
-      sprigs.push([dummy.matrix.clone(),.29+.44*randomize()+.32*u-.41*dx])
-    }
+  function bush(x,y,z,width,h){
+    plant(scene,{x,y:y-1.02*h,z,h:2.15*h,w:2.25*width,kind:'scrub'})
   }
   function tree(x,d,height,yaw){
     if(c.shore(x,d)<2)return
-    const y=c.height(x,-d)-.09
-    dummy.position.set(x,y,-d)
-    dummy.rotation.set(0,yaw,0)
-    dummy.scale.setScalar(height/4.46)
-    dummy.updateMatrix()
-    const matrix=dummy.matrix.clone()
-    trunks.push(matrix)
-    for(let j=0;j<19;j++){
-      const p=new T.Vector3(randomize()*1.9-.88,2+2.0*randomize(),randomize()*2.76-.71).applyMatrix4(matrix)
-      const w=(.075+.078*randomize())*height
-      bush(p.x,p.y,p.z,w*1.44,w*.87,98)
-    }
+    plant(scene,{x,y:c.height(x,-d)-.09,z:-d,h:height*1.04,w:height*.86,yaw})
   }
   if(c.number===17){
     for(let i=0;i<39;i++){
@@ -207,67 +175,9 @@ export function foreground(scene,c,model){
       if(c.shore(x,d)>2)bush(x,c.height(x,-d)+.34,-d,.75,.49+randomize()*.43,94)
     }
   }
-  // The tee, drive and dogleg never all fit in the shadow frustum.
-  // Keep them separate so an approach need not redraw the tee canopy.
-  const groups=items=>{
-    if(c.number!==1)return [items]
-    const zones=[[],[],[]]
-    for(const item of items){
-      const d=-(item.elements??item[0].elements)[14]
-      zones[d<58?0:d<199?1:2].push(item)
-    }
-    return zones.filter(group=>group.length)
-  }
-  const barkMat=new T.MeshLambertMaterial({map:bark})
-  for(const group of groups(trunks)){
-    const wood=new T.InstancedMesh(geo,barkMat,group.length)
-    group.forEach((m,i)=>{
-      wood.setMatrixAt(i,m)
-      if(c.number===1&&m.elements[14]>-200)wood.setColorAt(i,new T.Color().setRGB(2.49,2.79,2.41))
-    })
-    wood.castShadow=wood.receiveShadow=true
-    scene.add(wood)
-  }
-  const leafMat=new T.MeshLambertMaterial({map:texture('oak.webp',true,false),side:T.DoubleSide,alphaTest:.37})
-  leafMat.onBeforeCompile=s=>{
-    s.vertexShader=s.vertexShader.replace('#include <defaultnormal_vertex>',`
-      #include <defaultnormal_vertex>
-      transformedNormal=mat3(viewMatrix)*normalize(vec3(-.55,.77,.2)+.57*mat3(instanceMatrix)*objectNormal);
-    `)
-    s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_begin>',`
-      #include <normal_fragment_begin>
-      normal*=faceDirection;
-    `)
-  }
-  const leafPlane=new T.PlaneGeometry(1,1)
-  for(const group of groups(sprigs)){
-    const leaves=new T.InstancedMesh(leafPlane,leafMat,group.length)
-    const shade=new T.Color()
-    group.forEach(([m,l],i)=>{
-      leaves.setMatrixAt(i,m)
-      if(c.number===17){
-        const z=m.elements[14],top=m.elements[13]-.014*z
-        const split=.39+.67*smooth(-.85,.41,Math.sin(z*1.34+.578+1.2*top))
-        const light=(.743-.284*l)*(.41+.832*smooth(.06,1.63,top))*split
-        if(z< -120){
-          const intensity=(.19+.33*l)*(.91+1.66*randomize())
-          leaves.setColorAt(i,shade.setRGB(7.81*intensity,8.76*intensity,1.78*intensity))
-        }else if(z< -48)leaves.setColorAt(i,shade.setRGB(5.92*light,5.03*light,2.82*light))
-        else leaves.setColorAt(i,shade.setRGB(19.2*light,14.12*light,9.9*light))
-      }else if(c.number===1&&m.elements[14]>-55&&m.elements[13]>1.28){
-        const light=.045+.69*Math.max(.03,l)
-        leaves.setColorAt(i,shade.setRGB(.49*light,.57*light,.41*light))
-      }else if(c.number===1&&m.elements[12]>7&&m.elements[14]<-78&&m.elements[14]>-221){
-        const light=.074+.43*Math.max(.01,l)
-        leaves.setColorAt(i,shade.setRGB(.86*light,.88*light,.69*light))
-      }else leaves.setColorAt(i,shade.setRGB(.54*l,.51*l,.38*l))
-    })
-    leaves.castShadow=true
-    scene.add(leaves)
-  }
   if(c.number===3){
     const pos=(x,d)=>new T.Vector3(x,c.height(x,-d),-d)
-    const corner=canopy(33104)
+    const corner=canopy()
     // The low limbs of the mature pine are pruned above head height
     // so the golfer can play from the rough beneath the crown.
     corner.pine(pos(-31.96,151),35.4,29.25,{light:.78,density:49,clear:.216})
@@ -279,20 +189,9 @@ export function foreground(scene,c,model){
     corner.sycamore(pos(-70.1,229.9),7.4,12.2)
     corner.sycamore(pos(-72.5,235.1),7.1,11.7)
     corner.pine(pos(-77.4,243.1),11.8,16.6,{light:.74,density:27})
-    const {wood,crown}=corner.finish(scene,{clip:.25,shadow:false})
-    wood.material.color.setRGB(1.27,1.51,1.92)
-    // Open the shadow side to cool skylight under the sunlit tips.
-    crown.material.color.setRGB(.67,.74,1.11)
-    const leaf=new T.Color()
-    for(let i=0;i<crown.count;i++){
-      crown.getColorAt(i,leaf)
-      leaf.r+=.047
-      leaf.g+=.061
-      leaf.b+=.018
-      crown.setColorAt(i,leaf)
-    }
-    const tee=canopy(202031),rng=random(7115)
-    layeredPine(pos(-7.66,15.75),9.88,10.71,.087,tee,rng,-1)
+    corner.finish(scene)
+    const tee=canopy(),rng=random(7115)
+    tee.pine(pos(-7.66,15.75),9.88,10.71)
     tee.oak(pos(-6.21,23.6),3.31,5.61,{light:.72,density:36})
     tee.oak(pos(-6.57,32.34),3.67,5.36,{light:.75,density:38})
     for(let d=14.81;d<37;d+=.4){
@@ -300,66 +199,38 @@ export function foreground(scene,c,model){
       root.y+=.315+rng()*.16
       tee.spray(root,.86,.47,56,.41+.27*rng(),1.24)
     }
-    tee.finish(scene,{clip:.28,shadow:false})
+    tee.finish(scene)
   }
   if(c.number===14){
     const pos=(x,d)=>new T.Vector3(x,c.height(x,-d)-.068,-d)
-    const stand=canopy(14305),rng=random(7481)
-    layeredPine(pos(.97,61),11.1,11.46,.184,stand,rng,-.84)
-    layeredPine(pos(84.26,354.8),15.58,16.2,.147,stand,rng,.95)
+    const stand=canopy(),rng=random(7481)
+    stand.pine(pos(.97,61),11.1,11.46)
+    stand.pine(pos(84.26,354.8),15.58,16.2)
     stand.oak(pos(114.36,384.78),11.96,13.1,{light:1.15,density:34})
     stand.oak(pos(134.66,399.15),8.39,9.1,{light:1.13,density:31})
     for(const [x,d,h] of [[140.32,394.8,2.68],[151.43,402.25,2.31],[127.8,388.7,3.24]]){
       stand.oak(pos(x,d),h,h*.9,{light:.98,density:21})
     }
-    stand.finish(scene,{clip:.29,shadow:false})
+    stand.finish(scene)
   }
   if(c.number===16){
     const pos=(x,d)=>new T.Vector3(x,c.height(x,-d),-d)
-    const corner=canopy(16889)
-    // Shallow fans of needles on the low limbs above the rough.
-    const pine=pos(6.91,316.5),limbs=random(2317)
-    const core=t=>pine.clone().add(new T.Vector3(.028*t,t,-.011*t))
-    const tau=Math.PI*2
-    for(let j=0;j<12;j++){
-      corner.bough(core(j-.12),core(j+1),.319-.022*j,.161)
-      if(j<1)continue
-      for(let i=0;i<6;i++){
-        const a=tau*(i/6+.297*j+.093*limbs())
-        const side=new T.Vector3(-Math.sin(a),0,Math.cos(a))
-        const start=core(1.17+.915*j+.18*limbs())
-        const arm=new T.Vector3(Math.cos(a),.06+.11*limbs(),Math.sin(a))
-        const len=(5.79-.4*j)*(.67+.62*limbs())
-        const tip=start.clone().addScaledVector(arm,len)
-        const knee=start.clone().lerp(tip,.48)
-        knee.y-=.33
-        const thick=.032+.009*len
-        corner.bough(start,knee,thick,.18)
-        corner.bough(knee,tip,.57*thick,.24)
-        const glow=(.088+.033*j)*(.81+.55*arm.x+.27*arm.z+.34*limbs())
-        for(let k=-2;k<=2;k++){
-          const fan=knee.clone().lerp(tip,1.06-.36*Math.abs(k)).addScaledVector(side,.121*k*len)
-          fan.y+=.15*limbs()
-          corner.spray(fan,1.1+.11*len,.191+.162*limbs(),20,glow,1.12)
-        }
-      }
-    }
+    const corner=canopy()
+    corner.pine(pos(6.91,316.5),14.2,8.4)
     const grove=random(8643)
     for(let i=0;i<10;i++){
       const root=pos(-56+4.73*i+2.4*grove(),292+1.88*i+8.9*grove())
       const h=9.57+5.92*grove()
-      layeredPine(root,h,7.4+2.7*grove(),.319+.056*grove(),corner,grove,-.95)
+      corner.pine(root,h,7.4+2.7*grove())
     }
     corner.oak(pos(-12.76,322),9.5,15.2,{light:1.32,tint:1.04,density:37})
     corner.sycamore(pos(-9.1,323),10.24,13.2)
-    layeredPine(pos(57.1,273),13.1,15.7,.15,corner,grove,-.85)
-    layeredPine(pos(50.2,294),17.2,19.6,.17,corner,grove,-.82)
+    corner.pine(pos(57.1,273),13.1,15.7)
+    corner.pine(pos(50.2,294),17.2,19.6)
     corner.sycamore(pos(-21.8,311),11.78,14.6)
-    layeredPine(pos(38.1,289.3),13.17,14.6,.17,corner,grove)
-    layeredPine(pos(46.2,304.9),17.17,21.7,.21,corner,grove)
-    const {wood,crown}=corner.finish(scene,{clip:.216,shadow:false})
-    wood.material.color.setRGB(1.7,1.85,2.1)
-    crown.material.color.setRGB(.93,1.03,1.2)
+    corner.pine(pos(38.1,289.3),13.17,14.6)
+    corner.pine(pos(46.2,304.9),17.17,21.7)
+    corner.finish(scene)
   }
   if(c.number===1){
     teeTrees(scene,c)
@@ -371,9 +242,9 @@ function approachTrees(scene,c){
   const pos=(x,d)=>new T.Vector3(x,c.height(x,-d),-d)
   const local=(u,v)=>pos(...greenPoint(c,u,v))
   firstHouses(scene,c)
-  const bank=canopy(92764)
-  const plant=([species,x,d,h,w,options])=>bank[species](pos(x,d),h,w,options)
-  bankTrees.forEach(plant)
+  const bank=canopy()
+  const grow=([species,x,d,h,w,options])=>bank[species](pos(x,d),h,w,options)
+  bankTrees.forEach(grow)
   // Two oaks screen the tiled houses. The fork in the nearer trunk
   // and its low branches frame the reverse camera looking up the bank.
   bank.forkedOak(pos(30,312.35))
@@ -389,11 +260,11 @@ function approachTrees(scene,c){
     root.y+=.78
     bank.spray(root,.96,1.21,69,.073,.89)
   }
-  galleryTrees.forEach(plant)
+  galleryTrees.forEach(grow)
   // The turf shader already casts the broad shadow across the front lip.
-  bank.finish(scene,{clip:.32,shadow:false})
+  bank.finish(scene)
 
-  const hedge=canopy(8101)
+  const hedge=canopy()
   const rng=random(33611)
   // Leave a maintenance strip between the hedge and the winding left lip.
   const line=[[-23,-18],[-21,-12],[-22.46,-3],[-19.8,7.7],[-17,11],[-16.6,17.5],[-16.43,23.1]]
@@ -414,77 +285,4 @@ function approachTrees(scene,c){
   hedge.oak(local(-16.6,32),7.98,10.9,{light:1.52,tint:.86,density:68})
   hedge.pine(local(-11.65,31.1),5.31,4.18,{light:1.31,tint:.98,density:58})
   hedge.finish(scene)
-}
-
-// The telephoto lens behind the cup resolves individual blades at the edge
-// of the first cut. Anchor each patch to the same surface the player walks on.
-export function greenRough(scene,course){
-  roughPatch(scene,course,false)
-  if(course.number===16)roughPatch(scene,course,true)
-}
-
-function roughPatch(scene,course,bank){
-  const rng=random(bank?1618:6118)
-  const positions=[],colors=[],indices=[]
-  const front=course.number===12
-  const count=bank?7200:8500
-  for(let i=0;i<count;i++){
-    const x=bank?1.25+8.5*rng():course.pin.x+(front?-8+16*rng():-4.2+7.8*rng())
-    const z=bank?-297.65-8.7*rng():course.pin.z+(front?7.4+3.53*rng():-4.54-9.32*rng())
-    const h=course.height(x,z)
-    const nx=(course.height(x+.04,z)-h)*25,nz=(course.height(x,z+.04)-h)*25
-    const green=course.green(x,-z)
-    if(green<(front?.28:1.25)||course.sand(x,-z)<.1)continue
-    // Feather the sides of the rough around the sixth chip.
-    // The iron camera can see both ends of this patch at once.
-    const fringe=bank ?
-      smooth(4.25,2.52,Math.abs(x-5.5))*smooth(4.35,2.55,Math.abs(z+302))*smooth(.05,2.2,course.cut(x,-z)) :
-      course.number===6 ? smooth(3.9,1.9,Math.abs(x-course.pin.x+.3))*smooth(4.66,2.9,Math.abs(z-course.pin.z+9.2)) : 1
-    const length=bank?fringe*(.041+.023*rng()):fringe*Math.min(1,front?(green-.28)*1.88:(green-1.25)/1.1)*(.067+.031*rng())
-    if(bank&&length<.009)continue
-    const azimuth=rng()*6.283
-    const light=bank?.414+.46*smooth(300.3,297.8,-z-.13*x+.21*Math.sin(.9*x)):1
-    for(let j=0;j<(bank?12:15);j++){
-      const a=rng()*6.283,r=Math.sqrt(rng())*.103
-      const u=r*Math.cos(a),v=r*Math.sin(a)
-      const y=h+u*nx+v*nz-.013
-      const blade=length*(.54+.46*rng())
-      const lean=blade*(.12+.38*rng()),w=.0035+.0047*rng()
-      const dx=w*Math.cos(3*a),dz=w*Math.sin(3*a)
-      const tipX=x+u+lean*Math.cos(azimuth+a*.26),tipZ=z+v+lean*Math.sin(azimuth+a*.26)
-      const index=positions.length/3
-      positions.push(x+u-dx,y,z+v-dz,x+u+dx,y,z+v+dz,tipX,y+blade,tipZ)
-      const sun=light*(.74+rng()*.75),tint=.68+rng()*.48
-      for(const k of [.26,.46,1.39])colors.push(.085*sun*tint*k,.143*sun*k,.019*sun*k)
-      indices.push(index,index+1,index+2)
-    }
-  }
-  const geometry=new T.BufferGeometry()
-  geometry.setAttribute('position',new T.Float32BufferAttribute(positions,3))
-  geometry.setAttribute('color',new T.Float32BufferAttribute(colors,3))
-  geometry.setIndex(indices)
-  const normals=new Float32Array(positions.length)
-  for(let j=1;j<normals.length;j+=3)normals[j]=1
-  geometry.setAttribute('normal',new T.BufferAttribute(normals,3))
-  const grass=new T.Mesh(geometry,new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}))
-  if(course.number===6)grass.material.emissive.setRGB(.015,.019,.004)
-  grass.receiveShadow=true
-  if(bank){
-    // The blades in the shade receive soft light from the surrounding
-    // grass. Drop this detail when it no longer fills a pixel.
-    grass.material.emissive.setRGB(.012,.021,.005)
-    grass.material.onBeforeCompile=shader=>{
-      shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>',`
-        #include <begin_vertex>
-        float range=distance(cameraPosition,(modelMatrix*vec4(position,1.)).xyz);
-        transformed.y-=.061*smoothstep(8.,16.,range);
-      `)
-    }
-    const detail=new T.LOD()
-    detail.position.set(5.5,course.height(5.5,-302),-302)
-    geometry.translate(-detail.position.x,-detail.position.y,-detail.position.z)
-    detail.addLevel(grass,0)
-    detail.addLevel(new T.Object3D(),24)
-    scene.add(detail)
-  }else scene.add(grass)
 }

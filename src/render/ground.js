@@ -1,0 +1,339 @@
+import { texture } from './common.js'
+import { material } from './materials.js'
+
+// What covers the ground at any point of a hole: how it reflects, how long
+// it grows and which way the mower left it. The turf in front of the lens
+// and the map that plants single blades both read this one description.
+//
+// Albedo is linear. Weights below are laid over each other in the order of the surfaces:
+// grass, native stalks, needles, earth, asphalt, sand, rock and beach.
+const features={
+  1:`
+    // A gravel road crosses the drive. Pale kerbs line the cart path.
+    earth=max(earth,(1.-band(abs(dTee-82.8-q.x*.16),1.96))*(1.-smoothstep(13.,18.,q.x)));
+    kerb=(1.-band(abs(path),.17))*smoothstep(-14.,-6.,dTee)*(1.-smoothstep(35.,53.,dTee));`,
+  2:`
+    native=max(native,.7*(1.-smoothstep(0.,1.9,abs(rel.y-34.)+.23*abs(rel.x+22.))));`,
+  3:`
+    pad=max(pad,1.-band(max(abs(q.x-2.36)-2.73,abs(dTee-15.71)-3.81),0.));
+    float gap=1.-smoothstep(-3.9,-3.3,q.x-dTee*.073+wander*.61);
+    native=max(native,gap*smoothstep(5.,8.,dTee)*(1.-smoothstep(25.,35.,dTee)));
+    float strip=smoothstep(-27.,-19.,q.x)*(1.-smoothstep(23.,43.,q.x))*smoothstep(157.,169.,dTee)*(1.-smoothstep(188.,209.,dTee));
+    native=max(native,strip*rough);`,
+  4:`
+    pad=max(pad,smoothstep(12.,13.,dTee)*(1.-smoothstep(21.,22.,dTee))*(1.-smoothstep(3.8,4.1,abs(q.x))));
+    worn=max(worn,(1.-smoothstep(1.5,2.,abs(q.x-1.25*sin(dTee*.084))))*smoothstep(19.,25.,dTee)*(1.-smoothstep(62.,111.,dTee)));
+    pad=max(pad,smoothstep(28.,29.,-rel.y)*(1.-smoothstep(38.,39.,-rel.y))*(1.-smoothstep(5.,5.5,abs(rel.x+9.))));`,
+  6:`
+    pad=max(pad,smoothstep(9.,10.,dTee)*(1.-smoothstep(17.,18.,dTee))*(1.-smoothstep(2.6,2.8,abs(q.x))));
+    float slope=smoothstep(210.,246.,dTee)*(1.-smoothstep(321.,371.,dTee));
+    native=max(native,slope*smoothstep(13.,23.,cut+1.4*broad)*(1.-smoothstep(285.,316.,dTee)));`,
+  7:`
+    float wild=smoothstep(3.7,5.4,-q.x+broad*3.)*smoothstep(2.,9.,dTee)*(1.-smoothstep(64.,87.,dTee));
+    native=max(native,wild*smoothstep(.0,.64,path)*smoothstep(1.,3.,trap));`,
+  8:`
+    float shelf=smoothstep(137.,183.,dTee)*(1.-smoothstep(263.,295.,dTee));
+    earth=max(earth,shelf*(1.-band(path,.25)));
+    native=max(native,.8*smoothstep(37.,44.,-q.x+5.*broad)*shelf*band(path,.22));`,
+  9:`
+    float bluff=smoothstep(391.,427.,dTee);
+    native=max(native,.8*smoothstep(456.1,457.2,dTee+.23*q.x-4.3+noise)*(1.-smoothstep(472.,475.,dTee+.16*q.x+2.*noise))*smoothstep(1.,4.,bank.x));
+    // The adjacent fairway, its traps and its cart path.
+    float horizon=smoothstep(471.,475.,dTee+.16*q.x)*smoothstep(2.,6.,bank.x);
+    float nearCut=length(vec2((q.x-6.-.31*(dTee-505.))/19.,(dTee-552.)/46.));
+    rough=mix(rough,smoothstep(.994,1.,nearCut+noise*.043+.091*cos(.13*dTee+.13*q.x)),horizon);
+    earth=max(earth,horizon*(1.-smoothstep(.78,.89,abs(q.x+13.-.31*(dTee-495.)+1.23*cos(dTee*.142)+.31*noise))));
+    vec2 outer=vec2(q.x-6.-.21*(dTee-537.),dTee-552.);
+    float traps=min(length((outer-vec2(3.,7.))*vec2(.19,.32)),length((outer-vec2(-9.,9.))*vec2(.23,.21)));
+    sandy=max(sandy,horizon*(1.-smoothstep(.78,.93,traps+.16*cos(outer.x)+.19*noise)));`,
+  10:`
+    vec2 front=vec2(q.x+4.39-.036*dTee,dTee-10.36);
+    pad=max(pad,1.-smoothstep(.96,1.03,length(front/vec2(2.73,6.98))));
+    vec2 crossing=vec2(q.x+1.4,dTee-112.);
+    earth=max(earth,(1.-smoothstep(1.35,1.62,abs(crossing.y+.12*crossing.x+2.*sin(.084*q.x))))*smoothstep(3.,6.,bank.x));`,
+  11:`
+    // The mower crosses a dry oval with a gravel apron.
+    float oval=length(vec2((q.x-.25)/9.,(dTee-28.)/15.5))+.096*broad;
+    earth=max(earth,1.-smoothstep(1.19,1.21,oval));
+    earth*=smoothstep(.95,.98,oval);
+    native=max(native,1.-smoothstep(.95,.98,oval));`,
+  12:`
+    pad=max(pad,(1.-smoothstep(3.,3.25,abs(q.x-dTee*.064)))*smoothstep(5.7,6.1,dTee)*(1.-smoothstep(25.,26.,dTee)));`,
+  13:`
+    float landing=smoothstep(164.,239.,dTee)*(1.-smoothstep(338.,377.,dTee));
+    litter=max(litter,rough*smoothstep(33.,55.,q.x+17.*broad)*landing*(1.-smoothstep(56.,86.,q.x+19.*broad)));
+    earth=max(earth,1.-smoothstep(1.01,1.11,abs(dTee-6.49-.115*q.x)));`,
+  14:`
+    vec2 uv=vec2(.889*rel.x+.458*rel.y,.458*rel.x-.889*rel.y);
+    native=max(native,smoothstep(17.,19.,uv.y+noise*4.+broad*7.)*(1.-smoothstep(23.,26.,uv.y+broad*8.))*smoothstep(-4.,3.,uv.x));`,
+  16:`
+    float park=smoothstep(160.,221.,dTee)*(1.-smoothstep(314.,333.,dTee))*smoothstep(32.,39.,q.x+9.*broad+6.8*mottling);
+    litter=max(litter,park*band(path,.21)*band(trap,.18));`,
+  17:`
+    // Exposed patches where previous irons clipped the tee.
+    if(abs(q.x)<1.2&&abs(q.y)<1.2){
+      vec2 p=q*vec2(6.7,5.1),cell=floor(p);
+      float seed=fract(sin(dot(cell,vec2(73.83,42.21)))*7124.27);
+      vec2 point=fract(p)-.5+.27*vec2(sin(seed*38.),cos(seed*22.));
+      point.x+=point.y*(seed-.5);
+      float divot=(1.-smoothstep(.15,.31,length(point*vec2(2.41,1.))+noise))*smoothstep(.36,.51,seed)*(1.-smoothstep(.69,1.1,length(q)));
+      earth=max(earth,divot*.8);
+      worn=max(worn,divot);
+    }`
+}
+const aerial=`
+    pad=max(pad,1.-smoothstep(8.7,9.3,max(abs(rel.x+11.-.135*rel.y),abs(rel.y+25.)*1.3)));`
+
+export const groundUniforms=c=>({
+  turf:{value:texture('turf.webp',false)},shortTurf:material('short'),longTurf:material('long'),
+  sandGrain:material('sand'),stoneGrain:material('stone'),litterGrain:material('litter'),
+  cup:{value:c.pin},tide:{value:c.sea??-99},coastal:{value:Number(!!c.coast||[11,14,16].includes(c.number))},
+  passes:{value:.31+1.7*((c.number*7)%5)/5}
+})
+
+export const groundCode=c=>/* glsl */`
+  uniform sampler2D turf,shortTurf,longTurf,sandGrain,stoneGrain,litterGrain;
+  uniform vec3 cup;
+  uniform float tide,coastal,passes;
+
+  struct Ground{
+    vec3 albedo;
+    vec2 bump;
+    float gloss;    // roughness
+    float grass;    // share of the light handled as standing leaves
+    float tall;     // blade length in metres
+    vec2 lean;      // direction the mower pressed the blades
+    float hollow;   // occlusion of the sky
+    float rock;     // tilts the relief onto steep faces
+    vec3 relief;
+  };
+
+  float band(float value,float boundary){
+    float aa=clamp(fwidth(value)*.63,.008,.48);
+    return smoothstep(boundary-aa,boundary+aa,value);
+  }
+  // Slope and albedo ratio of a tiling scan.
+  vec3 grain(sampler2D map,vec2 p){
+    vec3 s=texture2D(map,p).rgb;
+    return vec3(s.xy*2.-1.,4.*s.b*s.b);
+  }
+  // Two copies at unrelated angles, traded over by a slow noise. A fairway
+  // seen from a crane shows no repeat.
+  vec3 woven(sampler2D map,vec2 p,float mask){
+    vec3 a=grain(map,p),b=grain(map,mat2(.788,.616,-.616,.788)*p*.87+.37);
+    b.xy=mat2(.788,-.616,.616,.788)*b.xy;
+    return mix(a,b,smoothstep(-.06,.06,mask));
+  }
+  float mown(float across,float width){
+    float u=across/width,s=sin(3.14159265*u),soft=.1+1.6*fwidth(u);
+    return s/sqrt(s*s+soft*soft)*(1.-smoothstep(.35,.8,fwidth(u)));
+  }
+
+  Ground groundAt(vec3 at,vec3 up,vec4 areas,vec2 bank,vec2 lane){
+    vec2 q=at.xz,rel=q-cup.xz;
+    float dTee=-q.y;
+    vec3 wide=texture2D(turf,q*.018).rgb,middle=texture2D(turf,mat2(.075,-.049,.049,.075)*q+.61).rgb;
+    float broad=wide.g-.378,mottling=middle.g-.378;
+    float noise=texture2D(turf,q*.36).g-.378,fine=texture2D(turf,q*1.3).g-.378;
+    float dry=clamp((middle.r-middle.g-.053)*6.+broad*1.75,-.36,.36);
+    float wander=noise*.68+5.32*broad+2.27*mottling;
+    // Blades hang over every edge, so no boundary is a clean line.
+    float cut=areas.x+.21*noise+.09*fine;
+    float green=areas.y+.05*noise+.03*fine;
+    float trap=areas.z+.13*noise+.05*fine;
+    float path=areas.w+.05*noise;
+    float rough=band(cut,0.),putting=1.-band(green,0.);
+    float collar=(1.-band(green,.95))*(1.-putting);
+    float pad=0.,native=0.,litter=0.,earth=0.,worn=0.,kerb=0.,sandy=0.;
+    float shore=bank.x+1.6*noise+2.2*mottling;
+    ${features[c.number]??''}
+    ${c.aerial?aerial:''}
+    float tee=max(1.-band(bank.y+.05*noise,0.),pad);
+    float asphalt=1.-band(path,0.);
+    sandy=max(sandy,1.-band(trap,0.));
+
+    // Grass. Poa annua seeds itself through the greens in paler patches.
+    float poa=smoothstep(-.035,.085,texture2D(turf,q*.83+.17).r-.431+.35*mottling);
+    vec3 fairway=mix(vec3(.064,.104,.0245),vec3(.092,.128,.034),clamp(.42+1.9*dry+1.4*broad,0.,1.));
+    vec3 firstCut=mix(vec3(.049,.086,.0185),vec3(.072,.104,.026),clamp(.4+1.7*dry,0.,1.));
+    vec3 deep=mix(vec3(.036,.066,.0145),vec3(.068,.087,.024),clamp(.36+1.8*dry+2.1*mottling+1.2*noise,0.,1.));
+    vec3 close=mix(vec3(.080,.128,.0335),vec3(.112,.156,.0465),poa);
+    float second=band(cut,1.55);
+    vec3 long1=mix(firstCut,deep,second);
+    vec3 tone=mix(fairway,long1,rough);
+    float tall=mix(.0125,mix(.034,.062+.05*clamp(.4+3.*mottling+2.*broad,0.,1.),second),rough);
+    tone=mix(tone,vec3(.070,.116,.0275)*(1.+.9*dry),tee);
+    tall=mix(tall,.0085,tee);
+    tone=mix(tone,vec3(.058,.100,.0215),collar);
+    tall=mix(tall,.0095,collar);
+    tone=mix(tone,close,putting);
+    tall=mix(tall,.0038,putting);
+    tone=mix(tone,vec3(.115,.112,.045),worn*.6);
+    tall*=1.-.6*worn;
+
+    // Close mown turf shows its passes. Taller grass shows tufts.
+    float shorn=max(putting,max(collar,max(tee,1.-rough)));
+    vec3 a=woven(shortTurf,q*mix(1.32,2.75,max(putting,.6*tee)),mottling);
+    vec3 b=woven(longTurf,q*.71,mottling);
+    vec3 tuft=grain(longTurf,mat2(.91,.41,-.41,.91)*q*.123),clump=grain(longTurf,q*.0437+.3);
+    float depth=mix(1.,.5,putting);
+    vec2 bump=mix(b.xy*.95+tuft.xy*.42+clump.xy*.2,a.xy*mix(.62,.4,putting),shorn);
+    tone*=mix(mix(1.,b.z,.92)*mix(1.,tuft.z,.42)*mix(1.,clump.z,.3),mix(1.,a.z,depth),shorn);
+    tone*=1.+.5*broad+.42*mottling;
+    vec2 down=normalize(vec2(lane.y,-1.)),acrossGreen=vec2(cos(passes),sin(passes)),upGreen=vec2(-acrossGreen.y,acrossGreen.x);
+    vec2 lean=down*mown(lane.x+1.55,3.1)*(1.-rough);
+    lean=mix(lean,down*mown(lane.x,.56)*.72,tee);
+    lean=mix(lean,upGreen*mown(dot(q,acrossGreen),.56)*.62+acrossGreen*mown(dot(q,upGreen),.56)*.46,putting);
+    lean*=1.-collar;
+
+    Ground g;
+    g.albedo=tone;
+    g.bump=bump;
+    g.gloss=mix(.82,.7,putting);
+    g.grass=1.;
+    g.tall=tall;
+    g.lean=lean;
+    g.hollow=1.;
+    g.rock=0.;
+    g.relief=vec3(0.);
+
+    // Along a bluff the fescue and ice plant take over from the rough.
+    float bluffs=coastal*smoothstep(-.6,1.6,shore)*(1.-smoothstep(2.6,6.4,shore+4.*broad))*(1.-putting)*(1.-tee);
+    native=max(native*(1.-putting)*(1.-tee),bluffs*band(trap,.1)*.86);
+    if(native>.001){
+      vec3 stalks=mix(vec3(.235,.185,.087),vec3(.082,.088,.030),smoothstep(-.09,.13,mottling+.6*noise+.35*broad));
+      g.albedo=mix(g.albedo,stalks*mix(1.,b.z,.9)*mix(1.,tuft.z,.75),native);
+      g.bump=mix(g.bump,b.xy+tuft.xy*.9,native);
+      g.tall=mix(g.tall,.2+.16*clamp(.5+4.*mottling,0.,1.),native);
+      g.lean*=1.-native;
+    }
+    if(litter>.001){
+      vec3 needles=grain(litterGrain,q*.62);
+      g.albedo=mix(g.albedo,vec3(.145,.093,.052)*needles.z*(1.+1.4*mottling),litter);
+      g.bump=mix(g.bump,needles.xy,litter);
+      g.tall*=1.-litter*.86;
+      g.grass*=1.-litter;
+      g.lean*=1.-litter;
+      g.gloss=mix(g.gloss,.92,litter);
+    }
+    float bare=max(earth,asphalt);
+    if(bare>.001){
+      vec3 grit=grain(sandGrain,q*1.7),lump=grain(stoneGrain,q*.41);
+      vec3 dirt=vec3(.205,.163,.112)*(1.+1.9*noise+1.2*mottling)*grit.z*mix(1.,lump.z,.4);
+      vec3 tar=vec3(.098,.094,.089)*(1.+.7*noise+.6*broad)*grit.z;
+      g.albedo=mix(g.albedo,mix(dirt,tar,asphalt),bare);
+      g.bump=mix(g.bump,grit.xy*1.4+lump.xy*.3*earth,bare);
+      g.grass*=1.-bare;
+      g.tall*=1.-bare;
+      g.lean*=1.-bare;
+      g.gloss=mix(g.gloss,.88,bare);
+    }
+    g.albedo=mix(g.albedo,vec3(.42,.395,.345)*(1.+.8*noise),kerb);
+    g.tall*=1.-kerb;
+    g.grass*=1.-kerb;
+    if(sandy>.001){
+      vec3 grit=grain(sandGrain,q*2.1);
+      vec2 ripple=texture2D(turf,q*.21).rg-vec2(.431,.378);
+      // The rake follows the outline of the trap in loose arcs.
+      float comb=trap*26.+3.*ripple.x+q.x*.7,step1=fwidth(comb);
+      vec2 across=normalize(vec2(sin(q.y*.35+2.*ripple.y),cos(q.x*.31+2.*ripple.x))+1e-4);
+      float tine=cos(comb*6.2831853)*(1.-smoothstep(.12,.45,step1));
+      vec3 dryGrain=vec3(.455,.398,.305)*grit.z*(1.+.55*ripple.x);
+      float damp=smoothstep(.0,-1.1,trap+.6*ripple.y)*.14;
+      g.albedo=mix(g.albedo,dryGrain*(1.-damp)*(1.-.05*tine),sandy);
+      g.bump=mix(g.bump,grit.xy*1.15+across*tine*.13+ripple*.5,sandy);
+      g.grass*=1.-sandy;
+      g.tall*=1.-sandy;
+      g.lean*=1.-sandy;
+      g.gloss=mix(g.gloss,.94,sandy);
+    }
+    // Turf stands a hand above the sand and shades it along the lip.
+    g.hollow*=1.-.5*(1.-smoothstep(0.,.42,abs(trap+.06)))*band(-trap,-.12)-.1*tuftShade(tuft.z,rough);
+
+    if(coastal>.5){
+      float steep=1.-smoothstep(.52,.8,up.y+.12*noise);
+      float face=max(1.-smoothstep(-1.4,.9,shore),steep*(1.-smoothstep(7.,13.,shore)));
+      float level=smoothstep(.78,.93,up.y)*(1.-smoothstep(1.2,3.6,at.y-tide+1.8*mottling))*(1.-smoothstep(-6.,-1.,shore));
+      if(face>.001){
+        // Project the scan along each axis. The bedding tilts to the north.
+        vec3 w=pow(abs(up),vec3(4.));
+        w/=w.x+w.y+w.z;
+        vec3 p=at*vec3(.29,.36,.29)+vec3(0.,.05*at.z*.36,0.);
+        vec3 sx=grain(stoneGrain,p.zy),sy=grain(stoneGrain,p.xz),sz=grain(stoneGrain,p.xy);
+        vec3 cx=grain(stoneGrain,p.zy*.21+.4),cz=grain(stoneGrain,p.xy*.21+.4);
+        float ratio=dot(vec3(sx.z,sy.z,sz.z),w)*mix(1.,mix(cx.z,cz.z,w.z/(w.x+w.z+1e-3)),.7);
+        vec3 stone=mix(vec3(.215,.178,.132),vec3(.135,.128,.118),smoothstep(-.12,.16,mottling+.7*broad));
+        stone*=1.+.22*sin(at.y*2.7+3.*mottling+at.x*.05)*(1.-w.y);
+        stone*=ratio;
+        // Lichen above the splash line, weed and black algae below it.
+        float splash=at.y-tide+1.5*mottling+1.1*noise;
+        stone=mix(stone,stone*vec3(1.25,1.18,.72),smoothstep(3.,6.,splash)*smoothstep(.0,.12,mottling+.4*noise)*.6);
+        float wet=1.-smoothstep(.5,2.1,splash);
+        stone=mix(stone,stone*vec3(.36,.37,.34)+vec3(.003,.005,.001),wet);
+        g.albedo=mix(g.albedo,stone,face);
+        g.relief=vec3(sy.x*w.y+sz.x*w.z,sx.y*w.x+sz.y*w.z,sx.x*w.x+sy.y*w.y)*1.25+vec3(cz.x*w.z,cx.y*w.x+cz.y*w.z,cx.x*w.x)*.7;
+        g.rock=face;
+        g.gloss=mix(g.gloss,mix(.87,.36,wet),face);
+        g.hollow*=mix(1.,clamp(.42+.62*ratio,.3,1.),face);
+        g.grass*=1.-face;
+        g.tall*=1.-smoothstep(.2,.7,face);
+        g.lean*=1.-face;
+      }
+      if(level>.001){
+        vec3 grit=grain(sandGrain,q*1.4),shingle=grain(stoneGrain,q*.52);
+        float wash=1.-smoothstep(.12,.95,at.y-tide+.35*noise);
+        vec3 beach=vec3(.355,.302,.226)*grit.z*mix(1.,shingle.z,.5)*mix(1.,.44,wash);
+        g.albedo=mix(g.albedo,beach,level);
+        g.bump=mix(g.bump,grit.xy+shingle.xy*.35,level);
+        g.rock*=1.-level;
+        g.gloss=mix(g.gloss,mix(.93,.22,wash),level);
+        g.grass*=1.-level;
+        g.tall*=1.-level;
+        g.lean*=1.-level;
+      }
+    }
+    return g;
+  }
+`.replace(/tuftShade\(tuft\.z,rough\)/,'smoothstep(1.,.45,tuft.z)*rough')
+
+// Light leaving a stand of grass, for the shaded ground and for single
+// blades alike. Leaves hide their own shade when the sun is at your back,
+// pass light on when you look into it and shine when they lie away.
+export const turfLight=/* glsl */`
+  vec3 turfRadiance(vec3 albedo,vec3 n,vec3 up,vec3 toEye,vec3 toSun,vec2 lean,float grass){
+    float low=1.-clamp(toEye.y,0.,1.);
+    vec2 view=normalize(toEye.xz+1e-5);
+    float facing=dot(view,normalize(toSun.xz));
+    float hot=1.+grass*low*(facing>0.?.5*facing:.18*facing);
+    float nap=1.+grass*dot(lean,-view)*(.17*low+.05);
+    float glow=grass*pow(max(0.,-dot(toEye,toSun)),3.)*low;
+    float glance=pow(max(0.,dot(reflect(-toSun,normalize(up+vec3(lean.x,0.,lean.y)*.09)),toEye)),22.);
+    return RECIPROCAL_PI*(albedo*max(0.,dot(n,toSun))*hot*nap+albedo*vec3(1.5,1.3,.42)*glow*.3+
+      vec3(.8,1.,.7)*grass*glance*.014*low*(1.+.6*dot(lean,-view)));
+  }
+  float turfNap(vec3 toEye,vec2 lean,float grass){
+    return 1.+grass*dot(lean,-normalize(toEye.xz+1e-5))*(.12*(1.-clamp(toEye.y,0.,1.))+.03);
+  }
+`
+
+// The slope of a putt, drawn as a caddie's grid. One foot per cell.
+export const greenGrid=/* glsl */`
+  float gridLine(vec2 coord,float width){
+    vec2 delta=abs(fract(coord-.5)-.5);
+    vec2 pixel=max(fwidth(coord),vec2(.00005));
+    vec2 a=1.-smoothstep(vec2(.0),pixel+width,delta);
+    return max(a.x,a.y)*min(1.,.025/max(pixel.x,pixel.y));
+  }
+  vec4 slopeGrid(vec2 rel,vec2 forward,vec3 up,float green,float clock,float shown){
+    vec2 line=vec2(dot(rel,vec2(-forward.y,forward.x)),dot(rel,forward))/.9144;
+    vec2 slope=up.xz,fall=vec2(dot(slope,vec2(-forward.y,forward.x)),dot(slope,forward));
+    float steep=length(slope);
+    vec3 ink=mix(vec3(.82,.88,.80),vec3(.95,.55,.12),smoothstep(.03,.065,steep));
+    ink=mix(ink,vec3(.95,.2,.09),smoothstep(.07,.12,steep));
+    float lines=gridLine(line,.006);
+    vec2 shift=abs(fract(line-fract(clock*(.25+6.*steep))*sign(fall)*step(abs(fall.yx),abs(fall)))-.5);
+    vec2 knot=abs(fract(line-.5)-.5);
+    float dots=1.-smoothstep(.02,.036+length(fwidth(line))*.3,min(length(vec2(shift.x,knot.y)),length(vec2(shift.y,knot.x))));
+    return vec4(ink,shown*(1.-smoothstep(0.,1.2,green))*clamp(lines*.22+dots*.5,0.,1.));
+  }
+`

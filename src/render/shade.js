@@ -1,0 +1,201 @@
+import * as T from 'three'
+
+// The sun as seen from anywhere on the hole. Every tree is drawn once from
+// the direction of the light into a depth map that covers the whole hole.
+// The penumbra widens with the distance to whatever is in the way, as it
+// does under a disc half a degree across.
+export const canopyUniforms={
+  canopyMap:{value:null},canopyMatrix:{value:new T.Matrix4()},canopyFit:{value:new T.Vector4()}
+}
+
+export const canopyShade=/* glsl */`
+  uniform highp sampler2D canopyMap;
+  uniform mat4 canopyMatrix;
+  uniform vec4 canopyFit;
+  float canopySun(vec3 world,float turn){
+    if(canopyFit.z<=0.)return 1.;
+    vec3 at=(canopyMatrix*vec4(world,1.)).xyz*.5+.5;
+    if(any(lessThan(at,vec3(.001)))||any(greaterThan(at,vec3(.999))))return 1.;
+    float bias=.35/canopyFit.z,gap=0.,hits=0.;
+    for(int i=0;i<6;i++){
+      float r=.56*sqrt((float(i)+.5)/6.),a=float(i)*2.39996323+turn;
+      float d=textureLod(canopyMap,at.xy+vec2(cos(a),sin(a))*r*canopyFit.xy,0.).r;
+      if(d<at.z-bias){gap+=at.z-d;hits+=1.;}
+    }
+    if(hits<.5)return 1.;
+    float blur=max(canopyFit.w,gap/hits*canopyFit.z*.00465),open=0.;
+    for(int i=0;i<CANOPY_TAPS;i++){
+      float r=blur*sqrt((float(i)+.5)/float(CANOPY_TAPS)),a=float(i)*2.39996323+turn;
+      float d=textureLod(canopyMap,at.xy+vec2(cos(a),sin(a))*r*canopyFit.xy,0.).r;
+      open+=step(at.z-bias,d);
+    }
+    return open/float(CANOPY_TAPS);
+  }
+`
+
+const right=new T.Vector3(),up=new T.Vector3(),corner=new T.Vector3()
+
+export class CanopyMap{
+  constructor(course,detail=1){
+    this.detail=detail
+    this.direction=new T.Vector3()
+    this.lens=new T.OrthographicCamera(-1,1,1,-1,0,1)
+    const reach=Math.max(105,Math.abs(course.turn)+92)
+    this.box=new T.Box3(
+      new T.Vector3(Math.min(course.turn,0)-reach*.92,-14,-course.length-72),
+      new T.Vector3(Math.max(course.turn,0)+reach*.92,38,48)
+    )
+  }
+
+  // Returns true when the map changed.
+  update(renderer,casters,direction){
+    if(this.target&&direction.angleTo(this.direction)<.0045)return false
+    this.direction.copy(direction)
+    right.set(direction.z,0,-direction.x).normalize()
+    up.crossVectors(direction,right)
+    const low=new T.Vector3(1e9,1e9,1e9),high=low.clone().negate()
+    for(let i=0;i<8;i++){
+      corner.set(i&1?this.box.max.x:this.box.min.x,i&2?this.box.max.y:this.box.min.y,i&4?this.box.max.z:this.box.min.z)
+      const at=[corner.dot(right),corner.dot(up),corner.dot(direction)]
+      low.set(Math.min(low.x,at[0]),Math.min(low.y,at[1]),Math.min(low.z,at[2]))
+      high.set(Math.max(high.x,at[0]),Math.max(high.y,at[1]),Math.max(high.z,at[2]))
+    }
+    const width=high.x-low.x,height=high.y-low.y
+    const long=Math.round(4096*this.detail),short=Math.round(2048*this.detail)
+    const [w,h]=width>=height?[long,short]:[short,long]
+    if(this.target?.width!==w||this.target?.height!==h){
+      this.target?.depthTexture.dispose()
+      this.target?.dispose()
+      const depthTexture=new T.DepthTexture(w,h,T.UnsignedIntType)
+      depthTexture.minFilter=depthTexture.magFilter=T.NearestFilter
+      this.target=new T.WebGLRenderTarget(w,h,{type:T.UnsignedByteType,format:T.RedFormat,depthTexture})
+    }
+    const camera=this.lens,range=high.z-low.z+80
+    Object.assign(camera,{left:-width/2,right:width/2,top:height/2,bottom:-height/2,near:0,far:range})
+    camera.position.set(0,0,0).addScaledVector(right,(low.x+high.x)/2).addScaledVector(up,(low.y+high.y)/2)
+      .addScaledVector(direction,high.z+40)
+    camera.matrixAutoUpdate=false
+    camera.matrix.makeBasis(right,up,direction).setPosition(camera.position)
+    camera.matrixWorld.copy(camera.matrix)
+    camera.matrixWorldInverse.copy(camera.matrixWorld).invert()
+    camera.updateProjectionMatrix()
+    camera.matrixWorldAutoUpdate=false
+
+    const shadows=renderer.shadowMap.autoUpdate,output=renderer.getRenderTarget()
+    renderer.shadowMap.autoUpdate=false
+    renderer.setRenderTarget(this.target)
+    renderer.clear()
+    for(const caster of casters)caster(renderer,camera,direction)
+    renderer.setRenderTarget(output)
+    renderer.shadowMap.autoUpdate=shadows
+
+    this.matrix=new T.Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
+    // Texture space per metre, depth of the box, and the finest blur.
+    this.fit=new T.Vector4(1/width,1/height,range,.62*Math.max(width/w,height/h))
+    return true
+  }
+
+  // Point the shared lookup at this scene.
+  apply(){
+    canopyUniforms.canopyMap.value=this.target.depthTexture
+    canopyUniforms.canopyMatrix.value.copy(this.matrix)
+    canopyUniforms.canopyFit.value.copy(this.fit)
+  }
+
+  dispose(){
+    this.target?.depthTexture.dispose()
+    this.target?.dispose()
+    this.target=null
+    canopyUniforms.canopyFit.value.z=0
+  }
+}
+
+// Sunlight on the ground, seen from above. Baking it leaves a single filtered
+// lookup for the turf and the blades standing in it.
+export class GroundLight{
+  constructor(size,offset,painted,detail=1){
+    this.size=size
+    this.offset=offset
+    this.uniforms={...canopyUniforms,painted:{value:painted},paintSize:{value:size},paintOffset:{value:offset}}
+    const w=Math.min(2048,Math.round(size.x/.19*detail)),h=Math.min(4096,Math.round(size.y/.21*detail))
+    this.target=new T.WebGLRenderTarget(w,h,{
+      depthBuffer:true,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter,magFilter:T.LinearFilter,anisotropy:8
+    })
+    this.lens=new T.OrthographicCamera(-size.x/2,size.x/2,size.y/2,-size.y/2,0,400)
+    this.lens.position.set(offset.x+size.x/2,200,offset.y+size.y/2)
+    this.lens.up.set(0,0,-1)
+    this.lens.lookAt(this.lens.position.x,0,this.lens.position.z)
+    this.material=new T.ShaderMaterial({
+      uniforms:this.uniforms,side:T.DoubleSide,defines:{CANOPY_TAPS:18},
+      vertexShader:'varying vec3 at;void main(){at=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(at,1.);}',
+      fragmentShader:/* glsl */`
+        varying vec3 at;
+        uniform sampler2D painted;
+        uniform vec2 paintSize,paintOffset;
+        ${canopyShade}
+        void main(){
+          vec2 uv=(at.xz-paintOffset)/paintSize;
+          float turn=fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715))))*6.2831853;
+          float crowd=texture2D(painted,vec2(uv.x,1.-uv.y)).r;
+          float sun=canopySun(at+vec3(0.,.03,0.),turn);
+          gl_FragColor=vec4(sun*crowd,crowd,0.,1.);
+        }`
+    })
+  }
+
+  bake(renderer,ground){
+    const shadows=renderer.shadowMap.autoUpdate,output=renderer.getRenderTarget(),material=ground.material
+    renderer.shadowMap.autoUpdate=false
+    ground.material=this.material
+    renderer.setRenderTarget(this.target)
+    renderer.setClearColor(0xffffff,1)
+    renderer.clear()
+    renderer.render(ground,this.lens)
+    renderer.setClearColor(0,1)
+    renderer.setRenderTarget(output)
+    ground.material=material
+    renderer.shadowMap.autoUpdate=shadows
+  }
+
+  dispose(){
+    this.target.dispose()
+    this.material.dispose()
+  }
+}
+
+// Let every lit material in a scene see the tree map. The lights of a shader
+// library material are compiled in, so the test goes in front of them.
+let patched=false
+export function underCanopy(scene){
+  if(!patched){
+    patched=true
+    T.ShaderChunk.lights_fragment_begin=T.ShaderChunk.lights_fragment_begin.replace(
+      'IncidentLight directLight;',`IncidentLight directLight;
+      #ifdef UNDER_CANOPY
+        vec3 canopyWorld=cameraPosition-vViewPosition*mat3(viewMatrix);
+        float canopyOpen=canopySun(canopyWorld,6.2831853*fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))));
+      #endif`).replace(/getDirectionalLightInfo\( directionalLight, directLight \);/,`$&
+        #ifdef UNDER_CANOPY
+          directLight.color*=canopyOpen;
+        #endif`)
+  }
+  const seen=new Set()
+  scene.traverse(object=>{
+    for(const material of [object.material].flat()){
+      if(!material||seen.has(material)||material.userData.canopy===false)continue
+      seen.add(material)
+      if(!(material.isMeshStandardMaterial||material.isMeshLambertMaterial||material.isMeshPhongMaterial))continue
+      if(material.userData.canopy)continue
+      material.userData.canopy=true
+      const compile=material.onBeforeCompile
+      const key=Object.hasOwn(material,'customProgramCacheKey')?material.customProgramCacheKey:()=>compile.toString()
+      material.onBeforeCompile=function(shader,renderer){
+        compile.call(this,shader,renderer)
+        Object.assign(shader.uniforms,canopyUniforms)
+        shader.fragmentShader='#define UNDER_CANOPY\n#define CANOPY_TAPS 6\n'+shader.fragmentShader.replace('#include <common>','#include <common>\n'+canopyShade)
+      }
+      material.customProgramCacheKey=function(){return key.call(this)+'|canopy'}
+      material.needsUpdate=true
+    }
+  })
+}

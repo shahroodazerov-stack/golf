@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { sky, skyLookup, prepareSky, AIR } from './sky.js'
+import { World } from './world.js'
 import { focusRadius } from './focus.js'
 
 // The scene is drawn once into a linear, multisampled HDR surface. The
@@ -330,12 +331,12 @@ const develop=/* glsl */`
     vec3 soft=texture2D(picture,at+vec2(pixel.x,0.)).rgb+texture2D(picture,at-vec2(pixel.x,0.)).rgb+
       texture2D(picture,at+vec2(0.,pixel.y)).rgb+texture2D(picture,at-vec2(0.,pixel.y)).rgb;
     vec3 log_=log2(col+.02),mean=log2(soft*.25+.02);
-    col=max(vec3(0.),exp2(log_+clamp(log_-mean,-.5,.5)*.42)-.02);
+    col=max(vec3(0.),exp2(log_+clamp(log_-mean,-.5,.24)*.42)-.02);
     col=mix(col,texture2D(glare,at).rgb,bloom);
     col+=shaftColor*shaftGain*texture2D(shafts,at).r;
     float metered=texture2D(exposureMap,vec2(.5)).r;
-    float stops=clamp(-1.71-metered,-1.5,1.5);
-    col*=compensation*exp2(automatic*stops*.62*1.442695);
+    float stops=clamp(-1.46-metered,-1.5,1.5);
+    col*=1.13*compensation*exp2(automatic*stops*.62*1.442695);
     col*=1.-.42*field*field*4.-.2*field;
     col=agx(col);
     // Photosite noise is strongest in the shadows and gone in the whites.
@@ -395,6 +396,7 @@ export class Pipeline{
     this.lastRotation=new T.Quaternion()
     this.point=new T.Vector3()
     this.passes=[]
+    this.world=new World(renderer,tier)
     const depth={depths:{value:null},unproject:{value:new T.Matrix4()},range:{value:new T.Vector2(.04,3000)}}
     this.depth=depth
     const q=this.tier
@@ -468,12 +470,14 @@ export class Pipeline{
 
   // focus: {object, aperture}. dt: seconds since the last frame, or
   // undefined for a still, which meters and exposes without any history.
-  render(scene,camera,{light,focus,dt,time=0,exposure=1,haze=1,automatic=1,shutter=.5}={}){
+  render(scene,camera,{light,focus,dt,time=0,exposure=1,haze=1,automatic=1,shutter=.5,ball,wind}={}){
     const renderer=this.renderer,q=this.tier
     const output=renderer.getRenderTarget()
     const {x:w,y:h}=renderer.getDrawingBufferSize(this.size)
     this.allocate(Math.round(w*q.scale),Math.round(h*q.scale))
     const outdoors=prepareSky(renderer,scene,light)
+    camera.updateMatrixWorld()
+    this.world.prepare(scene,camera,{light,time,height:this.height,ball,wind})
     const tone=renderer.toneMapping
     renderer.toneMapping=T.NoToneMapping
     renderer.setRenderTarget(this.hdr)

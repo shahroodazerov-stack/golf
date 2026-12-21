@@ -8,7 +8,7 @@ import { Replay } from './game/replay.js'
 import { RADIUS,clamp } from './game/physics.js'
 import { controls } from './game/input.js'
 import { terrain, shadeMap } from './render/terrain.js'
-import { lighting, forest, preloadForest, ocean } from './render/landscape.js'
+import { lighting, forest, ocean } from './render/landscape.js'
 import { courseLight, onPeninsulaTee, teeAdaptation } from './render/shadows.js'
 import { PinFlag } from './render/flag.js'
 import { mesh,disposeScene } from './render/common.js'
@@ -24,10 +24,12 @@ import { WaterImpact } from './render/water-impact.js'
 import { SandSpray } from './render/sand.js'
 import { cameraPose } from './render/director.js'
 import { coast } from './render/coast.js'
-import { foreground, greenRough } from './render/vegetation.js'
+import { foreground } from './render/vegetation.js'
 import { gallery,galleryReaction,loadFans } from './render/gallery.js'
 import { Pipeline } from './render/pipeline.js'
 import { preloadSkies, sunlight } from './render/sky.js'
+import { loadGrove, raise } from './render/trees.js'
+import { World, preloadGround } from './render/world.js'
 import { Dissolve } from './render/dissolve.js'
 import { Sound } from './audio/sound.js'
 import { HUD } from './ui/hud.js'
@@ -60,7 +62,6 @@ const game={round,scene,camera,renderer,pipeline,hud,sound,help:false,draw,
 }
 const playback=params.has('replay') || (params.has('frame') && round.hole===1)
 if(playback){
-  preloadForest()
   game.replay=new Replay(round)
   game.dissolve=new Dissolve(renderer.domElement)
   game.replay.seek(params.has('frame') ? Number(params.get('frame'))||0 : 0)
@@ -75,33 +76,39 @@ if(playback){
 }
 const input=controls(game)
 let golfer,ground,waves,light,ball,tracer,sandSpray,splash,course,flag,shade
-const [asset,fans,trunk,rocks]=await Promise.all([loadPlayer(),loadFans(),fetch(import.meta.env.BASE_URL+'assets/trunk.json').then(r=>r.json()),fetch(import.meta.env.BASE_URL+'assets/outcrop.json').then(r=>r.json())])
+const [asset,fans,rocks]=await Promise.all([loadPlayer(),loadFans(),fetch(import.meta.env.BASE_URL+'assets/outcrop.json').then(r=>r.json()),loadGrove()])
 let crowd,caddie,insert
 preloadSkies()
+preloadGround()
 
 function build(){
   if(course){
     golfer.skeleton.dispose()
     caddie?.actor.skeleton.dispose()
     shade.map.dispose()
+    pipeline.world.field.detach()
+    World.release(scene)
     disposeScene(scene)
   }
   const c=course=round.course
+  scene.userData.coastal=!!c.coast
   light=lighting(scene,c)
   golfer=new Golfer(scene,asset)
   caddie=game.replay && [1,4,6,8,16,17].includes(c.number) ? new Caddie(scene,asset) : null
   shade=shadeMap(c)
-  forest(scene,c,shade)
-  foreground(scene,c,trunk)
-  if(c.number===6||c.number===12||c.number===16)greenRough(scene,c)
+  forest(scene,c)
+  foreground(scene,c)
   crowd=gallery(scene,c,fans,shade)
   ground=terrain(scene,c,shade)
   waves=ocean(scene,c,light.userData.direction)
   coast(scene,c,rocks)
+  raise(scene)
   tracer=new Tracer(scene)
   sandSpray=new SandSpray(scene)
   splash=undefined
+  // The turf traces the shade of the ball itself.
   ball=mesh(scene,new T.SphereGeometry(RADIUS,32,20),0xfffef9)
+  ball.castShadow=false
 
   flag=new PinFlag(scene,c)
   Object.assign(game,{golfer,c})
@@ -117,7 +124,7 @@ window.addEventListener('resize',resize)
 resize()
 build()
 function cutaway(name){
-  return name==='club'?new Clubhouse(asset):new Broadcast(name,fans,rocks,trunk)
+  return name==='club'?new Clubhouse(asset):new Broadcast(name,fans,rocks)
 }
 const firstView=broadcastAt(round.replay?.frame)
 if(firstView?.name&&!firstView.course)insert=cutaway(firstView.name)
@@ -192,7 +199,7 @@ function renderView(showOverlay){
     pose??=shotPose(r,time,height)
     golfer.update(r.origin,r.aim,r.club,r.type,time,r.power,height,pose,c)
   }
-  const onBank=courseLight(light,r,cue,player)
+  courseLight(light,r,cue,player)
   if(c.number===1){
     if(openingReaction){
       const direction=light.userData.direction
@@ -237,7 +244,6 @@ function renderView(showOverlay){
     light.position.copy(direction).multiplyScalar(72).add(light.target.position)
   }
   sunlight(light)
-  ground.lightDir.value.copy(light.userData.direction)
   ball.position.copy(r.current)
   const wet=r.ball?.phase==='penalty'&&r.ball.lie==='Water'
   ball.visible=!wet&&!exchange&&!openingReaction&&r.ball?.phase!=='holed'
@@ -250,8 +256,7 @@ function renderView(showOverlay){
   }
   ball.scale.setScalar(clamp(camera.position.distanceTo(ball.position)*.086,1,4))
   ground.ball.value.copy(ball.position)
-  ground.rollShadow.value=Number(c.number===2&&r.putt||onBank)
-  ball.castShadow=!ground.rollShadow.value
+  ground.ballSize.value=RADIUS*ball.scale.x
   // Keep the break lines under the putter through the backswing. They
   // clear over the final recorded frame before the club meets the ball.
   const readGreen=!(frame>=24143&&frame<24422||frame>=31018&&frame<31296)&&!clip
@@ -261,8 +266,8 @@ function renderView(showOverlay){
   ground.showGrid.value=!readGreen?0:grid?1:windingUp?clamp(-30*r.swingTime,0,1):0
   ground.clock.value=r.time
   flag.update(r.time,!openingReaction&&!exchange&&!r.putt&&cue?.name!=='bluff'&&cue?.name!=='lastGreen'&&(clip?.scene!=='walk'||clip.reverse),c.number===1&&r.type==='Chip')
-  ground.pinShade.value=Number((c.number===6||c.number===9||c.number===17)&&flag.root.visible)
-  if((c.number===9||c.number===17)&&flag.root.visible)flag.tip(ground.fly.value)
+  ground.pinShade.value=Number(flag.root.visible)
+  if(flag.root.visible)flag.tip(ground.fly.value)
   if(waves)waves.value=r.time
   crowd.time.value=r.time
   crowd.cheer.target.value.copy(r.current)

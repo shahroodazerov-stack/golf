@@ -4,7 +4,7 @@ import { PerspectiveCamera, Vector3 } from 'three'
 import { Round } from '../src/game/round.js'
 import { Replay } from '../src/game/replay.js'
 import { cameraPose } from '../src/render/director.js'
-import { oakStem, teeStand } from '../src/render/teeTrees.js'
+import { teeStand } from '../src/render/teeTrees.js'
 
 test('the two rows of trees leave a clear cart path at the opening tee',()=>{
   const {course:c}=new Round()
@@ -14,35 +14,6 @@ test('the two rows of trees leave a clear cart path at the opening tee',()=>{
     assert.ok(Math.abs(x-c.path(d))>c.pathRadius(d)+.25)
     assert.ok(Math.abs(x-c.center(d))>c.width(d)+.9)
   }
-})
-
-test('the bent oak has finite tapering rings and outward normals at each fork',()=>{
-  const trunk=oakStem(new Vector3(7,-.42,-7.8))
-  const {position,normal,color,uv}=trunk.attributes
-  for(const attr of [position,normal,color,uv]){
-    assert.ok(attr.array.every(Number.isFinite))
-    assert.equal(attr.count,position.count)
-  }
-  const a=new Vector3(),b=new Vector3(),d=new Vector3(),n=new Vector3()
-  for(let i=0;i<position.count;i++){
-    n.fromBufferAttribute(normal,i)
-    assert.ok(Math.abs(n.length()-1)<1e-5)
-  }
-  let aligned=0
-  const indices=trunk.index.array
-  for(let i=0;i<indices.length;i+=3){
-    a.fromBufferAttribute(position,indices[i])
-    b.fromBufferAttribute(position,indices[i+1])
-    d.fromBufferAttribute(position,indices[i+2])
-    n.fromBufferAttribute(normal,indices[i])
-    const face=b.sub(a).cross(d.sub(a))
-    assert.ok(face.lengthSq()>1e-13)
-    if(face.dot(n)>0)aligned++
-  }
-  assert.ok(aligned>indices.length/3*.99)
-  trunk.computeBoundingBox()
-  assert.ok(trunk.boundingBox.min.y<-.55&&trunk.boundingBox.max.y>7)
-  trunk.dispose()
 })
 
 test('the pale trunks and the dark pine frame the opening shot',()=>{

@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { random } from '../game/course.js'
-import { treeAtlas } from './treeAtlas.js'
+import { plant } from './trees.js'
 
 // Coordinates follow the approach to the first pin, with positive v beyond
 // the cup. This is also the local basis of the traps and the gallery ropes.
@@ -232,49 +232,7 @@ function woodlandFloor(scene,c){
   scene.add(new T.Mesh(geometry,new T.MeshBasicMaterial({vertexColors:true})))
 }
 
-export function woodland(scene,c,shade){
+export function woodland(scene,c){
   woodlandFloor(scene,c)
-  const trees=woodlandPlan(c)
-  for(const {x,d,h,w} of trees){
-    if(d<c.length+72&&x<144)shade.shadow(x,-d,h,.48*w)
-  }
-  treeAtlas(scene,trees,{
-    pin:{value:new T.Vector2(c.turn,-c.length)},
-    chipExposure:scene.userData.chipExposure??{value:1}
-  },`
-      attribute vec2 tile;
-      varying vec2 st, tileOrigin;
-      varying vec3 tint;
-      varying float haze;
-      uniform vec2 pin;
-      uniform float chipExposure;
-      void main(){
-        vec3 center=instanceMatrix[3].xyz;
-        float approach=1.-smoothstep(18.,108.,distance(cameraPosition.xz,pin));
-        float station=dot(center.xz-pin,vec2(.537,-.844));
-        float descent=approach*smoothstep(.086,.175,viewMatrix[1].z)
-          *(1.-smoothstep(4.,12.,cameraPosition.y));
-        if(station>450.){
-          // Register the skyline with the elevated and ground-level
-          // views of the sky. All closer trees remain grounded.
-          float ground=approach*(1.-smoothstep(.037,.142,viewMatrix[1].z));
-          float slope=dot(center.xz-pin,vec2(.844,.537))/station;
-          float bowl=1.-smoothstep(.12,.411,slope);
-          float lift=.020*smoothstep(2.,13.,cameraPosition.y)-.023*approach
-            +(.019+.016*bowl)*ground;
-          float ridge=smoothstep(502.,573.,station);
-          center.y+=cameraPosition.y+station*(lift+.057*descent*ridge);
-        }
-        vec3 eye=cameraPosition-center;
-        vec3 right=normalize(vec3(eye.z,0.,-eye.x));
-        vec3 world=center+right*position.x*instanceMatrix[0][0];
-        world.y+=position.y*instanceMatrix[1][1];
-        gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);
-        st=uv;
-        tileOrigin=tile;
-        float exposure=approach*(.076+.924*chipExposure)*(1.-.61*smoothstep(4.,13.,cameraPosition.y));
-        tint=instanceColor*(.77+.42*uv.y)*(.96+1.08*exposure);
-        haze=smoothstep(80.,310.,length(eye))*(.072+.333*exposure+.051*descent);
-      }`,
-  new T.Vector3(.245,.328,.188))
+  for(const {x,d,y,h,w,light} of woodlandPlan(c))plant(scene,{x,y,z:-d,h:1.05*h,w,light})
 }
