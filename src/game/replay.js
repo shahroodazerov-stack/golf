@@ -130,7 +130,7 @@ export const shots=[
 
   // Thirteenth. The drive runs through the gap between four bunkers.
   // A short birdie attempt leaves a second putt to save par.
-  {start:26623,scout:[26983,27076],contact:27123.5,cut:27283,power:1,aim:.0532932766056,loft:driverTeeLoft[13],club:0,
+  {start:26623,scout:[26983,27076],contact:27123.5,cut:27283,power:1,aim:teeAim[13],loft:driverTeeLoft[13],club:0,
     target:296,adjust:[27025,27068,297,100],addressPower:100,meter:{face:0,path:0,power:100,transition:'PERFECT'}},
   {start:27572,scout:[27592,27724],contact:27768.5,cut:27905,power:.98,offset:.01040992661,loft:4.828548592,club:11,
     target:109,addressPower:99,adjust:[27665,27711,109,100],meter:{face:-7.15,path:0,power:98,transition:'UNDERSWING'}},

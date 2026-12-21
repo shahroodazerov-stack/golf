@@ -122,6 +122,17 @@ export function lighting(scene,c) {
         front+=.23*(1.-smoothstep(.022,.186,dir.y));
         col=mix(front,dome+.138*veil+.074*(1.-smoothstep(.08,.31,dir.y)),toward);
         ` : ''}
+        ${c.number===13?`
+        float altitude=asin(dir.y);
+        float yaw=atan(dir.x,-dir.z);
+        vec2 wind=vec2(.181-.193*yaw,.376+1.56*altitude-.024*yaw);
+        float wisps=smoothstep(.29,.77,texture2D(env,wind,2.2).r);
+        wisps*=.42+.71*texture2D(env,vec2(.23-.18*yaw,.557+.4*altitude),1.76).r;
+        vec3 air=mix(vec3(.657,.745,.752),vec3(.112,.286,.491),smoothstep(-.081,.541,altitude));
+        air+=vec3(.114,.102,.095)*wisps*(1.-smoothstep(.221,.53,altitude));
+        air+=vec3(.302,.242,.206)*exp(-8.3*r)+.619*exp(-8870.*r*r);
+        col=mix(col,air,smoothstep(.4,.913,-dir.z));
+        `:''}
         ${c.number===10?`
         float elevation=asin(dir.y);
         float azimuth=atan(dir.x,dir.z);
@@ -165,8 +176,8 @@ export function lighting(scene,c) {
   // so it moves with camera pan and respects the current field of view.
   const glow=new T.ShaderMaterial({
     // The sky shader has already integrated the glow of the morning
-    // sun. Apply veiling glare only to the foreground on the first, ninth and tenth.
-    transparent:true,depthTest:first||c.number===9||c.number===10,depthFunc:T.GreaterDepth,depthWrite:false,
+    // sun. Apply veiling glare only to the foreground on shots facing the low sun.
+    transparent:true,depthTest:first||c.number===9||c.number===10||c.number===13,depthFunc:T.GreaterDepth,depthWrite:false,
     blending:first?T.CustomBlending:T.AdditiveBlending,
     blendSrc:T.OneFactor,blendDst:T.OneMinusSrcAlphaFactor,
     uniforms:{onBank,sun:{value:direction}},
@@ -209,6 +220,10 @@ export function lighting(scene,c) {
         float haze=smoothstep(.88,.97,sun.z);
         float veil=.186*exp(-13.*d*d)+.024*exp(-3.1*d);
         gl_FragColor=vec4(vec3(1.,.72,.39),strength*(mix(scatter,veil,haze)+.078*ghost));
+        ` : c.number===13 ? `
+        float low=smoothstep(.96,.994,-viewSun.z);
+        float veil=.284*exp(-10.4*d*d)+.115*exp(-14.*d);
+        gl_FragColor=vec4(vec3(1.,.672,.296),strength*mix(.68*scatter,veil,low));
         ` : 'gl_FragColor=vec4(vec3(1.,.74,.34),strength*(scatter+.105*ghost));'}
       }`
   })
@@ -254,7 +269,7 @@ export function updateLight(light,c,origin,round){
   if(c.number===13){
     const intoGreen=smooth(150,55,origin.distanceTo(c.pin))
     const green=smooth(22,7,origin.distanceTo(c.pin))
-    direction.set(.074+.032*intoGreen-.043*green,.145+.009*green,-1).normalize()
+    direction.set(.048+.023*intoGreen-.008*green,.207-.109*intoGreen+.056*green,-1).normalize()
     light.intensity=7.91
   }
   if(c.number===12){
@@ -435,6 +450,8 @@ export function forest(scene,c,shade) {
       h*=.81
     }
     if(c.number===13){
+      if(d>166&&d<344&&x<93)return
+      if(d<94&&x>0)h*=.67
       if(d<53&&x>0||d>185&&x<c.center(d)&&d<c.length+44)return
       if(d>280&&d<c.length+39&&x<c.turn+37)return
       if(d>=c.length+39&&x<c.turn+24){h*=.21;w*=.39}
@@ -713,8 +730,13 @@ export function forest(scene,c,shade) {
   }
   if(c.number===13){
     for(let i=0;i<125;i++){
-      const x=c.turn+31+29*rng(),d=c.length-103+158*rng(),h=9+13*rng()
+      const d=c.length-103+158*rng()
+      const x=c.turn+31+29*rng()+45*smooth(369,313,d),h=8+11*rng()
       forest.push({x,d,y:c.height(x,-d),h,w:h*.91,type:i%3,light:.86})
+    }
+    for(let i=0;i<48;i++){
+      const d=362+28*rng(),x=51+1.2*i,h=7+11*rng()
+      forest.push({x,d,y:c.height(x,-d),h,w:h*1.06,type:i%3,light:.74})
     }
     for(let i=0;i<77;i++){
       const x=c.turn-127+1.81*i,d=c.length+54+44*rng(),h=2.5+3*rng()

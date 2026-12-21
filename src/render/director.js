@@ -510,12 +510,12 @@ function lowWedgeView(r){
 
 function chaseLanding(camera,r,elapsed,wedge=false){
   const {firstBounce,landing}=r.predicted
-  const opening=r.hole===1,ninth=r.hole===9,sixteenth=r.hole===16
-  // A drive into the sixteenth traps needs the same clearance over
+  const opening=r.hole===1,ninth=r.hole===9,thirteenth=r.hole===13,sixteenth=r.hole===16
+  // A drive into a bunker needs the same clearance over
   // the near lip as a drive that skips in off the short grass.
-  if(!landing||!wedge&&!sixteenth&&r.course.surface(landing.x,landing.z)!=='Fairway')return false
-  const track=wedge?ninthWedge:opening?firstShelf:ninth?ninthDrive:sixteenth?sixteenthDrive:ledge
-  const frame=30*(elapsed-firstBounce)+(wedge?-.138886:opening?-.041:ninth?-.266:sixteenth?.226406:.121)
+  if(!landing||!wedge&&!sixteenth&&!thirteenth&&r.course.surface(landing.x,landing.z)!=='Fairway')return false
+  const track=wedge?ninthWedge:opening?firstShelf:ninth?ninthDrive:thirteenth?thirteenthDrive:sixteenth?sixteenthDrive:ledge
+  const frame=30*(elapsed-firstBounce)+(wedge?-.138886:opening?-.041:ninth?-.266:thirteenth?-.04448:sixteenth?.226406:.121)
   const [,right,height,back,yaw,pitch,focal]=samplePath(track,clamp(frame,track[0][0],track.at(-1)[0]))
   // Smooth the horizontal velocity through each impact. Leave height
   // entirely to the camera path so the ball arcs freely in the frame.
@@ -551,19 +551,19 @@ function chaseLanding(camera,r,elapsed,wedge=false){
   const dx=ball.x-eye.x,dz=ball.z-eye.z
   eye.y=Math.max(eye.y,course.height(eye.x,eye.z)+.86)
   // A narrow sand lip can pass between adjacent terrain samples.
-  const rays=sixteenth&&r.predicted.lie==='Bunker'?64:ninth||sixteenth?32:16
+  const rays=(sixteenth||thirteenth)&&r.predicted.lie==='Bunker'?64:ninth||thirteenth||sixteenth?32:16
   for(let j=1;j<rays;j++){
     const t=j/rays
     const shelf=course.height(eye.x+t*dx,eye.z+t*dz)
     eye.y=Math.max(eye.y,(shelf+.018-ball.y*t)/(1-t))
   }
   const tilt=Math.atan2(ball.y-eye.y,Math.hypot(dx,dz))
-  camera.fov=2*Math.atan(180/(wedge?focal:opening?534.49:ninth?446.388625:sixteenth?587.252996:478.5414))*180/Math.PI
+  camera.fov=2*Math.atan(180/(wedge?focal:opening?534.49:ninth?446.388625:thirteenth?488.440954:sixteenth?587.252996:478.5414))*180/Math.PI
   const limit=(opening?.247:sixteenth?.218:.274)-.231*turn*smooth(.8,1.9,elapsed-firstBounce)
   // Keep the rightward run inside the crop on tall phone screens.
   const pan=aim+yaw
   const offset=Math.atan2(dx,-dz)-pan
-  const correction=Math.atan2(Math.sin(offset),Math.cos(offset))*Math.max(0,1-camera.aspect/(ninth?1.23:.56))
+  const correction=Math.atan2(Math.sin(offset),Math.cos(offset))*Math.max(0,1-camera.aspect/(ninth?1.23:thirteenth?.88:.56))
   camera.rotation.set(clamp(pitch,tilt-limit,tilt+limit),-pan-correction,0)
   return true
 }
@@ -818,18 +818,41 @@ function bunkerCamera(camera,r){
 
 // High view between the bunkers, then a low push alongside the rolling
 // ball. The drift to camera left reverses before the end of the shot.
+// Crane position relative to the smoothed horizontal flight, in
+// metres and radians. Phase zero is the first fairway impact.
 const thirteenthDrive=[
-  [27283,.047,-.544,44.3,320,225],[27285,.047,-.559,43.1,320,223],
-  [27300,.045,-.66,36.2,319,216],[27315,.046,-.78,32.9,319,205],
-  [27330,.047,-.917,26.6,319,197],[27345,.047,-.856,17.9,318,170],
-  [27360,.05,-.493,14.5,328,181],[27375,.03,-.279,12.8,294,192],
-  [27390,.016,-.21,12,273,205],[27405,.008,-.176,11.3,259,221],
-  [27420,.009,-.173,10.7,254,226],[27435,.006,-.17,10.2,248,229],
-  [27450,.002,-.167,9.95,248,233],[27465,.002,-.165,9.72,251,238],
-  [27480,.002,-.164,9.41,259,246],[27495,.002,-.161,9.12,271,257],
-  [27510,.002,-.16,8.96,283,266],[27525,.002,-.16,8.64,298,271],
-  [27540,.002,-.16,8.47,312,276],[27555,.002,-.16,8.41,318,278],
-  [27572,.002,-.16,8.41,320,278]
+  [-50,-2.368664,35.977441,24.300651,0.097147,-0.427343],
+  [-48,-2.37271,36.118767,24.707808,0.097625,-0.454157],
+  [-42,-2.365063,36.632148,25.766053,0.09435,-0.517123],
+  [-33,-2.239635,35.414094,27.624606,0.081995,-0.529986],
+  [-24,-2.155584,31.941154,29.428369,0.075352,-0.522074],
+  [-14,-2.169935,27.623558,31.025354,0.071865,-0.526626],
+  [-6,-2.234097,24.36577,31.858482,0.072525,-0.542057],
+  [0,-2.15786,21.821897,31.6948,0.071728,-0.557877],
+  [6,-1.765499,19.170298,29.389917,0.069702,-0.560248],
+  [12,-1.319761,16.26087,26.598966,0.063966,-0.542717],
+  [18,-0.806356,13.251213,23.700517,0.057423,-0.507274],
+  [24,-0.362087,10.273809,20.639138,0.049044,-0.457782],
+  [30,-0.080444,7.514691,17.268333,0.042241,-0.397587],
+  [36,0.193527,5.280379,13.583793,0.040509,-0.343818],
+  [42,0.242425,4.146547,10.504295,0.032084,-0.305393],
+  [48,0.798884,3.808959,8.630485,0.020957,-0.271705],
+  [55,0.729329,2.862408,8.694647,0.010595,-0.235861],
+  [64,1.120522,3.274577,9.470367,0.015537,-0.203417],
+  [73,1.273003,3.12515,10.072647,0.009327,-0.191178],
+  [81,1.347417,3.115308,9.992144,0.0109,-0.184552],
+  [89,1.406315,3.063154,10.115617,0.010059,-0.179181],
+  [98,1.464018,2.997298,10.151504,0.004798,-0.174269],
+  [109,1.466303,2.741437,9.99432,0.003866,-0.170342],
+  [121,1.520765,2.773992,9.924136,-0.0003,-0.169236],
+  [137,1.264053,2.816768,9.416318,0.001709,-0.167293],
+  [154,1.074552,2.962894,9.394484,0.001494,-0.164042],
+  [170,0.786007,3.031236,8.998951,0.000297,-0.162578],
+  [186,0.481149,3.061026,8.495941,0.002133,-0.163711],
+  [199,0.230684,3.050598,8.072542,0.002283,-0.16492],
+  [211,0.055933,3.030568,7.84859,0.00332,-0.165316],
+  [223,0.001491,3.028909,7.799255,0.002774,-0.165037],
+  [238,-0.012905,3.015291,7.839901,0.002238,-0.163884]
 ]
 const thirteenthWedge=[
   [27905,.197,-.579,31.83,296,222],[27915,.203,-.646,31.44,295,186],
@@ -1372,7 +1395,6 @@ function chase(camera,r,elapsed){
   if(shot===48)return trackingCamera(camera,r,fourteenthDrive,v(-188.43,-7.888,190.828),417.35)
   if(shot===49)return trackingCamera(camera,r,fourteenthWood,v(-14.274,3.187,-.89),528.53)
   if(shot===50)return landingCamera(camera,r,fourteenthPitch)
-  if(shot===44)return landingCamera(camera,r,thirteenthDrive)
   if(shot===45)return landingCamera(camera,r,thirteenthWedge)
   if(shot===41)return trackingCamera(camera,r,twelfthIron,v(-5.534,2.992,-8.613),520)
   if(shot===37)return trackingCamera(camera,r,eleventhDrive,v(-20.45883980,-0.97317118,86.62572364),437.350644)
@@ -1381,7 +1403,7 @@ function chase(camera,r,elapsed){
   if(shot===35)return landingCamera(camera,r,tenthWedge)
   if(lowWedgeView(r))return chaseLanding(camera,r,elapsed,true)
   const wood=(r.hole===1||r.hole===8||r.hole===16)&&r.club.index===1
-  const driver=r.hole===9&&r.club.index===0&&r.predicted.phase!=='penalty'
+  const driver=(r.hole===9||r.hole===13)&&r.club.index===0&&r.predicted.phase!=='penalty'
   if((wood||driver)&&r.lie==='Tee Box'&&chaseLanding(camera,r,elapsed))return
   if(shot===26)return eighthIron(camera,r)
   if(!r.replay&&r.course.coast&&r.predicted.phase==='penalty'&&
@@ -1418,6 +1440,8 @@ export function cutTime(r){
   }
   if(r.hole===16&&r.lie==='Tee Box'&&r.club.index===1&&r.predicted.firstBounce>4)
     return r.predicted.firstBounce-57.226407/30
+  if(r.hole===13&&r.lie==='Tee Box'&&r.club.index===0&&r.predicted.firstBounce>4)
+    return r.predicted.firstBounce-49.95552/30
   if(r.hole===10&&reverseView(r))return r.predicted.firstBounce-50.5/30
   if(r.hole===11&&reverseView(r))return r.predicted.firstBounce-34.870586/30
   if(lowWedgeView(r))return r.predicted.firstBounce-36.864239/30
@@ -1503,6 +1527,11 @@ const tenthFlight=[0,211,[
   [61,18.9,41.3],[78,16.6,40.9],[100,12.9,37.4],[124,9.9,32.3],[145,7.5,26.6],[160,5.7,21.9]
 ]]
 
+const thirteenthFlight=[0,209.45,[
+  [0,0,0],[4,-.4,3.1],[9,-2.6,13.8],[14,-5.1,24.5],[21,-7.2,33],
+  [31,-8.5,37.9],[45,-8.9,40.5],[61,-8.7,41.4],[78,-8.1,41.1],[100,-6.6,37.9],
+  [124,-5.3,33.1],[145,-4,27.4],[159,-3.2,23.2]
+]]
 const eleventhFlight=[0,184.375,[
   [0,0,0],[4,.3,2.3],[9,2,12.4],[14,4.1,23.5],[21,5.7,32.5],[31,6.4,37.8],[45,6.4,40.7],
   [61,5.7,42.2],[78,4.8,42.7],[100,3.2,40.2],[124,2.2,35.6],[145,1.5,30.1],[150,1.4,28.9]
@@ -1511,7 +1540,7 @@ const eleventhFlight=[0,184.375,[
 function ironPanTilt(r,t){
   if(!t)return [0,0]
   const i=r.club.index
-  const driver=r.hole===10?tenthFlight:eleventhFlight
+  const driver=r.hole===10?tenthFlight:r.hole===13?thirteenthFlight:eleventhFlight
   const [club,duration,path]=i===0?driver:i===1?sixteenthFlight:i===11?highWedges[r.hole]:irons[r.hole]??irons[i<=3?3:i<=6?8:17]
   // A short flight comes back down sooner. Keep the initial move
   // synchronized with the hands as they follow the ball up.
@@ -1540,7 +1569,7 @@ export function cameraPose(camera,round) {
   const iron=r.type==='Full'&&r.club.index>=2&&r.club.index<=10
   const high=r.club.index===11&&r.type==='Full'&&r.lie!=='Tee Box'&&highWedges[r.hole]
   const wood=c.number===16&&r.lie==='Tee Box'&&r.club.index===1
-  const driver=(c.number===10||c.number===11)&&r.lie==='Tee Box'&&r.club.index===0
+  const driver=(c.number===10||c.number===11||c.number===13)&&r.lie==='Tee Box'&&r.club.index===0
   const [pan,lift,rise=0]=iron||high||wood||driver?ironPanTilt(r,t):[
     (wedge?.055:.012)*smooth(.1,1.1,t),
     smooth(0,1.04,t)*(r.putt?.017:wedge||pitchShot?.161:chip?.056:.071)+.008*smooth(1,4,t)
@@ -1593,6 +1622,11 @@ export function cameraPose(camera,round) {
     camera.position.y-=.092
     camera.rotation.x+=.02858
     camera.rotation.y+=.00118
+  }else if(driver&&c.number===13){
+    camera.position.addScaledVector(forward,-0.373146*portrait)
+    camera.position.y-=0.208791
+    camera.rotation.x+=0.061294
+    camera.rotation.y+=0.000821
   }else if(driver)camera.rotation.y+=.0082
   if(wood){
     camera.position.addScaledVector(right,.027*portrait)

@@ -53,8 +53,8 @@ export class Tracer {
         const d=Math.hypot(p.x-r.origin.x,p.z-r.origin.z)
         const t=Math.min(1,d/carry)
         const chord=r.origin.y+t*(r.targetPoint.y-r.origin.y)
-        const bend=(r.hole===18?(tee?.046:.037):r.hole===16?(tee?-.014:-.026):r.hole===15?.021:r.hole===13?(tee?.037:.013):r.hole===11?.005:-.037)*d*Math.sin(Math.PI*Math.sqrt(t))
-        p.y-=(r.hole===18?(tee?.408:.48):r.hole===16?(tee?.48:.44):r.hole===15?(tee?.8:.55):r.hole===13?(tee?.57:.24):r.hole===11?.535:.36)*Math.max(0,p.y-chord)
+        const bend=(r.hole===18?(tee?.046:.037):r.hole===16?(tee?-.014:-.026):r.hole===15?.021:r.hole===13?(tee?-.019:.013):r.hole===11?.005:-.037)*d*Math.sin(Math.PI*Math.sqrt(t))
+        p.y-=(r.hole===18?(tee?.408:.48):r.hole===16?(tee?.48:.44):r.hole===15?(tee?.8:.55):r.hole===13?(tee?.89:.24):r.hole===11?.535:.36)*Math.max(0,p.y-chord)
         p.x+=bend*Math.cos(r.aim)
         p.z+=bend*Math.sin(r.aim)
         return p
@@ -101,9 +101,9 @@ export class Tracer {
     if((r.hole===17||wedge||lob)&&r.state==='swing'&&r.swingTime>-.03)this.mesh.visible=false
     if(!this.mesh.visible)return
     const age=live&&r.ball.bounces?r.ball.time-r.ball.firstBounce:0
-    // The short blue tail fades on the way down the ninth bank.
+    // The short blue tail fades on the descent to the fairway.
     // Clear the pitch mark before the first skip.
-    const bankDrive=chase&&r.hole===9&&r.club?.index===0&&r.lie==='Tee Box'&&r.predicted.firstBounce!=null
+    const bankDrive=chase&&(r.hole===9||r.hole===13)&&r.club?.index===0&&r.lie==='Tee Box'&&r.predicted.firstBounce!=null
     const wood=chase&&r.hole===16&&r.club.index===1&&r.lie==='Tee Box'
     const fade=wood?smooth(.12,.57,age):bankDrive?smooth(-1.04,-.78,r.ball.time-r.predicted.firstBounce):green?smooth(.64,1.36,age):reverse?smooth(.28,1.72,age):bank?smooth(.58,.95,age):0
     const splash=r.type==='Splash'&&live

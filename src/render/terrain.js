@@ -26,7 +26,7 @@ export function surfaceMesh(course) {
       d=243
     }
     rows.push(d)
-    const dense=d<14||course.number===16&&d>220&&d<302||course.number===3&&d>242&&d<285||course.number===2&&d>235&&d<311||d>course.length-28||sixth&&d>240&&d<304||eighth&&d>203&&d<339
+    const dense=d<14||course.number===13&&d>232&&d<321||course.number===16&&d>220&&d<302||course.number===3&&d>242&&d<285||course.number===2&&d>235&&d<311||d>course.length-28||sixth&&d>240&&d<304||eighth&&d>203&&d<339
     if(d<-8||d>course.length+32)d+=course.number===9&&d>0?(d<600?1.12:2.7):3.6
     else d+=dense?.32:.74
   }
@@ -439,8 +439,38 @@ const terrainColor = `
     float shade=max(tower,tree*(.58+.42*branches))*smoothstep(-23.,-21.,rel.y)*(1.-smoothstep(11.,13.,rel.y));
     canopy=mix(canopy,1.-.925*shade,nearGreen);
     base*=mix(vec3(1.23,1.09,.96),vec3(.94,1.14,.95),putting);
-    float path=1.-smoothstep(1.01,1.11,abs(dTee-6.49-.115*q.x));
-    base=mix(base,vec3(.19,.172,.137)*(1.+grain),path);
+    // The tightly mown strip is in shade at the first landing.
+    // The following rise catches the sun below the grandstand.
+    float landing=smoothstep(164.,239.,dTee)*(1.-smoothstep(338.,377.,dTee));
+    float lane=1.-smoothstep(.06,.19,path);
+    float sandMask=1.-smoothstep(-.19,.24,trap);
+    float reach=dTee-.15*q.x+8.*broad;
+    float run=.72*smoothstep(282.,328.,reach)+.28*smoothstep(274.,308.,reach);
+    float flank=smoothstep(33.,55.,q.x+17.*broad);
+    float scrub=rough*flank*landing;
+    vec3 turf=mix(vec3(.387,.506,.435),vec3(1.37,1.57,1.42),run);
+    turf*=1.+.82*mottling+.31*noise+.49*grain;
+    base*=mix(mix(vec3(.78,.84,.81),vec3(1.),nearGreen),turf,landing);
+    base=mix(base,vec3(.09,.075,.029)*(1.+1.64*broad+1.9*mottling+.79*noise),scrub*(1.-smoothstep(56.,86.,q.x+19.*broad)));
+    base=mix(base,vec3(.083,.073,.057)*(1.+.61*grain+.4*noise),lane*(1.-nearGreen));
+    float rope=smoothstep(-12.,1.,q.x+7.*broad);
+    float daylight=mix(.54,.98,rope)*(1.-.79*smoothstep(46.,72.,q.x+8.*broad+.81*(dTee-341.)));
+    canopy=mix(canopy,daylight,landing*(1.-sandMask));
+    float yard=1.-smoothstep(14.,59.,dTee);
+    float corner=smoothstep(2.45,3.71,abs(q.x+.04*dTee)+.16*noise);
+    canopy*=1.-.59*yard*corner;
+    // The high side of each pot bunker shades the back of the sand.
+    float sweep=dTee-1.6*broad;
+    float lip=mix(268.67,282.86,smoothstep(275.,278.,dTee));
+    lip=mix(lip,300.27,smoothstep(291.,293.,dTee));
+    float arc=.047*pow(abs(q.x-43.),2.);
+    float sun=1.-smoothstep(lip-.39,lip+.46,sweep+.042*q.x-1.93-arc);
+    float back=(1.-sun)*smoothstep(22.,33.,q.x);
+    vec3 damp=mix(vec3(.54,.572,.547),vec3(.257,.344,.347),back);
+    base=mix(base,damp*(1.+.93*(sandgrain.g-.45)+.28*grain),landing*sandMask);
+    canopy=mix(canopy,1.-.86*back,landing*sandMask);
+    float crossing=1.-smoothstep(1.01,1.11,abs(dTee-6.49-.115*q.x));
+    base=mix(base,vec3(.19,.172,.137)*(1.+grain),crossing);
   }
   if(twelfthHole>.5){
     // The cypresses shade the pin and the face of the near bunker.

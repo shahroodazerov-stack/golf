@@ -139,7 +139,7 @@ export class HUD {
     if(ball)u.distance.lastElementChild.innerHTML=r.type==='Splash'&&ball.distance<FOOT?
       Math.round(ball.distance*12/FOOT)+' <small>IN</small>':range(ball.distance)
     u.meter.hidden=r.state==='result'||r.state==='complete'||(ball&&ball.time>(r.replay?.index===37?8.14:5.7))
-    const meterOut=r.replay?.index===25?16458:r.replay?.index===30?19285:r.replay?.index===34?21588:r.replay?.index===35?22338:0
+    const meterOut=r.replay?.index===25?16458:r.replay?.index===30?19285:r.replay?.index===34?21588:r.replay?.index===35?22338:r.replay?.index===44?27341:0
     if(meterOut&&ball)u.meter.hidden=frame>=meterOut
     if(hole===18&&r.replay&&ball)u.meter.hidden=frame>=[39274,39928,40454,40820,40913][r.strokes-1]
     if(hole===17&&r.replay&&ball)u.meter.hidden=frame>=37640

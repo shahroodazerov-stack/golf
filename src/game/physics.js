@@ -100,7 +100,10 @@ const flights={
   toweringWood:{center:45,width:30,drag:[.283948,-.096386],lift:[.06,-.018418,.267576],rpm:3200,max:1.5},
   fairwayWood:{center:45,width:30,drag:[.276539,-.13434],lift:[.087207,.14537,.29994],rpm:3200,max:1.5},
   softPitch:{center:13,width:7,drag:[.543917826,-.15],lift:[.532752705,.298032352,-.518579419],rpm:4100,max:1.5},
-  runningDrive:{center:45,width:30,drag:[.2546999,-.0536108],lift:[.06,-.0273601,.193325],rpm:2290,max:1.5},
+  runningDrive:{center:45,width:30,rpm:2290,max:1.5,
+    drag:[.238842180617904,-.0434485721408924,.0801388370172387,-.00527800771499978],
+    lift:[.180422047822125,-.145611830004116,.0217488161910165,.162967990197665]
+  },
   risingWedge:{center:28,width:14,drag:[.3903605,.00095397],lift:[.326994,-.103857,.299659],rpm:10050,max:1.5},
   climbingDrive:{center:45,width:30,drag:[.283538,-.078981],lift:[.081813,.034924,-.093179],rpm:2290,max:1.5},
   openWedge:{center:28,width:14,drag:[.405108,-.103266],lift:[.417587,-.5,.3],rpm:10200,max:1.5},
@@ -202,7 +205,8 @@ function calibratedFlight(index,loft){
       return blendFlight(power,fade,smooth(-1.92,-3.04,loft))
     }
     if(loft<=-1.26)return power
-    const running={curve:flights.runningDrive,velocity:7.5823,mix:smooth(0,-.62,loft),fairway:-0.02943928128}
+    const running={curve:flights.runningDrive,velocity:8.33996460888875,mix:smooth(0,-.62,loft),
+      heading:2.37121657128394,tilt:-1.81494229992949}
     return loft>=-.96?running:blendFlight(running,power,smooth(-.96,-1.26,loft))
   }
   if(index===5 && loft<0)return {curve:flights.lowIron,mix:smooth(0,-1.28,loft),velocity:2.39,green:-0.00086486004}
@@ -296,7 +300,7 @@ export function launch({ club, power = 1, aim = 0, face = 0, path = 0,
   if(flight&&(club.index===0||wood&&profileLoft<0||club.index===2||club.index===8||club.index===9)){
     flight.mix*=smooth(10,0,Math.abs(degrees-nominal))*smooth(.12,.9,power)
   }
-  // The low driver, nine and PW curve back to the right. Blend their
+  // The drives and low irons can turn in either direction. Blend their
   // launch direction and spin axis with the measured speed correction.
   const startAngle=flight?.heading ? flight.heading*flight.mix : 0
   const axis=flight?.tilt ? flight.tilt*flight.mix : 0

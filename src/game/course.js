@@ -41,7 +41,7 @@ const drives = [
   [[263,-22,5,11],[268,-19,4,6],[278,-19,5,6]],
   [],
   [],
-  [[263,16.7,5.71,4.12],[270.5,15.9,4.59,4.08],[278,12.99,5.91,4.08],[265,-19,3.78,19]],
+  [],
   [[220,-24,4.2,5.9],[202,20,5.1,8.3],[212,20,4.2,7.5],[224,21,6,8.8],[243,17,5,4.2],[260,28,4.2,7.1]],
   [[252,-21,4.6,8],[264,-21,4.16,5.2],[268,-12,3.7,8.1],[276,-21,4.2,4.1],[285,-19,4.6,5.22],[292,-19,3.8,4.8],[324,12,5,5.5]],
   [],
@@ -151,6 +151,13 @@ const fourteenthTraps=sections([
   [[10.3,-6.1,2.45],[12.26,-3.31,3.21],[12.17,.38,2.71],[10.78,4.1,2.53],[11.78,6.22,2.26]]
 ])
 
+// Three separate lips follow the right bank. Across the fairway
+// the long narrow bunker turns with the gallery. Local x, station,
+// half-width, half-length and lateral drift per metre.
+const thirteenthBank=[
+  [41.63,300.89,8.34,8.66,.045],[45.64,284.21,4.37,6.17,-.099],
+  [42.87,269.04,6.27,5.51,.192],[-13.17,276.12,4.49,35.36,.161]
+]
 const thirteenthTraps=sections([
   [[-15.11,-4.13,3.38],[-14.12,-1.78,3.96],[-14.48,1.19,3.6],
    [-13.61,4.13,3.7],[-11.82,6.23,2.75],[-11.36,-4.95,2.83],[-9.96,-6.85,3.22]],
@@ -441,6 +448,10 @@ export class Course {
     }
     if (number===13){
       this.wind.set(.047,0,-.37)
+      this.fairwayContact={
+        floor:.299363114473789,restitution:.876607206888767,knee:5.52592094270708,exponent:3.66592087544721,
+        mark:.0346577821019491,scuff:.0348521752550047,support:1.90118837469456,friction:1.25016389330554
+      }
       this.sun.set(.048,.145,-1).normalize()
     }
     if (number===18){
@@ -718,6 +729,14 @@ export class Course {
       const u=x-this.turn,v=d-this.length
       best=contourSand(fourteenthTraps,.889*u-.458*v,.458*u+.889*v)
     }
+    if(this.number===13&&d>218&&d<330){
+      for(const [cx,cd,w,l,drift] of thirteenthBank){
+        const bend=cx<0?.93*Math.sin(.116*(d-302)):0
+        const u=(x-cx-drift*(d-cd)-bend)/w,v=(d-cd)/l
+        const ripple=.147*Math.cos(4.1*u+cd)*Math.sin(6.2*v)+.086*Math.sin(9.8*u+1.4*v)
+        best=Math.min(best,(Math.hypot(u,v)-1)*Math.min(w,l)+ripple)
+      }
+    }
     if(this.number===13 && Math.abs(d-this.length)<23 && Math.abs(x-this.turn)<23){
       best=contourSand(thirteenthTraps,x-this.turn,d-this.length)
     }
@@ -795,6 +814,12 @@ export class Course {
   cut(x,d) {
     let edge=Math.min(this.teeEdge(x,d),Math.max(12-d,d-this.length,
       Math.abs(x-this.center(d))-this.width(d)))
+    if(this.number===13&&d>159&&d<359){
+      const off=d-299
+      const left=-8.8+.152*off+.014*Math.max(0,off-7)**2
+      const right=35.8+.0048*off*off
+      edge+=(Math.max(left-x,x-right)-edge)*smooth(159,255,d)*smooth(359,312,d)
+    }
     if(this.number===10&&d>256&&d<339){
       const bend=smooth(256,295,d)*smooth(339,329,d)
       const far=-22.68+.14*(d-327)
@@ -876,6 +901,10 @@ export class Course {
     if(this.number===15)return this.center(d)+18.41+17.4*smooth(15,91,d)
 
     if(this.number===14)return this.center(d)-9-23*smooth(9,122,d)-11*smooth(205,304,d)
+    if(this.number===13){
+      const lane=-25.32+.16*(d-256)+20*smooth(318,412,d)
+      return -11.73-12.77*smooth(9,108,d)+.67*Math.sin(.063*d)+(lane+24.5)*smooth(139,231,d)
+    }
     if(this.number===11)return this.center(d)-7.7-19*smooth(9,99,d)
     if(this.number===10)return this.center(d)-6-23*smooth(2,68,d)-1.05*Math.sin(.108*d)
       -(10+10*smooth(5,40,d))*smooth(152,103,d)
@@ -1255,6 +1284,14 @@ export class Course {
       const slope=1.61+.007*(d-267)+1.25*smooth(297,357,d)+cross+.06*grain
       const stretch=smooth(171,244,d)*smooth(369,313,d)
       surround+=(slope-surround)*stretch
+      // The landing sits below a shoulder between the two sets of
+      // traps. The far slope turns the running ball to its left.
+      const along=d-296.8678988136838,across=x-14.343729596073542
+      const bank=smooth(-70,-44,along)*smooth(28,13,along)*smooth(18,9,Math.abs(across))
+      const tilt=.0385353850512464+.0774620312989776*smooth(-25,-9,along)
+      const width=4.16*Math.tanh((across-2.2)/4.16)
+      const grade=.0157036244396997*along+tilt*width-.0786354066168258*(1-smooth(0,11,Math.abs(along+12)))
+      surround+=bank*grade*smooth(0,-6,along)
       const rise=5.38+.26*grain+.082*Math.max(0,u-3)-.036*Math.max(0,-u-13)
       surround+=(rise-surround)*smooth(47,23,Math.hypot(u,v))
       surround-=smooth(3,7,d)*smooth(96,26,d)*1.73
@@ -1419,6 +1456,9 @@ export class Course {
       const shelf=smooth(251,261,d)*smooth(286,281,d)*smooth(5,9,x)*smooth(24,20,x)
       const depth=.76-.64*shelf
       return ground-depth*smooth(1.9,-1.7,bunker)+(.10-.082*shelf)*smooth(1.6,.25,Math.abs(bunker))
+    }
+    if(this.number===13&&d>218&&d<330&&bunker<2){
+      return ground-.68*smooth(1.04,-1.94,bunker)+.096*smooth(1.42,.17,Math.abs(bunker))
     }
     if(this.number===2&&d>252&&d<301&&x>-15&&x<6&&bunker<2){
       return ground-.19*smooth(.7,-1.12,bunker)+.067*smooth(.76,.06,Math.abs(bunker))

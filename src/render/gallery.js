@@ -435,7 +435,6 @@ export function gallery(scene,c,models,shade){
     if(c.number===17&&(d>93||x<0))return
     if(c.number===16&&(d>289||d>90&&d<208||d>206&&x<c.center(d)+1))return
     if(c.number===15&&(d>92||x>0))return
-    if(c.number===13&&d>266&&d<293&&x<c.center(d))return
     if(c.number===14){
       if(d<90&&x>0||d>108&&d<387&&x>c.center(d))return
       if(d>=387&&x>c.center(d)-17)return
@@ -482,7 +481,7 @@ export function gallery(scene,c,models,shade){
     const side=c.coast===1 || c.number===13?-1:1
     const rope=c.number===1?c.path(d)-2.3-rng()*.89:c.center(d)+side*(c.width(d)+4.9+rng()*1.8)
     if(c.number===2&&d>170&&d<311)continue
-    if(c.number===16&&d>190||c.number===10&&d<321)continue
+    if(c.number===16&&d>190||c.number===10&&d<321||c.number===13&&d>233)continue
     fan(rope,d,-side*1.73)
     if(c.number===1 && d>190){
       if(rng()>.19)fan(rope-.64,d+.34,-1.32)
@@ -743,13 +742,17 @@ export function gallery(scene,c,models,shade){
         const d=c.length+(19.7+row*.86)*Math.cos(a)+rng()*.77
         if(rng()>.13&&x<c.turn+1.75)fan(x,d,-a)
       }
-      for(let j=0;j<42;j++){
-        const d=249+j*.84
-        fan(c.center(d)-24.35-row*.72-rng()*.43,d,1.49)
+      // Follow the outside of the long bunker, then turn in
+      // towards the gallery by the scoring tower.
+      for(let j=0;j<184;j++){
+        const d=236+j*.817
+        const edge=-20.77+.159*(d-255)+15*smooth(308,386,d)
+        if(rng()<.09+.15*row)continue
+        fan(edge-row*.74-rng()*.38,d,1.32,undefined,.71)
       }
       for(let j=0;j<33;j++){
-        const d=10+j*.69
-        fan(5.47+d*.16+row*.68+rng()*.27,d,-1.28)
+        const d=5.72+j*.69
+        fan(4.36+d*.091+row*.69+rng()*.23,d,-1.34)
       }
     }
     grandstand(scene,far,rng,c.turn+18.7,c.rise+.67,-c.length-15.32,-.61,15.44,8,tournamentBanner())
@@ -929,9 +932,9 @@ export function gallery(scene,c,models,shade){
     scoringTower(scene,c,c.turn+4.18,c.length+24.14,-.2,13,.823)
     scoringTower(scene,c,19.75,29.9,-.34,12,.57)
     const pieces=new T.Group()
-    for(const [dx,dz,w] of [[11,29,10.13],[32,-54,15.7]]){
+    for(const [dx,dz,w] of [[11,29,10.13],[41,-40,19.8]]){
       const x=c.turn+dx,z=-c.length-dz,y=c.height(x,z)
-      box(pieces,0xdddace,x,y+1.13,z,w,4.38,7.8)
+      box(pieces,0xdddace,x,y+.11,z,w,6.42,7.8)
       const roof=mesh(pieces,new T.ConeGeometry(1,2.24,4),0x4c4a47,x,y+4.38,z)
       roof.rotation.y=Math.PI/4
       roof.scale.set((w+.68)*.707,1,6.15)
