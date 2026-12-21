@@ -648,3 +648,51 @@ test('the post-round lobby carries the fitted driver through the last replay fra
     assert.ok(Math.abs(line.end.distanceTo(palm)-.365)<.001)
   }
 })
+
+test('one rigid lob wedge presents four distinct lofts without changing the grip or head',()=>{
+  const actor=new Golfer(new Scene(),asset)
+  let face,span
+  const point=(part,i)=>new Vector3().fromBufferAttribute(part.geometry.attributes.position,i)
+    .applyMatrix4(part.matrixWorld)
+  for(const h of [RADIUS,RADIUS+.033]){
+    const ball=new Vector3(0,h,0)
+    for(const [type,loft,speed] of [
+      ['Full',52.4,32.45],['Chip',60,12.84],['Pitch',54.7,24.13],['Splash',61.2,19.45]
+    ]){
+      function apply(frame,power=1){
+        actor.update(ball,Math.PI/2,clubs[12],type,frame/30,power,0)
+        actor.root.updateMatrixWorld(true)
+      }
+      apply(-22)
+      const rest=clubClearance(actor,ball)
+      assert.ok(rest.lowest>0&&rest.nearest.distanceTo(ball)>RADIUS+.002,type)
+      apply(0)
+      const {nearest,touch,lowest}=clubClearance(actor,ball)
+      face??=touch
+      assert.equal(touch.material.customProgramCacheKey(),'lob-face')
+      assert.equal(touch,face)
+      const angle=loft*Math.PI/180
+      const expected=ball.clone().addScaledVector(new Vector3(Math.cos(angle),Math.sin(angle),0),-RADIUS)
+      assert.ok(nearest.distanceTo(expected)<.00001,type)
+      assert.ok(lowest>0&&lowest<h-RADIUS+.004,type)
+      const marker=face.worldToLocal(nearest)
+      const grip=actor.club.children.find(part=>part.material.customProgramCacheKey()==='club-grip')
+      for(const frame of [-12,-5,-1,0,.5,5,11,39,80]){
+        apply(frame)
+        const length=point(grip,0).distanceTo(point(face,200))
+        span??=length
+        assert.ok(Math.abs(length-span)<1e-6,type)
+      }
+      function velocity(power){
+        apply(-.001,power)
+        const start=face.localToWorld(marker.clone())
+        apply(.001,power)
+        return face.localToWorld(marker.clone()).sub(start).multiplyScalar(30/.002)
+      }
+      const full=velocity(1),partial=velocity(.45)
+      assert.ok(Math.abs(full.x-speed)<.1&&Math.abs(full.z)<.42,type)
+      assert.ok(full.y<0&&full.y>-1.2,type)
+      assert.ok(partial.x>full.x*.68&&partial.x<full.x*.82,type)
+    }
+  }
+})

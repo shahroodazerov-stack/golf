@@ -3,11 +3,10 @@ import { mesh, texture, disposeScene } from './common.js'
 import { poloMaterial, pantsMaterial, collar, waistband } from './apparel.js'
 import { cap, complexion, sculptFace, smoothSkin } from './portrait.js'
 import { facialTargets, Expression } from './expression.js'
-import { lobBlade, lobHosel, polishedSteel } from './wedgeSteel.js'
 import { driver, threeWood } from './woods.js'
-import { holdClub } from './club-fit.js'
+import { holdClub, setDelivery } from './club-fit.js'
 import { iron } from './iron.js'
-import { putterHead } from './putter.js'
+import { putterHead, putterSteel } from './putter.js'
 import { Hand, handMaterial } from './hands.js'
 import { shoes, plantFoot } from './footwear.js'
 import { tailor, shoulderTargets } from './tailor.js'
@@ -36,38 +35,22 @@ function taper(group,material,a,b,r1,r2,segments=16) {
 // with the lob wedge, or an address with the putter.
 function equipmentFit(index,type,height,rotation,pose){
   if(index<=11&&height>.039)return 'tee'
-  if(index===12&&!rotation)return 'full'
+  if(index===12)return pose.deliveryType??'Chip'
   if(index===13&&type==='Putt'&&!rotation&&(!pose.palm||pose.putterStroke))return 'stroke'
   return 'standard'
 }
 
 function addEquipment(holder,club,fit,height) {
   disposeScene(holder)
-  if(club.index<=11&&club.index!==1){
-    const impact=swingPose(0,club,'Full',1,height)
+  if(club.index<=12&&club.index!==1){
+    const impact=swingPose(0,club,club.index===12?'Chip':'Full',1,height)
     return club.index===0?driver(holder,impact,height):iron(holder,club.index,impact,height)
   }
   const grip=mat(0x191919)
   taper(holder,grip,V(0,-.12,0),V(0,.16,0),.014,.011)
   if(club.index===1)return threeWood(holder,fit==='tee')
-  if(club.index===12){
-    const fullWedge=fit==='full'
-    const steel=polishedSteel('shaft')
-    taper(holder,steel,V(0,.153,0),V(0,.926,0),.005,.0034)
-    // Full swings supply only a shaft direction. Correct for their
-    // different lie and roll at impact without changing either hand.
-    const offset=fullWedge?V(.009,-.0075,0):V()
-    const hosel=mesh(holder,lobHosel(offset),polishedSteel('hosel'))
-    const face=mesh(holder,lobBlade(),polishedSteel('face'))
-    face.position.copy(offset)
-    if(fullWedge)for(const part of [face,hosel]){
-      part.position.applyAxisAngle(up,2.62)
-      part.rotateOnWorldAxis(up,2.62)
-    }
-    return
-  }
   if(club.index===13){
-    const steel=polishedSteel('shaft')
+    const steel=putterSteel()
     taper(holder,steel,V(0,.153,0),V(0,.934,0),.005,.0037)
     putterHead(holder,steel,fit==='stroke')
   }
@@ -269,12 +252,13 @@ export class Golfer {
   update(origin,aim,club,type,time,power,groundY,customPose,course) {
     const pose=customPose??swingPose(time,club,type,power,origin.y-groundY)
     const rotation=pose.clubQ
-    const fit=equipmentFit(club.index,type,origin.y-groundY,rotation,pose)
-    if(this.index!==club.index||this.fit!==fit) {
-      const equipment=addEquipment(this.club,club,fit,origin.y-groundY)
+    const height=origin.y-groundY
+    const fit=equipmentFit(club.index,type,height,rotation,pose)
+    const changed=this.index!==club.index||this.fit!==fit
+    if(this.index!==club.index||changed&&club.index!==12) {
+      const equipment=addEquipment(this.club,club,fit,height)
       this.fitted=typeof equipment==='object'?equipment:null
       this.squareRoll=this.fitted?0:equipment??0
-      this.fit=fit
       this.parts=this.club.children.map(part=>({
         part,position:part.position.clone(),rotation:part.quaternion.clone()
       }))
@@ -282,6 +266,11 @@ export class Golfer {
       this.index=club.index
       this.exposure=null
     }
+    if(club.index===12&&(changed||fit==='Splash'&&Math.abs(this.height-height)>.00001)){
+      setDelivery(this.fitted,swingPose(0,club,fit,1,height))
+      this.height=height
+    }
+    this.fit=fit
     // During a carry the club can roll independently of the hands. Work
     // from its fitted position each time so replay seeks never accumulate.
     const clubQ=rotation??qBetween(up.clone(),pose.shaft.clone())
@@ -292,7 +281,7 @@ export class Golfer {
       const line=V(1,0,0).applyQuaternion(clubQ.clone().invert())
       roll+=Math.atan2(-line.z,line.x)
     }
-    if(!this.fitted&&this.clubRoll!==roll){
+    if(this.clubRoll!==roll){
       const angle=new T.Quaternion().setFromAxisAngle(up,roll)
       for(const {part,position,rotation} of this.parts){
         part.position.copy(position).applyQuaternion(angle)
@@ -326,9 +315,10 @@ export class Golfer {
     this.club.position.copy(grip)
     let handAxis=shaft,handQ=clubQ
     if(this.fitted){
-      handAxis=holdClub(this.club,this.parts,this.fitted,pose,this.root.scale,roll)
+      handAxis=holdClub(this.club,this.fitted,pose,this.root.scale)
       handQ=qBetween(shaft.clone(),handAxis.clone()).multiply(clubQ)
     }else{
+      this.club.matrixAutoUpdate=true
       this.club.quaternion.copy(clubQ)
       this.club.scale.set(1,shaftLength,1)
     }
@@ -357,7 +347,7 @@ export class Golfer {
       const shoulder=from('torso',upper)
       pose.shoulder?.(sign,shoulder)
       const palm=grip.clone().addScaledVector(handAxis,-sign*.043)
-      palm.x+=sign*.012
+      palm.x+=sign*(this.fitted?.009:.012)
       if(!left)palm.lerp(shoulder.clone().add(V(-.019,-.621,.046)),release)
       pose.palm?.(sign,palm)
       const wrist=palm.clone().lerp(shoulder,.139)

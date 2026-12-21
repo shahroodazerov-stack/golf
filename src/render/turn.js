@@ -182,7 +182,7 @@ export function saluteCamera(camera,r,age){
 // The missed pitch cuts to a chest-high close-up. The player drops
 // his gaze, turns to the right and opens his palm before looking back.
 export function pitchReaction(r,age){
-  const p=swingPose(-1,r.club,r.type,r.power,0)
+  const p={...swingPose(-1,r.club,r.type,r.power,0),clubQ:undefined}
   const nod=smooth(15,36,age)*(1-smooth(40,63,age))
   const glance=smooth(42,77,age)*(1-smooth(153,181,age))
   const pivot=smooth(54,88,age)*(1-smooth(157,186,age))
@@ -217,6 +217,7 @@ export function pitchReaction(r,age){
   // along the shaft so the glove stays fixed on the steel.
   // The polished back of the wedge turns toward the lens as he shrugs.
   p.leftGripRoll=-2.05*shrug
+  p.carryByShaft=true
   p.clubRoll=shrug*(2.52+.108*smooth(78,103,age))
   p.shaftLength=.838
   p.grip.addScaledVector(p.shaft,-.591)

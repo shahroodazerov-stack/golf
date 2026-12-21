@@ -3,6 +3,7 @@ import { clamp, smooth, RADIUS } from '../game/physics.js'
 import { chipClub, chipImpact, chipBody, shortChip } from './chip.js'
 import { wedgeBody, wedgeClub } from './wedge.js'
 import { woodBody, woodClub, woodStrike, driverOffset } from './wood.js'
+import { lobFull, lobPitch, fullBody, pitchBody, sandLow, sandHigh } from './lob.js'
 import { CONTACT } from '../game/round.js'
 
 // Base motion for irons. +X points downrange and +Z runs from the feet to the ball.
@@ -110,45 +111,86 @@ export function interpolate(f,keys=opening) {
   })
 }
 
-// A greenside bunker swing starts with a wide open stance. The wrists
-// set early, then uncock as the club cuts under the ball. Use a shorter
-// finish than the full wedge and keep the face open on the way through.
+// Around contact use an arc, with a non-zero angular velocity through
+// the strike. Match the shaft direction and hand path to the measured
+// swing on either side. All speed components are metres per frame.
+const lobLength=.744
+const [,chipX,chipY,chipZ]=chipImpact
+const lobHand=vector(chipX,chipY-RADIUS,chipZ-.558)
+function strikeArc(f,grip,shaft,hand,height,reach,type){
+  const sand=type==='Splash',pitch=type==='Pitch'
+  const extent=sand?.86:.84
+  if(Math.abs(f)>=extent)return
+  const strike=hand.clone().negate().normalize()
+  const tangent=vector(1,0,0).projectOnPlane(strike).normalize()
+  const drive=sand?.114:pitch?.186:.216
+  const speed=sand?.59:pitch?22.8/30:30.5/30
+  const rate=(speed-drive)/(lobLength*tangent.x)
+  const angle=f*(rate-(sand?.027:.035)*f)
+  const arc=strike.multiplyScalar(Math.cos(angle)).addScaledVector(tangent,Math.sin(angle))
+  const weight=1-smooth(sand?.074:.054,extent,Math.abs(f))
+  const along=lobLength*rate
+  hand.x+=drive*f
+  hand.y+=height+((sand?-.024:-.012)-along*tangent.y)*f+(sand?.19:pitch?.262:.082)*f*f
+  hand.z+=reach+((sand?-.013:-.012)-along*tangent.z)*f
+  grip.lerp(hand,weight)
+  shaft.lerp(arc,weight).normalize()
+}
+
+// The two bunker shots have very different wrist sets, though they
+// share the same difficult lie. Keep the upper hand quiet at address
+// and lower the handle after the shorter stroke.
 function splashPose(t,height,power){
-  const reach=.962
-  const takeaway=smooth(-13.2,-4,t)*(1-smooth(-4,-.16,t))
-  const hinge=smooth(-11,-4,t)*(1-smooth(-3.1,0,t))
-  const rotate=smooth(-4.22,5.1,t)
-  const follow=smooth(0,8.36,t)
-  const release=smooth(0,12,t)
-  const settle=smooth(25,57,t)
-  const amount=.84+.17*power
-  const pelvis=vector(.124*rotate-.031*takeaway,.867+.057*follow,-.064)
-  const hipQ=rotation(6,4-23*takeaway+56*rotate,0)
-  const torsoQ=rotation(36-24*follow,-54*takeaway+91*rotate,-7*takeaway+18*follow-11*settle)
-  const headQ=rotation(53-37*release,96*release-6*takeaway,3*follow)
-  const neckQ=torsoQ.clone().slerp(headQ,.51)
-  const address=vector(.024,.737+height*.24,.329)
-  const target=vector(0,height/.906,reach)
-  const shaft=target.clone().sub(address)
-  const shaftLength=shaft.length()
-  const grip=address.clone().lerp(vector(-.48,1.162,.172),takeaway*amount)
-  grip.lerp(vector(.681,1.236,-.351),follow)
-  grip.lerp(vector(.598,1.095,-.344),settle)
-  const angle=2.76*release-2.77*hinge
-  const edge=smooth(4,13,t)
-  shaft.normalize()
-  shaft.x+=Math.sin(angle)*(.77-.51*edge)
-  shaft.y=-.813*Math.cos(angle)
-  shaft.z-=.99*hinge+1.33*smooth(0,6,t)-.62*edge+.11*settle
-  shaft.normalize().lerp(target.sub(grip).normalize(),1-smooth(0,1.5,Math.abs(t))).normalize()
-  const lower=power<.74?smooth(38,76,t):0
-  if(lower){
-    grip.lerp(vector(.451,.94,.061),lower)
-    shaft.lerp(vector(-.99,-.19,.31),lower).normalize()
-    torsoQ.slerp(rotation(6,81,3),lower)
+  const rise=smooth(.055,.291335,height)
+  const reach=.634+.328*rise
+  const strong=smooth(.68,.81,power)
+  const tempo=.32+.68*Math.sqrt(clamp(power/.81,0,1.3))
+  const f=t*(1+(tempo-1)*smooth(-18,-4,t)*(1-smooth(3,22,t)))
+  const keys=interpolate(f,sandLow)
+  if(f<10.5){
+    const high=interpolate(f,sandHigh)
+    const weight=strong*(1-smooth(6,10.5,f))
+    for(let i=1;i<keys.length;i++)keys[i]+=(high[i]-keys[i])*weight
   }
-  return {pelvis,hipQ,torsoQ,headQ,neckQ,grip,shaft,shaftLength,reach,stance:.297,
-    heel:.093*rotate,release:lower,follow,back:takeaway,chest:91*rotate-54*takeaway,
+  const [,gx,gy,gz,sx,sy,sz,twist]=keys
+  const grip=vector(gx,gy,gz)
+  const shaft=vector(sx,sy,sz).normalize()
+  // Change the swing plane when the ball is closer to shoe height.
+  // Keep the head's clearance above the sand through the takeaway.
+  const delivery=rotation(-36*rise,0,1.2)
+  const plane=1-smooth(.64,5.4,Math.abs(f))
+  const hand=lobHand.clone().applyQuaternion(delivery)
+  const offset=hand.clone().sub(lobHand.clone().applyQuaternion(rotation(-36,0,1.2)))
+  const low=1-smooth(.8,4.8,Math.abs(f))
+  grip.y+=(height-.291335+offset.y)*(f<0?1:low)
+  grip.z+=(reach-.962+offset.z)*(f<0?1:low)
+  const adjust=f<0?.67+.33*(plane+smooth(-4.5,-9,f)):plane
+  shaft.applyAxisAngle(vector(1,0,0),36*rad*adjust*(1-rise))
+  grip.y+=.048*(1-rise)*(1-smooth(-9,-5,f))
+  strikeArc(f,grip,shaft,hand,height,reach,'Splash')
+  grip.z+=.048*smooth(10,20,f)*(1-smooth(39,57,f))
+  const lower=(1-strong)*smooth(50,83,f)
+  grip.lerp(vector(.418,.821,-.124),lower)
+  shaft.lerp(vector(-.91,-.361,.19),lower).normalize()
+  grip.y/=.906
+  shaft.y/=.906
+  const shaftLength=lobLength*shaft.length()
+  shaft.normalize()
+  const set=smooth(-13,-3.8,f)*(1-smooth(-3.5,.17,f))
+  const rotate=smooth(-2.92,6.2,f)
+  const follow=smooth(0,8,f)
+  const release=smooth(1,15,f)
+  const chest=3-(38+19*strong)*set+104*rotate-17*lower
+  const pelvis=vector(.162*rotate-.041*set,.852+.064*follow+.022*lower,-.087-.032*set)
+  const hipQ=rotation(7,4-18*set+59*rotate,0)
+  const torsoQ=rotation(35-19*follow-9*lower,chest,-5*set+7*follow-6*lower)
+  const headQ=rotation(51-32*release-11*lower,91*release-6*set,3*follow)
+  const neckQ=torsoQ.clone().slerp(headQ,.51)
+  return {pelvis,hipQ,torsoQ,headQ,neckQ,grip,shaft,shaftLength,reach,stance:.283,
+    heel:.14*follow,release:lower,follow,back:set,chest,relaxed:lower>.6,
+    delivery,deliveryType:'Splash',
+    clubQ:new Quaternion().setFromUnitVectors(vector(0,0,1),shaft)
+      .multiply(rotation(90,twist-47*lower,0)),
     step(sign,ankle,q){
       ankle.z-=sign*.097
       q.multiply(rotation(0,sign*9,0))
@@ -243,13 +285,12 @@ function chipPose(t,height,power){
   // length stays fixed, including when it turns horizontal at the top.
   const a=sweep*rad,b=tilt*rad
   const shaft=vector(Math.sin(a)*Math.cos(b),-Math.cos(a)*Math.cos(b)/.906,Math.sin(b))
-  const length=.744
-  const shaftLength=length*shaft.length()
+  const shaftLength=lobLength*shaft.length()
   shaft.normalize()
   const grip=vector(gx,(gy+height-RADIUS)/.906,gz)
   // Interpolate height at the sole near the turf. This puts the low
   // point at contact without stopping the horizontal part of the arc.
-  const lift=(.024+.041*drive)*(1-soft)*t*t
+  const lift=(.024+.066*drive)*(1-soft)*t*t
   const gap=height/.906-grip.y-shaft.y*shaftLength
   grip.y+=Math.max(gap,(gap+lift/.906)*(1-smooth(.25,.9,Math.abs(t))))
   const torsoQ=rotation(pitch,chest,bank)
@@ -257,13 +298,13 @@ function chipPose(t,height,power){
   const neckQ=rotation(neck,0,0).multiply(torsoQ.clone().slerp(headQ,.51))
   // As the club comes upright the shaft slides down through both hands.
   // Let the right arm swing clear of the belt before it falls to the side.
-  const slide=(.13*smooth(63,73,t)+.44*smooth(66,81,t)+.09*smooth(87,100,t))*shaftLength/length
+  const slide=(.13*smooth(63,73,t)+.44*smooth(66,81,t)+.09*smooth(87,100,t))*shaftLength/lobLength
   const loose=smooth(60,68,t)*(1-smooth(79,86,t))
   const release=smooth(86,100,t)
   grip.addScaledVector(shaft,-slide)
   return {pelvis:vector(x,y,z),hipQ:rotation(17-11*smooth(25,88,t),hip,0),torsoQ,headQ,neckQ,
     bends:[el,er,kl,kr],grip,shaft,shaftLength,reach,stance:.158,chest,release,
-    leftRelaxAmount:.23*loose,relaxAmount:.18*loose+release,
+    carryByShaft:smooth(58,63,t),leftRelaxAmount:.23*loose,relaxAmount:.18*loose+release,
     heel:.048*smooth(.1,11,t)+.055*smooth(69,95,t)+.41*smooth(90,107,t),
     back:smooth(-17,-5,t)*(1-smooth(-5,0,t))*(.54+.46*drive)*(1-soft),
     follow:smooth(0,8,t)*(1-soft),relaxed:release>.65,
@@ -456,6 +497,63 @@ function ironStroke(t,index,height,power){
   return {frame,grip,shaft,shaftLength,reach,clubQ,f}
 }
 
+// Lob wedge. Keep the same 744 mm span as the measured chip. The
+// longer shot has a larger shoulder turn and an earlier wrist release.
+// A pitch is played with lower hands and a shorter finish.
+function lobPose(t,type,height,power){
+  const pitch=type==='Pitch'
+  const deliveryType=pitch?'Pitch':'Full'
+  const tempo=.28+.72*Math.sqrt(clamp(power/(pitch?.89:.88),0,1.15))
+  const f=t*(1+(tempo-1)*smooth(-21,-7,t)*(1-smooth(9,31,t)))
+  const [,gx,gy,gz,sx,sy,sz,twist]=interpolate(f,pitch?lobPitch:lobFull)
+  const reach=pitch?.695:.615
+  const grip=vector(gx,gy+height*(1-smooth(.75,1.18,gy)),gz+reach)
+  const shaft=vector(sx,sy,sz).normalize()
+  // Lean the shaft forward and flatten the lie before squaring the
+  // normal of the blade back to the line of play.
+  const delivery=pitch?rotation(-8,0,-4.5):rotation(-3,0,-7.5)
+  const face=vector(.5,Math.sqrt(.75),0).applyQuaternion(delivery)
+  delivery.premultiply(rotation(0,Math.atan2(face.z,face.x)/rad,0))
+  strikeArc(f,grip,shaft,lobHand.clone().applyQuaternion(delivery),height,reach,deliveryType)
+  // Bring the hands towards the trailing shoulder to clear the neck.
+  const fold=smooth(1.6,4.8,f)*(1-smooth(5.7,8.6,f))
+  if(pitch){
+    grip.x-=.061*smooth(.22,1.55,f)*(1-smooth(2.6,6.2,f))
+  }else{
+    grip.x-=.09*fold+(.116+.045*smooth(27,47,f))*smooth(6,10,f)*(1-smooth(55,68,f))
+    grip.y-=.032*fold
+    grip.z+=.016*fold
+  }
+  grip.y/=.906
+  shaft.y/=.906
+  const shaftLength=lobLength*shaft.length()
+  shaft.normalize()
+  const [,x,y,z,hip,tilt,chest,bank,nod,turn,heel]=interpolate(f,pitch?pitchBody:fullBody)
+  const torsoQ=rotation(tilt,chest,bank)
+  const headQ=rotation(nod,turn,0)
+  const neckQ=torsoQ.clone().slerp(headQ,.51)
+  const release=smooth(58,77,f)
+  return {
+    grip,shaft,shaftLength,reach,delivery,deliveryType,
+    pelvis:vector(x,y,z),hipQ:rotation(7,hip,0),torsoQ,neckQ,headQ,heel,chest,
+    stance:pitch?.176:.23,back:smooth(-14,-5,f)*(1-smooth(-4.5,-.5,f)),
+    follow:smooth(0,10,f),release,relaxed:release>.6,
+    // Ease the rotation of the glove through the point where the
+    // forearm passes almost parallel to the shaft.
+    leftGripRoll:pitch?
+      1.69*(smooth(-.345,.433,f)-smooth(-1.26,1.35,f)):
+      2.08*(smooth(-.322,.322,f)-smooth(-1.28,1.11,f)),
+    shoulder(sign,point){
+      if(sign<0&&!pitch){
+        point.y+=.022*fold
+        point.z-=.016*fold
+      }
+    },
+    clubQ:new Quaternion().setFromUnitVectors(vector(0,0,1),shaft)
+      .multiply(rotation(90,twist,0))
+  }
+}
+
 export function swingPose(time, club, type, power=1, height=.054, tapIn=false) {
   if(type==='Splash')return splashPose(time*30,height,power)
   if(type==='Chip')return chipPose(time*30,height,power)
@@ -471,6 +569,7 @@ export function swingPose(time, club, type, power=1, height=.054, tapIn=false) {
     const tempo=.28+.72*Math.sqrt(clamp(power,0,1.12))
     return wedgePose(t*(1+(tempo-1)*smooth(-22,-6,t)*(1-smooth(9,40,t))),height)
   }
+  if(club.index===12&&!putt)return lobPose(t,type,height,power)
   const stroke=club.index>=2&&club.index<=10&&!putt?ironStroke(t,club.index,height,power):null
   const pose=interpolate(stroke?.frame??CONTACT+f)
   let [,x,y,z,hip,chest,tilt,roll,gx,gy,gz,sx,sy,sz]=pose

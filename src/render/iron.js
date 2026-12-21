@@ -14,7 +14,7 @@ const heads=[
   [18,42,21,49,1],[20,43,20,49,.94],[22.5,44,19,48,.89],
   [25,45,18,48,.83],[28,46,17,47,.77],[31,47,16,47,.68],
   [34,48,16,46,.58],[37,50,17,46,.32],[41,52,19,45,.14],
-  [48,55,21,45,0]
+  [48,55,21,45,0],[60,56,23,46,0]
 ]
 
 function blade(index){
@@ -26,13 +26,14 @@ function blade(index){
   const depth=width*.001
   // Relieve the wider sole on the two approach clubs. Their lower
   // contact leaves less room towards the toe on a cross-slope.
-  const floor=-RADIUS+(index===9||index===10?.0032:.0016)
+  const floor=-RADIUS+(index===12?.00086:index===9||index===10?.0032:.0016)
   function section(u){
     const f=sin(PI*(u-.5)),z=f*(f<0?.038:toe*.001)
     const arch=(1-abs(f)**3.1)**(1/3.1)
     const span=height*cs*.001*(1+.235*f)
     const middle=floor+.5*span+.0032*f*f
-    const top=middle+.5*arch*span,base=middle-.5*arch*span
+    const relief=index===12&&f<0?.0088*f*f*arch:0
+    const top=middle+.5*arch*span,base=middle-.5*arch*span+relief
     return {arch,z,top,base}
   }
   const columns=48
@@ -135,7 +136,7 @@ function engraving(index){
   ctx.font='italic bold 86px Arial,sans-serif'
   ctx.translate(256,144)
   ctx.rotate(PI)
-  ctx.fillText(index>=9?['P','50°','56°'][index-9]:String(index+1),128,75)
+  ctx.fillText(index>=9?['P','50°','56°','60°'][index-9]:String(index+1),128,75)
   const map=new T.CanvasTexture(canvas)
   map.anisotropy=4
   return map
@@ -148,7 +149,7 @@ function steel(kind,index){
     map:kind==='back'?engraving(index):null
   })
   material.userData.polished=true
-  return surface(material,'iron-'+kind,face?`
+  return surface(material,index===12&&face?'lob-face':'iron-'+kind,face?`
     float row=cut.y/.00335;
     float cutWidth=min(.4,.5*fwidth(row));
     float score=1.-smoothstep(.055-cutWidth,.094+cutWidth,abs(fract(row)-.5));
@@ -190,6 +191,6 @@ export function iron(holder,index,pose,height){
   rubberGrip(holder,grip,heel)
   shaft(holder,grip,heel,joint)
   mesh(holder,body,steel('back',index))
-  mesh(holder,face,steel('face'))
+  mesh(holder,face,steel('face',index))
   return fitClub(holder,pose,grip,heel)
 }

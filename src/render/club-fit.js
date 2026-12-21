@@ -10,18 +10,17 @@ const {sin,cos,PI}=Math
 // the ball. The steel or graphite actually enters the head at the heel.
 // Build in metres at impact, then rotate about the centre of the grip.
 // Keep the actor's vertical compression out of the equipment entirely.
-function frame(pose,scale,roll){
+function frame(pose,scale){
   const axis=pose.shaft.clone().multiply(scale).normalize()
   const q=pose.clubQ
   if(q){
     const across=V(1,0,0).applyQuaternion(q).multiply(scale).projectOnPlane(axis).normalize()
     const back=V().crossVectors(across,axis)
     return new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(across,axis,back))
-      .multiply(new T.Quaternion().setFromAxisAngle(up,roll))
   }
   const {x,y,z}=axis
   const swing=Math.atan2(x,-y),bank=Math.atan2(z,Math.hypot(x,y))
-  return new T.Quaternion().setFromEuler(new T.Euler(PI-bank,roll,swing,'ZXY'))
+  return new T.Quaternion().setFromEuler(new T.Euler(PI-bank,0,swing,'ZXY'))
 }
 
 export function impactGrip(pose,height){
@@ -29,29 +28,46 @@ export function impactGrip(pose,height){
 }
 
 export function fitClub(holder,pose,grip,heel){
-  for(const part of holder.children)part.position.sub(grip)
-  return {
-    inverse:frame(pose,V(1,.906,1),pose.clubRoll??0).invert(),
-    shaft:heel.clone().sub(grip).normalize()
+  // Keep the shaft on the holder's Y axis. A player can roll the club
+  // about that axis while the palms and the shaft stay still.
+  const shaft=heel.clone().sub(grip).normalize()
+  const align=new T.Quaternion().setFromUnitVectors(shaft,up)
+  for(const part of holder.children){
+    part.position.sub(grip).applyQuaternion(align)
+    part.quaternion.premultiply(align)
   }
+  const fit={alignment:align.invert()}
+  setDelivery(fit,pose)
+  return fit
 }
 
-export function holdClub(holder,parts,fit,pose,scale,roll){
-  holder.quaternion.identity()
-  holder.scale.set(1,1,1).divide(scale)
-  const motion=frame(pose,scale,roll).multiply(fit.inverse)
-  if(pose.carryByShaft){
-    // A carry key defines the line of the actual shaft at the hand,
-    // instead of the usual ray to the ball from the grip.
-    const from=fit.shaft.clone().applyQuaternion(motion)
+// Keep a single rigid club. A change in shaft lean or swing plane
+// rotates the whole assembly about the point of contact.
+export function setDelivery(fit,pose){
+  fit.inverse=frame(pose,V(1,.906,1)).invert()
+  if(pose.delivery)fit.inverse.multiply(pose.delivery)
+  fit.inverse.multiply(fit.alignment)
+}
+
+export function holdClub(holder,fit,pose,scale){
+  const motion=frame(pose,scale).multiply(fit.inverse)
+  const axis=up.clone().applyQuaternion(motion)
+  const carry=pose.carryByShaft??(pose.deliveryType&&pose.palm?1:0)
+  if(carry){
+    // During a carry, key the shaft directly. Blend the change as the
+    // player slides the handle through the hands.
     const to=pose.shaft.clone().multiply(scale).normalize()
-    motion.premultiply(new T.Quaternion().setFromUnitVectors(from,to))
+    axis.lerp(to,Number(carry)).normalize()
+    motion.premultiply(new T.Quaternion().setFromUnitVectors(up.clone().applyQuaternion(motion),axis))
   }
-  for(const {part,position,rotation} of parts){
-    part.position.copy(position).applyQuaternion(motion)
-    part.quaternion.multiplyQuaternions(motion,rotation)
-  }
-  return fit.shaft.clone().applyQuaternion(motion).divide(scale).normalize()
+  // Cancel the nonuniform scale of the figure *before* the rigid
+  // rotation. A conventional TRS matrix would scale the club instead.
+  holder.matrixAutoUpdate=false
+  holder.matrix.makeScale(1/scale.x,1/scale.y,1/scale.z)
+    .multiply(new T.Matrix4().makeRotationFromQuaternion(motion))
+    .setPosition(holder.position)
+  holder.matrixWorldNeedsUpdate=true
+  return axis.divide(scale).normalize()
 }
 
 // Cross sections run from the butt cap towards the head. Keep the

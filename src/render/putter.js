@@ -60,6 +60,18 @@ function milled(){
   `)
 }
 
+export function putterSteel(){
+  const steel=new T.MeshStandardMaterial({color:0xc5cace,metalness:.72,roughness:.23})
+  steel.userData.polished=true
+  return surface(steel,'putter-shaft','',`
+    vec3 skyRay=inverseTransformDirection(reflect(-geometryViewDir,normal),viewMatrix);
+    float sky=smoothstep(-.19,.17,skyRay.y);
+    float horizon=1.-smoothstep(.0,.15,abs(skyRay.y));
+    vec3 reflection=mix(vec3(.058,.069,.045),vec3(.254,.314,.38),sky)+.24*horizon;
+    outgoingLight=(outgoingLight+reflection)*(.33+.67*sky);
+  `)
+}
+
 export function putterHead(holder,steel,stroke){
   // The shaft tip in a swing pose marks the centre of the ball. Place
   // the striking plane one ball radius behind it. During a carry the
