@@ -177,7 +177,7 @@ export class Round {
     const c=this.course
     const d=Math.min(c.length,-this.origin.z+this.range*.93)
     const point=this.type==='Full'&&this.distance>this.range*1.12 ? new Vector3(c.center(d),0,-d) : c.pin
-    this.aim=this.teed&&this.hole===1 ? 0.011909291215 : bearing(this.origin,point)
+    this.aim=this.teed&&this.hole===1 ? 0.01158725622 : bearing(this.origin,point)
   }
 
   shot(power=this.power,face=this.face,path=this.path) {

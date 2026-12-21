@@ -11,38 +11,51 @@ import { openingCamera, fourthCamera } from './opening.js'
 import { clamp, smooth } from '../game/physics.js'
 
 const v=(...args)=>new Vector3(...args)
-// Opening fairway. Match the two trap rims and the parallax of the oak
-// and roof as the camera drops behind the ball. Frames from first bounce,
-// downward tilt, pan from initial heading, and depth along the optical axis.
-const descent=[
-  [-45,0.38454,-0.00781,19.9032],
-  [-39,0.48346,-0.00712,20.6898],
-  [-30,0.55369,0.00293,21.8993],
-  [-21,0.57142,0.00625,22.1353],
-  [-12,0.59749,-0.00518,21.2487],
-  [-6,0.61594,-0.02305,20.3241],
-  [0,0.62874,-0.04131,19.2970],
-  [5,0.62231,-0.04268,17.2326],
-  [10,0.59465,-0.03254,15.7624],
-  [15,0.54972,-0.02379,15.2071],
-  [20,0.49238,-0.01157,14.7624],
-  [25,0.42582,0.00676,14.1767],
-  [30,0.35786,0.02573,13.5967],
-  [35,0.30612,0.03473,13.0604],
-  [40,0.27009,0.04420,12.5286],
-  [45,0.24700,0.05102,11.9526],
-  [51,0.23114,0.05690,11.2716],
-  [58,0.22139,0.06473,10.5603],
-  [66,0.21512,0.07429,9.8258],
-  [76,0.21140,0.08566,9.0601],
-  [91,0.20953,0.10314,8.1342],
-  [106,0.20549,0.11576,6.9145],
-  [121,0.20368,0.12586,6.1159],
-  [136,0.20209,0.13257,5.4748],
-  [151,0.19961,0.13620,4.8950],
-  [166,0.19933,0.13889,4.7397],
-  [181,0.19900,0.13909,4.6785],
-  [196,0.19895,0.13974,4.6694],
+// The opening fairway uses the same moving camera rig as the
+// eighth. Follow the bank and the oak as the ball skips past the trap.
+const firstShelf=[
+  [-45,0.094089,25.613868,18.819968,-0.006928,-0.386512],
+  [-42,-0.019996,25.251656,18.826882,-0.005586,-0.432032],
+  [-38,-0.112554,24.694151,18.828139,-0.002947,-0.485687],
+  [-33,-0.151495,23.872135,18.704494,0.000639,-0.531055],
+  [-27,-0.133338,22.454616,18.412921,0.002688,-0.558466],
+  [-20,-0.04262,20.168917,17.841561,-0.000764,-0.57616],
+  [-14,0.113688,17.935179,17.091001,-0.008862,-0.592561],
+  [-8,0.297752,15.577255,16.258758,-0.020094,-0.611033],
+  [-4,0.399093,13.978689,15.804583,-0.026729,-0.621548],
+  [-1,0.451199,12.793724,15.40019,-0.030058,-0.626059],
+  [1,0.448856,12.082391,14.932017,-0.031627,-0.624838],
+  [3,0.406522,11.353863,14.356903,-0.032722,-0.62174],
+  [6,0.296366,10.253246,13.538691,-0.032946,-0.613115],
+  [10,0.126416,8.945435,12.673265,-0.029812,-0.590959],
+  [14,-0.055673,7.788779,12.11431,-0.022849,-0.557339],
+  [18,-0.26058,6.790401,11.842459,-0.012806,-0.514241],
+  [22,-0.473681,5.960714,11.74975,-0.000497,-0.463945],
+  [26,-0.686605,5.283625,11.735551,0.012906,-0.409841],
+  [29,-0.839282,4.859038,11.71054,0.022802,-0.369851],
+  [32,-1.007055,4.434396,11.642691,0.031461,-0.334355],
+  [36,-1.207869,3.996298,11.422337,0.040738,-0.295393],
+  [40,-1.340972,3.679872,11.107206,0.047712,-0.266947],
+  [44,-1.414207,3.46864,10.730662,0.053019,-0.246768],
+  [48,-1.474309,3.306813,10.300798,0.05691,-0.233369],
+  [52,-1.525265,3.139451,9.878443,0.059976,-0.224976],
+  [57,-1.569307,2.971504,9.377444,0.063607,-0.21652],
+  [63,-1.618124,2.801982,8.843883,0.068516,-0.209383],
+  [69,-1.67239,2.675544,8.374972,0.075137,-0.207438],
+  [75,-1.733305,2.578337,7.969353,0.083269,-0.205485],
+  [82,-1.803831,2.54623,7.636013,0.093197,-0.207287],
+  [90,-1.834319,2.494513,7.303394,0.103974,-0.206137],
+  [100,-1.762639,2.386494,6.777603,0.114889,-0.203611],
+  [111,-1.607956,2.260126,6.185794,0.123295,-0.200892],
+  [123,-1.386932,2.124178,5.508035,0.129739,-0.202908],
+  [136,-1.199812,2.027272,5.130599,0.133901,-0.198622],
+  [149,-0.992756,1.928329,4.735859,0.136533,-0.199315],
+  [160,-0.832425,1.849424,4.469965,0.138354,-0.199738],
+  [172,-0.688781,1.766859,4.271998,0.139269,-0.199128],
+  [183,-0.639398,1.78933,4.353556,0.139375,-0.19894],
+  [194,-0.620092,1.793581,4.371659,0.139383,-0.199],
+  [204,-0.614638,1.791596,4.371611,0.139384,-0.199013],
+  [215,-0.615456,1.789517,4.365991,0.139376,-0.199004]
 ]
 
 // Chase camera fitted to the first fairway landing. The coordinates describe
@@ -399,11 +412,13 @@ const ledge=[
   [201,-0.016254,2.255525,5.034864,0.004247,-0.215682]
 ]
 
-function ledgeCamera(camera,r,elapsed){
+function fairwayCamera(camera,r,elapsed){
   const {firstBounce,landing}=r.predicted
   if(!landing||r.course.surface(landing.x,landing.z)!=='Fairway')return false
-  const frame=30*(elapsed-firstBounce)+.121
-  const [,right,height,back,yaw,pitch]=samplePath(ledge,clamp(frame,ledge[0][0],ledge.at(-1)[0]))
+  const opening=r.hole===1
+  const track=opening?firstShelf:ledge
+  const frame=30*(elapsed-firstBounce)+(opening?-.041:.121)
+  const [,right,height,back,yaw,pitch]=samplePath(track,clamp(frame,track[0][0],track.at(-1)[0]))
   // Smooth the horizontal velocity through each impact. Leave height
   // entirely to the camera path so the ball arcs freely in the frame.
   const {line,course}=r
@@ -418,7 +433,7 @@ function ledgeCamera(camera,r,elapsed){
   // Swing over the water on a long miss so the cliff face cannot
   // hide the ball or force the camera straight up as it goes over.
   let turn=0
-  if(r.predicted.phase==='penalty'){
+  if(!opening&&r.predicted.phase==='penalty'){
     const edge=line.findIndex(p=>course.shore(p.x,-p.z)<3)
     if(edge>0)turn=smooth(2.33,.12,edge*.05-elapsed)
   }
@@ -443,9 +458,13 @@ function ledgeCamera(camera,r,elapsed){
     eye.y=Math.max(eye.y,(shelf+.018-ball.y*t)/(1-t))
   }
   const tilt=Math.atan2(ball.y-eye.y,Math.hypot(dx,dz))
-  camera.fov=2*Math.atan(180/478.5414)*180/Math.PI
-  const limit=.274-.231*turn*smooth(.8,1.9,elapsed-firstBounce)
-  camera.rotation.set(clamp(pitch,tilt-limit,tilt+limit),-aim-yaw,0)
+  camera.fov=2*Math.atan(180/(opening?534.49:478.5414))*180/Math.PI
+  const limit=(opening?.247:.274)-.231*turn*smooth(.8,1.9,elapsed-firstBounce)
+  // Keep the rightward run inside the crop on tall phone screens.
+  const pan=aim+yaw
+  const offset=Math.atan2(dx,-dz)-pan
+  const correction=Math.atan2(Math.sin(offset),Math.cos(offset))*Math.max(0,1-camera.aspect/.56)
+  camera.rotation.set(clamp(pitch,tilt-limit,tilt+limit),-pan-correction,0)
   return true
 }
 
@@ -901,7 +920,7 @@ function chase(camera,r,elapsed){
   if(r.replay?.index===63)return trackingCamera(camera,r,eighteenthIron,v(1.38007,3.44798,-17.55801),520)
   if(r.replay?.index===61)return trackingCamera(camera,r,seventeenthIron,v(6.40593,1.81556,-7.34325),530.86)
   const shot=r.replay?.index
-  if(!r.replay&&r.course.fairwayContact&&r.club.index===0&&r.lie==='Tee Box'&&bankCamera(camera,r,elapsed))return
+  if(!r.replay&&r.hole===6&&r.club.index===0&&r.lie==='Tee Box'&&bankCamera(camera,r,elapsed))return
   if(shot===1)return followWedge(camera,r,r.replay.frame)
   if(!r.replay&&r.hole===1&&r.ball.check>.5&&r.predicted.firstBounce>2.5){
     return followWedge(camera,r,1516.375+(elapsed-r.predicted.firstBounce)*30)
@@ -934,24 +953,13 @@ function chase(camera,r,elapsed){
   if(shot===35)return landingCamera(camera,r,tenthWedge)
   if(shot===29)return landingCamera(camera,r,ninthDrive)
   if(shot===30)return landingCamera(camera,r,ninthWedge)
-  if(r.hole===8&&r.club.index===1&&r.lie==='Tee Box'&&ledgeCamera(camera,r,elapsed))return
+  if((r.hole===1||r.hole===8)&&r.club.index===1&&r.lie==='Tee Box'&&fairwayCamera(camera,r,elapsed))return
   if(shot===26)return eighthIron(camera,r)
   const wedge=r.ball.high>.5||r.ball.check>.5
   const path=wedge?approach:follow
   const bounce=r.ball.firstBounce??r.predicted.firstBounce??r.predicted.time
   const sec=clamp(elapsed-bounce,path[0][0],path.at(-1)[0])
   const [,back,height,x,y,pan]=samplePath(path,sec)
-  if(r.hole===1&&r.lie==='Tee Box'&&r.club.index===1&&!wedge){
-    const [,tilt,yaw,depth]=samplePath(descent,clamp(30*sec,-45,196))
-    const focal=534.49
-    camera.fov=2*Math.atan(180/focal)*180/Math.PI
-    camera.rotation.set(-tilt,-r.aim-yaw,0)
-    const ray=v((x-320)*Math.min(1,camera.aspect)/focal,(180-y)/focal,-1)
-    camera.position.copy(r.current).addScaledVector(ray.applyQuaternion(camera.quaternion),-depth)
-    const p=camera.position
-    p.y=Math.max(p.y,r.course.height(p.x,p.z)+.85)
-    return
-  }
   const scale=wedge?1:clamp(r.distance/180,.58,1)
   const ball=r.current
   camera.fov=34.4+1.6*smooth(-1.5,-.1,sec)

@@ -76,7 +76,7 @@ export class Tracer {
       points.push(r.targetPoint)
     }
     const chase=live && r.ball.time>=cutTime(r)
-    const bank=chase&&r.course?.fairwayContact&&r.club?.index===0
+    const bank=chase&&r.hole===6&&r.club?.index===0
     if(chase){
       // Include the ball itself between the trail's distance samples.
       points=points.slice(bank?-37:-12)

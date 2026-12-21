@@ -249,7 +249,16 @@ export class Course {
     this.pin = new Vector3(turn,this.height(turn,-this.length),-this.length)
     this.tee = new Vector3(0,this.height(0,0)+RADIUS+.033,0)
     this.wind = new Vector3(.58*Math.cos(number*4),0,1.3*Math.sin(number*2))
-    if (number===1) this.wind.set(.1,0,-.09)
+    if (number===1){
+      this.wind.set(.1,0,-.09)
+      // Three wood just right of the first trap. The shorter arcs
+      // imply a tackier landing than on the exposed eighth shelf.
+      this.fairwayContact={
+        restitution:.870515147,floor:.411154276,knee:3.12739069,support:1.37132677,
+        mark:.08041401885,scuff:.05792267055,
+        resistance:(x,d)=>1.15+.161505775*smooth(299,249,d)
+      }
+    }
     if (number===4) this.wind.set(-.55,0,.42)
     if (number===5) this.wind.z=.71
     if (number===6){

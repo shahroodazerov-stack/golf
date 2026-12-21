@@ -108,7 +108,7 @@ test('the opening fairway release, checking wedge and short chip keep their dist
   // First impacts estimated from the 30 fps video. Later contacts, peak
   // heights (m) and fractions of retained tangent speed are model fits.
   for(const [i,first,second,height,retained] of [
-    [0,704,721,.37,.42],[1,1516,1533,.39,.05],[2,1892,1901,.11,.49]
+    [0,704,734,1.23,.31],[1,1516,1533,.39,.05],[2,1892,1901,.11,.49]
   ]){
     replay.seek(shots[i].start)
     const b=new BallFlight(r.origin,r.shot(),r.course)
