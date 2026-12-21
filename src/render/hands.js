@@ -61,19 +61,21 @@ function tile(geo,id){
 function metacarpals(stage){
   return [
     [24,-2,0,17,40,30],[20,-2,0,18,40,35],[10,-1,-2,18,39,43],[0,0,-3,19,39,51],
-    [22.2,-2,0,18.7,40,30]
+    [22.2,-2,0,18.7,40,30],[24,-2,0,17,40,30]
   ][stage]
 }
 
-// The last pattern closes around the narrow steel shaft. Curl the
-// fingertips farther under the thumb to use the same length of leather.
+// The fourth morph is different for each hand. Curl the glove
+// tighter around the narrow steel. The bare thumb and fingertips
+// open a channel for the shaft before the arm draws away.
 function grip(side,stage=0){
-  const release=stage===4?0:stage
+  if(stage===4&&side<0)stage=5
+  const release=stage>=4?0:stage
   const finger=p=>[p[0],p[1]*side,p[2]*side]
   const palm=metacarpals(stage)
   const thumb=[
     [21,5,15,17,29,18],[14,7,15,17,28,23],[1,11,16,16,25,29],[-8,14,16,16,24,32],
-    [19,5,12,17,29,17]
+    [19,5,12,17,29,17],[19,5,23,17,29,18]
   ][stage]
   const parts=[palm,thumb].map(([x,y,z,...size])=>pad(...finger([x,y,z]),...size))
   for(let i=0;i<4;i++){
@@ -91,7 +93,8 @@ function grip(side,stage=0){
       [[0,y,-24],[2,y*1.07,-42],[-2,y*1.17,-38-span*.51],
         [-12,y*1.23,-37-span*.78],[-27,y*1.25,-36-span]],
       [[22,y,-9],[10,y,-14],[-2,y,-14],[-12,y+1,-8],[-14,y+2,1],
-        [-10,y+3,11*length],[0,y+4,16*length],[10*length,y+4,17*length]]
+        [-10,y+3,11*length],[0,y+4,16*length],[10*length,y+4,17*length]],
+      [[22,y,-9],[13,y,-23],[2,y,-28],[-15,y,-33],[-24,y,-35],[-37,y,-38],[-46,y,-41]]
     ][stage]
     parts.push(digit(path.map(finger),i?10.2-release*.18:9.1-release*.16,side))
   }
@@ -100,7 +103,8 @@ function grip(side,stage=0){
     [[21,-7,16],[12,11,26],[-1,28,27],[-13,38,19],[-21,43,5]],
     [[12,0,19],[3,21,19],[-12,39,12],[-25,45,-4],[-35,42,-21]],
     [[-4,20,21],[-17,39,-1],[-31,44,-27],[-39,34,-48]],
-    [[26,-10,15],[19,0,24],[7,12,27],[-6,23,24],[-14,29,16],[-15,31,7]]
+    [[26,-10,15],[19,0,24],[7,12,27],[-6,23,24],[-14,29,16],[-15,31,7]],
+    [[27,-10,17],[20,8,33],[10,21,40],[-7,30,38],[-21,34,33]]
   ][stage]
   parts.push(digit(path.map(finger),12.8-release*.25,side))
   return mergeGeometries(parts)
@@ -147,8 +151,8 @@ function closure(stage=0){
   },true)
 }
 
-function morphs(geo,pattern,steel){
-  const stages=(steel?[1,2,3,4]:[1,2,3]).map(pattern)
+function morphs(geo,pattern){
+  const stages=[1,2,3,4].map(pattern)
   for(const key of ['position','normal'])geo.morphAttributes[key]=stages.map(g=>g.attributes[key])
   return geo
 }
@@ -277,7 +281,7 @@ export class Hand {
     this.closed=new T.Group()
     bone.add(this.closed)
     const wrapped=grip(side)
-    if(!caddie)morphs(wrapped,i=>grip(side,i),this.left)
+    if(!caddie)morphs(wrapped,i=>grip(side,i))
     this.palm=mesh(this.closed,wrapped,skin)
     this.wrist=new T.Group()
     root.add(this.wrist)
@@ -292,7 +296,7 @@ export class Hand {
         float stamp=abs(badge.x)<1.?embroidery(badge):0.;
         diffuseColor.rgb*=1.-.88*stamp;
       `,'',thread)
-      this.flap=mesh(this.glove,morphs(closure(),closure,true),leather)
+      this.flap=mesh(this.glove,morphs(closure(),closure),leather)
       this.band=mesh(this.wrist,wrist(true),glove)
       this.carry=mesh(bone,carryBall(),skin)
     }
@@ -319,6 +323,11 @@ export class Hand {
     const socket=handle.clone().sub(palm).applyQuaternion(inverse)
     if(flex){
       for(let i=0;i<3;i++)flex[i]=Math.max(0,1-Math.abs(3*open-i-1))
+      if(!this.left){
+        const slide=pose.uncurl??0
+        flex[3]=slide
+        for(let i=0;i<3;i++)flex[i]*=1-slide
+      }
       if(this.glove){
         // The lead hand slides past the rubber grip during the carry.
         // Blend back into the release pattern when the fingers open.
@@ -342,6 +351,10 @@ export class Hand {
     this.closed.rotation.set(0,yaw*(1-roll)+twist,roll*.5*PI,'YXZ')
     // Roll the heel of the palm away from the shaft as the fingers
     // uncurl. In a loose grip the putter slides through this opening.
+    if(!this.left&&pose.uncurl){
+      const lift=V(.006,0,.015).applyQuaternion(this.closed.quaternion)
+      this.closed.position.addScaledVector(lift,pose.uncurl)
+    }
     if(this.left&&open)this.closed.position.add(V(.031*open,0,0).applyQuaternion(this.closed.quaternion))
     const arm=end.clone().sub(elbow).normalize()
     const start=end.clone().addScaledVector(arm,-.042)

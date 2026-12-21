@@ -107,6 +107,25 @@ function splashPose(t,height,power){
     }}
 }
 
+// The fingers let go first. Pause over the blade before dropping
+// the forearm away towards the right pocket.
+function ironRelease(t){
+  return .23*smooth(100.8,106.6,t)+.77*smooth(109.25,120.75,t)
+}
+
+// Keep both palm targets on their original path while the handle
+// slides down through them. Roll the toe away from the left thigh
+// just as the glove catches the steel below the ferrule.
+function ironSlide(t,shaft,length,sand=false){
+  const travel=sand?smooth(88.6,102.5,t):smooth(90.5,104.5,t)
+  const catchHead=smooth(102,111,t)
+  const slip=(length-.112)*travel+.062*catchHead
+  const scale=Math.hypot(shaft.x,.906*shaft.y,shaft.z)
+  return {carryByShaft:smooth(73,81,t),gripOffset:-slip/scale,clubRoll:1.78*smooth(102,120,t),
+    uncurl:smooth(96,101,t)*(1-smooth(103,107,t)),
+    leftRelaxAmount:.24*smooth(80,89,t)*(1-smooth(99,105,t))}
+}
+
 // The sand wedge sets the wrists earlier than the woods. Return the
 // club to vertical before letting the right arm fall away from the grip.
 function wedgePose(t,height){
@@ -146,14 +165,16 @@ function wedgePose(t,height){
   grip.y+=(height-RADIUS)/.906*(1-smooth(.82,1.25,gy))
   const torsoQ=rotation(pitch,chest,roll)
   const headQ=rotation(nod,turn,0)
-  const release=smooth(104.75,119.75,t)
+  const release=ironRelease(t)
   const outward=smooth(115.75,128.75,t)*(1-smooth(128.75,144.75,t))
   return {pelvis:vector(x,y,z),hipQ:rotation(7,hip,0),torsoQ,headQ,
     neckQ:torsoQ.clone().slerp(headQ,.51),bends,grip,shaft,clubQ,shaftLength,reach,
     stance:.245,heel:smooth(.75,11.75,t),chest,release,
     back:smooth(-.25,-8.25,t)*smooth(-20.25,-12.25,t),
     follow:smooth(-.25,10.75,t),relaxed:release>.65,
-    palm(sign,point){
+    ...ironSlide(t,shaft,.75,true),
+    palm(sign,point,axis=shaft){
+      point.addScaledVector(axis,-this.gripOffset*(sign>0?1:1-release))
       if(sign>0)return
       point.x+=.219*(1-smooth(119.75,132.75,t))*release
       point.z+=(.104*outward-.064*(1-smooth(118.75,127.75,t)))*release
@@ -376,7 +397,7 @@ const wedgeRoll=[
   [-3.5,99],[-3,113],[-2.5,119],[-2,104],[-1.5,70],[-1,29],[-.5,5],[-.18,0],[0,0]
 ]
 
-function ironStroke(t,index,height,power){
+function ironStroke(t,index,height,power,firstBounce){
   const [length,reach,offset,speed]=ironSet[index-2]
   const scale=.906
   const tempo=strokeTempo(index,'Full',power)
@@ -387,7 +408,11 @@ function ironStroke(t,index,height,power){
   // out, hinges later, then comes down off the shoulder earlier.
   const pitching=index===9&&height<=.039
   let f=clock-u*(1-u)**2 // Start at rest without shifting the next measured key.
-  if(pitching)f+=10.4*smooth(27,65,f)*(1-smooth(103,147,f))
+  // The shorter flights come off the shoulder sooner. A second
+  // less in the air advances the catch by about six frames. Bound
+  // this shift on partial swings and leave the one-hand carry alone.
+  const phase=index===8?0:firstBounce?clamp(.2*(210-firstBounce*30),-4,11):pitching?10.4:0
+  f+=phase*smooth(27,65,f)*(1-smooth(103,147,f))
   const [,gx,gy,gz,sx,sy,sz]=interpolate(f,pitching?pwClub:index===8?nineClub:ironClub)
   const grip=vector(gx,gy,gz+reach-.748)
   const shaft=vector(sx,sy,sz).normalize()
@@ -448,8 +473,14 @@ function ironStroke(t,index,height,power){
   }
   if(carry){
     const [,x,y,z,dx,dy,dz]=club
-    const down=smooth(100,114,f)*(1-smooth(136,149,f))
-    grip.lerp(vector(x,y+down*(.025+(length-.73)/scale),z+.039),carry)
+    const high=smooth(69,89,f)*(1-smooth(103,121,f))
+    const pull=smooth(68,84,f)*(1-smooth(98,112,f))
+    const settle=smooth(97,112,f)*(1-smooth(126,144,f))
+    const out=smooth(66,84,f)*(1-smooth(113,127,f))
+    const tall=long*.064+(index===6?.045:0)
+    const open=index===4?.076:index===6?.038:long*.037
+    const across=(height>.039?-.011:pitching?-.022:0)+open
+    grip.lerp(vector(x,y+.054*high+.052*settle+tall*out,z+.039-.045*pull+across*out),carry)
     shaft.lerp(vector(dx,dy,dz),carry).normalize()
   }
   // The nine iron passes behind the neck. Tilt the shaft at the
@@ -504,7 +535,7 @@ function ironStroke(t,index,height,power){
   const torsoQ=rotation(pitch-7*stand+(pitching?5.6:1)*crouch,chest,roll*(1-stand)-3.7*settle-1.6*stand)
 
   const headQ=rotation(nod-7*stand+2.5*crouch,turn-7*stand,0)
-  const release=early?smooth(45,57,f):smooth(104.75,119.75,f)
+  const release=early?smooth(45,57,f):ironRelease(f)
   const outward=smooth(115.75,128.75,f)*(1-smooth(128.75,144.75,f))
   return {pelvis,hipQ,torsoQ,neckQ:torsoQ.clone().slerp(headQ,.51),headQ,grip,shaft,shaftLength,reach,clubQ,
     stance:.305-.006*(index-1),heel:.2*smooth(-2,1,f)+.8*smooth(.3,9.5,f),bends,armEase:.002,
@@ -534,10 +565,13 @@ function ironStroke(t,index,height,power){
       ankle.sub(toe.applyQuaternion(q))
       ankle.z+=.026*this.heel
     },
-    relaxAmount:release*(1-.089*stand),
-    clubRoll:early?.1*hold+rollHead:0,leftGripRoll:.52*hold,
-    carryByShaft:oneHand,leftRelaxAmount:early?.18*smooth(66,75,f)*(1-smooth(86,90,f)):0,
+    relaxAmount:release*(1-.089*stand),leftGripRoll:.52*hold,
+    ...(early?{
+      carryByShaft:oneHand,clubRoll:.1*hold+rollHead,
+      leftRelaxAmount:.18*smooth(66,75,f)*(1-smooth(86,90,f))
+    }:ironSlide(f,shaft,length)),
     palm(sign,point,axis=shaft){
+      if(!early)point.addScaledVector(axis,-this.gripOffset*(sign>0?1:1-release))
       if(sign>0){
         point.addScaledVector(axis,slide)
         return
@@ -803,7 +837,13 @@ function deliverFace(p,impact,index,t,angle,yaw,turf,velocity){
   return {...p,clubQ:q,shaft:axis,shaftLength:span.length(),extendShoulder,armEase}
 }
 
-export function swingPose(time, club, type, power=1, height=.054, tapIn=false, speed, loft, yaw=0) {
+export function shotPose(r,time,ground){
+  const flight=r.predicted
+  return swingPose(time,r.club,r.type,r.power,r.origin.y-ground,false,
+    flight?.launchSpeed,flight?.launchLoft,flight?.launchYaw,flight?.firstBounce)
+}
+
+export function swingPose(time, club, type, power=1, height=.054, tapIn=false, speed, loft, yaw=0, firstBounce) {
   const t=time*30
   if(type==='Putt')return puttingPose(t,club,power,height,tapIn)
   if(t<=-25.125&&type!=='Chip')return strokePose(t,club,type,power,height)
@@ -837,7 +877,7 @@ export function swingPose(time, club, type, power=1, height=.054, tapIn=false, s
     const kick=.21*yaw*yaw+.08*Math.max(0,(standardLoft[club.index]-3)*rad-loft)
     frame*=1+kick*smooth(.1,.4,velocity)*(1-smooth(.01,1.72,Math.abs(t)))
   }
-  const p=strokePose(frame,club,type,power,height)
+  const p=strokePose(frame,club,type,power,height,firstBounce)
   p.grip.x-=drawBack
   p.heel*=smooth(.07,.51,velocity)
   // Only the pitching wedge currently has the trailing sole relief
@@ -858,7 +898,7 @@ export function swingPose(time, club, type, power=1, height=.054, tapIn=false, s
   return p
 }
 
-function strokePose(t,club,type,power,height){
+function strokePose(t,club,type,power,height,firstBounce){
   if(type==='Splash')return splashPose(t,height,power)
   if(club.index<=1)return woodPose(t,power,height,club.index===0)
   if(club.index===11){
@@ -866,7 +906,7 @@ function strokePose(t,club,type,power,height){
     return wedgePose(t*(1+(tempo-1)*smooth(-22,-6,t)*(1-smooth(9,40,t))),height)
   }
   if(club.index===12)return lobPose(t,type,height,power)
-  return ironStroke(t,club.index,height,power)
+  return ironStroke(t,club.index,height,power,firstBounce)
 }
 
 // A two-link chain with an explicit bend plane prevents elbow/knee flipping.

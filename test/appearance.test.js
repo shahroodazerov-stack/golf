@@ -233,16 +233,16 @@ test('the grips follow the handle, remove the glove for putting and release inde
     const center=hand.closed.getWorldPosition(new Vector3())
     actor.club.worldToLocal(center)
     assert.ok(Math.hypot(center.x,center.z)<1e-6)
-    assert.deepEqual(hand.palm.morphTargetInfluences,hand.left?[0,0,0,0]:[0,0,0])
+    assert.deepEqual(hand.palm.morphTargetInfluences,[0,0,0,0])
   }
   apply(13,{relaxed:true})
   assert.ok(!left.glove.visible&&!left.band.visible)
   assert.ok(left.palm.visible&&left.bareWrist.visible)
   const pose=right.bone.matrixWorld.clone()
-  assert.deepEqual(right.palm.morphTargetInfluences,[0,0,1])
+  assert.deepEqual(right.palm.morphTargetInfluences,[0,0,1,0])
   assert.deepEqual(left.palm.morphTargetInfluences,[0,0,0,0])
   apply(13,{relaxed:true,relaxAmount:0,leftRelaxAmount:.5})
-  assert.deepEqual(right.palm.morphTargetInfluences,[0,0,0])
+  assert.deepEqual(right.palm.morphTargetInfluences,[0,0,0,0])
   assert.deepEqual(left.palm.morphTargetInfluences,[.5,.5,0,0])
   assert.ok(right.bone.matrixWorld.equals(pose))
   apply(13,{retrieved:true,ballHand:'handL'})
@@ -266,7 +266,7 @@ test('the right hand opens continuously when it comes off the wedge',()=>{
     if(previous)assert.ok(previous.angleTo(right.closed.quaternion)<.21)
     previous=right.closed.quaternion.clone()
   }
-  assert.deepEqual(right.palm.morphTargetInfluences,[0,0,1])
+  assert.deepEqual(right.palm.morphTargetInfluences,[0,0,1,0])
 })
 
 test('the sole and cleats support both shoes on a slope, through address, lift and release',()=>{
@@ -929,6 +929,31 @@ test('shape, face and path turn the metal face around the teed ball',()=>{
       if(previous)arms.forEach((elbow,i)=>assert.ok(elbow.distanceTo(previous[i])*480<13.5))
       previous=arms
       if(!(step%4))assert.ok(clubClearance(actor,ball).lowest>.001)
+    }
+  }
+})
+
+test('the bare fingers open around the shaft before the blade is caught',()=>{
+  const actor=new Golfer(new Scene(),asset)
+  const origin=new Vector3(0,RADIUS,0)
+  const palm=actor.hands.R.palm,point=new Vector3()
+  const line=new Line3()
+  for(const i of [4,5,9,11]){
+    const club=clubs[i]
+    for(let tick=85*4;tick<=108*4;tick++){
+      const time=tick/120
+      const p=swingPose(time,club,'Full',.98,RADIUS)
+      if(!p.uncurl)continue
+      actor.update(origin,Math.PI/2,club,'Full',time,.98,0,p)
+      actor.root.updateMatrixWorld(true)
+      line.start.copy(actor.club.localToWorld(new Vector3(0,-.132,0)))
+      line.end.copy(actor.club.localToWorld(new Vector3(0,.72,0)))
+      const near=new Vector3()
+      for(let k=0;k<palm.geometry.attributes.position.count;k++){
+        palm.getVertexPosition(k,point).applyMatrix4(palm.matrixWorld)
+        line.closestPointToPoint(point,true,near)
+        assert.ok(near.distanceTo(point)>.0069,'shaft crossed fingers at '+tick/4)
+      }
     }
   }
 })
