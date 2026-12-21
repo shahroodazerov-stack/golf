@@ -305,6 +305,12 @@ function normalExit(speed,lie,chip,short){
   return speed*smooth(.52,.68,speed)
 }
 
+// The two measured surfaces on six carry a signed spin vector
+// between contacts. Keep its decay in sync with the scalar speed.
+function signedSkip(course,lie){
+  return lie==='Fairway'&&course.fairwayContact || lie==='Green'&&course.greenContact?.knee
+}
+
 function freeFall(p,v,t){
   p.addScaledVector(v,t)
   p.y-=.5*GRAVITY*t*t
@@ -382,9 +388,9 @@ export class BallFlight {
     // The measured carry curves use end-of-step velocities. On the
     // shorter arcs integrate with the mean velocity instead. Near the
     // turf one tick of gravity can be as large as the rebound itself.
-    // Resolve the initial landing on a measured fairway too. At
+    // Resolve the initial landing on measured turf too. At
     // driver speed a whole extra tick can move the impact by 10 cm.
-    const approach=this.phase==='flight'&&c.fairwayContact&&!this.bounces
+    const approach=this.phase==='flight'&&!this.bounces&&(c.fairwayContact||c.greenContact?.knee)
     const before=skipping||approach?(this.skipVelocity??=new Vector3()).copy(v):null
     if (this.phase === 'flight') this.air(dt)
     else this.roll()
@@ -394,7 +400,7 @@ export class BallFlight {
     const y = c.height(p.x, p.z) + RADIUS
     if (p.y <= y || this.phase === 'roll') {
       let residual=0
-      if(skipping||approach&&c.surface(p.x,p.z)==='Fairway'){
+      if(skipping||approach&&signedSkip(c,c.surface(p.x,p.z))){
         // Resolve the crossing inside this tick. Measured backwards
         // from its endpoint, the normal clearance above the tangent
         // plane is -depth + down*t + dot(a,n)*t²/2. Rewind to the
@@ -409,7 +415,7 @@ export class BallFlight {
         v.addScaledVector(a,-residual)
         const rewind=Math.exp(residual/23)
         this.spin*=rewind
-        if(this.rim&&c.fairwayContact&&this.lie==='Fairway')this.rim.multiplyScalar(rewind)
+        if(this.rim&&signedSkip(c,this.lie))this.rim.multiplyScalar(rewind)
       }
       this.lie = c.surface(p.x,p.z)
       if (this.lie === 'Water' || this.lie === 'Rocks' || c.out?.(p.x,p.z)) {
@@ -477,7 +483,7 @@ export class BallFlight {
     const dx = a.x / horizontal, dz = a.z / horizontal
     // Spin picked up in the skip is forward roll. Its Magnus force
     // bends the next arc down. Carry the signed rim speed to touchdown.
-    if(this.rim&&this.bounces&&this.course.fairwayContact&&this.lie==='Fairway'){
+    if(this.rim&&this.bounces&&signedSkip(this.course,this.lie)){
       this.rim.multiplyScalar(Math.exp(-dt/23))
       lift*=clamp(this.rim.dot(a)/Math.max(.001,this.rim.length()*speed),-1,1)
     }
@@ -520,6 +526,7 @@ export class BallFlight {
     const firstGreen=this.bounces===1&&green
     const firm=this.lie==='Fairway'&&this.course.fairwayContact
     const response=green&&this.course.greenContact
+    const firmGreen=response?.knee
     const spring = firstGreen ? 1+.02593855*this.check+((this.flight?.rebound??1)-1)*(this.flight?.mix??0) : 1
     const sand=this.lie==='Bunker'
     // A steep entry displaces loose sand instead of compressing an
@@ -534,6 +541,12 @@ export class BallFlight {
       const elastic=1/(1+(impact/firm.knee)**3)
       const restitution=firm.floor+(firm.restitution-firm.floor)*elastic
       rebound=impact*restitution*smooth(.78,2.35,impact)
+    }else if(firmGreen){
+      // The sixth green recovers more energy on each shallower
+      // contact. Fade out as the turf supports the whole ball.
+      const elastic=1/(1+impact/response.knee)
+      const restitution=response.floor+(response.restitution-response.floor)*elastic
+      rebound=impact*restitution*smooth(.23,.72,impact)
     }else if(response){
       // The fitted green compression applies to each skip, independent
       // of club selection.
@@ -541,11 +554,11 @@ export class BallFlight {
     }else rebound=impact*e*spring*(1-.82*buried)/(1+impact*compression)
     // The ball is supported once the return arc lasts less than a
     // simulation tick (flight time about twice normal speed over g).
-    const exit=firm?rebound:normalExit(rebound,this.lie,this.chip,this.pitchOrSplash)
+    const exit=firm||firmGreen?rebound:normalExit(rebound,this.lie,this.chip,this.pitchOrSplash)
     const hop=exit>.5*GRAVITY*DT&&this.bounces<9
     // Closely spaced skips share one compression of the turf. Scale
     // the second traction impulse by the time the ball was unsupported.
-    const load=this.lastTakeoff===undefined?1:smooth(0,firm?.062:.013,time-this.lastTakeoff)
+    const load=this.lastTakeoff===undefined?1:smooth(0,firm||firmGreen ? .062 : .013,time-this.lastTakeoff)
     this.lastTakeoff=hop?time:undefined
     v.addScaledVector(n,impact)
     if(firm){
@@ -569,7 +582,21 @@ export class BallFlight {
       v.multiplyScalar(engage*(1-(.629+0.20532552302*this.check)*bite)+(1-engage)*turf)
     }
     if(sand)this.rim=null
-    if(this.rim){
+    if(firmGreen){
+      // Apply the friction impulse before turf drag. Once the ball
+      // grips, decelerate the contact patch and the centre together.
+      // Losing the sign here would brake every later skip as if the
+      // ball still had backspin.
+      this.rim??=v.clone().setLength(this.spin*RADIUS)
+      this.grip(n,load*mu*(impact+rebound),!hop)
+      const loss=response.scuff+response.mark*smooth(6.2,16,impact)
+      const scale=Math.exp(-load*impact*loss)
+      v.multiplyScalar(scale)
+      if(this.rim){
+        this.rim.multiplyScalar(scale)
+        this.spin=this.rim.length()/RADIUS
+      }
+    }else if(this.rim){
       this.grip(n,load*mu*(.76+.13479*this.check)*(impact+rebound),!hop)
     }else{
       const speed = v.length()

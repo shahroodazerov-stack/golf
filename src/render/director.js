@@ -327,14 +327,19 @@ const sixthDrive=[
   [12435,0.116750,-0.051204],[12455,0.149661,-0.041105],[12480,0.173598,-0.036732],
   [12505,0.184446,-0.035805],[12525,0.186946,-0.035259],[12534,0.187037,-0.035267]
 ]
+// The second tripod pans back along the green to the first cut.
 const sixthIron=[
-  [12929,-2.77,.24,12.07,486,378],[12930,-2.768,.238,12.1,481,371],
-  [12945,-2.722,.2,12.5,458,351],[12960,-2.621,.049,13.6,414,287],
-  [12975,-2.513,-.075,14.2,371,234],[12990,-2.43,-.091,14.3,338,229],
-  [13005,-2.334,-.099,14.3,300,227],[13020,-2.267,-.091,14.2,272,227],
-  [13035,-2.203,-.092,14.1,247,227],[13050,-2.14,-.093,13.9,222,227],
-  [13065,-2.091,-.094,13.7,201,227],[13080,-2.061,-.097,13.6,189,227],
-  [13095,-2.06,-.097,13.55,189,227]
+  [12929,-2.888962,0.239066],[12932,-2.885460,0.237469],[12937,-2.872304,0.229251],
+  [12945,-2.843633,0.202921],[12950,-2.820663,0.174648],[12955,-2.791966,0.132082],
+  [12959,-2.763213,0.083265],[12962,-2.737037,0.034382],[12963,-2.727179,0.014968],
+  [12964,-2.717382,-0.004440],[12966,-2.702249,-0.030176],[12968,-2.691572,-0.041654],
+  [12971,-2.678691,-0.047583],[12975,-2.662098,-0.050451],[12982,-2.630160,-0.053614],
+  [12989,-2.592944,-0.056585],[12995,-2.555920,-0.059100],[12998,-2.535351,-0.060321],
+  [12999,-2.528164,-0.060739],[13001,-2.516014,-0.061470],[13004,-2.502040,-0.062223],
+  [13008,-2.485348,-0.063376],[13014,-2.459302,-0.064968],[13025,-2.412742,-0.067093],
+  [13039,-2.358991,-0.068589],[13051,-2.316357,-0.069165],[13062,-2.281333,-0.069574],
+  [13069,-2.263212,-0.069760],[13075,-2.251342,-0.069902],[13080,-2.247469,-0.069979],
+  [13091,-2.247094,-0.070055]
 ]
 
 // The camera beside the back bunker stays on its tripod. Pan with
@@ -631,9 +636,9 @@ const tenthWedge=[
 function landingCamera(camera,r,path){
   const frame=clamp(r.replay.frame,path[0][0],path.at(-1)[0])
   const [,yaw,pitch,depth,x,y]=samplePath(path,frame)
-  const approach=path===sixteenthChip||path===fourteenthPitch||path===thirteenthWedge||path===eleventhWedge||path===tenthWedge||path===thirdWedge||path===fourthPitch||path===fifthIron||path===sixthIron
+  const approach=path===sixteenthChip||path===fourteenthPitch||path===thirteenthWedge||path===eleventhWedge||path===tenthWedge||path===thirdWedge||path===fourthPitch||path===fifthIron
   const sixteenth=path===sixteenthWedge||path===sixteenthChip||path===sixteenthDrive
-  camera.fov=sixteenth||path===fifteenthPitch?2*Math.atan(180/520)*180/Math.PI:path===fourteenthPitch?2*Math.atan(180/510)*180/Math.PI:path===thirteenthWedge?2*Math.atan(180/502)*180/Math.PI:path===eleventhWedge?2*Math.atan(180/520)*180/Math.PI:path===sixthIron?50.13:path===fourthPitch?39.598:path===tenthWedge?43.16:approach?36:43.16
+  camera.fov=sixteenth||path===fifteenthPitch?2*Math.atan(180/520)*180/Math.PI:path===fourteenthPitch?2*Math.atan(180/510)*180/Math.PI:path===thirteenthWedge?2*Math.atan(180/502)*180/Math.PI:path===eleventhWedge?2*Math.atan(180/520)*180/Math.PI:path===fourthPitch?39.598:path===tenthWedge?43.16:approach?36:43.16
   camera.rotation.set(pitch,-yaw-(approach||path===fifteenthPitch||sixteenth?0:r.aim),0)
   const focal=180/Math.tan(camera.fov*Math.PI/360)
   const ray=v((x-320)/focal,(180-y)/focal,-1).applyQuaternion(camera.quaternion)
@@ -827,7 +832,7 @@ function chase(camera,r,elapsed){
   if(shot===14)return landingCamera(camera,r,fourthPitch)
   if(shot===17)return landingCamera(camera,r,fifthIron)
   if(shot===19)return trackingCamera(camera,r,sixthDrive,v(-32.575624,-17.188330,199.429856),432.8137)
-  if(shot===20)return landingCamera(camera,r,sixthIron)
+  if(shot===20)return trackingCamera(camera,r,sixthIron,v(7.914238,2.427584,-11.626259),433.27855)
   if(shot===22)return seventhWedge(camera,r)
   if(shot===57)return landingCamera(camera,r,sixteenthDrive)
   if(shot===58)return landingCamera(camera,r,sixteenthWedge)

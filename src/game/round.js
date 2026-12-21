@@ -13,6 +13,7 @@ export const driverTeeLoft=Object.freeze({
   2:-5.8,4:-7.759,6:.76730524,9:2.3910500977,10:-1.4949012621,
   11:11.2253494481,13:-.75999086531,15:-5.430312863620,18:.96385526395976
 })
+export const uphillFiveLoft=1.44960907
 export const highNineLoft=3.238491462649
 const lieFactor={'Tee Box':1,Fairway:1,'Light Rough':.93,Rough:.78,Fringe:.97,Green:1,Bunker:.72,Path:1}
 const horizontal=(p,q)=>Math.hypot(q.x-p.x,q.z-p.z)
@@ -143,6 +144,10 @@ export class Round {
     let index=clubs.slice(0,-1).findLastIndex(club=>club.yards>=yards/(lieFactor[this.lie]||1))
     if(!this.strokes || this.hole===8&&this.lie==='Tee Box')index=c.club
     else if(this.hole===1 && yards>108 && yards<117)index=11
+    // The approach from the bank climbs about 21 m. Carry the
+    // bluff with the measured five instead of relying on the slope
+    // to kick a shorter club up onto the green.
+    if(this.hole===6&&this.lie==='Fairway'&&index===5&&c.pin.y-p.y>15)index=4
     if(this.type!=='Full')index=this.putt?13:12
     this.club=clubs[Math.max(0,index)]
     // The opening three-wood starts left of its landing line and fades
@@ -158,6 +163,7 @@ export class Round {
     if(this.type==='Full'){
       if(this.lie==='Tee Box'&&this.club.index===0)preset=driverTeeLoft[this.hole]??0
       if(this.lie==='Tee Box'&&this.hole===8&&this.club.index===1)preset=1.43645
+      if(this.lie==='Fairway'&&this.hole===6&&this.club.index===4)preset=uphillFiveLoft
       if(this.lie==='Tee Box'&&this.hole===17&&this.club.index===8)preset=highNineLoft
       if(this.hole===1&&this.strokes===1&&this.club.index===11)preset=CHECK_LOFT
     }

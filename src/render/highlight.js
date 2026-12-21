@@ -1,5 +1,6 @@
 import { Euler, Quaternion, Vector3 } from 'three'
 import { smooth } from '../game/physics.js'
+import { samplePath } from './camera-path.js'
 import { swingPose } from './swing.js'
 
 const V=(...v)=>new Vector3(...v)
@@ -53,16 +54,17 @@ export function bagPosition(c){
   return ground(c,c.pin.x-.47,c.pin.z-11.27)
 }
 
-// The highlight uses a longer lens and zooms as the ball reaches the cup.
-// Keep the pin anchored while the golfer rotates out of his follow-through.
+// Tripod behind the first cut. The lens tightens as the ball
+// checks and rolls towards the pin. Age, focal length, yaw, tilt.
+const chipZoom=[
+  [52,703.31,-2.427078,-.129416],[64,780.95,-2.451101,-.133216],
+  [78,867.36,-2.473942,-.137139],[95,951.14,-2.497202,-.138846],
+  [114,1049.34,-2.518426,-.139977],[128,1114.11,-2.525799,-.139996],
+  [137,1149.99,-2.528528,-.140528],[142,1169,-2.5295,-.1408]
+]
+
 export function highlightCamera(camera,r,clip){
   if(clip.scene==='retake'){
-    const zoom=smooth(48,141,clip.age)
-    const f=742+398*zoom
-    const x=239+53*zoom,y=218+17*zoom
-    const depth=14.98-.12*zoom
-    camera.rotation.set(-.117+.007*zoom,2.49+.092*zoom,0,'YXZ')
-    camera.fov=2*Math.atan(180/f)*180/Math.PI
     if(r.replay.alternate){
       const theta=1.1-1.12*smooth(0,142,clip.age)
       camera.fov=36
@@ -70,12 +72,14 @@ export function highlightCamera(camera,r,clip){
       camera.lookAt(r.course.pin.clone().add(V(0,.53,-3)))
       return
     }
-    const ray=V((x-320)/f,(180-y)/f,-1).applyQuaternion(camera.quaternion)
-    camera.position.copy(r.course.pin).addScaledVector(ray,-depth)
+    const [,f,yaw,tilt]=samplePath(chipZoom,Math.max(52,clip.age))
+    camera.rotation.set(tilt,-yaw,0,'YXZ')
+    camera.fov=2*Math.atan(180/f)*180/Math.PI
+    camera.position.copy(r.course.pin).add(V(8.21716,2.79515,-12.24078))
   }else{
     const pin=r.course.pin,t=smooth(-18,87,clip.age)
     const actor=eagleWalk(r,clip.age).origin
-    const eye=camera.position.copy(pin).add(clip.reverse?V(-.036,.77,2.6):V(3.68,1.24,3.18))
+    const eye=camera.position.copy(pin).add(clip.reverse?V(-.036,.91-.13*smooth(36,82,clip.age),2.6):V(3.68,1.24,3.18))
     const d=eye.distanceTo(actor)
     const f=d*(clip.reverse?151:160)
     const yaw=clip.reverse?-.003:Math.atan2(actor.x-eye.x,eye.z-actor.z)-.019

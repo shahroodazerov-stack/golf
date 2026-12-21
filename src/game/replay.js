@@ -1,5 +1,5 @@
-import { Round, CONTACT, driverTeeLoft, highNineLoft } from './round.js'
-import { CHECK_LOFT, clamp, clubs } from './physics.js'
+import { Round, CONTACT, driverTeeLoft, highNineLoft, uphillFiveLoft } from './round.js'
+import { CHECK_LOFT, clamp, clubs, smooth } from './physics.js'
 
 // Absolute frame numbers from the 30 Hz reference. Meter readings describe
 // the filmed input device, not club-face angles in the launch solver. The
@@ -56,9 +56,9 @@ export const shots=[
   // from the first cut behind the flag. The highlight reuses this chip.
   {start:11536,scout:[11924,12044],contact:12081.375,cut:12240,power:.91972,aim:.04568106085,loft:driverTeeLoft[6],club:0,target:313,addressPower:98,
     meter:{face:0,path:0,power:92,transition:'UNDERSWING'}},
-  {start:12569,scout:[12603,12749],contact:12787.5,cut:12929,power:0.96967259167,offset:-0.00520617705,loft:1.24756139,club:4,target:184,addressPower:97,
+  {start:12569,scout:[12603,12749],contact:12787.5,cut:12929,power:.967708101,offset:.00049645062,loft:uphillFiveLoft,club:4,target:184,addressPower:97,
     meter:{face:5.28,path:0,power:97,transition:'PERFECT'}},
-  {start:13111,contact:13271.5,power:.29889,offset:.01233296,target:3,addressPower:79,
+  {start:13111,contact:13271.5,power:.298,loft:-1.1,offset:-.011397,target:3,addressPower:79,
     meter:{face:-4.81,path:-3.99,power:74,transition:'UNDERSWING'}},
 
   // The seventh falls thirteen metres to the rocks. A high lob wedge
@@ -216,7 +216,13 @@ export function highlightAt(frame){
   if(!(frame>=13362 && frame<13974))return
   if(frame<13478)return {scene:'walk',age:frame-13362}
   if(frame<13608)return {scene:'wipe',age:frame-13478,duration:130}
-  if(frame<13751)return {scene:'retake',age:frame-13608,offset:(frame-13660.5)*.922}
+  if(frame<13751){
+    // The zoomed retake shows the first landing earlier, then
+    // eases through the smaller skips. Sample the scored stroke.
+    const t=frame-13660.5
+    const lead=2.42*smooth(0,12.5,t)*(1-smooth(15,38,t))
+    return {scene:'retake',age:frame-13608,offset:t*.978+lead}
+  }
   if(frame<13866)return {scene:'walk',age:frame-13751,reverse:true}
   return {scene:'wipe',age:frame-13866,duration:108}
 }

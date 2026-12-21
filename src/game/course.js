@@ -247,6 +247,13 @@ export class Course {
     if (number===5) this.wind.z=.71
     if (number===6){
       this.wind.set(.12,0,-.47)
+      // Inferred from the contact intervals on the approach and
+      // the side view of the chip. Knee in m/s, losses in s/m.
+      this.greenResistance=.66328177
+      this.greenContact={
+        restitution:.63844127,floor:.33987990,knee:2.05182856,
+        scuff:.070282613,mark:-.021025730
+      }
       // The long, springy release is visible between the two
       // left-hand bunkers. Speeds and rolling losses are in SI units.
       this.fairwayContact={
@@ -488,7 +495,11 @@ export class Course {
     if(this.number===6){
       const X=x-this.turn,D=d-this.length
       const across=.994*X-.11*D,along=.11*X+.994*D
-      return (Math.hypot((across-.45)/8.81,(along+9.63)/13.47)+.051*Math.sin(.46*along)*Math.sin(.28*across)-1)*9.6
+      // The back of the green runs out towards the sea. The ball
+      // comes to rest in the narrow first cut just beyond it.
+      const front=(Math.hypot((across-.45)/8.81,(along+9.63)/13.47)+.051*Math.sin(.46*along)*Math.sin(.28*across)-1)*9.6
+      const back=(Math.hypot((X-3.45)/11.86,(D+6.93)/12.78)-1)*19.1
+      return front+(back-front)*smooth(-17,0,D)
     }
     if(this.number===8){
       const X=x-this.turn,D=d-this.length
@@ -642,7 +653,7 @@ export class Course {
     if (shore < .25) return 'Rocks'
     if (this.sand(x,d)<0) return 'Bunker'
     if (this.green(x,d)<0) return 'Green'
-    if (this.green(x,d)<1.2) return 'Fringe'
+    if (this.green(x,d)<1.2) return this.number===6?'Light Rough':'Fringe'
     if (this.teeEdge(x,d)<0) return 'Tee Box'
     if (Math.abs(x-this.path(d)) < this.pathRadius(d) && d < this.length-28) return 'Path'
     if(this.number===15&&d>this.length&&this.green(x,d)<2.85)return 'Light Rough'
@@ -956,7 +967,10 @@ export class Course {
       putting=this.rise-.028*v-.0013*v*v+.009*u
     }
     if(this.number===6 && g<1){
-      putting=this.rise+.006*v-.004*u
+      // The slope runs across the landing area and turns up
+      // behind the hole. Soften the crossfall towards the front.
+      const station=v< -7?-7+2*Math.tanh((v+7)*.5):v
+      putting=this.rise+.01307125*v+.01191248*u+station*(.001113599*station-.002978997*u)
     }
     if(this.number===5 && g<1){
       putting=this.rise+.017*v+.002*u+.00045*u*u
