@@ -37,9 +37,9 @@ export const shots=[
     meter:{face:-7.22,path:-8.45,power:44,transition:'OVERSWING'}},
 
   // Fourth hole. A low driver leaves a 41-yard pitch on the coast.
-  {start:8010,scout:[8692,8801],contact:8829.25,cut:8988,power:1,aim:.06173969,loft:driverTeeLoft[4],club:0,target:280,
+  {start:8010,scout:[8692,8801],contact:8829.25,cut:8988,power:.99962,aim:.06173969,loft:driverTeeLoft[4],club:0,target:280,
     meter:{face:4.63,path:0,power:100,transition:'PERFECT'}},
-  {start:9247,scout:[9273,9419],contact:9455.875,cut:9503,power:.53191901,offset:.0064087,club:12,target:36,addressPower:93,
+  {start:9247,scout:[9273,9419],contact:9455.875,cut:9503,power:0.53158830026,offset:0.00645094943,club:12,target:36,addressPower:93,
     meter:{face:10.34,path:4.06,power:87,transition:'UNDERSWING'}},
   {start:9723,contact:9989.5,power:.1413807225,offset:-.0361583104,target:22,addressPower:60,
     meter:{face:-7.57,path:0,power:61,transition:'OVERSWING'}},
@@ -54,11 +54,11 @@ export const shots=[
 
   // Sixth hole. Driver down the bank, 5 iron over the cliff and an eagle
   // from the first cut behind the flag. The highlight reuses this chip.
-  {start:11536,scout:[11924,12044],contact:12081.375,cut:12240,power:.92,aim:.0844256254,loft:driverTeeLoft[6],club:0,target:313,addressPower:98,
+  {start:11536,scout:[11924,12044],contact:12081.375,cut:12240,power:.91972,aim:.0844256254,loft:driverTeeLoft[6],club:0,target:313,addressPower:98,
     meter:{face:0,path:0,power:92,transition:'UNDERSWING'}},
-  {start:12569,scout:[12603,12749],contact:12787.5,cut:12929,power:.97,offset:-.0052158421,loft:1.24756139,club:4,target:184,addressPower:97,
+  {start:12569,scout:[12603,12749],contact:12787.5,cut:12929,power:0.96967259167,offset:-0.00520617705,loft:1.24756139,club:4,target:184,addressPower:97,
     meter:{face:5.28,path:0,power:97,transition:'PERFECT'}},
-  {start:13111,contact:13271.5,power:.298468496,offset:.01233296,target:3,addressPower:79,
+  {start:13111,contact:13271.5,power:.29889,offset:.01233296,target:3,addressPower:79,
     meter:{face:-4.81,path:-3.99,power:74,transition:'UNDERSWING'}},
 
   // The seventh falls thirteen metres to the rocks. A high lob wedge
@@ -79,7 +79,7 @@ export const shots=[
   {start:16621,scout:[16652,16824],contact:16876.5,cut:17050,power:.99,offset:.0115943,loft:11.76485286,club:6,
     target:176,addressPower:99,adjust:[16791,16826,176,98],range:181,
     meter:{face:22.35,path:0,power:99,transition:'PERFECT'}},
-  {start:17365,contact:17588.5,power:.059531731,offset:-.039296256,target:6,addressPower:42,adjust:[17499,17550,7,43],
+  {start:17365,contact:17588.5,power:0.05950185052,offset:-0.0393092611,target:6,addressPower:42,adjust:[17499,17550,7,43],
     meter:{face:4.42,path:5.77,power:50,transition:'OVERSWING'}},
   {start:17704,contact:17739.5,power:.016220691,offset:.01902338,target:3,addressPower:32,
     meter:{face:0,path:0,power:32,transition:'PERFECT'}},
@@ -125,7 +125,7 @@ export const shots=[
     target:201,addressPower:97,adjust:[25252,25296,204,100],meter:{face:-11.54,path:0,power:93,transition:'UNDERSWING'}},
   {start:25622,scout:[25646,25734],contact:25766.5,power:.68,offset:0.038323200,loft:4.7400151,club:12,
     target:10,addressPower:83,adjust:[25647,25696,8,81],range:43,meter:{face:-15.20,path:0,power:68,transition:'UNDERSWING'}},
-  {start:25852,contact:25963.5,power:.81,offset:0.008928311,loft:0,club:12,target:8,addressPower:81,
+  {start:25852,contact:25963.5,power:.81057,offset:0.008928311,loft:0,club:12,target:8,addressPower:81,
     adjust:[25887,25904,7,80],range:43,meter:{face:1.99,path:6.09,power:81,transition:'PERFECT'}},
 
   // Thirteenth. The drive runs through the gap between four bunkers.
@@ -158,7 +158,7 @@ export const shots=[
     target:308,addressPower:100,meter:{face:-5.45,path:2.92,power:100,transition:'PERFECT'}},
   {start:32724,scout:[32760,32909],contact:32951.5,cut:33030,power:.99,offset:0.0402069223526,loft:10.525343454273,club:12,
     target:54,addressPower:99,adjust:[32782,32869,44,95],meter:{face:0,path:0,power:99,transition:'PERFECT'}},
-  {start:33656,contact:33773.5,cut:33879,power:0.19847166336708,offset:-0.0922409038760,loft:-8.5305813574767,club:12,
+  {start:33656,contact:33773.5,cut:33879,power:0.19838089884,offset:-0.09222375937,loft:-8.5305813574767,club:12,
     target:4,addressPower:83,adjust:[33706,33746,2,77],meter:{face:12.2,path:0,power:76,transition:'UNDERSWING'}},
   {start:34053,contact:34157.5,power:0.05228903000583,offset:0.0427288424604,target:4,addressPower:38,
     meter:{face:0,path:-8.66,power:42,transition:'OVERSWING'}},
@@ -169,7 +169,7 @@ export const shots=[
     target:289,addressPower:99,meter:{face:-2.88,path:4.19,power:98,transition:'UNDERSWING'}},
   {start:35201,scout:[35219,35350],contact:35386.5,cut:35474,power:0.78000000000000,offset:0.02563434368107,loft:4.36062888938392,club:12,
     target:69,addressPower:78,adjust:[35294,35310,73,81],meter:{face:0,path:0,power:78,transition:'PERFECT'}},
-  {start:35693,contact:35888.5,cut:35935,power:0.29275337759567,offset:-0.06833938559082,loft:6.18643343523481,club:12,type:'Chip',
+  {start:35693,contact:35888.5,cut:35935,power:0.29298294893,offset:-0.06831763047,loft:6.18643343523481,club:12,type:'Chip',
     target:3,addressPower:80,adjust:[35734,35843,7,72],meter:{face:10.96,path:0,power:77,transition:'UNDERSWING'}},
   {start:36128,contact:36285.5,power:0.07154292877268,offset:0.03962619916894,target:6,addressPower:42,
     adjust:[36156,36179,7,46],meter:{face:-10.39,path:3.09,power:46,transition:'OVERSWING'}},

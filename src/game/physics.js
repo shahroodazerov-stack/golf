@@ -67,8 +67,9 @@ function coefficient(table,speed,start=20,spacing=6.25){
   return table[i]+(u-i)*(table[i+1]-table[i])
 }
 
-// Curves fitted to the changing yardage display. A normalized airspeed
-// drives the lift (quadratic) and drag (linear) coefficients. Each filmed
+// Curves fitted to the changing yardage display. The green and fairway
+// loss terms use the complete release, including fractional contact times.
+// Normalized airspeed drives quadratic lift and linear drag. Each filmed
 // setup has a reference loft. Nearly identical lofts can have very different
 // arcs, so select a profile from the setup once, before manual adjustments.
 const flights={
@@ -116,56 +117,56 @@ function blendFlight(a,b,t){
 function calibratedFlight(index,loft){
   if(!loft)return null
   if(index===1&&loft>0){
-    const raised={curve:flights.raisedWood,mix:smooth(0,1.32,loft),velocity:1.545823,fairway:.019576054}
+    const raised={curve:flights.raisedWood,mix:smooth(0,1.32,loft),velocity:1.545823,fairway:0.01913765054}
     if(loft<=1.5)return raised
-    const wood={curve:flights.fairwayWood,mix:1,velocity:1.07629525832,fairway:-.0346526745196}
+    const wood={curve:flights.fairwayWood,mix:1,velocity:1.07629525832,fairway:-0.03465993795}
     if(loft<=3.35)return blendFlight(raised,wood,smooth(1.5,3.35,loft))
-    const high={curve:flights.toweringWood,velocity:5.5593167325,fairway:-.03700371165}
+    const high={curve:flights.toweringWood,velocity:5.5593167325,fairway:-0.03684591613}
     if(loft<=10)return blendFlight(wood,high,smooth(3.5,9.9,loft))
-    const floating={curve:flights.highWood,velocity:1.2717991681175,fairway:-0.0406390488525}
+    const floating={curve:flights.highWood,velocity:1.2717991681175,fairway:-0.04065353668}
     return blendFlight(high,floating,smooth(10,11,loft))
   }
   if(index===8 && loft>0)return {curve:flights.highNine,mix:smooth(0,3.17,loft),
-    velocity:1.123604873664,green:0.017781082990,rebound:1.723700924255}
-  if(index===6 && loft>0)return {curve:flights.sevenIron,mix:smooth(0,11.5,loft),velocity:4.589,green:.011493014}
-  if(index===12 && loft<0)return {curve:flights.lowLob,mix:smooth(0,-1.8,loft),velocity:-1.224164,green:.028586437560365836,rebound:1.6207627594254619}
+    velocity:1.123604873664,green:0.018151082990,rebound:1.723700924255}
+  if(index===6 && loft>0)return {curve:flights.sevenIron,mix:smooth(0,11.5,loft),velocity:4.589,green:0.01163444856}
+  if(index===12 && loft<0)return {curve:flights.lowLob,mix:smooth(0,-1.8,loft),velocity:-1.224164,green:0.02904687654,rebound:1.6207627594254619}
   if(index===12 && loft>0){
-    const lob={curve:flights.lobWedge,mix:smooth(0,1,loft),velocity:-1.748,green:.027679343}
+    const lob={curve:flights.lobWedge,mix:smooth(0,1,loft),velocity:-1.748,green:0.02780178398}
     if(loft<=1.5)return lob
-    const open={curve:flights.openLob,velocity:3.2324781717264,green:-0.0236775048968,rebound:0.9938669564174}
+    const open={curve:flights.openLob,velocity:3.2324781717264,green:-0.02346372145,rebound:0.9938669564174}
     const t=smooth(1.5,4.3,loft)
     return {...blendFlight(lob,open,t),green:lob.green+t*(open.green-lob.green),rebound:1+t*(open.rebound-1)}
   }
-  if(index===9 && loft<0)return {curve:flights.pitchingWedge,mix:smooth(0,-6.5,loft),velocity:7.88,green:-.017060778374914393}
+  if(index===9 && loft<0)return {curve:flights.pitchingWedge,mix:smooth(0,-6.5,loft),velocity:7.88,green:-0.01688992387}
   if(index===0 && loft>0){
-    const high={curve:flights.highDrive,mix:smooth(0,.58,loft),velocity:6.95251513,fairway:.077372392}
+    const high={curve:flights.highDrive,mix:smooth(0,.58,loft),velocity:6.95251513,fairway:0.07634889204}
     if(loft<=.78)return high
-    const coast={curve:flights.coastDrive,velocity:3.1102841794153,fairway:-0.02065729547079}
+    const coast={curve:flights.coastDrive,velocity:3.1102841794153,fairway:-0.02071638697}
     if(loft<=1)return blendFlight(high,coast,smooth(.78,.959,loft))
-    const long={curve:flights.longDrive,velocity:7.553,fairway:-.028300686594442695}
+    const long={curve:flights.longDrive,velocity:7.553,fairway:-0.02830494308}
     if(loft<=2.5)return blendFlight(coast,long,smooth(1,2.3,loft))
-    return blendFlight(long,{curve:flights.climbingDrive,velocity:7.10018,fairway:-.039195913619672146},smooth(2.5,10.7,loft))
+    return blendFlight(long,{curve:flights.climbingDrive,velocity:7.10018,fairway:-0.03923728084},smooth(2.5,10.7,loft))
   }
-  if(index===4 && loft>0)return {curve:flights.fiveIron,mix:smooth(0,1.24,loft),velocity:-.973,green:-.00115983768,rebound:1.87}
+  if(index===4 && loft>0)return {curve:flights.fiveIron,mix:smooth(0,1.24,loft),velocity:-.973,green:-0.00104449466,rebound:1.87}
   if(index===0 && loft<0){
-    const low={curve:flights.driver,mix:1,velocity:-1.757,fairway:-.015}
+    const low={curve:flights.driver,mix:1,velocity:-1.757,fairway:-0.01515992599}
     if(loft<=-5.8)return low
-    const power={curve:flights.powerDrive,mix:smooth(0,-1.26,loft),velocity:.55889,fairway:-.013110532899086827}
+    const power={curve:flights.powerDrive,mix:smooth(0,-1.26,loft),velocity:.55889,fairway:-0.0131454225}
     if(loft<=-1.92){
-      const flat={curve:flights.flatDrive,velocity:0.745431445834,fairway:-0.0264598156032}
+      const flat={curve:flights.flatDrive,velocity:0.745431445834,fairway:-0.02649110689}
       return loft< -5.45?blendFlight(flat,low,smooth(-5.45,-5.8,loft)):blendFlight(power,flat,smooth(-1.92,-5.3,loft))
     }
     if(loft<=-1.26)return power
-    const running={curve:flights.runningDrive,velocity:7.5823,mix:smooth(0,-.62,loft),fairway:-0.0293955298544}
+    const running={curve:flights.runningDrive,velocity:7.5823,mix:smooth(0,-.62,loft),fairway:-0.02943928128}
     return loft>=-.96?running:blendFlight(running,power,smooth(-.96,-1.26,loft))
   }
-  if(index===5 && loft<0)return {curve:flights.lowIron,mix:smooth(0,-1.28,loft),velocity:2.39,green:-.001036847}
+  if(index===5 && loft<0)return {curve:flights.lowIron,mix:smooth(0,-1.28,loft),velocity:2.39,green:-0.00086486004}
   if(index===5 && loft>0){
-    const high={curve:flights.sixIron,velocity:1.225,green:-.0218125}
+    const high={curve:flights.sixIron,velocity:1.225,green:-0.0215154157}
     const middle={curve:flights.loftedSix,mix:smooth(0,5.16,loft),velocity:5.115886573,green:0}
     if(loft<=6.03)return middle
     if(loft>8.5){
-      const soft={curve:flights.softSix,velocity:7.8428927346808,green:0.0045190559305,rebound:1.3378170311235}
+      const soft={curve:flights.softSix,velocity:7.8428927346808,green:0.0046297879,rebound:1.3378170311235}
       const t=smooth(8.5,13.4,loft)
       return {...blendFlight(high,soft,t),green:high.green+t*(soft.green-high.green),
         rebound:1+t*(soft.rebound-1)}
@@ -173,15 +174,15 @@ function calibratedFlight(index,loft){
     const t=smooth(6.03,8.5,loft)
     return {...blendFlight(middle,high,t),green:t*high.green}
   }
-  if(index===2 && loft>0)return {curve:flights.threeIron,mix:smooth(0,7.29,loft),velocity:13.384,fairway:-.0208648928}
+  if(index===2 && loft>0)return {curve:flights.threeIron,mix:smooth(0,7.29,loft),velocity:13.384,fairway:-0.0208938413}
   if(index===11 && loft>0 && loft<9.8){
-    const base={curve:flights.wedge,mix:smooth(0,1.68,loft),velocity:-1.173,green:.0363284704}
+    const base={curve:flights.wedge,mix:smooth(0,1.68,loft),velocity:-1.173,green:0.03633253017}
     if(loft<=1.7)return base
-    const rising={curve:flights.risingWedge,mix:1,velocity:1.8728696734376697,green:0.004122215920787422,rebound:1.3692827392464217}
+    const rising={curve:flights.risingWedge,mix:1,velocity:1.8728696734376697,green:0.00434332477,rebound:1.3692827392464217}
     const t=smooth(1.7,4.65,loft),mix=smooth(9.8,7.5,loft)
     if(loft<4.65)return {...blendFlight(base,rising,t),green:base.green+t*(rising.green-base.green),rebound:1+t*(rising.rebound-1)}
     if(loft<=5.1)return rising
-    const open={curve:flights.openWedge,velocity:1.81967,green:.01116119859132779,rebound:1.3211079569874906}
+    const open={curve:flights.openWedge,velocity:1.81967,green:0.01155792984,rebound:1.3211079569874906}
     const u=smooth(5.1,7,loft)
     return {...blendFlight(rising,open,u),mix,green:rising.green+u*(open.green-rising.green),rebound:rising.rebound+u*(open.rebound-rising.rebound)}
   }
@@ -191,9 +192,9 @@ function calibratedFlight(index,loft){
 function pitchFlight(loft){
   if(loft<=0)return null
   const soft={curve:flights.softPitch,mix:smooth(0,5,loft),velocity:-6.71006986139,
-    green:.0194221468329,rebound:.881229415079}
+    green:0.01951795968,rebound:.881229415079}
   if(loft<=5.5)return soft
-  const full={curve:flights.longPitch,velocity:1.945166270581,green:-0.021296128784,rebound:0.743269966219}
+  const full={curve:flights.longPitch,velocity:1.945166270581,green:-0.0210967574,rebound:0.743269966219}
   const t=smooth(5.5,10.4,loft)
   return {...blendFlight(soft,full,t),green:soft.green+t*(full.green-soft.green),
     rebound:soft.rebound+t*(full.rebound-soft.rebound)}
@@ -288,6 +289,16 @@ function lipContactTime(x,z,height,v,up,dt) {
   return lo
 }
 
+// Estimate how much of a shallow rebound can clear the contact patch.
+// In SI units, 0.52 m/s is a 14 mm ballistic hop, 0.68 m/s is 24 mm.
+// The more compliant the surface, the longer the ball stays supported.
+function normalExit(speed,lie,chip,short){
+  if(lie==='Bunker'||lie==='Green'&&(short||chip))return speed*smooth(.35,.55,speed)
+  if(lie==='Path')return speed*smooth(.12,.36,speed)
+  if(lie==='Rough'||lie==='Light Rough')return speed*smooth(.60,.93,speed)
+  return speed*smooth(.52,.68,speed)
+}
+
 function freeFall(p,v,t){
   p.addScaledVector(v,t)
   p.y-=.5*GRAVITY*t*t
@@ -317,6 +328,8 @@ export class BallFlight {
     this.phase = shot.putt ? 'roll' : 'flight'
     this.time = 0
     this.bounces = 0
+    this.lastTakeoff=undefined
+    this.skipVelocity=null
     this.apex = origin.y
     this.carry = 0
     this.tmp = new Vector3()
@@ -337,8 +350,8 @@ export class BallFlight {
     return this.phase === 'rest' || this.phase === 'holed' || this.phase === 'penalty'
   }
 
-  event(type, speed = 0) {
-    this.events.push({type, speed, time:this.time, position:this.position.clone()})
+  event(type, speed = 0, time=this.time) {
+    this.events.push({type, speed, time, position:this.position.clone()})
   }
 
   step() {
@@ -358,21 +371,56 @@ export class BallFlight {
     // physical clock. Events and the camera stay on the 240 Hz timeline.
     const dt = this.bounces ? DT : DT*(1-.13078763*this.check)
     const rolling = this.phase === 'roll'
+    const skipping=this.phase==='flight'&&this.bounces>0&&!this.lip
+    // The measured carry curves use end-of-step velocities. On the
+    // shorter arcs integrate with the mean velocity instead. Near the
+    // turf one tick of gravity can be as large as the rebound itself.
+    const before=skipping?(this.skipVelocity??=new Vector3()).copy(v):null
     if (this.phase === 'flight') this.air(dt)
     else this.roll()
-    p.addScaledVector(v, dt)
+    if(skipping)p.addScaledVector(before,.5*dt).addScaledVector(v,.5*dt)
+    else p.addScaledVector(v,dt)
     this.apex = Math.max(this.apex, p.y)
     const y = c.height(p.x, p.z) + RADIUS
     if (p.y <= y || this.phase === 'roll') {
+      let residual=0
+      if(skipping){
+        // Resolve the crossing inside this tick. Measured backwards
+        // from its endpoint, the normal clearance above the tangent
+        // plane is -depth + down*t + dot(a,n)*t²/2. Rewind to the
+        // nearer root before choosing the lie or applying friction.
+        const n=c.normal(p.x,p.z,this.normal)
+        const down=-n.dot(v)
+        const a=before.sub(v).multiplyScalar(-1/dt)
+        const depth=(y-p.y)*n.y
+        const speed=Math.sqrt(Math.max(0,down*down+2*depth*a.dot(n)))
+        residual=clamp(2*depth/Math.max(1e-8,down+speed),0,dt)
+        p.addScaledVector(v,-residual).addScaledVector(a,.5*residual*residual)
+        v.addScaledVector(a,-residual)
+        this.spin*=Math.exp(residual/23)
+      }
       this.lie = c.surface(p.x,p.z)
       if (this.lie === 'Water' || this.lie === 'Rocks' || c.out?.(p.x,p.z)) {
         this.phase = 'penalty'
         this.event(this.lie === 'Water' ? 'splash' : 'out')
         return
       }
-      p.y = y
-      if (this.phase === 'flight') this.bounce()
-      if (this.phase === 'roll') this.checkCup(rolling ? dt : 0)
+      p.y=skipping?c.height(p.x,p.z)+RADIUS:y
+      if(this.phase==='flight')this.bounce(this.time-residual)
+      // Spend the remainder with the new velocity. Otherwise a tiny
+      // change in contact time can buy a full extra tick of rollout.
+      if(residual>0){
+        if(this.phase==='flight'){
+          p.addScaledVector(v,.5*residual)
+          this.air(residual)
+          p.addScaledVector(v,.5*residual)
+        }else{
+          this.roll(residual)
+          p.addScaledVector(v,residual)
+          p.y=c.height(p.x,p.z)+RADIUS
+        }
+      }
+      if(this.phase==='roll')this.checkCup(rolling?dt:residual)
     }
     if (this.time > 40 && !this.done) this.phase = 'rest'
   }
@@ -424,7 +472,7 @@ export class BallFlight {
     this.spin *= Math.exp(-dt / 23)
   }
 
-  bounce() {
+  bounce(time=this.time) {
     const p=this.position, v=this.velocity
     const n=this.course.normal(p.x,p.z,this.normal)
     const impact=-n.dot(v)
@@ -435,7 +483,7 @@ export class BallFlight {
       v.addScaledVector(n,impact)
       this.rim=this.lip.rotation.cross(n).negate()
       this.grip(n,surfaces[this.lie][2]*impact)
-      if(impact>.6)this.event('bounce',impact)
+      if(impact>.6)this.event('bounce',impact,time)
       this.lip=null
       this.phase='roll'
       return
@@ -448,7 +496,7 @@ export class BallFlight {
       this.landing=p.clone()
     }
     this.bounces++
-    if (impact > .6) this.event('bounce',impact)
+    if (impact > .6) this.event('bounce',impact,time)
     const [e,,mu,turfLoss=mu*.52,compression=.095]=surfaces[this.lie]
     const firstGreen=this.bounces===1 && this.lie==='Green'
     const spring = firstGreen ? 1+.02593855*this.check+((this.flight?.rebound??1)-1)*(this.flight?.mix??0) : 1
@@ -458,12 +506,14 @@ export class BallFlight {
     // so a fast, shallow strike can still skip across the bunker.
     const buried=sand?smooth(.12,.62,impact/Math.max(.001,v.length())):0
     const rebound=impact*e*spring*(1-.82*buried)/(1+impact*compression)
-    // A small hop on a pitch or splash would only clear the turf by
-    // 5–16 mm. Let the turf absorb that rebound progressively, keeping
-    // the contact impulse for friction. Skip hops shorter than one tick.
-    const soft=sand||this.pitchOrSplash
-    const exit=soft ? rebound*smooth(.3,.56,rebound) : rebound
-    const hop=exit>(soft ? GRAVITY*DT : .52) && this.bounces<9
+    // The ball is supported once the return arc lasts less than a
+    // simulation tick (flight time about twice normal speed over g).
+    const exit=normalExit(rebound,this.lie,this.chip,this.pitchOrSplash)
+    const hop=exit>.5*GRAVITY*DT&&this.bounces<9
+    // Closely spaced skips share one compression of the turf. Scale
+    // the second traction impulse by the time the ball was unsupported.
+    const load=this.lastTakeoff===undefined?1:smooth(0,.013,time-this.lastTakeoff)
+    this.lastTakeoff=hop?time:undefined
     v.addScaledVector(n,impact)
     if(this.wedge&&firstGreen){
       // Keep signed spin through the hops. At low spin or a glancing
@@ -475,21 +525,21 @@ export class BallFlight {
       const bite=smooth(10,19,impact)*spinGrip
       const turf=Math.exp(-impact*.054)
       this.rim=v.clone().setLength(surfaceSpeed*(engage+(1-engage)*turf))
-      v.multiplyScalar(engage*(1-(.629+.2051909038315166*this.check)*bite)+(1-engage)*turf)
+      v.multiplyScalar(engage*(1-(.629+0.20532552302*this.check)*bite)+(1-engage)*turf)
     }
     if(sand)this.rim=null
     if(this.rim){
-      this.grip(n,mu*(.76+.13479*this.check)*(impact+rebound),!hop)
+      this.grip(n,load*mu*(.76+.13479*this.check)*(impact+rebound),!hop)
     }else{
       const speed = v.length()
       // In the displaced sand the ball cannot bite and spin back
       // against a fixed contact patch as it can on a putting green.
-      const grip=Math.min((speed+RADIUS*this.spin)*2/7,mu*(impact+rebound),sand?speed:Infinity)
+      const grip=Math.min((speed+RADIUS*this.spin)*2/7,load*mu*(impact+rebound),sand?speed:Infinity)
       const mix=this.flight?.mix??0
-      const woodLoss=0.056815057729*(1-mix)+.05842*mix
+      const woodLoss=0.05658145605*(1-mix)+.05842*mix
       const fairwayLoss=(this.wood?woodLoss:.048)+(this.flight?.fairway||0)*mix
-      const loss=this.lie==='Green' ? .054+(this.flight?.green||0)*(this.flight?.mix||0) : this.lie==='Fairway' ? fairwayLoss : turfLoss
-      const turf=Math.exp(-impact*loss*(this.chip?1.80:1))
+      const loss=this.lie==='Green' ? 0.05366518118+(this.flight?.green||0)*(this.flight?.mix||0) : this.lie==='Fairway' ? fairwayLoss : turfLoss
+      const turf=Math.exp(-load*impact*loss*(this.chip?1.79600156683:1))
       v.multiplyScalar((speed-grip) * turf / Math.max(.001,speed))
       this.spin=Math.max(0,this.spin-2.5*grip/RADIUS)*.66*(1-buried)
     }
@@ -509,26 +559,26 @@ export class BallFlight {
     if(release && slip.length()<limit-1e-6)this.rim=null
   }
 
-  roll() {
+  roll(dt=DT) {
     const v=this.velocity,p=this.position
     const n=this.course.normal(p.x,p.z,this.normal)
     v.addScaledVector(n, -v.dot(n))
     const slope = this.tmp.set(0,-GRAVITY,0).addScaledVector(n, GRAVITY*n.y)
     const friction=this.lie==='Green' ? this.course.greenResistance??surfaces.Green[1] : surfaces[this.lie][1]
-    v.addScaledVector(slope, DT*5/7)
+    v.addScaledVector(slope, dt*5/7)
     if(this.rim){
-      this.grip(n,surfaces[this.lie][2]*.44*GRAVITY*DT)
+      this.grip(n,surfaces[this.lie][2]*.44*GRAVITY*dt)
       return
     }
     const speed=v.length()
     // On a steep shelf, gravity can exceed rolling resistance. A ball
     // coming uphill can reverse at the crest instead of freezing there.
     const steep=slope.lengthSq()*(25/49)>friction*friction
-    if (speed <= friction*DT && steep){
-      v.copy(slope).multiplyScalar(DT*5/7)
-      v.setLength(Math.max(0,v.length()-friction*DT))
-    }else if (speed <= friction*DT + .007 && !steep) v.set(0,0,0)
-    else v.multiplyScalar(1-(friction + .013*speed*speed)*DT/speed)
+    if (speed <= friction*dt && steep){
+      v.copy(slope).multiplyScalar(dt*5/7)
+      v.setLength(Math.max(0,v.length()-friction*dt))
+    }else if (speed <= friction*dt + .007 && !steep) v.set(0,0,0)
+    else v.multiplyScalar(1-(friction + .013*speed*speed)*dt/speed)
   }
 
   sink() {

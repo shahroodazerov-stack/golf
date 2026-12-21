@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Vector3 } from 'three'
-import { BallFlight, clubs, launch, RADIUS } from '../src/game/physics.js'
+import { BallFlight, clubs, DT, launch, RADIUS } from '../src/game/physics.js'
 import { Round } from '../src/game/round.js'
 import { Replay, shots } from '../src/game/replay.js'
 
@@ -59,5 +59,75 @@ test('loose sand absorbs a steep strike but allows a fast shallow skip on either
     const drop=impact('Bunker',3,0,grade,1200)
     assert.ok(drop.ball.velocity.length()<1e-10)
     assert.equal(drop.ball.spin,0)
+  }
+})
+
+test('a one millimetre per second change in descent cannot add a whole hop of rollout',()=>{
+  // The old cutoff changed a 5 m/s green release by more than a metre.
+  // Cover both sides of the change from skidding to lifting off.
+  for(const [lie,start,end] of [
+    ['Green',1.33,1.55],['Fairway',1.12,1.33],['Fringe',1.49,1.71],
+    ['Light Rough',2.12,2.34],['Path',.16,.31]
+  ]){
+    let previous,skipped=false,rolled=false
+    for(let i=Math.round(start*1000);i<=Math.round(end*1000);i++){
+      const {ball}=impact(lie,i/1000,5,0,245)
+      if(ball.phase==='flight')skipped=true
+      else rolled=true
+      while(!ball.done)ball.step()
+      if(previous!==undefined)assert.ok(Math.abs(ball.distance-previous)<.015,
+        lie+' at '+i+' mm/s changed rollout by '+(ball.distance-previous))
+      previous=ball.distance
+    }
+    assert.ok(skipped&&rolled,lie+' should include both a roll and a skip')
+  }
+})
+
+test('substep touchdown follows the slope and spends the rest of the tick on the new arc',()=>{
+  for(const grade of [-.18,0,.18]){
+    const {ball}=impact('Green',11.3,9.7,grade)
+    let prior=0
+    while(!ball.done){
+      ball.step()
+      const p=ball.position
+      assert.ok(p.y>=ball.course.height(p.x,p.z)+RADIUS-1e-9)
+      if(ball.bounces>1)break
+      prior=ball.time
+    }
+    const second=ball.events[1]
+    assert.equal(second.type,'bounce')
+    assert.ok(second.time>prior&&second.time<prior+DT)
+    const p=second.position
+    assert.ok(Math.abs(p.y-ball.course.height(p.x,p.z)-RADIUS)<1e-9)
+    assert.ok(ball.position.distanceTo(p)>0)
+  }
+})
+
+test('the opening fairway release, checking wedge and short chip keep their distinct rebound arcs',()=>{
+  const r=new Round(),replay=new Replay(r)
+  // First impacts estimated from the 30 fps video. Later contacts, peak
+  // heights (m) and fractions of retained tangent speed are model fits.
+  for(const [i,first,second,height,retained] of [
+    [0,704,721,.37,.42],[1,1516,1533,.39,.05],[2,1892,1901,.11,.49]
+  ]){
+    replay.seek(shots[i].start)
+    const b=new BallFlight(r.origin,r.shot(),r.course)
+    let before,after,peak=0
+    while(!b.done&&b.bounces<2){
+      if(!b.bounces)before=b.velocity.clone()
+      b.step()
+      if(b.bounces===1){
+        const p=b.position
+        after??=b.velocity.clone()
+        peak=Math.max(peak,p.y-b.course.height(p.x,p.z)-RADIUS)
+      }
+    }
+    const [a,z]=b.events
+    const n=b.course.normal(a.position.x,a.position.z,new Vector3())
+    const fraction=after.projectOnPlane(n).length()/before.projectOnPlane(n).length()
+    assert.ok(Math.abs(fraction-retained)<.02)
+    assert.ok(Math.abs(peak-height)<.02)
+    assert.ok(Math.abs(shots[i].contact+30*a.time-first)<.6)
+    assert.ok(Math.abs(shots[i].contact+30*z.time-second)<.6)
   }
 })
