@@ -413,7 +413,7 @@ export function gallery(scene,c,models,shade){
     }
     if(c.number===10&&d>c.length-74&&x>c.turn-23)return
     if(c.number===9&&(d<41&&x>0||d>226&&d<379&&x>-24))return
-    if(c.number===7||c.number===8&&(x>0&&d<124||d>241&&d<335&&x>-39))return
+    if(c.number===7||c.number===8&&(x>0&&d<124||d>142&&d<378))return
     const y=c.height(x,-d)
     if(c.shore(x,d)<1.2||c.sand(x,d)<.45||c.green(x,d)<2.1)return
     if(c.number===6 && (x>0&&d<120||d>180&&d<405&&x>c.center(d)-24||d>c.length-47))return
@@ -609,6 +609,7 @@ export function gallery(scene,c,models,shade){
     }
   }
   if(c.number===8){
+    eighthRopes(scene,c,far,shade)
     grandstand(scene,far,rng,c.turn+14,-4,-c.length-20.23,-.17,13.2,8,sponsorSign())
     for(let j=0;j<3;j++)for(let i=0;i<71;i++){
       const x=c.turn-39+i*.54,d=c.length+19+j*.74+1.34*rng()
@@ -1591,6 +1592,44 @@ export function grandstand(scene,fans,rng,x,y,z,yaw,width,rows,board){
   mergeStructures(scene,structure)
 }
 
+// The gallery follows the inside of the dogleg along the bluff, then
+// wraps behind the second stand toward the traps on the far bank.
+function eighthRopes(scene,c,far,shade){
+  const rng=random(8131)
+  function spectator(x,d,yaw,exposure=.78){
+    if(c.shore(x,d)<3||c.sand(x,d)<.57||c.green(x,d)<2.36)return
+    far.push({x,y:c.height(x,-d),z:-d,yaw,exposure})
+    shade.shadow(x,-d,1.97,.49)
+  }
+  for(let row=0;row<3;row++){
+    for(let d=142;d<292;d+=.594+.147*rng()){
+      const turn=smooth(197,268,d)
+      const x=-26.94+9.43*turn-.76*row-.54*rng()+1.61*smooth(207,231,d)*smooth(263,243,d)
+      if(row===0||row===1&&rng()<.84||row===2&&rng()<.32){
+        spectator(x,d,1.33+.48*rng(),.59)
+      }
+    }
+  }
+  for(let row=0;row<2;row++){
+    for(let d=226;d<289;d+=.68+.32*rng()){
+      const x=-31.84+9.18*smooth(205,281,d)-.79*row-.28*rng()
+      if(rng()<.46)continue
+      spectator(x,d,1.62+.58*rng())
+    }
+  }
+  grandstand(scene,far,rng,9.32,1.52,-362.1,.72,13.2,5)
+  for(let row=0;row<3;row++){
+    for(let i=0;i<169;i++){
+      if(rng()<.21+.19*row)continue
+      const u=i/168
+      const x=-18+78*Math.sin(1.4*u)
+      const d=296+87*Math.sin(1.56*u)+row*.74+rng()*.26
+      if(x>-1&&x<17||x>23&&x<56)continue
+      spectator(x,d,1.14-.96*u,.61)
+    }
+  }
+}
+
 function eighthGallery(scene,c,cube,sign){
   const ground=c.height(0,0)
   const board=mesh(scene,new T.PlaneGeometry(3.14,1.03),tournamentBanner(),3.01,ground+.504,.04)
@@ -1610,6 +1649,28 @@ function eighthGallery(scene,c,cube,sign){
   for(const side of [-1,1]){
     box(pieces,cream,-18.56+3.42*side,ground+9.04,-20.2,7.06,.18,11.86).rotation.z=-.21*side
   }
+  // White canvas and a glazed facade on the cart-path side.
+  const suites=new T.Group()
+  for(let j=0;j<4;j++){
+    const x=-50.8+3.17*j,d=301+.24*j
+    const y=c.height(x,-d)
+    box(suites,0x555e63,x,y+1.47,-d,3.2,4.2,10.1)
+    for(let side of [-1,1]){
+      box(suites,0xd7d9d6,x+side*.82,y+3.72,-d,1.79,.16,10.26).rotation.z=-side*.31
+      box(suites,0x899095,x+side*1.54,y+1.61,-d+5.12,.12,3.66,.11)
+      box(suites,0x43484c,x+side*.62,y+2.19,-d+5.08,.54,.84,.1)
+    }
+  }
+  const x=-28.81,d=310.3,y=c.height(x,-d)
+  box(suites,0x848789,x,y+1.61,-d,11.83,4.58,11)
+  box(suites,0x283c4e,x,y+1.52,-d+5.54,10.69,1.72,.14)
+  box(suites,0x21374e,x,y+3.19,-d+5.54,10.69,.72,.14)
+  for(let j=0;j<6;j++)box(suites,0xa7adb1,x-5.39+2.16*j,y+1.78,-d+5.63,.19,3.56,.22)
+  for(let side of [-1,1]){
+    box(suites,0xcdccca,x+side*3,y+4.02,-d,6.34,.21,11.27).rotation.z=-side*.148
+  }
+  hospitality(suites,c,-31.2,323.8,11.6)
+  mergeStructures(scene,suites)
   scoringTower(scene,c,c.turn+3.54,c.length+20.68,-.09,8,1.26)
   for(let j=0;j<3;j++){
     const x=c.turn-9-j*6.7,d=c.length+32+1.23*j,y=c.height(x,-d)

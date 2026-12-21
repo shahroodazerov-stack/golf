@@ -273,12 +273,15 @@ export class Course {
       this.sun.set(.625,.189,.76).normalize()
     }
     if (number===8){
+      this.sun.set(-.88,.167,.34).normalize()
       this.wind.set(.01,0,-.32)
       // The ledge above the inlet returns a similar first skip to
       // the sixth bank. Its lower hops die away at a smaller speed.
       this.fairwayContact={
         restitution:0.944870825,floor:0.473701620,knee:2.803341303,support:1.70924745,
-        mark:0.0495578155322,scuff:0.0427683334,friction:1.7181014813
+        mark:0.0495578155322,scuff:0.0427683334,
+        // The dry strip on the exposed shelf rolls faster.
+        resistance:(x,d)=>1.7181014813-1.116*smooth(225,228,d)*smooth(280,253,d)
       }
     }
     if (number===9){
@@ -371,6 +374,11 @@ export class Course {
   }
 
   // Positive values are inland. The eighth has a ravine cutting into the bluff.
+  // Eighth fairway grass line above the diagonal shore.
+  shelfEdge(x){
+    return 242.3-.63*x+6.41*smooth(11,38,x)+.27*Math.sin(.5*x)
+  }
+
   shore(x,d) {
     if (!this.coast) return 999
     const t = d/this.length
@@ -400,11 +408,19 @@ export class Course {
       return Math.min(face-offset,point)+ripple*.62
     }
     if (this.number===8) {
-      const ravine=smooth(.623,.72,t)*smooth(.921,.782,t)
-      const coast=27-75*ravine-offset+ripple+4*smooth(.86,1,t)
+      // The fairway ends diagonally across the near shelf. Follow
+      // the inlet inland to the bend below the hospitality terrace.
+      const crest=this.shelfEdge(x)+.1*Math.cos(.14*d)
+      const cape=smooth(48,83,x)
+      const near=2+(2.53-2.26*cape)*(crest-d-27*cape+1.6*ripple*cape)
+      const bend=4.86*Math.cos(.19*x+.17*Math.sin(.21*d))+.53*Math.sin(.42*x-.3*d)
+      const far=2+.37*(d-300-.284*x+1.62*Math.cos(.094*x)+.29*ripple+bend)
+      const head=1.03*(-x-6.15-.016*(d-276)**2)+.32*ripple
+      const inlet=Math.max(near,far,head)
       const behind=d+23-.29*x+2.1*Math.sin(x*.23)
-      const fingers=52*smooth(346,400,d)
-      return Math.min(coast+fingers,behind)
+      const width=27+83*smooth(91,161,d)-39*smooth(215,304,d)
+      const forward=(width+Math.min(22,this.center(d))-x+ripple+54*smooth(331,400,d))*(1-.82*smooth(51,107,x))
+      return Math.min(behind,forward,inlet)
     }
     if(this.number===18){
       // A projecting tee and a diagonal breakwater leave open water
@@ -618,6 +634,12 @@ export class Course {
   cut(x,d) {
     let edge=Math.min(this.teeEdge(x,d),Math.max(12-d,d-this.length,
       Math.abs(x-this.center(d))-this.width(d)))
+    if(this.number===8&&d>125&&d<305){
+      const left=-20.4+1.26*Math.sin(.044*d)+7.3*smooth(207,260,d)
+      const width=28.2+36*smooth(142,194,d)
+      const shelf=Math.max(left-x,x-width)
+      edge+=(shelf-edge)*smooth(125,185,d)*smooth(305,258,d)
+    }
     if(this.number===6&&d>160&&d<395){
       const left=10.34+.134*(d-274)+.46*Math.sin(.131*d)+1.64*smooth(273,285,d)+3.8*smooth(298,318,d)
       const shoulder=smooth(161,241,d)*smooth(395,318,d)
@@ -651,7 +673,10 @@ export class Course {
     if(this.number===14)return this.center(d)-9-23*smooth(9,122,d)-11*smooth(205,304,d)
     if(this.number===11)return this.center(d)-7.7-19*smooth(9,99,d)
     if(this.number===9)return this.center(d)-6-39*smooth(15,123,d)
-    if(this.number===8)return -12.4-31*smooth(0,14,-d)-15*smooth(7,89,d)+this.center(d)-46*smooth(205,284,d)*smooth(341,301,d)
+    if(this.number===8){
+      const lane=-12.4-31*smooth(0,14,-d)-15*smooth(7,89,d)
+      return lane-11*smooth(121,194,d)+7*smooth(205,271,d)+this.center(d)*smooth(290,363,d)-4.2*smooth(244,268,d)
+    }
     if(this.number===7)return -9.48-3*smooth(15,39,d)-12*smooth(35,74,d)
     if(this.number===6)return this.center(d)-42-31*smooth(95,260,d)
     if(this.number===4)return this.center(d)-6.08-28*smooth(8,68,d)+1.4*Math.sin(.067*d)
@@ -808,18 +833,27 @@ export class Course {
     if(this.number===8){
       surround-=smooth(0,8,-d)*2.28
       surround+=.89*smooth(1,6,-d)*smooth(17,10,-d)
-      const landing=smooth(145,182,d)*smooth(252,234,d)*smooth(33,20,Math.abs(x))
-      const grade=9-.004*(d-200)+.008*x
+      const landing=smooth(145,182,d)*smooth(287,264,d)*smooth(77,21,Math.abs(x))
+      const grade=9-.004*(d-200)+.008*x-.31*smooth(229,244,d)
       surround+=(grade-surround)*landing
+      const bench=5.06-.038*(x+22)-.034*(d-299)+.23*grain
+      const terrace=smooth(238,294,d)*smooth(406,376,d)*smooth(69,20,x)
+      surround+=(bench-surround)*terrace
+      const cove=smooth(268,305,d)*smooth(359,327,d)*smooth(-14,11,x)
+      surround+=(-3.56-.028*x+.88*grain-surround)*cove
+      const point=smooth(12,39,x)*smooth(71,129,d)*smooth(259,221,d)
+      const cape=.12+.54*grain-21*smooth(74,117,x)
+      const ridge=8.7*smooth(161,216,d)*smooth(78,43,x)
+      surround+=(cape+ridge-surround)*point
       const green=smooth(39,20,Math.hypot(u,v))
       surround+=(-3.95+.12*grain+.16*Math.sin(.3*u+.21*v)-surround)*green
       surround-=2.63*smooth(64,14,d)*smooth(3,31,d)
       const teeCut=smooth(11,22,d)*smooth(144,91,d)*smooth(1,18,x)
       surround-=5*teeCut
       const wing=smooth(24,47,-u)*smooth(82,63,-u)*smooth(61,33,Math.abs(v))
-      surround+=(-4.76+.29*grain-surround)*wing
-      const lip=smooth(225,247,d)*smooth(288,253,d)
-      surround-=2.3*lip
+      surround+=(-4.76+.29*grain-surround)*wing*smooth(7,46,x)
+      const bank=smooth(298,338,d)*smooth(365,349,d)*smooth(58,82,x)
+      surround+=(-5.8-.091*(x-82)+.22*grain-surround)*bank
     }
     if(this.number===7){
       const slope=smooth(7,80,d)
@@ -1066,6 +1100,14 @@ export class Course {
       const face=smooth(2,-8,edge)
       const vein=Math.sin(.82*x-.34*d)+.62*Math.cos(.43*x+.69*d)+.42*Math.sin(2.53*x+.96*d)
       return grass+(this.sea-1.3-grass)*face+vein*face*(1-face)*5.71
+    }
+    if(this.number===8&&d>166&&d<370){
+      const face=smooth(2,-6,edge)
+      const shelf=smooth(284,322,d)
+      const stone=Math.sin(.5*x+.86*d)+.6*Math.cos(.76*d-.47*x)+.23*Math.sin(2.4*x+1.4*d)
+      const strata=Math.sin(.72*grass+.13*d+.33*x)+.36*Math.cos(1.7*x-2.26*d)
+      const wall=face*(1-face)*((1.2+2.8*shelf)*stone+2.4*strata)*smooth(166,206,d)*smooth(370,354,d)
+      return grass+(this.sea-1.3+.68*Math.sin(1.3*d)*Math.cos(.9*x)-grass)*face+wall
     }
     const cliff=smooth(2,-6,edge)
     return grass*(1-cliff)+cliff*(this.sea-1.3+.68*Math.sin(1.3*d)*Math.cos(.9*x))

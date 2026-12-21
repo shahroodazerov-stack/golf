@@ -345,6 +345,7 @@ export function forest(scene,c,shade) {
       }
     }
     if(c.number===8){
+      if(d>151&&d<381&&x<45)return
       if(d>319&&d<392&&x>0&&x<c.turn-10)return
       if(d<40||d>210&&d<357&&x>c.center(d)-88)return
       if(d>c.length+16 && d<c.length+44&&x>c.turn-25)return
@@ -428,7 +429,7 @@ export function forest(scene,c,shade) {
       return
     }
     if(c.number===15&&aboveFifteenth(x,d))return
-    shade.shadow(x,-d,h,w*.44)
+    if(c.number!==8||d<119||d>320)shade.shadow(x,-d,h,w*.44)
   }
   for(let side of [-1,1]){
     for(let i=0;i<c.length+190;i++) {
@@ -584,12 +585,17 @@ export function forest(scene,c,shade) {
     }
   }
   if(c.number===8){
+    for(let i=0;i<188;i++){
+      const x=-141+1.18*i,d=393+.24*x+rng()*27
+      const h=14+rng()*10.83
+      forest.push({x,d,h,w:h*.86,type:i%3,y:c.height(x,-d)-.04,light:.96})
+    }
     for(let i=0;i<161;i++){
       const d=423+rng()*18,h=12.4+rng()*9.86
       forest.push({x:69+i*.91,d,h,w:h*1.18,type:i%3,y:-5,light:.94})
     }
     for(let i=0;i<73;i++){
-      const x=-55-i*1.95,d=265+rng()*193,h=7.1+rng()*8
+      const x=-80-i*1.95,d=362+rng()*93,h=7.1+rng()*8
       forest.push({x,d,h,w:h*1.3,type:i%3,y:3.3,light:.83})
     }
     for(let i=0;i<208;i++){

@@ -11,24 +11,38 @@ export function surfaceMesh(course) {
   // Columns follow each dogleg so extra precision stays near the player.
   const cols=[],rows=[]
   const sixth=course.number===6
+  const eighth=course.number===8
   for(let x=-187;x<189;){
     cols.push(x)
     const dense=Math.abs(x)<9||sixth&&x>-34&&x<-11
     x+=dense?.34:Math.abs(x)<34?.52:Math.abs(x)<68?1.35:6
   }
   for(let d=-93;d<course.length+138;){
+    if(eighth&&d>=241.8&&d<242.8){
+      for(let i=-8;i<=8;i++)rows.push(242.3+.058*i)
+      d=243
+    }
     rows.push(d)
-    const dense=d<14||d>course.length-28||sixth&&d>240&&d<304
+    const dense=d<14||d>course.length-28||sixth&&d>240&&d<304||eighth&&d>203&&d<339
     if(d<-8||d>course.length+32)d+=course.number===9&&d>0?1.12:3.6
     else d+=dense?.32:.74
   }
   const n=cols.length*rows.length, xyz=new Float32Array(n*3), cut=new Float32Array(n*4)
   const coast=new Float32Array(n*2),indices=[]
   let i=0
-  for(const d of rows) {
-    const cx=course.center(Math.min(d,course.length))
+  for(const row of rows) {
+    const cx=course.center(Math.min(row,course.length))
+    // Follow the diagonal rim rather than cutting triangles across
+    // the steep drop. Ramp back into the regular grid on both sides.
+    const lip=eighth?Math.max(0,1-Math.abs(row-242.3)/37):0
     for(let j=0;j<cols.length;j++,i++) {
       const x=cols[j]+cx
+      let d=row
+      if(lip&&Math.abs(x)<46){
+        const edge=course.shelfEdge(x)
+        const offset=edge+.1*Math.cos(.14*edge)-242.3
+        d+=offset*lip*Math.min(1,(46-Math.abs(x))/18)
+      }
       xyz[i*3]=x
       xyz[i*3+1]=course.height(x,-d)
       xyz[i*3+2]=-d
@@ -452,13 +466,35 @@ const terrainColor = `
   }
   if(eighthHole>.5){
     base*=1.-.18*putting-.21*tee;
+    float shelf=smoothstep(137.,183.,dTee)*(1.-smoothstep(263.,295.,dTee));
+    float warm=clamp(1.+1.91*mottling+2.1*broad+.51*noise,.67,1.47);
+    canopy=max(canopy,shelf*smoothstep(-19.,-15.,q.x));
+    vec3 cutGrass=vec3(.093,.127,.021)*warm;
+    cutGrass*=vec3(1.+dry*.4,1.,1.+dry*.34)*(1.+.26*grain);
+    base=mix(base,cutGrass,shelf*(1.-rough));
+    base=mix(base,vec3(.15,.112,.076)*(1.+.64*noise),shelf*(1.-band(path,.25)));
+    float inland=smoothstep(37.,44.,-q.x+5.*broad);
+    base=mix(base,vec3(.248,.197,.059)*clamp(1.+8.1*mottling+5.6*broad+2.7*noise,.58,1.91),inland*shelf*band(path,.22));
+    float dryness=smoothstep(1.2,4.2,vShore.x)*(1.-smoothstep(4.,12.,vShore.x));
+    base*=1.+dryness*vec3(.19,.12,.15);
     float teeShade=1.-smoothstep(62.,114.,dTee);
     float treeLine=1.-smoothstep(-1.,10.,q.x+2.*noise+9.*broad);
     canopy*=1.-.64*teeShade*treeLine;
     float bank=smoothstep(.15,2.2,vShore.x)*(1.-smoothstep(3.,6.2,vShore.x+8.*broad));
     base=mix(base,vec3(.411,.336,.131)*(1.+3.2*noise+2.1*grain),bank);
     float rock=1.-smoothstep(-1.,2.6,vShore.x+4.*noise);
-    base=mix(base,stone*stone*.71,rock);
+    float farFace=max(smoothstep(272.,299.,dTee),smoothstep(21.,51.,q.x));
+    vec3 crag=texture2D(rocks,vec2(q.x*.072+.033*q.y,.083*vTerrain.y)).rgb;
+    float cavity=smoothstep(-14.,4.,vTerrain.y+33.*mottling+17.*noise);
+    vec3 bluff=mix(stone*stone*.47,mix(vec3(.012,.015,.017),crag*crag*.43,cavity),farFace);
+    bluff*=1.+4.2*mottling+2.8*noise;
+    float rift=texture2D(rocks,q*.17+vec2(.16,.056)*vTerrain.y).g;
+    float seam=smoothstep(.23,.57,rift+noise+mottling);
+    bluff*=.59+seam*.76;
+    base=mix(base,bluff,rock);
+    float wall=smoothstep(254.,273.,dTee)*(1.-smoothstep(325.,354.,dTee));
+    float castShade=1.-smoothstep(-1.6,2.75,vShore.x+7.*mottling+10.*noise);
+    canopy*=1.-.83*wall*castShade;
     float clearing=smoothstep(10.,15.,-rel.x+rel.y*.29+broad);
     canopy*=1.-.72*clearing*smoothstep(327.,357.,dTee);
   }
@@ -601,7 +637,15 @@ export function shadeMap(course) {
     g.translate(x,z)
     g.rotate(Math.atan2(-dir.z,-dir.x))
     const tree=h>3
-    if(!tree){
+    if(!tree&&course.number===8&&z< -143&&z> -291){
+      // Low light stretches the silhouettes across the narrow cut.
+      g.fillStyle='rgba(0,0,0,.83)'
+      g.beginPath()
+      g.ellipse(dist*.87,0,dist*.083,w*.21,0,0,2*Math.PI)
+      g.ellipse(dist*.58,0,dist*.26,w*.42,0,0,2*Math.PI)
+      g.fill()
+      for(const side of [-1,1])g.fillRect(0,w*(side*.19-.105),dist*.45,w*.21)
+    }else if(!tree){
       g.fillStyle='rgba(0,0,0,.49)'
       g.beginPath()
       g.ellipse(dist*.44,0,dist*.48,w*.55,0,0,2*Math.PI)

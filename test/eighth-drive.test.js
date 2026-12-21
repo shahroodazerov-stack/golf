@@ -5,6 +5,7 @@ import { BallFlight, DT, RADIUS, YARD, simulate } from '../src/game/physics.js'
 import { Round } from '../src/game/round.js'
 import { Replay, shots } from '../src/game/replay.js'
 import { cameraPose, cutTime } from '../src/render/director.js'
+import { surfaceMesh } from '../src/render/terrain.js'
 import { WaterImpact } from '../src/render/water-impact.js'
 
 const drive=shots[25]
@@ -71,6 +72,44 @@ test('grazing woods lose speed through the slide even before they grip',()=>{
   assert.ok(punch.carry/YARD>80)
 })
 
+test('the diagonal ledge separates playable grass, the rock face and open water',()=>{
+  const r=new Round(8),c=r.course
+  for(const [x,d] of [[-6,246.04],[0,242.3],[12,234.7],[22,230.5],[39,224.3]]){
+    assert.equal(c.surface(x,-d+1.2),'Fairway')
+    assert.ok(c.height(x,-d+1.2)>8)
+    assert.equal(c.surface(x,-d-1.8),'Rocks')
+    assert.equal(c.surface(x,-d-9),'Water')
+    assert.ok(c.height(x,-d-9)<c.sea)
+  }
+  const layup=simulate(r.origin,r.shot(.97),c)
+  assert.equal(layup.phase,'rest')
+  assert.equal(layup.lie,'Fairway')
+  const miss=simulate(r.origin,r.shot(.98),c)
+  assert.equal(miss.phase,'penalty')
+  assert.equal(miss.lie,'Water')
+})
+
+test('the rendered edge of the fairway supports the ball before it drops',()=>{
+  const c=new Round(8).course
+  const {geom}=surfaceMesh(c),vertices=geom.getAttribute('position')
+  const a=new Vector3(),b=new Vector3(),d=new Vector3(),p=new Vector3()
+  let bank=0
+  for(let j=0;j<geom.index.count;j+=3){
+    a.fromBufferAttribute(vertices,geom.index.getX(j))
+    b.fromBufferAttribute(vertices,geom.index.getX(j+1))
+    d.fromBufferAttribute(vertices,geom.index.getX(j+2))
+    p.copy(a).add(b).add(d).divideScalar(3)
+    assert.ok(b.sub(a).cross(d.sub(a)).y>0)
+    if(Math.abs(p.x)>12||Math.abs(c.shelfEdge(p.x)+p.z)>1)continue
+    const edge=c.shore(p.x,-p.z)
+    if(edge<2.01||edge>3.5)continue
+    near(c.height(p.x,p.z),p.y,.001)
+    bank++
+  }
+  assert.ok(bank>200)
+  geom.dispose()
+})
+
 test('the moving camera keeps the rebound visible instead of following its height',()=>{
   const r=new Round(),replay=new Replay(r),lens=camera()
   for(const [frame,x,y] of [
@@ -97,7 +136,7 @@ test('the moving camera keeps the rebound visible instead of following its heigh
 
 test('the live camera sees the full release on the ledge and over the lip',()=>{
   const lens=camera(),q=new Vector3()
-  for(const [power,aim,loft] of [[.68,0,0],[.78,.04,4],[.94,0,0],[.94,-.045,-4],[1,0,0],[1.075,.04,4]]){
+  for(const [power,aim,loft] of [[.68,0,0],[.78,.04,4],[.94,0,0],[.94,-.045,-4],[1,0,0],[1.075,.04,4],[1.075,-.045,0],[1.075,-.045,4]]){
     const r=new Round(8)
     r.aim+=aim
     r.loft+=loft
@@ -141,7 +180,8 @@ test('an overhit tee shot leaves the ledge in one arc, splashes once and re-tees
       release=b.time
       carry=b.carry
       bounces=b.bounces
-      assert.ok(v.length()>3)
+      near(v.length(),2.64,.035)
+      near(b.position.y-r.course.sea-RADIUS,32.48,.025)
       assert.ok(v.distanceTo(b.velocity)<.043)
       assert.ok(b.rim.dot(v)<0)
     }
@@ -156,7 +196,7 @@ test('an overhit tee shot leaves the ledge in one arc, splashes once and re-tees
   assert.equal(b.bounces,bounces)
   assert.equal(b.carry,carry)
   assert.equal(b.lie,'Water')
-  near(b.time-release,2.42,.04)
+  near(b.time-release,2.64,.018)
   const [splash]=r.events.filter(e=>e.type==='splash')
   assert.equal(r.events.filter(e=>e.time>release).length,1)
   assert.ok(splash.time>b.time-DT&&splash.time<=b.time)

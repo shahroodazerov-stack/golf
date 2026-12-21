@@ -7,7 +7,7 @@ import { mesh, texture } from './common.js'
 export function coast(scene,c,model){
   if(!c.coast)return
   if(c.number===4||c.number===5||c.number===9||c.number===10){cove(scene,c);verge(scene,c)}
-  if(c.number===7)verge(scene,c)
+  if(c.number===7||c.number===8)verge(scene,c)
   const rng=random(332*c.number)
   const mat=texture('outcrop.webp')
   mat.flipY=false
@@ -17,7 +17,7 @@ export function coast(scene,c,model){
   geo.setIndex(model.f)
   geo.computeVertexNormals()
   const stones=new T.MeshStandardMaterial({map:mat,roughness:.78})
-  if(c.number===17||c.number===7)stones.color.setScalar(.47)
+  if(c.number===17||c.number===7||c.number===8)stones.color.setScalar(.47)
   const transforms=[]
   const obj=new T.Object3D()
   const reef=(x,d,w,h,angle)=>{
@@ -31,6 +31,10 @@ export function coast(scene,c,model){
     for(let d=0;d<c.length+10;d+=23+rng()*17){
       let x=c.center(d)
       for(let k=0;k<130&&c.shore(x,d)>-9;k++)x+=side
+      if(c.number===8){
+        if(d<219||d>302)reef(x+2,d,.25,.62,rng())
+        continue
+      }
       if(c.number===18){
         if(d<200)reef(x-1,d,.24,.39,rng())
         continue
@@ -58,9 +62,11 @@ export function coast(scene,c,model){
   if(c.number===8){
     const island=new T.Group()
     carmelBay(island,c,rng)
-    island.rotation.y=-2.48
-    const centre=new T.Vector3(0,0,c.pin.z).applyQuaternion(island.quaternion)
-    island.position.set(c.pin.x-centre.x,0,c.pin.z-centre.z)
+    // The wooded strip across the bay is low on the horizon.
+    island.scale.set(2.17,.75,2.17)
+    island.rotation.y=-2.325
+    const centre=new T.Vector3(0,c.sea,c.pin.z).multiply(island.scale).applyQuaternion(island.quaternion)
+    island.position.set(c.pin.x-centre.x,c.sea-centre.y,c.pin.z-centre.z)
     scene.add(island)
     return
   }
@@ -254,7 +260,14 @@ function verge(scene,c){
       clump(30.58+.53*Math.cos(.23*d)+rng()*2.5-4.8*smooth(385,446,d),d,.45,.16+.25*rng())
     }
   }
-  for(let j=0;j<430;j++){
+  if(c.number===8){
+    for(let i=0;i<1640;i++){
+      const x=-18+65*rng(),d=c.shelfEdge(x)+.069+.12*rng()
+      const bank=c.shore(x,d)
+      if(bank>1.2&&bank<2.24)clump(x,d,.123,.27+.36*rng())
+    }
+  }
+  for(let j=0;j<430&&c.number!==8;j++){
     const d=(c.number===7?4:c.number===5?c.length-44:257)+j*(c.number===7?.219:.173),x=c.center(d)
     let edge=x
     while(c.shore(edge,d)>2.7&&edge<x+65)edge+=.55

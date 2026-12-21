@@ -681,14 +681,14 @@ export class BallFlight {
     const n=this.course.normal(p.x,p.z,this.normal)
     v.addScaledVector(n, -v.dot(n))
     const slope = this.tmp.set(0,-GRAVITY,0).addScaledVector(n, GRAVITY*n.y)
+    const turf=this.lie==='Fairway'?this.course.fairwayContact:null
     const resistance=this.lie==='Green'?this.course.greenResistance:
-      this.lie==='Fairway'?this.course.fairwayContact?.friction:null
+      turf?.resistance?.(p.x,-p.z)??turf?.friction
     const friction=resistance??surfaces[this.lie][1]
     v.addScaledVector(slope, dt*5/7)
     if(this.rim){
       // A sliding ball is in continuous contact now. On measured
       // fairways apply the grass drag even before the rim grips.
-      const turf=this.lie==='Fairway'&&this.course.fairwayContact
       this.grip(n,surfaces[this.lie][2]*(turf?1:.44)*GRAVITY*dt)
       if(!turf)return
     }
