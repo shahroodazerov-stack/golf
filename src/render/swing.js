@@ -1,5 +1,5 @@
 import { Euler,Quaternion,Vector3 } from 'three'
-import { clamp, smooth, RADIUS, puttSpeed } from '../game/physics.js'
+import { clamp, smooth, RADIUS, puttSpeed, launch } from '../game/physics.js'
 import { chipClub, chipImpact, chipBody, shortChip } from './chip.js'
 import { wedgeBody, wedgeClub } from './wedge.js'
 import { woodBody, woodClub, woodStrike, driverOffset } from './wood.js'
@@ -144,7 +144,7 @@ function splashPose(t,height,power){
   const rise=smooth(.055,.291335,height)
   const reach=.634+.328*rise
   const strong=smooth(.68,.81,power)
-  const tempo=.32+.68*Math.sqrt(clamp(power/.81,0,1.3))
+  const tempo=strokeTempo(12,'Splash',power)
   const f=t*(1+(tempo-1)*smooth(-18,-4,t)*(1-smooth(3,22,t)))
   const keys=interpolate(f,sandLow)
   if(f<10.5){
@@ -255,7 +255,7 @@ function wedgePose(t,height){
 
 // A chip uses a short stance and a quiet lower body. The filmed strokes
 // have different takeaways but share the same checking follow-through.
-function chipPose(t,height,power){
+function chipPose(t,height,power,speed,through){
   const reach=.558
   const drive=clamp((power-.28)/.69)
   const club=interpolate(t,chipClub)
@@ -271,7 +271,10 @@ function chipPose(t,height,power){
   }
   // A feathered shot needs less travel and less speed through impact.
   // Keep the same address even if the player changes power at release.
-  const soft=(1-Math.sqrt(clamp(power/.19)))*(1-smooth(0,24,t))
+  const transfer=.72+.63*smooth(2.55,5.4,speed)
+  const amplitude=clamp(transfer*speed/(8.23+4.61*drive))
+  const pickup=smooth(.76,2.9,t)*through
+  const soft=(1-amplitude)*(1-smooth(3,24,t))*(1-pickup)*(1-smooth(.08,.24,power)*(1-smooth(-2,-.27,t)))
   if(soft){
     const set=smooth(-12,0,t)
     const neutral=chipClub[0].slice()
@@ -328,7 +331,7 @@ function chipPose(t,height,power){
 function woodPose(t,power,height,driver=false){
   // Keep the address and strike at the same instants for every power.
   // A shorter shot slows the transition at the top and the club at impact.
-  const tempo=.28+.72*Math.sqrt(clamp(power/(driver?1:.97),0,1.12))
+  const tempo=strokeTempo(driver?0:1,'Full',power)
   const f=t*(1+(tempo-1)*smooth(-25.125,-8,t)*(1-smooth(10,60,t)))
   const frame=CONTACT+f
   const [,x,y,z,hx,hy,hz,tx,ty,tz,nx,ny,nz,ax,ay,az,el,er,kl,kr,pl,pr,ll,lr]=interpolate(frame,woodBody)
@@ -450,9 +453,9 @@ const ironSet=[
 function ironStroke(t,index,height,power){
   const [length,reach,offset,speed]=ironSet[index-2]
   const scale=.906
-  const tempo=.28+.72*Math.sqrt(clamp(power/.98,0,1.12))
+  const tempo=strokeTempo(index,'Full',power)
   const long=clamp((5-index)/3)
-  const clock=t*(1-.194*long*smooth(0,-9,t))*(1+(tempo-1)*smooth(-24,-6,t)*(1-smooth(6,30,t)))
+  const clock=t*(1-.194*long*smooth(0,-9,t))*(1+(tempo-1)*smooth(-24,-6,t)*(1-smooth(23,57,t)))
   const u=clamp(clock+16.5)
   const f=clock-u*(1-u)**2 // Start at rest without shifting the next measured key.
   const [,frame,gx,gy,gz,sx,sy,sz]=interpolate(f,nine)
@@ -504,7 +507,7 @@ function ironStroke(t,index,height,power){
 function lobPose(t,type,height,power){
   const pitch=type==='Pitch'
   const deliveryType=pitch?'Pitch':'Full'
-  const tempo=.28+.72*Math.sqrt(clamp(power/(pitch?.89:.88),0,1.15))
+  const tempo=strokeTempo(12,deliveryType,power)
   const f=t*(1+(tempo-1)*smooth(-21,-7,t)*(1-smooth(9,31,t)))
   const [,gx,gy,gz,sx,sy,sz,twist]=interpolate(f,pitch?lobPitch:lobFull)
   const reach=pitch?.695:.615
@@ -622,18 +625,124 @@ function puttingPose(t,club,power,height,tap){
     }}
 }
 
-export function swingPose(time, club, type, power=1, height=.054, tapIn=false) {
-  if(type==='Splash')return splashPose(time*30,height,power)
-  if(type==='Chip')return chipPose(time*30,height,power)
+// Each family of keys is at its recorded power. Near a stock stroke
+// there is a small change of tempo as the player adds or takes off power.
+function strokeTempo(index,type,power){
+  if(type==='Splash')return .32+.68*Math.sqrt(clamp(power/.81,0,1.3))
+  const reference=index===1?.97:index===12?(type==='Pitch'?.89:.88):index===0||index===11?1:.98
+  return .28+.72*Math.sqrt(clamp(power/reference,0,index===12?1.15:1.12))
+}
+
+// Calibrate the speed through impact against the selected launch.
+// The club must separate from the ball even on the lightest strike.
+// On a short shot keep a little more speed in a lofted face.
+function swingTime(t,club,type,power,speed){
+  const i=club.index
+  const splash=type==='Splash',pitch=type==='Pitch'
+  const tempo=strokeTempo(i,type,power)
+  const velocity=speed/(pitch?24:splash?17:club.speed)
+  const full=strokeTempo(i,type,1)
+  const target=velocity*full*(i<2?1:1+.18*smooth(.23,.52,velocity))
+  const weight=1-smooth(.55,.83,velocity)
+  const rate=1+weight*(Math.min(1,target/tempo)-1)
+  // A blast out of deep sand can leave a slow ball despite a full
+  // takeaway. Let the sand check the head only near the strike.
+  const blast=splash?smooth(.52,.68,power)*smooth(1.8,3.4,speed):0
+  const measured=pitch?smooth(.38,.53,power)*smooth(.52,.65,velocity):0
+  if(measured===1)return {f:t,compact:0,velocity}
+  const compact=(1-smooth(.25,.77,velocity))*(1-blast)
+  const cap=t<0?5:clamp(.88*speed,1e-4,9)
+  const u=clamp(t/cap,-1,1)
+  const shortened=cap*u*(1-u*u/3)*rate
+  const lag=t<0?Math.max(t,-1.6)*smooth(-6,-1.6,t):t*(1-smooth(6,31,t))
+  const blend=clamp(Math.abs(t)-.24,0,.48)
+  const delay=Math.min(Math.abs(t),.24)+blend*(1-blend/.96)
+  const blastLag=Math.sign(t)*delay*smooth(-2,-.77,t)*(1-smooth(.52,2.9,t))
+  // Let a lofted iron check as it passes through a heavy lie.
+  const drag=i>=2&&i<=10?1-smooth(.93,1,velocity/Math.max(.001,power)**.67):0
+  const approach=i>=6&&i<=9?1-smooth(.71,.98,velocity):1-smooth(.54,.75,velocity)
+  const check=i===10?1:Math.max(drag,approach)
+  const exit=smooth(0,.54,t)*(1-smooth(5,18,t))*check*(1-blast)
+  const f=(compact*shortened+(1-compact)*(t+(rate-1)*(lag+(blastLag-lag)*blast)))*(1-.19*exit)
+  return {f:f+(t-f)*measured,compact:compact*(1-measured),velocity}
+}
+
+function takeBack(p,rest,w,checkSole){
+  const scale=vector(1,.906,1)
+  const length=p.shaft.clone().multiply(scale).length()*p.shaftLength
+  // Sweep through the same side of the stance even when the wrists
+  // turn past vertical. Keep tilt independent of twist around the grip.
+  const angles=pose=>{
+    const {x,y,z}=pose.shaft
+    const a=Math.atan2(x,-y)
+    return [a>Math.PI/3?a-2*Math.PI:a,Math.asin(z)]
+  }
+  const [a,b]=angles(p),[ar,br]=angles(rest)
+  const turn=a+(ar-a)*w,bank=b+(br-b)*w
+  const frame=(a,b)=>new Quaternion().setFromEuler(new Euler(Math.PI-b,0,a,'ZXY'))
+  const from=frame(ar,br).invert().multiply(rest.clubQ)
+  const to=frame(a,b).invert().multiply(p.clubQ)
+  const q=frame(turn,bank).multiply(to.slerp(from,w))
+  p.shaft.set(0,1,0).applyQuaternion(q)
+  p.shaftLength=length/p.shaft.clone().multiply(scale).length()
+
+  for(const k of ['pelvis','grip'])p[k].lerp(rest[k],w)
+  for(const k of ['torsoQ','hipQ','neckQ','headQ'])p[k].slerp(rest[k],w)
+  for(const k of ['back','heel','chest','leftGripRoll'])if(k in p)p[k]+=(rest[k]-p[k])*w
+  if(p.bends)p.bends=p.bends.map((b,i)=>b+(rest.bends[i]-b)*w)
+  if(checkSole){
+    // Keep the sole up as the hands move between the two planes.
+    const level=rest.grip.y+rest.shaft.y*rest.shaftLength
+    const tip=p.grip.y+p.shaft.y*p.shaftLength
+    const lift=w*(1-w)
+    p.grip.y+=clamp(level+.05*lift-tip,0,.53*lift)
+  }
+  return {...p,clubQ:q}
+}
+
+export function swingPose(time, club, type, power=1, height=.054, tapIn=false, speed) {
   const t=time*30
   if(type==='Putt')return puttingPose(t,club,power,height,tapIn)
+  if(t<=-25.125&&type!=='Chip')return strokePose(t,club,type,power,height)
+  speed??=launch({club,power,type}).v.length()
+  // An almost stationary ball drops off its tee. Keep the leading
+  // edge clear as it falls past the face.
+  const drawBack=height>.039&&height<.06?.028*smooth(.125,1.8,t)*(1-smooth(.2,.75,speed)):0
+  if(type==='Chip'){
+    const short=1-smooth(2.3,4.5,speed)
+    const limit=Math.max(1e-5,.75*speed)
+    const through=smooth(2.85,3.63,speed)
+    const release=smooth(1.65,4.4,t)*through
+    const soft=short*smooth(-9,-.26,t)*(1-smooth(23,57,t))*(1-release)
+    const f=t*(1+soft*(limit/Math.hypot(limit,t)-1))
+    const p=chipPose(f,height,power,speed,through)
+    // On a shortened follow-through draw the hands inward as the
+    // trailing edge comes up. Leave room for a low ball pulled left.
+    const inside=smooth(2.68,3.06,speed)*(1-smooth(3.14,3.65,speed))
+    p.grip.z-=.103*inside*smooth(.64,3.4,t)*(1-smooth(5,15,t))
+    p.grip.x-=drawBack
+    return p
+  }
+  const {f,compact,velocity}=swingTime(t,club,type,power,speed)
+  const p=strokePose(f,club,type,power,height)
+  p.grip.x-=drawBack
+  p.heel*=smooth(.07,.51,velocity)
+  if(compact&&t<0){
+    const rest=1-smooth(-25.125,-25.125+20*compact,t)
+    if(rest)return takeBack(p,strokePose(-30,club,type,power,height),rest,club.index<=10)
+  }
+  return p
+}
+
+function strokePose(t,club,type,power,height){
+  if(type==='Splash')return splashPose(t,height,power)
   if(club.index<=1)return woodPose(t,power,height,club.index===0)
   const iron=clamp((club.index-1)/10)
   const reach=.94-.264*iron-.131*smooth(.65,1,iron)
   const behind=t<=0 ? smooth(0,-24,t) : smooth(0,20,t)
   const f=t*(1-.4*behind*Math.max(0,.97-power))
   if(club.index===11&&type==='Full'){
-    const tempo=.28+.72*Math.sqrt(clamp(power,0,1.12))
+    const tempo=strokeTempo(11,'Full',power)
     return wedgePose(t*(1+(tempo-1)*smooth(-22,-6,t)*(1-smooth(9,40,t))),height)
   }
   if(club.index===12)return lobPose(t,type,height,power)

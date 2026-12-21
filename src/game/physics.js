@@ -320,6 +320,7 @@ export class BallFlight {
     this.crossedCup = false
     this.position = origin.clone()
     this.origin = origin.clone()
+    this.launchSpeed = shot.v.length()
     this.velocity = shot.v.clone()
     this.wind = shot.wind.clone()
     this.wood = shot.wood

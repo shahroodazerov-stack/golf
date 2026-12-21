@@ -183,8 +183,9 @@ function renderView(showOverlay){
   else if(frame>=178&&frame<343||frame>=451&&frame<473)pose=woodAddress(frame,r.club,r.power,r.origin.y-height)
   else if(frame>=8312&&frame<8486)pose=fourthWalk(r,frame)
   const time=r.swingTime+(r.type==='Splash'&&r.state==='result'?r.elapsed:0)
-  if(player)golfer.update(r.origin,r.aim,r.club,r.type,time,r.power,height,pose,c)
   if(player){
+    pose??=swingPose(time,r.club,r.type,r.power,r.origin.y-height,false,r.predicted?.launchSpeed)
+    golfer.update(r.origin,r.aim,r.club,r.type,time,r.power,height,pose,c)
     const u=r.origin.x-c.pin.x,v=c.pin.z-r.origin.z
     const edge=.537*u+.844*v-.54*(.844*u-.537*v)+2.4
     const shade=c.number===1&&r.distance<22&&edge<0
