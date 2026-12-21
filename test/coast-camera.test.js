@@ -15,7 +15,7 @@ test('live misses stay in view over the lip, down the cliff and through the pena
     [6,1,.212,-8,1,'Rocks'],
     [9,1,.29,8,1,'Rocks'],       // one skip off the widened right bluff
     [9,1,.34,8,1,'Water'],
-    [10,1,.076,0,.93,'Rocks']
+    [10,1,.1217,0,.93,'Rocks']
   ]){
     const r=new Round(hole),c=r.course
     if(r.club.index!==club)r.changeClub(club-r.club.index)

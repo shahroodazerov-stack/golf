@@ -394,6 +394,11 @@ export class Course {
     }
     if (number===10){
       this.wind.set(-.09,0,-1.71)
+      this.fairwayContact={
+        floor:.49579741034616,restitution:.98699981898982,knee:4.6021600817821,exponent:4,
+        mark:.05981187281857,scuff:.049599589515735,scuffEnd:8,support:2.3186317178734,
+        friction:1.5310286684356
+      }
       this.sun.set(.63,.196,.756).normalize()
     }
     if (number===11){
@@ -1125,8 +1130,20 @@ export class Course {
       const ramp=(at,w)=>((d-at)+Math.hypot(d-at,w))*.5
       const grade=-4.8-.041*(d-275)-.136*ramp(281,2.8)+.116*ramp(298,3)+.035*ramp(315,2)-.022*(x+16)
       surround+=(grade-surround)*bench
-      const ridge=smooth(111,186,d)*smooth(269,205,d)
-      const shoulder=8.15-.136*(x+43)+1.44*grain
+      // The fairway runs off the high left shoulder towards the
+      // sea. Its crossfall eases away on the flatter strip below.
+      const along=d-316.1080478067181,across=x+15.543943480358127
+      const bank=smooth(-94,-48,along)*smooth(22,8,along)*smooth(-53,-38,x)
+      const span=across+3-.43*along
+      const margin=Math.max(0,Math.abs(span)-4.2)
+      const gradeWidth=across-Math.sign(span)*(margin*margin/(5+margin))
+      const tilt=-.14741255300165+.12260730126854*smooth(-18,-4,along)
+      surround+=bank*(-2.6294988742927*smooth(-4,-26,along)+.021638664986933*along
+        +tilt*gradeWidth)
+      // The cut rolls down towards the ocean. Keep the near lip
+      // below the treeline and round the transition into the bank.
+      const ridge=smooth(49,117,d)*smooth(269,212,d)
+      const shoulder=-.59-.008*(d-100)-.047*(x+33)*smooth(90,182,d)+.34*grain
       surround+=(shoulder-surround)*ridge
       const grounds=smooth(35,17,Math.hypot(u,v))
       surround+=(this.rise+.04+.26*grain-surround)*grounds

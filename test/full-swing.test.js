@@ -135,3 +135,25 @@ test('wind and spin-axis tilt mirror across the launch line for the full bag',()
     assert.equal(left.position.z,right.position.z)
   }
 })
+
+test('driver profiles meet continuously in carry, curve and rebound',()=>{
+  const grass={...flat,fairwayContact:{
+    floor:.42,restitution:.93,knee:3.89,mark:.06,scuff:.03,support:1.87,friction:1.36
+  }}
+  // Moving the slider normally keeps the preset fixed. Also exercise
+  // the interpolation that selects a preset between two measured drives.
+  const landing=(loft,power)=>{
+    const shot=launch({club:clubs[0],profileLoft:loft,loft,power})
+    const b=new BallFlight(origin,shot,grass)
+    while(!b.bounces&&!b.done)b.step()
+    assert.ok(b.landing)
+    return b
+  }
+  for(const level of [-7.75,-5.8,-5.45,-5.3,-4.98,-4.79,-3.2,-3.04,-1.92,-1.26,-.96,-.62,0,.58,.78,.959,1,2.3,2.5,10.7]){
+    for(const power of [.6,1,1.07]){
+      const left=landing(level-.000001,power),right=landing(level+.000001,power)
+      assert.ok(left.landing.distanceTo(right.landing)<.0001)
+      assert.ok(left.velocity.distanceTo(right.velocity)<.0001)
+    }
+  }
+})

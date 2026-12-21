@@ -100,7 +100,7 @@ export const shots=[
 
   // Tenth. The downhill tee shot stays inside the first cut. From
   // there a 60° wedge checks just left of the pin for a short birdie.
-  {start:20832,scout:[21217,21320],contact:21368.5,cut:21529,power:1.07,aim:-.06304696103,loft:driverTeeLoft[10],club:0,
+  {start:20832,scout:[21217,21320],contact:21368.5,cut:21529,power:1.07,aim:teeAim[10],loft:driverTeeLoft[10],club:0,
     target:302,addressPower:100,meter:{face:-4.17,path:0,power:107,transition:'OVERSWING'}},
   {start:21918,scout:[21938,22081],contact:22120.5,cut:22235,power:.86,offset:-.01744279981,loft:-1.980111036,club:12,
     target:89,addressPower:86,adjust:[22013,22050,91,88],

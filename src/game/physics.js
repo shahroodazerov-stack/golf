@@ -83,6 +83,11 @@ const flights={
     drag:[.30032535818539,-.066089840765458,.016142576517217,-.20381503077203],
     lift:[.22972312981321,-.17755679484025,.048552585101821,0]
   },
+  fadingDrive:{
+    center:45,width:30,rpm:2396.19751471,max:1.5,
+    drag:[.27735645654346,-.01989524731249,-.0095114746895313,-.18203353788586],
+    lift:[.23187698952526,-.086667766107287,-.0033529890953829,-.27256637597817]
+  },
   runningWood:{
     center:45,width:25,rpm:3060,max:1.5,
     drag:[.245789062289564,-.029613238516731,-.0343344347537118,-.0682146589864611],
@@ -131,7 +136,8 @@ function blendFlight(a,b,t){
   }
   const curve={center:mix(a.curve.center,b.curve.center),width:mix(a.curve.width,b.curve.width),lift:blend('lift'),drag:blend('drag'),
     rpm:mix(a.curve.rpm,b.curve.rpm),max:mix(a.curve.max,b.curve.max)}
-  return {curve,mix:1,velocity:mix(a.velocity,b.velocity),fairway:mix(a.fairway??0,b.fairway??0)}
+  return {curve,mix:1,velocity:mix(a.velocity,b.velocity),fairway:mix(a.fairway??0,b.fairway??0),
+    heading:mix(a.heading??0,b.heading??0),tilt:mix(a.tilt??0,b.tilt??0)}
 }
 
 function calibratedFlight(index,loft){
@@ -187,7 +193,13 @@ function calibratedFlight(index,loft){
       const inland={curve:flights.inlandDrive,velocity:2.56907921886}
       if(loft< -4.98)return blendFlight(inland,flat,smooth(-4.98,-5.3,loft))
       if(loft<=-4.79)return {...inland,mix:1}
-      return blendFlight(power,inland,smooth(-1.92,-4.79,loft))
+      // The tenth starts left and turns back to the right. Fade
+      // the spin axis and face angle with the measured lift curve.
+      const fade={curve:flights.fadingDrive,velocity:-.55068906180824,
+        heading:-1.4856866316624,tilt:5.6394863784268}
+      if(loft< -3.2)return blendFlight(fade,inland,smooth(-3.2,-4.79,loft))
+      if(loft<=-3.04)return {...fade,mix:1}
+      return blendFlight(power,fade,smooth(-1.92,-3.04,loft))
     }
     if(loft<=-1.26)return power
     const running={curve:flights.runningDrive,velocity:7.5823,mix:smooth(0,-.62,loft),fairway:-0.02943928128}
@@ -284,7 +296,7 @@ export function launch({ club, power = 1, aim = 0, face = 0, path = 0,
   if(flight&&(club.index===0||wood&&profileLoft<0||club.index===2||club.index===8||club.index===9)){
     flight.mix*=smooth(10,0,Math.abs(degrees-nominal))*smooth(.12,.9,power)
   }
-  // The low nine and PW start left and fade back. Blend their
+  // The low driver, nine and PW curve back to the right. Blend their
   // launch direction and spin axis with the measured speed correction.
   const startAngle=flight?.heading ? flight.heading*flight.mix : 0
   const axis=flight?.tilt ? flight.tilt*flight.mix : 0
