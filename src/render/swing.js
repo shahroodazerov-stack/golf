@@ -4,104 +4,14 @@ import { chipClub, chipImpact, chipBody, shortChip } from './chip.js'
 import { wedgeBody, wedgeClub } from './wedge.js'
 import { woodBody, woodClub, woodStrike, driverOffset } from './wood.js'
 import { lobFull, lobPitch, fullBody, pitchBody, sandLow, sandHigh } from './lob.js'
+import { ironBody, ironClub, nineCarry } from './iron-motion.js'
 import { CONTACT } from '../game/round.js'
 
-// Base motion for irons. +X points downrange and +Z runs from the feet to the ball.
-// Frame, pelvis XYZ, hip/chest yaw, tilt, roll, grip XYZ, shaft direction.
-// Grip and club head positions use rays through the measured screen positions
-// at 640x360. Depth and occluded poses are inferred from reach and club length.
-const opening=[
-  [473,0,.946,-.031, 0,0,31,0, .018,.774,.304, -.02,-.77,.64],
-  [476,-.008,.944,-.032,-4,-12,31,-1, -.135,.79,.298, -.23,-.755,.614],
-  [478,-.017,.943,-.031,-10,-22,31,-3, -.26,.81,.277, -.407,-.703,.579],
-  [479,-.023,.942,-.031,-13,-28,31,-4, -.33,.824,.258, -.56,-.65,.52],
-  [480,-.03,.941,-.032,-16,-35,31,-5, -.4,.835,.24, -.77,-.5,.398],
-  [481,-.035,.94,-.035,-20,-41,31,-6, -.48,.871,.218, -.92,-.305,.24],
-  [482,-.041,.939,-.036,-23,-47,31,-7, -.53,.941,.178, -.997,-.07,-.028],
-  [483,-.046,.938,-.038,-27,-54,31,-8, -.56,1.013,.123, -.94,.235,-.244],
-  [484,-.05,.938,-.04,-31,-61,31,-9, -.56,1.134,.049, -.798,.43,-.421],
-  [485,-.052,.939,-.043,-35,-70,31,-10, -.56,1.27,-.01, -.52,.684,-.51],
-  [486,-.051,.94,-.046,-38,-80,31,-10, -.52,1.442,-.059, .125,.86,-.501],
-  [487,-.049,.941,-.05,-40,-86,31,-10, -.50,1.578,-.048, .688,.689,-.23],
-  [488,-.044,.942,-.05,-42,-90,32,-10, -.46,1.64,-.015, .925,.38,.016],
-  [490,-.033,.942,-.048,-44,-94,32,-10, -.44,1.664,.015, .976,.077,.201],
-  [492,.003,.938,-.046,-34,-93,33,-9, -.41,1.611,.022, .943,.257,.21],
-  [493,.024,.929,-.044,-24,-86,34,-8, -.405,1.542,.028, .845,.533,.046],
-  [494,.052,.92,-.042,-12,-74,35,-7, -.42,1.456,.044, .637,.75,-.175],
-  [495,.074,.91,-.033,3,-56,35,-5, -.43,1.27,.093, .183,.881,-.435],
-  [496,.094,.91,-.025,18,-34,35,-3, -.39,1.047,.204, -.605,.638,-.478],
-  [497,.114,.916,-.02,29,-12,35,1, -.245,.875,.335, -.993,.045,-.11],
-  [498,.128,.927,-.017,38,9,34,6, -.024,.81,.351, -.36,-.69,.624],
-  [CONTACT,.133,.93,-.015,41,15,34,8, .07,.774,.308, -.073,-.746,.66],
-  [499,.142,.934,-.013,48,32,33,12, .265,.865,.28, .751,-.481,.453],
-  [500,.152,.938,-.011,55,50,29,14, .51,.961,.233, .998,-.057,.02],
-  [501,.158,.943,-.011,61,67,24,13, .61,1.182,.168, .641,.47,-.607],
-  [502,.167,.949,-.01,66,78,20,11, .66,1.403,.127, -.15,.633,-.758],
-  [503,.176,.956,-.008,72,89,16,9, .65,1.599,.031, -.494,.467,-.733],
-  [504,.187,.968,-.006,78,98,12,7, .62,1.705,-.052, -.906,.158,-.394],
-  [505,.199,.981,-.004,81,105,9,6, .57,1.733,-.095, -.979,-.049,.195],
-  [506,.21,.991,0,84,110,7,5, .51,1.734,-.11, -.799,-.239,.552],
-  [507,.221,.997,.004,86,114,5,4, .45,1.723,-.082, -.39,-.54,.745],
-  [509,.237,1.003,.012,89,119,2,3, .37,1.696,-.024, -.197,-.475,.858],
-  [513,.25,1.008,.019,91,123,-1,2, .32,1.681,.0, -.16,-.36,.92],
-  [522,.256,1.01,.024,92,123,-2,1, .311,1.676,.009, -.17,-.34,.93],
-  [557,.25,1.009,.024,91,119,-2,1, .32,1.68,.012, -.19,-.34,.92],
-  [585,.232,1,.022,82,109,-1,1, .355,1.635,.023, -.66,.49,.56],
-  [599,.218,.993,.017,75,95,1,0, .533,1.473,.006, -.43,.902,-.019],
-  [616,.201,.99,.008,70,84,3,0, .619,1.21,-.041, -.125,.991,.042],
-  [649,.16,.979,.002,61,78,4,0, .552,1.005,-.028, .07,.99,.095]
-]
 const rad=Math.PI/180
 const vector=(...args)=>new Vector3(...args)
 const rotation=(x,y,z)=>new Quaternion().setFromEuler(new Euler(x*rad,y*rad,z*rad,'XYZ'))
 
-// Nine iron, frames relative to the strike. Each sample maps the torso
-// to the opening swing and supplies an independent grip and shaft axis.
-// Depth follows the continuous branch of the ray / club-length solution.
-const nine=[
-  [-16.5,473.0,0.0251,0.7824,0.39,-0.03,-0.899,0.435],
-  [-15.5,474.5,-0.05209,0.80219,0.39739,-0.67994,-0.65929,0.32097],
-  [-14.5,477.0,-0.1832,0.86501,0.39023,-0.9135,-0.35941,0.19063],
-  [-13.5,479.3,-0.33481,0.97596,0.38557,-0.97744,0.00825,-0.21106],
-  [-12.5,481.0,-0.46464,1.07009,0.34564,-0.91231,0.37348,-0.16796],
-  [-11.5,482.5,-0.54681,1.17765,0.33194,-0.57999,0.72325,-0.37485],
-  [-10.5,484.0,-0.64157,1.31496,0.31187,-0.22689,0.86815,-0.44141],
-  [-9.5,485.5,-0.55781,1.44252,0.25918,0.05402,0.89626,-0.44023],
-  [-8.5,487.0,-0.49797,1.55576,0.2331,0.42052,0.81549,-0.39768],
-  [-7.5,489.0,-0.44988,1.61054,0.20726,0.66467,0.69088,-0.28444],
-  [-6.5,491.0,-0.42554,1.61135,0.20447,0.70235,0.65785,-0.2719],
-  [-5.5,493.0,-0.41863,1.51067,0.21713,0.63087,0.61367,-0.47479],
-  [-4.5,494.0,-0.44488,1.3018,0.26076,0.30825,0.7281,-0.61225],
-  [-3.5,495.0,-0.47796,1.08903,0.33791,-0.27007,0.71177,-0.64842],
-  [-2.5,496.0,-0.39809,0.92871,0.40376,-0.792,0.27352,-0.54583],
-  [-1.5,497.17,-0.21881,0.81225,0.39976,-0.85579,-0.51558,0.04234],
-  [-0.5,498.0,-0.02237,0.79755,0.41911,-0.64804,-0.65801,0.38349],
-  [0.0,498.125,0.0786,0.7831,0.4102,-0.098,-0.902,0.418],
-  [0.5,499.0,0.204,0.892,0.416,0.529,-0.742,0.411],
-  [1.5,500.0,0.48,1.095,0.378,0.996,0.042,-0.07],
-  [2.5,501.7,0.65052,1.39772,0.28561,0.32588,0.89643,-0.30034],
-  [3.5,503.0,0.6293,1.63342,0.17159,-0.30776,0.92979,-0.20193],
-  [4.5,504.4,0.6009,1.73654,0.12176,-0.67293,0.73882,0.03623],
-  [5.5,505.7,0.5307,1.72338,0.08495,-0.76927,0.52552,0.36339],
-  [6.5,506.8,0.48574,1.72267,0.05461,-0.7381,0.145,0.65892],
-  [8.5,508.0,0.43972,1.74634,0.04876,-0.57206,-0.25776,0.77866],
-  [10.5,511.0,0.37448,1.76356,0.06182,-0.29768,-0.4331,0.85077],
-  [14.5,514.0,0.33385,1.81585,0.05645,-0.22976,-0.50321,0.83306],
-  [22.0,522.0,0.345,1.755,0.067,-0.356,-0.437,0.827],
-  [39.0,536.0,0.34,1.746,0.069,-0.361,-0.312,0.873],
-  [48.0,545.0,0.339,1.72,0.065,-0.418,-0.185,0.884],
-  [54.0,553.0,0.35,1.597,0.066,-0.362,0.611,0.763],
-  [61.0,579.0,0.41,1.319,0.019,-0.16,0.984,0.099],
-  [69.0,593.0,0.44,1.21,-0.043,0.195,0.951,-0.229],
-  [76.0,601.0,0.43,1.06,-0.056,0.344,0.832,-0.416],
-  [86.0,620.0,0.411,0.871,-0.067,0.369,0.319,-0.878],
-  [95.0,631.0,0.38,0.824,-0.078,0.119,-0.445,-0.885],
-  [108.0,642.0,0.328,0.85,-0.094,-0.121,-0.663,-0.739],
-  [125.0,649.0,0.26,0.862,-0.042,-0.394,-0.58,-0.718],
-  [146.0,649.0,0.238,0.859,-0.038,-0.441,-0.398,-0.804]
-]
-
-export function interpolate(f,keys=opening) {
+export function interpolate(f,keys) {
   const i=Math.max(1,keys.findIndex(k=>k[0]>=clamp(f,keys[0][0],keys.at(-1)[0])))
   const a=keys[Math.max(i-2,0)], b=keys[i-1], c=keys[i], d=keys[Math.min(i+1,keys.length-1)]
   const dt=c[0]-b[0],t=clamp((f-b[0])/dt)
@@ -458,7 +368,7 @@ function ironStroke(t,index,height,power){
   const clock=t*(1-.194*long*smooth(0,-9,t))*(1+(tempo-1)*smooth(-24,-6,t)*(1-smooth(23,57,t)))
   const u=clamp(clock+16.5)
   const f=clock-u*(1-u)**2 // Start at rest without shifting the next measured key.
-  const [,frame,gx,gy,gz,sx,sy,sz]=interpolate(f,nine)
+  const [,gx,gy,gz,sx,sy,sz]=interpolate(f,ironClub)
   const grip=vector(gx,gy,gz+reach-.748)
   const shaft=vector(sx,sy,sz).normalize()
   const target=vector(0,height,reach)
@@ -493,12 +403,95 @@ function ironStroke(t,index,height,power){
     shaft.lerp(arc.normalize(),weight).normalize()
   }
   // Fold the wrists in to clear the neck at the top of the follow-through.
-  grip.x-=smooth(5.75,9.75,f)*(.103*(1-smooth(15,26,f))+.041*(1-smooth(45,65,f)))
+  grip.x+=.067*smooth(-14,-10.5,f)*(1-smooth(-10,-7.5,f))
+    +.063*smooth(-5,-3.1,f)*(1-smooth(-2.9,-1.1,f))
+    -.109*smooth(1.35,3.2,f)*(1-smooth(4.75,6.45,f))
+  grip.x-=.145*smooth(5.75,9.75,f)*(1-smooth(14,24,f))
+  grip.y+=.036*smooth(2.75,6.5,f)*(1-smooth(6.5,10,f))
+  const early=index===8
+  // Most of the approaches unwind with both hands still on the grip.
+  // Reuse the two-handed lowering motion measured on the sand wedge,
+  // with room for a longer shaft as it passes the left hip.
+  const carry=early?0:smooth(31,47,f)
+  const body=interpolate(f,ironBody)
+  const finish=interpolate(f,wedgeBody)
+  const club=interpolate(f,wedgeClub)
+  let slide=0
+  const oneHand=early?smooth(14,26,f):0
+  if(oneHand){
+    const [,x,y,z,dx,dy,dz,slip]=interpolate(f,nineCarry)
+    shaft.lerp(vector(dx,dy,dz),oneHand).normalize()
+    slide=clamp(slip,0,.66)/Math.hypot(shaft.x,shaft.y*scale,shaft.z)
+    const hand=vector(x,y,z+reach-.748).addScaledVector(shaft,.043-slide)
+    const swingOut=.404*smooth(75,88.5,f)*(1-smooth(89,95.5,f))
+    hand.x+=swingOut
+    hand.z-=.185*swingOut+.031*smooth(87,94,f)
+    grip.lerp(hand,oneHand)
+  }
+  if(carry){
+    const [,x,y,z,dx,dy,dz]=club
+    const down=smooth(100,114,f)*(1-smooth(136,149,f))
+    grip.lerp(vector(x,y+down*(.025+(length-.73)/scale),z+.039),carry)
+    shaft.lerp(vector(dx,dy,dz),carry).normalize()
+  }
   const shaftLength=length/Math.hypot(shaft.x,shaft.y*scale,shaft.z)
-  const twist=interpolate(f<0?f*20.25/16.5:f,wedgeClub)[7]
+  const twist=f<0?interpolate(f*20.25/16.5,wedgeClub)[7]:club[7]
   const clubQ=new Quaternion().setFromUnitVectors(vector(0,0,1),shaft)
     .multiply(rotation(90,twist,0))
-  return {frame,grip,shaft,shaftLength,reach,clubQ,f}
+  const [,x,y,z,hip,pitch,yaw,roll,nod,turn,...bends]=body.map((v,i)=>v+carry*(finish[i]-v))
+  const stand=early?smooth(47,83,f):0
+  const pelvis=vector(x-.057*stand,y-.017*stand,z-.074*stand+.04*long*smooth(114,146,f))
+  if(early){
+    bends[0]-=.72*smooth(56,69,f)+.45*smooth(83,89,f)+.22*smooth(91,97,f)-.56*smooth(109,135,f)
+    bends[1]-=.28*smooth(48,63,f)
+  }else{
+    bends[0]-=.29*smooth(102,125,f)
+    bends[1]-=.39*smooth(27,42,f)*(1-smooth(43,68,f))
+  }
+  bends[3]-=.66*smooth(3,14,f)
+  const hipQ=rotation(7,hip-17*stand,0)
+  const chest=yaw+(86-yaw)*stand
+  const torsoQ=rotation(pitch-7*stand,chest,roll*(1-stand))
+  const headQ=rotation(nod-7*stand,turn-7*stand,0)
+  const release=early?smooth(45,57,f):smooth(104.75,119.75,f)
+  const outward=smooth(115.75,128.75,f)*(1-smooth(128.75,144.75,f))
+  return {pelvis,hipQ,torsoQ,neckQ:torsoQ.clone().slerp(headQ,.51),headQ,grip,shaft,shaftLength,reach,clubQ,
+    stance:.305-.006*(index-1),heel:.2*smooth(-2,1,f)+.8*smooth(.3,9.5,f),bends,armEase:.002,
+    chest,release,follow:smooth(0,11,f),back:smooth(0,-9,f)*smooth(-16,-11,f),relaxed:release>.65,
+    shoulder(sign,point){
+      // Protract the shoulder on the outside of the arc as the
+      // opposite arm folds. Keep the upper arm within reach.
+      if(f>9)return
+      const extend=grip.clone().sub(point)
+      if(extend.length()>.63)point.add(extend.setLength(Math.min(.069,(extend.length()-.63)*.68)*(1-smooth(5,9,f))))
+    },
+    step(sign,ankle,q){
+      if(sign>0)return
+      const toe=vector(0,-.075,.207)
+      ankle.add(toe.clone().applyQuaternion(q))
+      q.premultiply(rotation(12*this.heel,0,0))
+      ankle.sub(toe.applyQuaternion(q))
+      ankle.z+=.026*this.heel
+    },
+    carryByShaft:oneHand,leftRelaxAmount:early?.18*smooth(66,75,f)*(1-smooth(86,90,f)):0,
+    palm(sign,point,axis=shaft){
+      if(sign>0){
+        point.addScaledVector(axis,slide)
+        return
+      }
+      if(early){
+        point.x+=.16*Math.sin(Math.PI*release)
+        point.z+=.023*release
+        point.y+=.048*release
+        return
+      }
+      point.y+=.072*release
+      point.x+=.219*(1-smooth(119.75,132.75,f))*release
+      point.z+=(.104*outward-.064*(1-smooth(118.75,127.75,f)))*release
+    },
+    hand(sign,q){
+      if(sign<0&&release)q.slerp(rotation(86,-17,-10-15*outward),release)
+    }}
 }
 
 // Lob wedge. Keep the same 744 mm span as the measured chip. The
@@ -728,7 +721,7 @@ function setLean(p,angle,impact,t){
   const correction=anchor.clone().applyQuaternion(turn).sub(anchor).negate().divide(scale)
   const weight=smooth(-.27,.62,Math.sign(angle)*t)
   p.grip.add(delta.lerp(correction,weight))
-  return {...p,clubQ:q,shaft:axis,shaftLength:span.length(),armEase:.0037*smooth(0,.07,Math.abs(angle))}
+  return {...p,clubQ:q,shaft:axis,shaftLength:span.length(),armEase:Math.max(p.armEase??0,.0037*smooth(0,.07,Math.abs(angle)))}
 }
 
 export function swingPose(time, club, type, power=1, height=.054, tapIn=false, speed, loft) {
@@ -775,59 +768,12 @@ export function swingPose(time, club, type, power=1, height=.054, tapIn=false, s
 function strokePose(t,club,type,power,height){
   if(type==='Splash')return splashPose(t,height,power)
   if(club.index<=1)return woodPose(t,power,height,club.index===0)
-  const iron=clamp((club.index-1)/10)
-  const reach=.94-.264*iron-.131*smooth(.65,1,iron)
-  const behind=t<=0 ? smooth(0,-24,t) : smooth(0,20,t)
-  const f=t*(1-.4*behind*Math.max(0,.97-power))
-  if(club.index===11&&type==='Full'){
+  if(club.index===11){
     const tempo=strokeTempo(11,'Full',power)
     return wedgePose(t*(1+(tempo-1)*smooth(-22,-6,t)*(1-smooth(9,40,t))),height)
   }
   if(club.index===12)return lobPose(t,type,height,power)
-  const stroke=club.index>=2&&club.index<=10?ironStroke(t,club.index,height,power):null
-  const pose=interpolate(stroke?.frame??CONTACT+f)
-  let [,x,y,z,hip,chest,tilt,roll,gx,gy,gz,sx,sy,sz]=pose
-  const neutral=opening[0]
-  const back=smooth(0,-9,t)*smooth(-25,-14,t)
-  const through=smooth(0,11,t)
-  // Side bend is sustained through the finish as the player watches the ball.
-  tilt+=smooth(4,15,t)*19-smooth(70,118,t)*9
-  gy-=smooth(6,13,t)*.044*(1-smooth(16,32,t))
-  gx+=smooth(5,13,t)*.18*(1-smooth(68,95,t))
-  gz-=smooth(5,13,t)*.045*(1-smooth(68,95,t))
-  if(stroke){
-    z+=.042+.116*smooth(1,19,t)*(1-smooth(69,105,t))+.06*smooth(83,129,t)
-    const address=1-smooth(-16.5,-7,stroke.f)
-    z-=address*.046
-    tilt-=address*7
-    const stand=smooth(47,83,t)
-    tilt+=(1-tilt)*stand
-    chest+=(86-chest)*stand
-    roll*=1-.97*stand
-  }
-  const pitch=iron*5
-  const grip=stroke?.grip??vector(gx,gy,gz)
-  const shaft=stroke?.shaft??vector(sx,sy,sz).normalize()
-  let shaftLength=stroke?.shaftLength
-  if(!stroke){
-    const address=vector(neutral[8],neutral[9],neutral[10])
-    const target=vector(0,height/.906,reach)
-    shaftLength=address.distanceTo(target)
-    const contact=1-smooth(0,.28,Math.abs(t))
-    if(t<-19)shaft.lerp(target.clone().sub(address).normalize(),smooth(-19,-26,t)).normalize()
-    shaft.lerp(target.clone().sub(grip).normalize(),contact).normalize()
-    grip.y+=.003*Math.sin(t*.09)*(1-back)*(1-through)
-  }
-  const pelvis=vector(x,y-.018,z-.012)
-  const torsoQ=rotation(tilt+pitch+1,chest,roll+2*back)
-  const hipQ=rotation(7,hip,0)
-  const looking=smooth(3,15,t)
-  const headQ=rotation((47+pitch)*(1-looking)+looking*19,looking*94-back*9,0)
-  if(stroke)headQ.slerp(rotation(5,86,0),smooth(45,86,t))
-  const neckQ=torsoQ.clone().slerp(headQ,.51)
-  return {pelvis,hipQ,torsoQ,neckQ,headQ,grip,shaft,shaftLength,reach:stroke?.reach??reach,clubQ:stroke?.clubQ,
-    stance:.305-.06*iron,heel:.58*smooth(-4,0,t)+.42*smooth(0,10,t),
-    release:stroke?smooth(48,64,t):smooth(155,178,t),chest,follow:through,back}
+  return ironStroke(t,club.index,height,power)
 }
 
 // A two-link chain with an explicit bend plane prevents elbow/knee flipping.
