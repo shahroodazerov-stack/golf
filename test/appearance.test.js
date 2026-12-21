@@ -1,9 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {Quaternion,Raycaster,Scene,ShaderLib,Texture,Triangle,Vector3} from 'three'
+import {Line3,PerspectiveCamera,Quaternion,Raycaster,Scene,ShaderLib,Texture,Triangle,Vector3} from 'three'
 import {buildPlayer,Golfer} from '../src/render/golfer.js'
 import {clubs,RADIUS} from '../src/game/physics.js'
+import {Round} from '../src/game/round.js'
+import {Replay} from '../src/game/replay.js'
+import {openingCamera,walkIn} from '../src/render/opening.js'
 import {swingPose} from '../src/render/swing.js'
 
 const source=new URL('../public/assets/',import.meta.url)
@@ -525,6 +528,75 @@ test('the three-wood meets the ball on its lofted face on both the tee and fairw
       assert.ok(tip.distanceTo(ball)<1e-7)
     }
   }
+})
+
+test('one rigid three-wood stays in the hands from inspection through both strikes',()=>{
+  const actor=new Golfer(new Scene(),asset)
+  const r=new Round(),camera=new PerspectiveCamera(36,16/9,.04,3000)
+  new Replay(r).seek(30)
+  let span
+  const check=(f,twoHands=true)=>{
+    actor.root.updateMatrixWorld(true)
+    const [grip,,shell,face]=actor.club.children
+    const point=(part,i)=>new Vector3().fromBufferAttribute(part.geometry.attributes.position,i).applyMatrix4(part.matrixWorld)
+    const shaft=new Line3(point(grip,0),point(grip,grip.geometry.attributes.position.count-1))
+    const length=shaft.start.distanceTo(point(face,(face.geometry.attributes.position.count-1)/2))
+    span??=length
+    assert.ok(Math.abs(length-span)<1e-6,'span at '+f)
+    assert.ok(Math.abs(shaft.distance()-.272)<1e-6)
+    for(const hand of twoHands?['L','R']:['R']){
+      const socket=actor.hands[hand].closed.getWorldPosition(new Vector3())
+      const nearest=shaft.closestPointToPoint(socket,true,new Vector3())
+      assert.ok(nearest.distanceTo(socket)<1e-6,'hand '+hand+' at '+f)
+    }
+    return shell
+  }
+  // Use the actual head, including the changing scale of the player,
+  // in addition to the authored grip-to-ball ray in arrival.test.js.
+  for(const [f,x,y] of [[26,304,296],[72,296,277],[92,296,182],[108,305,222],
+    [124,352,247],[132,342,264],[140,318,294],[160,316,295],[177,316,295]]){
+    const pose=walkIn(r,f)
+    actor.update(r.origin,r.aim,r.club,r.type,0,r.power,0,pose)
+    const shell=check(f,f>=85)
+    openingCamera(camera,f)
+    camera.updateProjectionMatrix()
+    camera.updateMatrixWorld()
+    shell.geometry.computeBoundingBox()
+    const centre=shell.localToWorld(shell.geometry.boundingBox.getCenter(new Vector3())).project(camera)
+    assert.ok(Math.hypot(320*(centre.x+1)-x,180*(1-centre.y)-y)<6,'head at '+f)
+  }
+  for(const h of [RADIUS,RADIUS+.033]){
+    const ball=new Vector3(0,h,0)
+    for(const f of [-30,-21,-14,-10,-5,-.5,0,.1,.5,1.4,4,8,14,31,89]){
+      actor.update(ball,Math.PI/2,clubs[1],'Full',f/30,1,0)
+      check(f)
+      if(f!==-30)continue
+      const {nearest,lowest}=clubClearance(actor,ball)
+      assert.ok(nearest.distanceTo(ball)>RADIUS+.0015&&lowest>.002)
+    }
+  }
+})
+
+test('the three-wood sole skims the uphill fairway on 14',()=>{
+  const r=new Round(),actor=new Golfer(new Scene(),asset)
+  new Replay(r).seek(30048)
+  assert.equal(r.club.index,1)
+  assert.equal(r.lie,'Fairway')
+  const ground=r.course.height(r.origin.x,r.origin.z)
+  const p=new Vector3()
+  let gap=Infinity
+  for(let i=-5;i<=15;i++){
+    actor.update(r.origin,r.aim,r.club,r.type,i/3000,r.power,ground)
+    actor.root.updateMatrixWorld(true)
+    for(const part of actor.club.children.slice(-2)){
+      const {position}=part.geometry.attributes
+      for(let j=0;j<position.count;j++){
+        p.fromBufferAttribute(position,j).applyMatrix4(part.matrixWorld)
+        gap=Math.min(gap,p.y-r.course.height(p.x,p.z))
+      }
+    }
+  }
+  assert.ok(gap>.00065&&gap<.002)
 })
 
 test('the driver head is rigid and the same lofted face meets the tee and fairway strikes',()=>{

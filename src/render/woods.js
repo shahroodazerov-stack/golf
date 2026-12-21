@@ -4,7 +4,7 @@ import {RADIUS} from '../game/physics.js'
 import {driverLoft,driverOffset} from './wood.js'
 import {mesh} from './common.js'
 import {panel,surface} from './needlework.js'
-import {fitClub,impactGrip,rubberGrip,turnedPart} from './club-fit.js'
+import {fitClub,fitRay,impactGrip,rubberGrip,turnedPart} from './club-fit.js'
 
 const V=(...args)=>new T.Vector3(...args)
 const {sin,cos,abs,PI}=Math
@@ -14,10 +14,10 @@ const ease=(x,a,b)=>T.MathUtils.smoothstep(x,a,b)
 // is longer than the heel. Both the crown and sole close on the same rim.
 // Each row gives depth, width factor, camber, crown, sole and toe bias.
 const fairwaySections=[
-  [2,1.035,0,19.9,18.6,0],
-  [7,1.077,0,22.2,18.8,0],
-  [16,1.113,0,23.5,18,-1],
-  [32,1.106,.7,23.4,16.5,-3],
+  [2,1.035,0,19.9,17.9,0],
+  [7,1.077,0,22.2,18,0],
+  [16,1.113,0,23.5,17.3,-1],
+  [32,1.106,.7,23.4,16.1,-3],
   [48,1.013,.6,20.4,14.2,-4],
   [63,.849,-1,16.4,10.5,-6],
   [74,.61,-2,11,7,-7],
@@ -41,12 +41,12 @@ const driverSections=[
   [106,0,-2,0,0,6]
 ]
 
-function forgedHead(teed,driver=false){
+function forgedHead(driver){
   const loft=driver?driverLoft:14*PI/180
   const sections=driver?driverSections:fairwaySections
   const faceHeight=driver?.024:.018
   // On the fairway the ball sits lower against the same lofted face.
-  const mid=driver?-.005:teed?-.009:.0045
+  const mid=driver?-.005:-.009
   const center=mid*cos(loft)-RADIUS*sin(loft)
   const columns=52
   function outline(u){
@@ -60,7 +60,10 @@ function forgedHead(teed,driver=false){
   function strike(u,v){
     const {z,arch}=outline(u)
     const h=mid+faceHeight*arch*(2*v-1)-.044*z
-    const x=-RADIUS-z*z/.608-h*h/.51
+    // A flatter central strip on the three-wood preserves the delivered
+    // loft on the two contact heights. Round the leading edge and lip.
+    const roll=driver?h:Math.max(0,abs(h+.00675)-.008)
+    const x=-RADIUS-z*z/.608-roll*roll/.51
     return V(x*cos(loft)-h*sin(loft),x*sin(loft)+h*cos(loft),z)
   }
   const face=panel(columns,24,(u,v)=>strike(u,v).toArray(),true)
@@ -96,17 +99,14 @@ function forgedHead(teed,driver=false){
 
 // The shaft is fixed to the heel below the grip. The ferrule flares as
 // it enters the crown and a polished band catches the light above it.
-function graphite(end){
-  const start=V(0,.153,0)
-  const axis=end.clone().sub(start).normalize()
-  const q=new T.Quaternion().setFromUnitVectors(V(0,1,0),axis)
-  return panel(20,64,(u,v)=>{
-    const a=2*PI*u
-    const r=.00525-.00138*v+.0027*ease(v,.891,.938)+.0017*ease(v,.96,1)
-    const p=V(r*sin(a),0,r*cos(a)).applyQuaternion(q)
-      .add(start.clone().lerp(end,v))
-    return p.toArray()
-  })
+function graphite(holder,grip,heel,finishName){
+  rubberGrip(holder,grip,heel)
+  const axis=heel.clone().sub(grip).normalize()
+  const shaft=turnedPart(grip.clone().addScaledVector(axis,.136),heel,[
+    [0,.0064],[.16,.00615],[.53,.00541],[.84,.00455],[.911,.0043],
+    [.919,.0059],[.935,.0063],[.949,.0063],[.95,.0071],[.961,.0071],[1,.0094]
+  ])
+  mesh(holder,shaft,finish(finishName))
 }
 
 const reflected=`
@@ -123,9 +123,10 @@ function finish(kind){
   const steel=kind==='face'
   const mat=new T.MeshStandardMaterial({
     color:steel?0xa0abb1:0x151921,metalness:steel?.72:.37,
-    roughness:steel?.36:kind==='shaft'?.31:.23
+    roughness:steel?.36:kind.endsWith('shaft')?.31:.23
   })
   mat.userData.polished=true
+  mat.userData.reflectsSky=kind==='fairway-shaft'
   if(steel)return surface(mat,'wood-face',`
     float row=cut.y/.00312;
     float visibility=1.-smoothstep(.28,.85,fwidth(row));
@@ -158,14 +159,20 @@ function finish(kind){
   `,reflected+`
     outgoingLight=base+glint+env*(.038+.013*carbon+metal)+.19*metal+.34*stripe;
   `)
-  if(kind==='shaft')return surface(mat,'wood-shaft',`
+  if(kind.endsWith('shaft'))return surface(mat,'wood-'+kind,`
     float band=1.-smoothstep(.003,.006,abs(cut.y-.913));
     float trim=1.-smoothstep(.001,.0025,abs(cut.y-.929));
     float ferrule=smoothstep(.911,.919,cut.y);
     diffuseColor.rgb*=1.-.48*ferrule;
-  `,reflected+`
+  `,reflected+(kind==='fairway-shaft'?`
+    // The silver shaft spans about one pixel at address. Average
+    // reflections around the cylinder as the fine highlight narrows.
+    float width=smoothstep(.056,.287,fwidth(cut.x));
+    vec3 silver=mix(env,vec3(.137,.16,.182),.78*width);
+    outgoingLight=base+glint+silver*(.77+.38*band+.29*trim-.66*ferrule);
+  `:`
     outgoingLight=base+glint+env*(.17+.58*band+.29*trim-.12*ferrule);
-  `)
+  `))
   return surface(mat,'wood-shell',`
     float bottom=step(1.5,cut.x);
     float x=cut.x-2.*bottom-.5;
@@ -192,44 +199,34 @@ function finish(kind){
   `)
 }
 
-export function threeWood(holder,teed){
-  // The animated shaft ends at the centre of the ball. Invert the
-  // measured impact frame once so the sculpt stays rigid on that shaft.
-  const height=RADIUS+(teed?.033:0)
-  const shaft=V(0,height/.906,.94).sub(V(.07,.774,.308))
-  const length=shaft.length()
-  shaft.normalize()
-  const square=V(1,0,0).addScaledVector(shaft,-shaft.x).normalize()
-  const heelAxis=V().crossVectors(square,shaft)
-  const local=new T.Matrix4().makeBasis(square,shaft,heelAxis)
-    .scale(V(1,length,1)).premultiply(new T.Matrix4().makeScale(1,.906,1)).invert()
-  const {body,face,heel}=forgedHead(teed)
-  heel.applyMatrix4(local).y+=1
-  mesh(holder,graphite(heel),finish('shaft'))
-  mesh(holder,body.applyMatrix4(local),finish('body'),0,1,0)
-  mesh(holder,face.applyMatrix4(local),finish('face'),0,1,0)
-  // Older poses supply a direction without a wrist roll.
-  const neutral=new T.Quaternion().setFromUnitVectors(V(0,1,0),shaft)
-  square.applyQuaternion(neutral.invert())
-  return Math.atan2(-square.z,square.x)
+export function threeWood(holder,pose,height){
+  const origin=impactGrip(pose,height)
+  const {body,face,heel}=forgedHead(false)
+  // The fairway strike is 13.5 mm lower on the insert. Slide the entire
+  // club up the lofted plane, bringing the hands closer to the ground.
+  const lift=height>.039?0:.0135
+  const loft=14*PI/180
+  const shift=V(-lift*sin(loft),lift*cos(loft),0)
+  const grip=origin.clone().add(V(0,height-RADIUS-.033,0)).add(shift)
+  body.translate(...shift)
+  face.translate(...shift)
+  heel.add(shift)
+  graphite(holder,grip,heel,'fairway-shaft')
+  mesh(holder,body,finish('body'))
+  mesh(holder,face,finish('face'))
+  return fitRay(holder,pose,origin,grip,heel)
 }
 
 // The face sits higher against a ball played off the turf. Use the
 // same casting and loft, changing the strike height on the face.
 export function driver(holder,pose,height){
   const grip=impactGrip(pose,height)
-  const {body,face,heel}=forgedHead(true,true)
+  const {body,face,heel}=forgedHead(true)
   const [dx,dy]=driverOffset(height>.039,RADIUS)
   body.translate(dx,dy,0)
   face.translate(dx,dy,0)
   heel.add(V(dx,dy,0))
-  rubberGrip(holder,grip,heel)
-  const axis=heel.clone().sub(grip).normalize()
-  const shaft=turnedPart(grip.clone().addScaledVector(axis,.136),heel,[
-    [0,.0064],[.16,.00615],[.53,.00541],[.84,.00455],[.911,.0043],
-    [.919,.0059],[.935,.0063],[.949,.0063],[.95,.0071],[.961,.0071],[1,.0094]
-  ])
-  mesh(holder,shaft,finish('shaft'))
+  graphite(holder,grip,heel,'shaft')
   mesh(holder,body,finish('driver'))
   mesh(holder,face,finish('face'))
   return fitClub(holder,pose,grip,heel)

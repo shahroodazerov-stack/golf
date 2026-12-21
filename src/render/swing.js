@@ -356,10 +356,11 @@ function woodPose(t,power,height,driver=false){
     const weight=1-smooth(-25.125,-20,f)
     const [,x,y,z,,,face]=woodClub[0]
     // Rest the longer club behind the ball before the takeaway.
-    const rest=height+(driver?(height>.039?.031:.004):0)
+    const teed=height>.039
+    const rest=height+(driver?(teed?.031:.004):(teed?0:.002))
     const addressZ=driver?.277:z
     const addressY=(rest+Math.sqrt(length*length-x*x-(reach-addressZ)**2))/scale
-    grip.x-=(driver?.009:.0011)*weight
+    grip.x-=(driver?.009:teed?.0018:.005)*weight
     grip.y+=(addressY-y)*weight
     grip.z+=(addressZ-z)*weight
     const direction=vector(-x,rest/scale-addressY,reach-addressZ).normalize()
@@ -402,8 +403,8 @@ function woodPose(t,power,height,driver=false){
     // the downswing so the lead wrist cannot flip around the handle.
     leftGripRoll:-.69*smooth(-2.65,-.98,f)+1.33*smooth(-.98,.12,f)-.64*smooth(.12,2.15,f),
     leftRelaxAmount:.26*loose,relaxAmount:release+.21*loose*(1-release),
-    palm(sign,point){
-      point.addScaledVector(shaft,slide*(sign>0?1:1-release))
+    palm(sign,point,axis=shaft){
+      point.addScaledVector(axis,slide*(sign>0?1:1-release))
       if(sign<0){
         const pass=Math.sin(Math.PI*release)
         point.x+=.153*pass+.046*release

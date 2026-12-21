@@ -298,7 +298,7 @@ export class Hand {
     }
   }
 
-  fit(elbow,end,club,putter,pose){
+  fit(elbow,end,handle,putter,pose){
     const {position:palm,quaternion}=this.bone
     const bare=putter||!this.glove
     if(this.glove){
@@ -316,7 +316,7 @@ export class Hand {
     // Move the palm around the existing shaft. Hands that have let go of
     // the club keep the location authored by the pose.
     const inverse=quaternion.clone().invert()
-    const socket=club.position.clone().sub(palm).applyQuaternion(inverse)
+    const socket=handle.clone().sub(palm).applyQuaternion(inverse)
     if(flex){
       for(let i=0;i<3;i++)flex[i]=Math.max(0,1-Math.abs(3*open-i-1))
       if(this.glove){

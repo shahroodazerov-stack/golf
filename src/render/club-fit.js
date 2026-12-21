@@ -74,13 +74,33 @@ function setRigidMatrix(holder,motion,scale,length=1){
   holder.matrixWorldNeedsUpdate=true
 }
 
-// The putter is keyed along the shaft itself. Preserve its authored
-// twist while moving from the rig to an orthonormal frame in metres.
-export function holdShaft(holder,rotation,scale,length){
+// The three-wood inspection tracks the line from the grip to the ball.
+// Keep the ball at Y=1 in this frame, while the real shaft runs to the
+// heel. Shorten the player's reach when the ball is lower on the face.
+export function fitRay(holder,pose,origin,grip,heel){
+  const inverse=frame(pose,V(1,.906,1)).invert()
+  const axis=heel.clone().sub(grip).normalize().applyQuaternion(inverse)
+  const offset=grip.clone().sub(origin).applyQuaternion(inverse)
+  const shaftScale=origin.length()
+  for(const part of holder.children){
+    part.geometry.translate(-origin.x,-origin.y,-origin.z)
+      .applyQuaternion(inverse).scale(1,1/shaftScale,1)
+  }
+  return {axis,offset,shaftScale}
+}
+
+// Preserve the authored twist while moving from the rig to an
+// orthonormal frame in metres. The putter uses the shaft axis directly.
+export function holdShaft(holder,rotation,scale,fit){
   holder.quaternion.copy(rotation)
   const shaft=up.clone().applyQuaternion(rotation)
   const motion=frame({shaft,clubQ:rotation},scale)
-  setRigidMatrix(holder,motion,scale,length)
+  setRigidMatrix(holder,motion,scale,fit.shaftScale)
+  if(!fit.axis)return
+  return {
+    axis:fit.axis.clone().applyQuaternion(motion).divide(scale).normalize(),
+    grip:fit.offset.clone().applyQuaternion(motion).divide(scale).add(holder.position)
+  }
 }
 
 // Cross sections run from the butt cap towards the head. Keep the
