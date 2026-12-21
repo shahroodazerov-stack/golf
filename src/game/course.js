@@ -354,6 +354,19 @@ export class Course {
     }
     if (number===9){
       this.wind.set(-.07,0,-.97)
+      // Short grass on the dry right bank carries a succession of
+      // low skips. The shallow hollow and the verge absorb them.
+      const bank=(x,d)=>smooth(9,25,x)*smooth(247,263,d)*smooth(329,314,d)
+      this.fairwayContact={
+        restitution:0.9781912536,floor:0.2738318338,knee:5.995836692,exponent:4,support:1.04,
+        mark:0.0197221347829,scuff:0.0583907327585,scuffStart:2.1,scuffEnd:10.92092593,
+        verge:.54,
+        recovery:(x,d)=>{
+          const hollow=(d-294.400741446)/2.250288566
+          return 1-.2846697907*Math.exp(-(hollow**4))-.16*(1-bank(x,d))
+        },
+        resistance:(x,d)=>1.15+.55*smooth(250,266,d)*smooth(309,293,d)+(0.965881373341-1.15)*bank(x,d)
+      }
       this.sun.set(.19,.148,.975).normalize()
     }
     if (number===10){
@@ -987,7 +1000,11 @@ export class Course {
       const bench=smooth(165,231,d)*smooth(411,369,d)*smooth(48,25,Math.abs(x-15))
       const ramp=(at,w)=>((d-at)+Math.hypot(d-at,w))*.5
       const grade=-7-.037*(d-263)-.160*ramp(269,2.6)+.058*ramp(291,2.4)+.063*ramp(312,2.1)+.002*(x-25)
-      surround+=(grade-surround)*bench
+      const crest=smooth(256,279,d)*smooth(295,279,d)
+      const hollow=smooth(272,299,d)*smooth(318,299,d)
+      const slope=-0.56767103841-0.0001708709695*(x-28)+0.01273167414*(d-282)-0.08124148516*crest+0.0594330602*hollow
+      const bank=slope*smooth(237,256,d)*smooth(317.2,310,d)
+      surround+=(grade+bank-surround)*bench
       const apron=smooth(44,19,Math.hypot(u,v))
       surround+=(this.rise+.15+.21*grain-surround)*apron
     }

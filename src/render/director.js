@@ -503,9 +503,9 @@ const ledge=[
 function fairwayCamera(camera,r,elapsed){
   const {firstBounce,landing}=r.predicted
   if(!landing||r.course.surface(landing.x,landing.z)!=='Fairway')return false
-  const opening=r.hole===1
-  const track=opening?firstShelf:ledge
-  const frame=30*(elapsed-firstBounce)+(opening?-.041:.121)
+  const opening=r.hole===1,ninth=r.hole===9
+  const track=opening?firstShelf:ninth?ninthDrive:ledge
+  const frame=30*(elapsed-firstBounce)+(opening?-.041:ninth?-.266:.121)
   const [,right,height,back,yaw,pitch]=samplePath(track,clamp(frame,track[0][0],track.at(-1)[0]))
   // Smooth the horizontal velocity through each impact. Leave height
   // entirely to the camera path so the ball arcs freely in the frame.
@@ -540,18 +540,19 @@ function fairwayCamera(camera,r,elapsed){
   const ball=r.current
   const dx=ball.x-eye.x,dz=ball.z-eye.z
   eye.y=Math.max(eye.y,course.height(eye.x,eye.z)+.86)
-  for(let j=1;j<16;j++){
-    const t=j/16
+  const rays=ninth?32:16
+  for(let j=1;j<rays;j++){
+    const t=j/rays
     const shelf=course.height(eye.x+t*dx,eye.z+t*dz)
     eye.y=Math.max(eye.y,(shelf+.018-ball.y*t)/(1-t))
   }
   const tilt=Math.atan2(ball.y-eye.y,Math.hypot(dx,dz))
-  camera.fov=2*Math.atan(180/(opening?534.49:478.5414))*180/Math.PI
+  camera.fov=2*Math.atan(180/(opening?534.49:ninth?455.09216:478.5414))*180/Math.PI
   const limit=(opening?.247:.274)-.231*turn*smooth(.8,1.9,elapsed-firstBounce)
   // Keep the rightward run inside the crop on tall phone screens.
   const pan=aim+yaw
   const offset=Math.atan2(dx,-dz)-pan
-  const correction=Math.atan2(Math.sin(offset),Math.cos(offset))*Math.max(0,1-camera.aspect/.56)
+  const correction=Math.atan2(Math.sin(offset),Math.cos(offset))*Math.max(0,1-camera.aspect/(ninth?1.23:.56))
   camera.rotation.set(clamp(pitch,tilt-limit,tilt+limit),-pan-correction,0)
   return true
 }
@@ -570,20 +571,69 @@ function eighthIron(camera,r){
   camera.rotation.set(pitch,-yaw,0)
 }
 
-// The ball runs away to camera right on the ninth, then disappears into
-// the long grass. The wedge chase passes close behind the flagstick.
+// On the ninth the camera falls in behind the drive, then pans
+// across the verge after the ball enters the longer grass. Times
+// are relative to first impact, with offsets in metres from the
+// smoothed path along the bank, then pan and tilt in radians.
 const ninthDrive=[
-  [18448,-.044,-.525,48,321,216],[18450,-.041,-.551,46,322,219],
-  [18465,-.032,-.697,34.4,321,195],[18480,-.025,-.823,24.9,321,199],
-  [18495,-.028,-.909,17.5,321,199],[18510,-.034,-.832,14.4,322,161],
-  [18525,-.039,-.49,12.6,327,119],[18540,-.044,-.301,11.3,333,186],
-  [18555,-.042,-.237,10.64,353,186],[18570,-.04,-.197,10.2,365,202],
-  [18585,-.037,-.191,10.1,373,220],[18600,-.033,-.19,9.97,382,229],
-  [18615,-.029,-.188,9.79,392,226],[18630,-.022,-.186,9.4,402,235],
-  [18660,-.013,-.184,9.3,422,241],[18690,-.002,-.181,9.21,437,238],
-  [18720,.011,-.179,8.99,447,240],[18735,.019,-.178,8.63,445,241],
-  [18750,.027,-.177,8.36,433,247],[18765,.034,-.173,8.25,422,250],
-  [18780,.039,-.171,8.18,414,253],[18810,.044,-.171,8.1,409,254]
+  [-51,9.001245,58.925738,32.771203,-0.271122,-0.5596],
+  [-48,8.436271,55.768086,31.760034,-0.274522,-0.586357],
+  [-44,7.77354,51.77573,30.098717,-0.273434,-0.613126],
+  [-39,7.016688,47.203201,27.489758,-0.265385,-0.628792],
+  [-34,6.239643,42.801453,24.796311,-0.256759,-0.638607],
+  [-28,5.336686,37.640927,21.813801,-0.246532,-0.652789],
+  [-22,4.531957,32.546684,19.269405,-0.236213,-0.669886],
+  [-16,3.89221,27.521331,17.322103,-0.225489,-0.687817],
+  [-10,3.441538,22.607408,16.082278,-0.21456,-0.704542],
+  [-5,3.214644,18.735174,15.612767,-0.205663,-0.71619],
+  [-2,3.13238,16.559753,15.475287,-0.200689,-0.720905],
+  [0,3.053556,15.266186,15.266225,-0.198439,-0.720408],
+  [2,2.922212,14.133762,14.783864,-0.197715,-0.71576],
+  [5,2.690005,12.64022,13.919841,-0.198258,-0.703737],
+  [8,2.49566,11.345728,13.121427,-0.199315,-0.687163],
+  [12,2.301665,9.904781,12.220289,-0.201123,-0.658994],
+  [17,2.132819,8.444814,11.342745,-0.203864,-0.616927],
+  [22,2.017349,7.255697,10.722225,-0.206927,-0.569506],
+  [26,1.965439,6.453017,10.40175,-0.20918,-0.529182],
+  [30,1.938227,5.749133,10.240425,-0.211124,-0.487807],
+  [34,1.915832,5.140437,10.185627,-0.212626,-0.446054],
+  [38,1.894929,4.651417,10.175497,-0.213403,-0.404268],
+  [41,1.86644,4.315825,10.206253,-0.213579,-0.374178],
+  [44,1.764958,4.100383,10.224435,-0.214085,-0.345249],
+  [48,1.619243,3.879832,10.228563,-0.214309,-0.310759],
+  [52,1.497721,3.693095,10.221996,-0.214034,-0.283023],
+  [57,1.378546,3.528778,10.191103,-0.213408,-0.257365],
+  [61,1.311888,3.440694,10.143611,-0.212655,-0.243097],
+  [65,1.238485,3.435604,10.048193,-0.211941,-0.233048],
+  [69,1.131746,3.36973,9.981893,-0.211634,-0.226929],
+  [74,1.025862,3.314056,9.887016,-0.210993,-0.221879],
+  [80,0.944479,3.247666,9.735677,-0.209716,-0.21863],
+  [86,0.822757,3.244226,9.471459,-0.208288,-0.216714],
+  [94,0.656838,3.208844,9.291476,-0.20637,-0.2159],
+  [103,0.52957,3.168383,9.386417,-0.20286,-0.215927],
+  [111,0.368539,3.180196,9.421567,-0.199471,-0.215751],
+  [119,0.239791,3.171949,9.28901,-0.195649,-0.215899],
+  [128,0.055603,3.208278,9.140505,-0.191679,-0.217215],
+  [140,-0.189539,3.243047,9.038873,-0.184286,-0.218644],
+  [153,-0.444799,3.311964,9.075612,-0.174842,-0.220436],
+  [166,-0.686083,3.288578,8.984566,-0.164734,-0.222302],
+  [179,-0.924358,3.251407,8.946411,-0.153575,-0.223317],
+  [192,-1.135014,3.261851,8.958239,-0.141904,-0.224674],
+  [206,-1.35412,3.334742,8.942562,-0.128782,-0.225503],
+  [218,-1.53094,3.32071,8.921116,-0.116421,-0.226303],
+  [226,-1.608548,3.259368,8.82884,-0.108628,-0.226554],
+  [235,-1.617458,3.218119,8.652328,-0.100714,-0.227653],
+  [242,-1.558941,3.208265,8.500436,-0.094803,-0.228462],
+  [250,-1.453874,3.218522,8.288739,-0.088433,-0.229556],
+  [256,-1.368098,3.243486,8.133528,-0.084171,-0.230264],
+  [262,-1.234271,3.295965,7.993893,-0.080591,-0.23135],
+  [268,-0.996983,3.423798,7.888709,-0.077611,-0.232878],
+  [274,-0.744664,3.506488,7.796419,-0.076107,-0.234405],
+  [281,-0.325036,3.61542,7.702533,-0.074972,-0.235796],
+  [287,0.003605,3.636634,7.643563,-0.074755,-0.236941],
+  [295,0.287365,3.654159,7.565417,-0.075311,-0.237719],
+  [301,0.428515,3.652871,7.529183,-0.075577,-0.237744],
+  [310,0.535525,3.652748,7.497799,-0.075966,-0.237731]
 ]
 const ninthWedge=[
   [19193,.019,-.52,37.41,320,207],[19200,.021,-.55,32,320,202],
@@ -1174,9 +1224,10 @@ function chase(camera,r,elapsed){
   if(shot===38)return landingCamera(camera,r,eleventhWedge)
   if(shot===34)return trackingCamera(camera,r,tenthDrive,v(5.707,2.868,82),395.39)
   if(shot===35)return landingCamera(camera,r,tenthWedge)
-  if(shot===29)return landingCamera(camera,r,ninthDrive)
   if(shot===30)return landingCamera(camera,r,ninthWedge)
-  if((r.hole===1||r.hole===8)&&r.club.index===1&&r.lie==='Tee Box'&&fairwayCamera(camera,r,elapsed))return
+  const wood=(r.hole===1||r.hole===8)&&r.club.index===1
+  const driver=r.hole===9&&r.club.index===0&&r.predicted.phase!=='penalty'
+  if((wood||driver)&&r.lie==='Tee Box'&&fairwayCamera(camera,r,elapsed))return
   if(shot===26)return eighthIron(camera,r)
   if(!r.replay&&r.course.coast&&r.predicted.phase==='penalty'&&
       (r.predicted.lie==='Rocks'||r.predicted.lie==='Water')){

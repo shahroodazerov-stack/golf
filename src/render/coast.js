@@ -231,7 +231,11 @@ function verge(scene,c){
   function clump(x,d,radius,height){
     for(let j=0;j<55;j++){
       const a=rng()*6.283,s=Math.sqrt(rng())*radius
-      const u=x+Math.cos(a)*s,v=d+Math.sin(a)*s
+      let u=x+Math.cos(a)*s
+      const v=d+Math.sin(a)*s
+      // Tall clumps start beyond the mown shoulder. The ball crosses
+      // the first cut here while the camera is still low on the bank.
+      if(c.number===9)u+=smooth(256,287,v)*smooth(363,331,v)*Math.max(0,32-u)*.86
       const y=c.height(u,-v)-.048
       const h=height*(.44+.56*rng()),w=(c.number===9?.43:1)*(.018+rng()*.037)
       const dx=Math.cos(5*a)*w,dz=Math.sin(5*a)*w

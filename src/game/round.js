@@ -10,7 +10,7 @@ export const CONTACT=498.125
 // low runners to climbing drives. Use its measured loft as the starting
 // point for both modes. Manual adjustments stay relative to that setup.
 export const driverTeeLoft=Object.freeze({
-  2:-5.8,4:-7.759,6:.76730524,9:2.3910500977,10:-1.4949012621,
+  2:-5.8,4:-7.759,6:.76730524,9:2.52005863959,10:-1.4949012621,
   11:11.2253494481,13:-.75999086531,15:-5.430312863620,18:.96385526395976
 })
 export const teeAim=Object.freeze({

@@ -457,7 +457,7 @@ test('the ninth chase, downhill push and gallery salute are seekable',async()=>{
   const {PerspectiveCamera,Vector3}=await import('three')
   const {turnPose}=await import('../src/render/turn.js')
   const r=new Round(),replay=new Replay(r),camera=new PerspectiveCamera(36,16/9,.04,3000)
-  for(const [frame,x,y] of [[18465,321,195],[18555,353,186],[18690,437,238],[19275,323,233],[19395,320,280],[19590,320,286]]){
+  for(const [frame,x,y] of [[18465,324,195],[18555,354,187],[18690,438,238],[19275,323,233],[19395,320,280],[19590,320,286]]){
     replay.seek(frame)
     assert.equal(cameraPose(camera,r),false)
     const point=toScreen(r.current,camera)

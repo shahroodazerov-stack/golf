@@ -99,7 +99,10 @@ export class Tracer {
     if(r.hole===17&&r.state==='swing'&&r.swingTime>-.03)this.mesh.visible=false
     if(!this.mesh.visible)return
     const age=live&&r.ball.bounces?r.ball.time-r.ball.firstBounce:0
-    const fade=green?smooth(.64,1.36,age):reverse?smooth(.28,1.72,age):bank?smooth(.58,.95,age):0
+    // The short blue tail fades on the way down the ninth bank.
+    // Clear the pitch mark before the first skip.
+    const bankDrive=chase&&r.hole===9&&r.club?.index===0&&r.lie==='Tee Box'&&r.predicted.firstBounce!=null
+    const fade=bankDrive?smooth(-1.04,-.78,r.ball.time-r.predicted.firstBounce):green?smooth(.64,1.36,age):reverse?smooth(.28,1.72,age):bank?smooth(.58,.95,age):0
     const splash=r.type==='Splash'&&live
     const tail=splash&&r.replay?.highlight?Math.max(2,23-Math.floor(Math.max(0,r.ball.time-1.32)*15)):9
     const start=!chase&&splash?Math.max(0,count-tail):0

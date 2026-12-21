@@ -86,7 +86,7 @@ export const shots=[
 
   // Ninth. The ball runs down the bank into the rough. The approach
   // just crosses the ridge at the back of the green and trickles back.
-  {start:17752,scout:[18135,18242],contact:18284.5,cut:18448,power:1,aim:.10645669157,loft:driverTeeLoft[9],club:0,target:291,
+  {start:17752,scout:[18135,18242],contact:18284.5,cut:18448,power:1,aim:0.105764334329,loft:driverTeeLoft[9],club:0,target:291,
     meter:{face:-3.85,path:0,power:100,transition:'PERFECT'}},
   {start:18818,scout:[18843,19028],contact:19068.5,cut:19193,power:.96,offset:.0042399304,loft:-6.9828466658,club:9,
     target:137,addressPower:96,adjust:[18921,18945,140,98],range:142,

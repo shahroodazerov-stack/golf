@@ -1,0 +1,142 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { PerspectiveCamera, Scene, Vector3 } from 'three'
+import { BallFlight, DT, RADIUS } from '../src/game/physics.js'
+import { Round } from '../src/game/round.js'
+import { Replay, shots } from '../src/game/replay.js'
+import { cameraPose, cutTime } from '../src/render/director.js'
+import { Tracer } from '../src/render/guide.js'
+
+const drive=shots[29]
+const near=(a,b,t)=>assert.ok(Math.abs(a-b)<t,a+' vs '+b)
+
+test('the ninth drive skips down the bank and rolls off the first cut',()=>{
+  const r=new Round(9)
+  r.aim=drive.aim
+  r.fire()
+  assert.equal(r.power,drive.power)
+  assert.equal(r.loft,drive.loft)
+  const b=new BallFlight(r.origin,r.shot(),r.course)
+  const peaks=[]
+  while(!b.done){
+    const previous=b.bounces
+    b.step()
+    if(!b.bounces)continue
+    const p=b.position,clearance=p.y-r.course.height(p.x,p.z)-RADIUS
+    assert.ok(clearance> -1e-8)
+    if(!previous){
+      const up=r.course.normal(b.landing.x,b.landing.z)
+      near(b.velocity.dot(up),6.45,.05)
+      near(b.velocity.clone().projectOnPlane(up).length(),8.28,.05)
+      assert.ok(b.rim.dot(b.velocity)<0)
+    }
+    const i=b.bounces-1
+    peaks[i]=Math.max(peaks[i]??0,clearance)
+  }
+  // Local changes of vertical velocity at 30 fps. The low hops
+  // near the first cut lift the centre by just a few pixels.
+  const observed=[18499.1,18539.65,18562.63,18582.44,18599.56,18616.39,18628.71,
+    18636.47,18644.76,18652.28,18659.69,18667.24,18674.47,18681.16,18688.27,
+    18694.95,18701.45,18707.69,18713.54,18718.91,18725.23]
+  const impacts=b.events.filter(e=>e.type==='bounce')
+  assert.equal(impacts.length,observed.length)
+  for(const [i,f] of observed.entries())near(drive.contact+30*impacts[i].time,f,.55)
+  for(const [i,h] of [2.10,.706,.546,.456,.387,.197,.098].entries())near(peaks[i],h,.009)
+  for(let i=1;i<peaks.length;i++)assert.ok(peaks[i]<peaks[i-1])
+  near(peaks[19],.043,.005)
+  near(peaks[20],0,.00001)
+  assert.equal(b.lie,'Rough')
+  assert.equal(b.phase,'rest')
+  assert.ok(b.position.distanceTo(r.predicted.position)<1e-8)
+  assert.ok(b.position.distanceTo(new Vector3(30.146658,-14.865665,-317.680307))<.001)
+})
+
+test('small changes in line do not switch the ninth from a skip to a plugged drive',()=>{
+  const r=new Round(9)
+  // Sample both sides of the first cut, the filmed line, and the
+  // point where the ball stops skipping before the verge.
+  for(const aim of [.12214,.105764,.117687,.09215]){
+    let prior
+    for(let i=-6;i<=6;i++){
+      r.aim=aim+i*.000003
+      r.predict()
+      const b=r.predicted
+      assert.equal(b.phase,'rest')
+      assert.ok(b.time<26)
+      if(prior)assert.ok(b.position.distanceTo(prior)<.084)
+      prior=b.position
+    }
+  }
+})
+
+test('the camera reveals the skips, then pans onto the ball in the rough',()=>{
+  const r=new Round(9),replay=new Replay(r)
+  const lens=new PerspectiveCamera(36,16/9,.04,3000),tracer=new Tracer(new Scene())
+  for(const [f,x,y] of [
+    [18448,320.1,234.5],[18465,323.8,195.3],[18499,321,198.9],[18510,325.3,146.6],
+    [18522,328.9,120.6],[18552,351.1,180.1],[18562,357.6,217.2],[18576,368.9,206.3],
+    [18616,392.7,230.8],[18653,418.4,240.9],[18690,437.9,238.3],[18719,446.8,242],
+    [18749,434.7,246.7],[18775,385.9,269.5],[18804,324.6,277.7]
+  ]){
+    replay.seek(f)
+    cameraPose(lens,r)
+    tracer.update(r,lens)
+    assert.equal(tracer.mesh.visible,f<18499)
+    const p=r.current.clone().project(lens)
+    assert.ok(Math.hypot((1+p.x)*320-x,(1-p.y)*180-y)<1.4,'frame '+f)
+    if(f===18522){
+      const eye=lens.position.clone()
+      r.current.y-=.4
+      cameraPose(lens,r)
+      assert.ok(lens.position.distanceTo(eye)<1e-8)
+      assert.ok(r.current.clone().project(lens).y<p.y-.04)
+      r.current.y+=.4
+    }
+  }
+})
+
+test('the live ninth chase keeps the line of sight over the bank',()=>{
+  const lens=new PerspectiveCamera(36,16/9,.04,3000)
+  const q=new Vector3()
+  for(const [angle,power,loft] of [[0,1,0],[-.05,.93,0],[.025,.85,8],[.059,1,2.52],[.065,1,-4]]){
+    const r=new Round(9)
+    r.aim+=angle
+    r.loft=loft
+    r.fire(power)
+    r.tick(r.windup+cutTime(r)+DT)
+    while(r.state==='flight'){
+      for(const aspect of [16/9,9/19.5]){
+        lens.aspect=aspect
+        cameraPose(lens,r)
+        const p=r.current.clone().project(lens)
+        assert.ok(Math.max(Math.abs(p.x),Math.abs(p.y))<.8)
+      }
+      for(let j=1;j<35;j++){
+        q.lerpVectors(lens.position,r.current,j/35)
+        assert.ok(q.y>r.course.height(q.x,q.z))
+      }
+      r.tick(8*DT)
+    }
+    assert.equal(r.ball.phase,'rest')
+  }
+})
+
+test('a pitch mark at either mowing line loses energy smoothly even with backspin',()=>{
+  const r=new Round(9),c=r.course,d=265
+  const edge=c.center(d)+c.width(d)
+  for(const down of [1.1,6,23])for(const spin of [0,450,900]){
+    let previous
+    for(let i=-125;i<=550;i++){
+      const x=edge+i*.005,n=c.normal(x,-d)
+      const shot=r.shot()
+      shot.spin=spin
+      shot.v.set(0,0,-1).projectOnPlane(n).setLength(14).addScaledVector(n,-down)
+      const incoming=shot.v.lengthSq()+.4*(spin*RADIUS)**2
+      const b=new BallFlight(new Vector3(x,c.height(x,-d)+RADIUS,-d),shot,c)
+      b.bounce()
+      assert.ok(b.velocity.lengthSq()+.4*(b.spin*RADIUS)**2<=incoming+.00001)
+      if(previous)assert.ok(previous.distanceTo(b.velocity)<.12)
+      previous=b.velocity
+    }
+  }
+})
