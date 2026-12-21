@@ -39,6 +39,20 @@ export function courseLight(light,r,cue,player){
       light.position.copy(direction).multiplyScalar(72).add(light.target.position)
     }
   }
+  const bank=hole===2&&!player&&!!r.ball&&r.lie==='Tee Box'&&r.club.index===0
+  if(light.userData.veil){
+    // The reverse sky includes the halo. Scatter over the foreground
+    // alone so the disc stays distinct against the clouds.
+    light.userData.veil.uniforms.onBank.value=bank
+    light.userData.veil.depthTest=bank
+  }
+  if(bank){
+    // At the cut the low disc sits just above the right canopy.
+    direction.set(-.221,.181,.958).normalize()
+    light.intensity=9.38
+    light.target.position.copy(r.predicted.position)
+    light.position.copy(direction).multiplyScalar(72).add(light.target.position)
+  }
   if(hole===15&&nearPin){
     direction.set(-.115,.342,-1).normalize()
     light.position.copy(direction).multiplyScalar(72).add(light.target.position)
@@ -49,4 +63,5 @@ export function courseLight(light,r,cue,player){
     Object.assign(lens,{top:span,left:-span,bottom:-span,right:span})
     lens.updateProjectionMatrix()
   }
+  return bank
 }

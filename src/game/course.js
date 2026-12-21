@@ -30,7 +30,7 @@ const holes = [
 
 const drives = [
   [[230,-18.47,8.8,9],[271,-21.81,3.73,6.04]],
-  [[220,18,8,8],[246,19,6,7],[275,-32,9,7],[325,20,5,12]],
+  [[220,18,8,8],[246,19,6,7],[268,-38,8,7],[325,20,5,12]],
   [[160,21,6,9],[182,17,8,10],[202,20,5,11],[217,16,6,9]],
   [[164,-9,9,6],[185,18,5,14],[222,-17,9,7]],
   [],
@@ -75,6 +75,16 @@ const sections=groups=>groups.flatMap(points=>points.slice(1).map(([x,z,r],i)=>{
   const [a,b,r0]=points[i]
   return [a,b,r0,x-a,z-b,r-r0,1/((x-a)**2+(z-b)**2)]
 }))
+
+// The three scalloped traps on the far side of the second fairway.
+// Coordinates are in metres from the tee, inferred from the reverse pan.
+const secondBank=sections([
+  [[-9.8,259.3,1.3],[-8.4,257.8,1.8],[-5.8,259.8,1.1]],
+  [[-4.7,268.7,1.27],[-6.9,269.8,1.03],[-6.1,270.7,.93],[-3.2,270.3,.79]],
+  [[-3,280.6,1.2],[-6.7,281.9,1.72],[-7.63,283.4,1.43],[-6.44,288.65,1.29],[-4.17,291.38,2.36],[-1.6,294.4,1.79]],
+  [[-1.14,284.08,.77],[-4.8,283.14,1.25],[-6.55,282.74,1.55]],
+  [[-2.2,290.48,1.32],[-5.38,289.55,1.4]]
+])
 
 // Hole six. Metres across and along the drive. The hillside has two
 // rows of sand separated by thin tongues of grass. The low camera
@@ -604,6 +614,9 @@ export class Course {
       const X=x-this.turn,D=d-this.length
       best=contourSand(secondTraps,.993*X+.12*D,.993*D-.12*X)
     }
+    if(this.number===2&&d>252&&d<301&&x>-15&&x<6){
+      best=contourSand(secondBank,x,d,.067)
+    }
     if(this.number===4 && d>229 && d<336 && x>-23 && x<46){
       best=contourSand(fourthTraps,x,d)
     }
@@ -653,6 +666,15 @@ export class Course {
   cut(x,d) {
     let edge=Math.min(this.teeEdge(x,d),Math.max(12-d,d-this.length,
       Math.abs(x-this.center(d))-this.width(d)))
+    if(this.number===2&&d>147&&d<334){
+      const room=smooth(147,222,d)*smooth(334,279,d)
+      const centre=this.center(d),width=this.width(d)
+      const left=-33-.056*(268-d)+1.42*Math.cos(.131*d)
+      const rim=-9.86+1.7*Math.sin(.18*d)-2.5*smooth(256,239,d)+4.2*smooth(282,299,d)
+      const shoulder=smooth(243,266,d)*smooth(332,303,d)
+      const right=centre+width+(rim-centre-width)*shoulder
+      edge=Math.max(centre-width+(left-centre+width)*room-x,x-right)
+    }
     if(this.number===8&&d>125&&d<305){
       const left=-20.4+1.26*Math.sin(.044*d)+7.3*smooth(207,260,d)
       const width=28.2+36*smooth(142,194,d)
@@ -699,7 +721,7 @@ export class Course {
     if(this.number===7)return -9.48-3*smooth(15,39,d)-12*smooth(35,74,d)
     if(this.number===6)return this.center(d)-42-31*smooth(95,260,d)
     if(this.number===4)return this.center(d)-6.08-28*smooth(8,68,d)+1.4*Math.sin(.067*d)
-    if(this.number===2)return this.center(d)-5.76-24*smooth(7,66,d)-.24*Math.sin(.17*d)
+    if(this.number===2)return this.center(d)-5.76-24*smooth(7,66,d)-22*smooth(149,205,d)*smooth(374,289,d)-.24*Math.sin(.17*d)
     if(this.number===1){
       const back=4.73+3.37*smooth(10,-.2,d)+.21*smooth(9,18,d)
       const lane=15.25+6.41*smooth(96,197,d)+8.47*smooth(220,271,d)
@@ -769,6 +791,13 @@ export class Course {
       const cross=-0.03302046676-0.05191750206*smooth(261,275.7635621,d)
       const grade=plane-1.69874710134+0.01306149051*(d-261)+cross*(x+19)
       surround+=(grade-surround)*hollow
+      const shelf=smooth(235,252,d)*smooth(326,299,d)*smooth(-15.45,-10,x)*smooth(11.4,5,x)
+      const sand=-4.51-.002*(d-273)-.146*smooth(-1,7,x)+.088*Math.sin(.27*x+.166*d)+.085*Math.cos(.34*(d-269))+.19*smooth(286,293,d)
+      surround+=(sand-surround)*shelf
+      const grove=smooth(193,249,d)*smooth(329,295,d)*smooth(11.5,32,x)
+      surround+=(-4.3+.62*grain-surround)*grove
+      const border=smooth(202,254,d)*smooth(295,276,d)*smooth(-25,-38,x)
+      surround+=(-4.08+.33*grain-surround)*border
       const edge=smooth(55,22,Math.abs(v))*smooth(86,32,Math.abs(u))
       const bank=-8.47+.47*Math.cos(.11*u+.065*v)+.035*v+.043*Math.abs(u)
       surround+=(bank-surround)*edge
@@ -1099,6 +1128,9 @@ export class Course {
       const shelf=smooth(251,261,d)*smooth(286,281,d)*smooth(5,9,x)*smooth(24,20,x)
       const depth=.76-.64*shelf
       return ground-depth*smooth(1.9,-1.7,bunker)+(.10-.082*shelf)*smooth(1.6,.25,Math.abs(bunker))
+    }
+    if(this.number===2&&d>252&&d<301&&x>-15&&x<6&&bunker<2){
+      return ground-.19*smooth(.7,-1.12,bunker)+.067*smooth(.76,.06,Math.abs(bunker))
     }
     if(this.number===6&&u< -4&&v> -20&&v<8&&bunker<2){
       const shelf=smooth(-8,-14,u)

@@ -196,7 +196,7 @@ function renderView(showOverlay){
     const finalExposure=r.tapIn?1.21:r.putt?(v>0?.23:.186):r.lie==='Tee Box'?.146:.321
     golfer.setExposure(openingReaction?(inShade?.514:.98):c.number===18?finalExposure:ace?.94:c.number===17?.57:finish?.94:c.number===16?(r.type==='Chip'?.96:r.lie==='Tee Box'?.49:.26):downNinth?.344:backlit?.203:c.number===15?(r.type==='Chip'?1.14:1.01):c.number===14?(r.lie==='Tee Box'?.23:.52):c.number===11&&!r.putt?.49:c.number===6&&r.lie==='Tee Box'?.069:c.number===3?.115:shade?.072:1)
   }
-  courseLight(light,r,cue,player)
+  const onBank=courseLight(light,r,cue,player)
   if(c.number===1){
     light.color.setHex(inShade?0xb4ceff:openingReaction?0xffddb2:0xffebca)
     scene.fog.density=inShade?.006:openingReaction?.003:.00085
@@ -262,7 +262,7 @@ function renderView(showOverlay){
   }
   ball.scale.setScalar(clamp(camera.position.distanceTo(ball.position)*.086,1,4))
   ground.ball.value.copy(ball.position)
-  ground.rollShadow.value=Number(c.number===2&&r.putt)
+  ground.rollShadow.value=Number(c.number===2&&r.putt||onBank)
   ball.castShadow=!ground.rollShadow.value
   // Keep the break lines under the putter through the backswing. They
   // clear over the final recorded frame before the club meets the ball.

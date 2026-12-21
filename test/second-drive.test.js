@@ -1,11 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { PerspectiveCamera, Scene, Vector3 } from 'three'
+import { DirectionalLight, PerspectiveCamera, Scene, Vector3 } from 'three'
 import { BallFlight, DT, RADIUS, YARD } from '../src/game/physics.js'
 import { Round } from '../src/game/round.js'
 import { Replay, shots } from '../src/game/replay.js'
 import { cameraPose, cutTime } from '../src/render/director.js'
 import { Tracer } from '../src/render/guide.js'
+import { courseLight } from '../src/render/shadows.js'
 
 const drive=shots[4]
 const camera=()=>new PerspectiveCamera(36,16/9,.04,3000)
@@ -115,5 +116,57 @@ test('the live reverse camera sees the entire release, including the far side of
       r.tick(8*DT)
     }
     if(!offset)assert.ok(high-low>.23)
+  }
+})
+
+test('a live drive can plug in the three inner bunkers and in the trap across the fairway',()=>{
+  const r=new Round(2)
+  for(const [station,aim,power] of [[258,-.03153,.988],[270,-.02082,1.026],[282,-.02342,1.064],[268,-.14956,1.028]]){
+    r.aim=aim
+    const b=new BallFlight(r.origin,r.shot(power),r.course)
+    while(!b.done)b.step()
+    near(-b.landing.z,station,.75)
+    assert.equal(b.phase,'rest')
+    assert.equal(b.lie,'Bunker')
+    assert.equal(b.bounces,1)
+    assert.ok(b.position.distanceTo(b.landing)<.005)
+  }
+})
+
+test('the sun crosses above the second fairway and resets for the approach',()=>{
+  const r=new Round(),replay=new Replay(r),lens=camera(),light=new DirectionalLight()
+  const onBank={value:false}
+  light.userData={direction:new Vector3(),veil:{uniforms:{onBank}}}
+  for(const [frame,x,y] of [[3140],[3377,461,110],[3397,470,64],[3635],[4140],[5070],[3397,470,64],[3140]]){
+    replay.seek(frame)
+    const player=cameraPose(lens,r)
+    const visible=x!==undefined
+    assert.equal(courseLight(light,r,null,player),visible)
+    assert.equal(onBank.value,visible)
+    assert.equal(light.userData.veil.depthTest,visible)
+    if(visible){
+      const p=light.userData.direction.clone().add(lens.position).project(lens)
+      near(320*(1+p.x),x,2)
+      near(180*(1-p.y),y,2)
+    }
+    if(frame===3140)assert.ok(light.userData.direction.distanceTo(r.course.sun)<1e-6)
+  }
+})
+
+test('the second fairway traps and grass gaps line up from both ends of the pan',()=>{
+  const r=new Round(),replay=new Replay(r),lens=camera()
+  for(const [frame,marks] of [
+    [3397,[[62,205,'Bunker'],[137,203,'Rough'],[317,200,'Fairway']]],
+    [3550,[[187,211,'Rough'],[304,210,'Bunker'],[317,257,'Fairway'],[414,183,'Bunker']]]
+  ]){
+    replay.seek(frame)
+    cameraPose(lens,r)
+    for(const [x,y,surface] of marks){
+      const p=lens.position.clone()
+      const ray=new Vector3(x/320-1,1-y/180,.1).unproject(lens).sub(p).normalize()
+      for(let i=0;i<3000&&p.y>r.course.height(p.x,p.z);i++)p.addScaledVector(ray,.02)
+      assert.ok(p.y<=r.course.height(p.x,p.z))
+      assert.equal(r.course.surface(p.x,p.z),surface,'frame '+frame+' near '+x+','+y)
+    }
   }
 })

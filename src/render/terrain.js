@@ -23,7 +23,7 @@ export function surfaceMesh(course) {
       d=243
     }
     rows.push(d)
-    const dense=d<14||d>course.length-28||sixth&&d>240&&d<304||eighth&&d>203&&d<339
+    const dense=d<14||course.number===2&&d>235&&d<311||d>course.length-28||sixth&&d>240&&d<304||eighth&&d>203&&d<339
     if(d<-8||d>course.length+32)d+=course.number===9&&d>0?1.12:3.6
     else d+=dense?.32:.74
   }
@@ -231,6 +231,17 @@ const terrainColor = `
     ${approachColor}
   }
   if(secondHole>.5){
+    // The low sun grazes the second fairway between shadowed groves.
+    float bank=smoothstep(119.,210.,dTee)*(1.-smoothstep(311.,351.,dTee));
+    float lane=smoothstep(-40.,-31.,q.x+noise*5.)*(1.-smoothstep(-2.,6.,q.x+6.*broad));
+    float lip=1.-band(trap,.03);
+    canopy=mix(canopy,max(canopy*.78,min(1.,.17+.81*lane+.8*lip)),bank);
+    float gleam=1.-smoothstep(12.,45.,abs(q.x+21.)+abs(dTee-210.)*.71);
+    float run=smoothstep(213.,258.,dTee)*(1.-smoothstep(272.,285.,dTee));
+    float canopyEdge=smoothstep(-.5,5.,q.x+5.*broad);
+    canopy*=1.-.42*bank*canopyEdge;
+    float turfGrain=.731+.185*smoothstep(18.,46.,dist)+.37*gleam+.175*run+grain*1.2+noise*.86+mottling*.64;
+    base*=mix(vec3(1.),mix(vec3(.94,1.,.89)*turfGrain,vec3(1.46),lip),bank);
     float clear=1.-smoothstep(11.,22.,length(rel)+broad*5.);
     canopy=mix(canopy,1.,clear);
     base*=1.-.13*clear;

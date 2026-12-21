@@ -3,7 +3,7 @@ import { mesh, texture } from './common.js'
 import { random, secondPoint, GREEN_TURN } from '../game/course.js'
 import { smooth } from '../game/physics.js'
 import { aboveFifteenth, fifteenthGrove } from './fifteenthGrove.js'
-import { openingSky, fifteenthSky, fifteenthSun } from './openingSky.js'
+import { openingSky, morningSky, fifteenthSky, fifteenthSun } from './openingSky.js'
 import { onFirstApproach, woodland, firstRidge } from './woodland.js'
 
 export function lighting(scene,c) {
@@ -23,13 +23,13 @@ export function lighting(scene,c) {
   sun.userData.direction=direction
   const first=c.number===1,fifteenth=c.number===15
   const disk=fifteenth?fifteenthSun:'sun'
-  const chipExposure={value:1}
+  const chipExposure={value:1},onBank={value:false}
   if(first)scene.userData.chipExposure=sun.userData.chipExposure=chipExposure
   else delete scene.userData.chipExposure
   const sky=new T.ShaderMaterial({
     side:T.BackSide,depthWrite:false,
     uniforms:{
-      chipExposure,firstPin:{value:first?new T.Vector2(c.pin.x,c.pin.z):null},
+      onBank,chipExposure,firstPin:{value:first?new T.Vector2(c.pin.x,c.pin.z):null},
       peninsula:{value:Number(c.number===17)},seventh:{value:Number(c.number===7)},eighth:{value:Number(c.number===8||c.number===11)},establishing:{value:Number(c.number>100)},env:{value:texture('sky.webp')},sun:{value:direction},cloudiness:{value:c.number===1?.18:c.number===18?.28:c.number===16?.37:c.number===15?.31:c.number===14?.57:c.number===13?.26:c.number===12?.074:c.number===2?.18:c.number===9||c.number===10?.28:c.number===4?.39:1}},
     vertexShader:`
       varying vec3 ray;
@@ -43,11 +43,12 @@ export function lighting(scene,c) {
       uniform sampler2D env;
       uniform float cloudiness;
       uniform float establishing;
+      uniform bool onBank;
       uniform float seventh;
       uniform float peninsula;
       uniform float eighth;
       uniform vec3 sun;
-      ${first ? openingSky : fifteenth ? fifteenthSky : ''}
+      ${first ? openingSky : fifteenth ? fifteenthSky : c.number===2 ? morningSky : ''}
       void main(){
         vec3 dir=normalize(ray);
         vec2 radial=normalize(sun.xz);
@@ -84,6 +85,7 @@ export function lighting(scene,c) {
         col+=.18*glow*cloud;
         float disk=${first?'(1.-smoothstep(.001,.016,r))*.30':'(1.-smoothstep(.006,.011,r))*1.3'};
         col+=vec3(1.,.82,.5)*(.012/(.088+r)+exp(-r*29.)*.055+disk);
+        ${c.number===2 ? 'if(onBank)col=morningDaylight(dir,r);' : ''}
         gl_FragColor=vec4(col,1.);
         #include <colorspace_fragment>
       }`
@@ -99,7 +101,7 @@ export function lighting(scene,c) {
     transparent:true,depthTest:first||c.number===9,depthFunc:T.GreaterDepth,depthWrite:false,
     blending:first?T.CustomBlending:T.AdditiveBlending,
     blendSrc:T.OneFactor,blendDst:T.OneMinusSrcAlphaFactor,
-    uniforms:{sun:{value:direction}},
+    uniforms:{onBank,sun:{value:direction}},
     vertexShader:`
       uniform vec3 sun;
       varying vec2 ray;
@@ -113,6 +115,7 @@ export function lighting(scene,c) {
       varying vec2 ray;
       varying vec3 viewSun;
       uniform vec3 sun;
+      uniform bool onBank;
       void main(){
         vec2 src=viewSun.xy/max(.01,-viewSun.z);
         float d=distance(ray,src);
@@ -127,6 +130,11 @@ export function lighting(scene,c) {
         float beam=.69*exp(-20.*d*d)+.032*exp(-1.6*d);
         float alpha=strength*(mix(scatter,beam,uphill)+.109*ghost);
         gl_FragColor=vec4(vec3(1.,.77,.361)*alpha,.937*uphill*alpha);
+        ` : c.number===2 ? `
+        float back=onBank?1.:0.;
+        float veil=.504*exp(-11.*d*d)+.038*exp(-4.*d);
+        float glint=(1.-smoothstep(.009,.012,length(ray+.25*src)))*.083;
+        gl_FragColor=vec4(vec3(1.,.68,.31),strength*mix(scatter+.105*ghost,veil+glint,back));
         ` : c.number===9 ? `
         // The sun is just above the brim on the downhill putt. Its
         // light spreads through the lens over the player's silhouette.
@@ -136,6 +144,7 @@ export function lighting(scene,c) {
         ` : 'gl_FragColor=vec4(vec3(1.,.74,.34),strength*(scatter+.105*ghost));'}
       }`
   })
+  if(c.number===2)sun.userData.veil=glow
   const flare=mesh(scene,new T.PlaneGeometry(2,2),glow,0,0,0,false)
   flare.frustumCulled=false
   flare.renderOrder=99
@@ -422,6 +431,21 @@ export function forest(scene,c,shade) {
       }
     }
     const tree={x,d,y:c.height(x,-d),h,w,type,light:shadeFactor*(.74+rng()*.55)}
+    if(c.number===2&&d>-9&&d<328){
+      // The bank opens onto a low canopy, with a gap around the
+      // outside bunker. Taller trees resume beyond the dogleg.
+      const shoulder=smooth(-9,21,d)*smooth(328,290,d)*Math.max(smooth(16,36,Math.abs(x)),smooth(135,215,d))
+      const range=Math.hypot(x+23,d-295),side=Math.abs(x+23)/Math.max(.01,range)
+      const slope=.003+(x>0?.061:.158)*smooth(.32,.78,side)
+      const ceiling=Math.max(3.6,range*slope-1.64-tree.y+2.34*Math.sin(.47*x+.19*d))
+      const scale=1+shoulder*(Math.min(1,ceiling/h)-1)
+      if(d>239&&d<290&&x<-29&&x>-49)return
+      h*=scale
+      w*=Math.sqrt(scale)
+      tree.h=h
+      tree.w=w
+      tree.light*=1-.874*shoulder
+    }
     forest.push(tree)
     if(c.number===1){
       // Register the cast after shaping the saddle and clearing the villas.
@@ -678,6 +702,37 @@ export function forest(scene,c,shade) {
       }
     }
     if(c.number===2){
+      // The far ridge closes the gap between the two groves.
+      const grove=random(2642)
+      for(let i=0;i<27;i++){
+        const x=-61+3.7*i,d=-31-grove()*17
+        const h=4.5+grove()*3.8
+        forest.push({x,d,h,w:h*1.43,y:c.height(x,-d)-1.12,type:i%3,light:.119+.11*grove()})
+      }
+      // Taller cypresses break the low ridge on either side.
+      for(const [x,d,h,w] of [[-51,245,9.6,11],[-53,246,8.1,9],[-49.5,247,11.1,9.3],[-55,248,9.4,10],
+        [-48,239,11.6,10.7],[-45.2,235,10.12,11.8],[-40.9,236,11.3,10.5],[-38.6,232,9.1,9.2],
+        [-44,243,7.4,8],[-42,242,9.2,9],[-54,240,10.5,11],[-49,240,8.8,8.8],
+        [16,248,7.1,9],[15,244,9.5,9],[17,253,9,8],[9,249,5.3,7],[14,246,6.5,6],
+        [8,254,6.2,5],[12,256,7.1,6],[16,255,6.2,5],[17,258,4.6,8]]){
+        forest.push({x,d,h,w,y:c.height(x,-d),type:0,light:.113})
+      }
+      // Understorey on the fairway side of the path. In the low
+      // return angle the leaves screen the road between the trunks.
+      for(let j=0;j<34;j++){
+        const x=-53+.39*j,d=248+1.81*Math.cos(.57*j)+3.5*grove()
+        const h=2.38+2.87*grove()
+        forest.push({x,d,h,w:2.06*h,y:c.height(x,-d)-.12*h,type:2,light:.086+.083*grove()})
+      }
+      // Rounded crowns behind the gallery.
+      for(let j=0;j<17;j++){
+        const x=9.1+.63*j,d=247.7+5.8*grove()
+        const h=3.14+3.3*grove()
+        forest.push({x,d,h,w:h*1.4,y:c.height(x,-d)-.07*h,type:j%3,light:.067+.07*grove()})
+      }
+      for(const [x,d,h] of [[16,290,8.6],[21,280,8],[16,271,7],[23,264,10],[13,250,7.6],[16,244,8.2],[12,234,8.4]]){
+        plant(x,d,h,h*1.14,0)
+      }
       for(let i=0;i<22;i++){
         const d=6+i*2.28
         plant(6.5+.21*d+2*rng(),d,6+rng()*4,9+rng()*5,i%3)

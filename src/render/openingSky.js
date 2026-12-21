@@ -125,3 +125,24 @@ export const fifteenthSky = /* glsl */ `
     return mix(sky, vec3(.872, .943, .931), .66 * mist) + .076 * mist * cirrus((a - vec2(-.404, .066)) / vec2(.318, .025));
   }
 `
+
+// A bank of low broken cloud stretches along the gallery on two.
+// The sun and cloud bearings stay fixed throughout the reverse pan.
+export const morningSky = /* glsl */ `
+  ${clouds('2.', '2.15')}
+  vec3 morningDaylight(vec3 dir, float r) {
+    vec2 a = vec2(atan(dir.x, dir.z), asin(clamp(dir.y, -1., 1.)));
+    vec3 blue = vec3(.076,.219,.367)+vec3(.621,.548,.46)*exp(-max(0.,dir.y)*vec3(5.46,4.83,4.2));
+    float veil = .68 * cirrus((a - vec2(.347,.08)) / vec2(.26,.027))
+               + .64 * cirrus((a - vec2(.062,.013)) / vec2(.34,.024))
+               + .58 * cirrus((a - vec2(.015,.086)) / vec2(.36,.015))
+               + .54 * cirrus((a - vec2(-.47,.253)) / vec2(.32,.049));
+    float tufts = cumulus((a - vec2(.894,.189)) / vec2(.154,.085))
+                + cumulus((a - vec2(.779,.138)) / vec2(.064,.062))
+                + .88 * cumulus((a - vec2(.638,.174)) / vec2(.078,.04))
+                + .84 * cumulus((a - vec2(.598,.289)) / vec2(.078,.061))
+                + 1.29 * cumulus((a - vec2(1.162,.201)) / vec2(.247,.117));
+    vec3 sky = mix(blue,vec3(.774,.767,.72),min(.82,veil+tufts));
+    return sky + vec3(1.,.71,.368)*(.306*exp(-14.*r*r)+.82*exp(-12300.*r*r));
+  }
+`

@@ -444,6 +444,7 @@ export function gallery(scene,c,models,shade){
     if(c.number===1&&d>226||c.number===2&&d>c.length-30||c.number===6&&d>200)break
     const side=c.coast===1 || c.number===13?-1:1
     const rope=c.number===1?c.path(d)-2.3-rng()*.89:c.center(d)+side*(c.width(d)+4.9+rng()*1.8)
+    if(c.number===2&&d>170&&d<311)continue
     fan(rope,d,-side*1.73)
     if(c.number===1 && d>190){
       if(rng()>.19)fan(rope-.64,d+.34,-1.32)
@@ -697,6 +698,19 @@ export function gallery(scene,c,models,shade){
         const d=8.27+i*.71
         const x=9.23+row*.65+d*.053+.23*rng()+1.85*smooth(28,5.5,d)
         if(rng()>.14)fan(x,d,-1.35)
+      }
+    }
+  }
+  if(c.number===2){
+    // The rope steps back behind the shoulder of the long bunker.
+    const fans=random(2257)
+    for(let row=0;row<3;row++){
+      for(let d=247.5+row*.18;d<308;d+=.65+.18*fans()){
+        const front=4.26+3.1*smooth(263,287,d)+.48*Math.sin(.25*d)
+        const x=front+.75*row+.36*fans()
+        const density=d<268?.16:d<279?.49:.8
+        if(fans()>density||d>262&&d<266)continue
+        fan(x,d,-1.43+.27*(fans()-.5),undefined,.36+.23*fans())
       }
     }
   }
