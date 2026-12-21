@@ -73,6 +73,31 @@ test('the putt circles the ball until impact, then pans about a stationary eye',
   assert.ok(eye.distanceTo(camera.position)>1)
 })
 
+test('the second green turns under the camera as the ball runs down the shelf',()=>{
+  const light=new DirectionalLight()
+  light.userData={direction:new Vector3()}
+  for(const [frame,x,y,angle] of [
+    [5100,323,336,-1.29],[5130,324,312,-1.60],[5175,325,285,-2.19],
+    [5190,325,285,-2.44],[5220,325,294,-2.76],[5280,322,305,-2.96]
+  ]){
+    assert.equal(view(frame),false)
+    at(r.current,x,y,1.5)
+    courseLight(light,r,null,false)
+    const center=r.current.clone().project(camera)
+    const shadow=r.current.clone().addScaledVector(light.userData.direction,-.1).project(camera)
+    const bearing=Math.atan2(180*(center.y-shadow.y),320*(shadow.x-center.x))
+    assert.ok(Math.abs(bearing-angle)<.05,`shadow bearing ${bearing} at ${frame}`)
+  }
+  const c=r.course
+  assert.ok(c.green(r.current.x,-r.current.z)<-1)
+  assert.ok(Math.abs(c.green(c.turn+3.10,c.length-7.08))<.09)
+  assert.ok(Math.abs(c.green(c.turn+2.48,c.length-7.47))<.09)
+  view(5040)
+  at(r.course.pin,403,56,1)
+  view(5055)
+  at(r.course.pin,381,26,1)
+})
+
 test('the last green read rotates around each ball, then follows both right-side misses',()=>{
   for(const [frame,x] of [[40146,320],[40227,336],[40567,319],[40660,307]]){
     assert.equal(view(frame),true)

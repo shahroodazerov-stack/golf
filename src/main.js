@@ -254,6 +254,8 @@ function renderView(showOverlay){
   }
   ball.scale.setScalar(clamp(camera.position.distanceTo(ball.position)*.086,1,4))
   ground.ball.value.copy(ball.position)
+  ground.rollShadow.value=Number(c.number===2&&r.putt)
+  ball.castShadow=!ground.rollShadow.value
   // Keep the break lines under the putter through the backswing. They
   // clear over the final recorded frame before the club meets the ball.
   const readGreen=!(frame>=24143&&frame<24422||frame>=31018&&frame<31296)&&!clip

@@ -436,7 +436,15 @@ export class Course {
       const across=.993*X+.12*D,along=.993*D-.12*X
       const width=5.01+2.01*smooth(1,8,along)+.58*smooth(-4,-10,along)
       const center=.26+1.7*smooth(1,8,along)
-      return (Math.hypot((across-center)/width,(along-.23)/12.31)-1)*7
+      const edge=(Math.hypot((across-center)/width,(along-.23)/12.31)-1)*7
+      if(along>2||edge>4)return edge
+      // The front edge bends across the foot of the slope, just over
+      // a metre beyond the resting ball in the overhead reverse angle.
+      const left=-4.39-.333*along+.042*along*along-across
+      const front=-8.13+.136*across+.086*across*across-along
+      const corner=Math.max(left,front)+.25*Math.max(0,1-Math.abs(left-front))**2
+      const blend=Math.max(0,1.6-Math.abs(corner-edge))
+      return edge+(Math.max(0,corner-edge)+blend*blend/6.4)*smooth(2,0,along)*smooth(4,0,edge)
     }
     if(this.number===4){
       const X=x-this.turn,D=d-this.length

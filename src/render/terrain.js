@@ -85,6 +85,7 @@ uniform vec2 shadeSize;
 uniform vec2 shadeOffset;
 uniform float clock;
 uniform vec3 ball;
+uniform float rollShadow;
 float band(float value,float boundary) {
   float aa=clamp(fwidth(value)*.63,.008,.48);
   return smoothstep(boundary-aa,boundary+aa,value);
@@ -209,6 +210,13 @@ const terrainColor = `
     float clear=1.-smoothstep(11.,22.,length(rel)+broad*5.);
     canopy=mix(canopy,1.,clear);
     base*=1.-.13*clear;
+    // The cut grass catches a pale reflection at grazing angles. As the
+    // camera rises over the shelf the darker grain becomes visible.
+    float incidence=max(0.,(cameraPosition.y-vTerrain.y)/dist);
+    vec3 sheen=vec3(.544,.655,.488)+1.92*exp(-6.75*incidence);
+    float nap=1.+smoothstep(.12,.48,incidence)*(2.66*grain+.84*noise+.49*blade);
+    base*=mix(vec3(1.),sheen*nap,putting);
+    base*=mix(vec3(1.),vec3(.68,.73,.61),clear*rough*band(green,1.2)*band(trap,.1));
     float approachGrass=smoothstep(12.,26.,rel.y)*(1.-smoothstep(42.,88.,rel.y));
     float dapple=.52+.38*sin(rel.x*.4+rel.y*.16+9.*broad);
     canopy=max(canopy,approachGrass*dapple);
@@ -456,11 +464,13 @@ const terrainColor = `
   base*=mix(vec3(.14,.165,.27),vec3(1.),clamp(canopy,0.,1.));
   base*=1.+.31*grain+.25*noise;
   float firstTee=firstHole*tee;
-  vec2 grassCell=floor(q*mix(vec2(565.),vec2(182.,89.),firstTee));
+  float shelf=secondHole*putting;
+  vec2 grassCell=floor(q*mix(vec2(565.-354.*shelf),vec2(182.,89.),firstTee));
   vec3 p3=fract(grassCell.xyx*.1031);
   p3+=dot(p3,p3.yzx+33.33);
   float fleck=fract((p3.x+p3.y)*p3.z);
   float fleckSize=(.18-.11*putting)*(1.-smoothstep(4.,15.,dist));
+  fleckSize+=.272*shelf*(1.-smoothstep(.006,.027,length(fwidth(q))));
   float coverage=1.-smoothstep(.019,.083,length(fwidth(q)));
   base*=1.+(fleck-.5)*mix(fleckSize,.314*coverage,firstTee);
   // Ground the ball when the chase camera is outside the near shadow map.
@@ -468,10 +478,26 @@ const terrainColor = `
   vec2 axis=normalize(lightDir.xz);
   float castDist=length(vec2(.44*dot(ballOffset,axis),dot(ballOffset,vec2(-axis.y,axis.x))));
   float contact=(1.-smoothstep(.016,.052,castDist))*(1.-smoothstep(.035,.17,abs(vTerrain.y-ball.y)));
+  if(rollShadow>.5){
+    // The 43 mm ball barely covers four shadow-map texels. Trace the
+    // light ray through its sphere instead, softening the penumbra
+    // where the low sun skims the grass beyond the ball.
+    vec3 offset=ball-vTerrain;
+    float travel=max(0.,dot(offset,lightDir));
+    float radius=length(offset-lightDir*travel);
+    float blur=.003+.049*travel;
+    contact=(1.-smoothstep(.021335-blur,.021335+blur,radius))*
+      smoothstep(.0,.026,travel)*(1.-smoothstep(.087,.161,travel));
+  }
   base*=1.-.76*contact;
   float d=length(rel);
-  base=mix(base,vec3(.007),1.-smoothstep(.044,.057,d));
-  base*=1.-.68*exp(-pow(length(q-ball.xz)/.042,2.))*(1.-smoothstep(.03,.25,abs(vTerrain.y-ball.y)));
+  vec3 inner=vec3(.007);
+  if(secondHole>.5&&d<.06){
+    float liner=smoothstep(.021,.044,d)*smoothstep(-.018,.032,-dot(rel,axis));
+    inner+=vec3(.68,.74,.78)*liner;
+  }
+  base=mix(base,inner,1.-smoothstep(.044,.057,d));
+  base*=1.-.68*exp(-pow(length(q-ball.xz)/mix(.042,.023,rollShadow),2.))*(1.-smoothstep(.03,.25,abs(vTerrain.y-ball.y)));
   if(showGrid>.001 && green<1.5) {
     vec2 line=mix(rel,local,firstHole)/.9144;
     if(eighteenthHole>.5)line=vec2(dot(line,vec2(.833,-.554)),dot(line,vec2(.554,.833)));
@@ -504,7 +530,7 @@ export function terrain(scene,c,shade) {
     firstHole:{value:Number(c.number===1)},secondHole:{value:Number(c.number===2)},lightDir:{value:c.sun.clone()},
     chipExposure:scene.userData.chipExposure??{value:1},
     gridForward:{value:new T.Vector2(.537,-.844).normalize()},
-    cup:{value:c.pin},ball:{value:c.tee.clone()},showGrid:{value:0},clock:{value:0}
+    cup:{value:c.pin},ball:{value:c.tee.clone()},rollShadow:{value:0},showGrid:{value:0},clock:{value:0}
   }
   mat.onBeforeCompile=shader=>{
     Object.assign(shader.uniforms,state)
