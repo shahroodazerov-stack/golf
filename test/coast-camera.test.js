@@ -12,7 +12,8 @@ test('live misses stay in view over the lip, down the cliff and through the pena
     [8,0,0,8,.77,'Water'],       // rolls off the rim after eight bounces
     [5,0,.076,-8,.85,'Rocks'],
     [6,1,.212,-8,1,'Rocks'],
-    [9,1,.146,8,1,'Rocks'],
+    [9,1,.29,8,1,'Rocks'],       // one skip off the widened right bluff
+    [9,1,.34,8,1,'Water'],
     [10,1,.076,0,.93,'Rocks']
   ]){
     const r=new Round(hole),c=r.course
@@ -53,4 +54,17 @@ test('live misses stay in view over the lip, down the cliff and through the pena
     assert.equal(r.state,'aim')
     assert.equal(r.lie,'Tee Box')
   }
+})
+
+test('the ninth right shoulder can hold a short three-wood in the rough',()=>{
+  const r=new Round(9),c=r.course
+  r.changeClub(1-r.club.index)
+  r.loft=8
+  r.aim+=.146
+  r.fire(1)
+  const b=r.predicted,{x,z}=b.position
+  assert.equal(b.phase,'rest')
+  assert.equal(b.lie,'Rough')
+  assert.equal(b.bounces,2)
+  assert.ok(c.shore(x,-z)>25&&c.cut(x,-z)>2.1)
 })

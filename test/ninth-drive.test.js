@@ -140,3 +140,67 @@ test('a pitch mark at either mowing line loses energy smoothly even with backspi
     }
   }
 })
+
+test('the ninth flyovers rise past the two towers and reveal the fairway bunkers',()=>{
+  const r=new Round(9),replay=new Replay(r)
+  const lens=new PerspectiveCamera(36,16/9,.04,3000)
+  for(const [from,end] of shots.slice(29,31).map(s=>s.scout)){
+    let previous,rotation
+    for(let f=from;f<end;f++){
+      replay.seek(f)
+      cameraPose(lens,r)
+      const p=lens.position,c=r.course
+      assert.ok(p.y>c.height(p.x,p.z)+.86)
+      if(previous){
+        assert.ok(p.distanceTo(previous)<7.1)
+        assert.ok(lens.quaternion.angleTo(rotation)<.021)
+      }
+      previous=p.clone()
+      rotation=lens.quaternion.clone()
+      const target=r.targetPoint.clone().project(lens)
+      assert.ok(Math.max(Math.abs(target.x),Math.abs(target.y))<.6)
+    }
+  }
+  for(const [f,x,d,h,u,v] of [
+    [18189,-12,230,0,110,248],[18210,.5,356,0,293,111],
+    [18210,15.13,r.course.length+10.41,3.6,377,50],
+    [18890,15.13,r.course.length+10.41,3.6,296,193],
+    [18920,21,r.course.length,0,329,214]
+  ]){
+    replay.seek(f)
+    cameraPose(lens,r)
+    const mark=new Vector3(x,r.course.height(x,-d)+h,-d).project(lens)
+    assert.ok(Math.hypot(320*(1+mark.x)-u,180*(1-mark.y)-v)<7)
+  }
+})
+
+test('the two traps cut into the bank and a live tee shot can plug in the nearer bunker',()=>{
+  const r=new Round(9),c=r.course
+  for(const [x,d] of [[-12,230],[0,356],[2,368]])assert.equal(c.surface(x,-d),'Bunker')
+  for(const [x,d] of [[-12,281],[1,362],[12,355]])assert.ok(c.sand(x,d)>0)
+  r.aim=-.05
+  r.loft=5
+  r.fire(.85)
+  const b=r.predicted
+  assert.equal(b.phase,'rest')
+  assert.equal(b.lie,'Bunker')
+  assert.equal(b.bounces,1)
+  near(b.position.y,c.height(b.position.x,b.position.z)+RADIUS,1e-6)
+})
+
+test('the ninth lens swings past the flag while the approach checks and trickles back',()=>{
+  const r=new Round(9),replay=new Replay(r)
+  const lens=new PerspectiveCamera(36,16/9,.04,3000)
+  for(const [f,x,y] of [[19365,228,278],[19385,226,297],[19440,285,219],[19590,322,148]]){
+    replay.seek(f)
+    cameraPose(lens,r)
+    const fly=r.course.pin.clone()
+    fly.y+=2.275
+    fly.project(lens)
+    assert.ok(Math.hypot(320*(1+fly.x)-x,180*(1-fly.y)-y)<3)
+    if(f===19365){
+      const ball=r.current.clone().project(lens)
+      assert.ok(fly.x<ball.x-.24&&fly.y<ball.y)
+    }
+  }
+})

@@ -12,6 +12,9 @@ export function surfaceMesh(course) {
   const cols=[],rows=[]
   const sixth=course.number===6
   const eighth=course.number===8
+  // The ninth survey looks obliquely across the woods beyond the stand.
+  // Carry that inland slope past the far corner of the water plane.
+  if(course.number===9)for(let x=-697;x< -187;x+=17)cols.push(x)
   for(let x=-187;x<189;){
     cols.push(x)
     const dense=Math.abs(x)<9||sixth&&x>-34&&x<-11||course.number===3&&x>34&&x<47
@@ -435,12 +438,45 @@ const terrainColor = `
     base=mix(base,vec3(.184,.162,.118)*(1.+.29*grain),road*smoothstep(3.,6.,vShore.x));
   }
   if(ninthHole>.5){
-    float verge=smoothstep(23.,30.,q.x+noise*3.)*smoothstep(267.,302.,dTee)*(1.-smoothstep(355.,381.,dTee));
-    float shadow=smoothstep(7.,9.,vShore.x+.7*(dTee-318.)+grain);
-    canopy*=1.-.93*verge*(1.-shadow);
+    // Patchy grass and a narrow band of shade where the bank meets
+    // the right rough. Keep the sand colour distinct below the rim.
+    float verge=smoothstep(29.,29.84,q.x+noise*2.)*smoothstep(310.,314.,dTee)*(1.-smoothstep(318.1,318.51,dTee+.09*(q.x-31.)+noise));
+    float shadow=smoothstep(6.,8.,vShore.x+.33*(318.-dTee)+.42*grain);
+
     base*=1.-.35*putting-.19*apron;
-    float valley=smoothstep(113.,210.,dTee)*(1.-smoothstep(381.,412.,dTee));
-    base*=1.+valley*.34;
+    float valley=smoothstep(139.,225.,dTee)*(1.-smoothstep(395.,424.,dTee));
+    vec3 bank=mix(vec3(.48,.59,.43),vec3(.92,.98,.72),smoothstep(267.,298.,dTee+4.*broad));
+    float bankShade=smoothstep(1.8,3.,cut+grain*.3)*(1.-smoothstep(4.,8.,cut));
+    bank*=1.-.21*bankShade;
+    bank*=1.+.23*smoothstep(323.,347.,dTee);
+    bank*=1.-.23*smoothstep(307.,323.,dTee)*(1.-smoothstep(323.,347.,dTee));
+    float margin=smoothstep(1.8,3.9,cut)*(1.-smoothstep(5.,8.,vShore.x+6.*broad));
+    bank=mix(bank,vec3(1.34,.99,.78),.87*margin);
+    canopy=max(canopy,.73*margin);
+    canopy*=1.-.98*verge*(1.-shadow);
+    float lee=smoothstep(1.,3.,vShore.x)*(1.-smoothstep(4.,7.,vShore.x));
+    base=mix(base,vec3(.079,.109,.017)*(1.+2.7*grain+1.76*mottling),lee*valley*.82);
+    bank*=1.+.56*noise+.62*grain+.91*mottling+1.2*broad;
+    base*=mix(vec3(1.),bank,valley*band(trap,0.)*smoothstep(-1.,3.,vShore.x));
+    base*=1.-.26*valley*(1.-band(trap,0.));
+    base*=1.+.38*(1.-smoothstep(-8.,-4.1,vShore.x));
+    // The short collar sits inside the 1.2 m fringe. Beyond it the
+    // scorer tower shades a drier shelf on the bluff.
+    float end=smoothstep(409.,432.,dTee)*(1.-smoothstep(465.,483.,dTee));
+    float collar=(1.-smoothstep(.42,.44,green))*band(green,0.);
+    vec3 puttingGreen=vec3(.122,.161,.027)*(1.+.96*noise+.39*broad+.68*grain+.58*mottling);
+    base=mix(base,puttingGreen,end*putting);
+    base=mix(base,puttingGreen*vec3(.61,.68,.48)*(1.+2.1*grain),end*collar);
+    float shelf=smoothstep(455.2,455.48,dTee+.33*q.x-6.2+noise)*(1.-smoothstep(458.,460.,dTee+2.*noise));
+    base=mix(base,vec3(.399,.314,.135)*(1.+1.11*grain+1.56*noise+.86*mottling),shelf*smoothstep(1.,4.,vShore.x));
+    float bankShadow=1.-smoothstep(454.7,455.42,dTee+.29*broad);
+    float turf=end*band(green,.42)*band(trap,0.)*smoothstep(1.,4.,vShore.x)*(1.-shelf);
+    vec3 longer=mix(vec3(.046,.063,.007),vec3(.033,.044,.005),band(green,1.2));
+    base=mix(base,longer*(1.+2.9*grain+1.91*noise+1.13*blade),turf*bankShadow);
+    float tower=smoothstep(454.,457.,dTee)*(1.-smoothstep(462.,465.,dTee));
+    canopy*=1.-.88*tower*(1.-smoothstep(1.34,1.5,abs(q.x-15.3+.081*(dTee-457.))));
+    float horizon=smoothstep(459.,465.,dTee)*smoothstep(2.,6.,vShore.x);
+    base=mix(base,vec3(.135,.185,.034)*(1.+.85*noise+.71*broad),horizon);
   }
   if(fifthHole>.5){
     float standShadow=smoothstep(2.4,3.2,-rel.y+.63*rel.x+.62*noise);
@@ -586,23 +622,6 @@ const terrainColor = `
     base*=1.-(.21+.62*grove)*roughShade;
     float overhang=smoothstep(3.7,6.,rel.x)*(1.-smoothstep(5.,12.,rel.y));
     base*=mix(vec3(1.),vec3(.39,.51,.284),overhang*roughShade);
-    // Project the narrow pole and the animated edge of the fly in
-    // light space. Use the local slope, including the elevated collar.
-    if(pinShade>.5){
-      vec2 axis=normalize(lightDir.xz);
-      float tangent=lightDir.y/length(lightDir.xz);
-      float span=-dot(rel,axis);
-      float side=dot(rel,vec2(-axis.y,axis.x));
-      float high=vTerrain.y-cup.y+span*tangent;
-      float radius=.012+.0027*max(0.,span)+.49*fwidth(side);
-      float pole=(1.-smoothstep(.01,.01+radius,abs(side)))*smoothstep(-.01,.03,span)*(1.-smoothstep(2.28,2.32,high));
-      float flySide=dot(fly.xz,vec2(-axis.y,axis.x));
-      float u=side/(abs(flySide)<.01?.01:flySide);
-      float y=high+u*(2.275-fly.y+dot(fly.xz,axis)*tangent);
-      float fringe=.056+.49*fwidth(u);
-      float fabric=smoothstep(-fringe,fringe,min(u,1.-u))*(1.-smoothstep(.142,.202,abs(y-2.112)));
-      canopy*=1.-max(pole*min(.57,.011/radius),fabric*.87);
-    }
     // The hedge leaves a few shafts of low light across the tee.
     float teeMask=1.-smoothstep(32.,66.,dTee);
     float dx=q.x+.073*dTee;
@@ -638,6 +657,23 @@ const terrainColor = `
     }
     float shore=1.-smoothstep(.18,4.6,vShore.x+9.*noise);
     base=mix(base,stone*stone*1.49,shore);
+  }
+  // Project the narrow pole and the animated edge of the fly in
+  // light space. Use the local slope, including the elevated collar.
+  if(pinShade>.5&&peninsula+ninthHole>.5){
+    vec2 axis=normalize(lightDir.xz);
+    float tangent=lightDir.y/length(lightDir.xz);
+    float span=-dot(rel,axis);
+    float side=dot(rel,vec2(-axis.y,axis.x));
+    float high=vTerrain.y-cup.y+span*tangent;
+    float radius=.012+.0027*max(0.,span)+.49*fwidth(side);
+    float pole=(1.-smoothstep(.01,.01+radius,abs(side)))*smoothstep(-.01,.03,span)*(1.-smoothstep(2.28,2.32,high));
+    float flySide=dot(fly.xz,vec2(-axis.y,axis.x));
+    float u=side/(abs(flySide)<.01?.01:flySide);
+    float y=high+u*(2.275-fly.y+dot(fly.xz,axis)*tangent);
+    float fringe=.056+.49*fwidth(u);
+    float fabric=smoothstep(-fringe,fringe,min(u,1.-u))*(1.-smoothstep(.142,.202,abs(y-2.112)));
+    canopy*=1.-max(pole*min(.57,.011/radius),fabric*.87);
   }
   float grazing=smoothstep(.14,.39,normalize(cameraPosition-vTerrain).y);
   base*=1.-tee*.12*grazing;
@@ -692,7 +728,7 @@ const terrainColor = `
       float dots=1.-smoothstep(.015,.032+length(fwidth(line))*.3,
         min(length(vec2(shift.x,crosshair.y)),length(vec2(shift.y,crosshair.x))));
       float fade=1.-sixthHole*smoothstep(8.,21.,dist);
-      base=mix(base,ink,showGrid*fade*(1.-smoothstep(0.,1.5,green))*(lines*.16+dots*(.45-.34*sixthHole-.34*thirteenthHole-.34*fourteenthHole-.34*fifteenthHole-.34*sixteenthHole-.28*eighteenthHole)));
+      base=mix(base,ink,showGrid*fade*(1.-smoothstep(0.,1.5,green))*(lines*.16+dots*(.45-.34*ninthHole-.34*sixthHole-.34*thirteenthHole-.34*fourteenthHole-.34*fifteenthHole-.34*sixteenthHole-.28*eighteenthHole)));
     }
   }
   diffuseColor.rgb=base;

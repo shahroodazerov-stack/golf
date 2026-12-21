@@ -274,8 +274,8 @@ function renderView(showOverlay){
   ground.showGrid.value=!readGreen?0:grid?1:windingUp?clamp(-30*r.swingTime,0,1):0
   ground.clock.value=r.time
   flag.update(r.time,!openingReaction&&!exchange&&!r.putt&&cue?.name!=='bluff'&&cue?.name!=='lastGreen'&&(clip?.scene!=='walk'||clip.reverse),c.number===1&&r.type==='Chip')
-  ground.pinShade.value=Number((c.number===6||c.number===17)&&flag.root.visible)
-  if(c.number===17&&flag.root.visible)flag.tip(ground.fly.value)
+  ground.pinShade.value=Number((c.number===6||c.number===9||c.number===17)&&flag.root.visible)
+  if((c.number===9||c.number===17)&&flag.root.visible)flag.tip(ground.fly.value)
   if(waves)waves.value=r.time
   crowd.time.value=r.time
   crowd.cheer.target.value.copy(r.current)

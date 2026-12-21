@@ -413,7 +413,7 @@ export function gallery(scene,c,models,shade){
       if(d>c.length-21 && d<c.length+3 && x>c.turn-33)return
     }
     if(c.number===10&&d>c.length-74&&x>c.turn-23)return
-    if(c.number===9&&(d<41&&x>0||d>226&&d<379&&x>-24))return
+    if(c.number===9&&(d<41&&x>0||d>211&&d<423))return
     if(c.number===7||c.number===8&&(x>0&&d<124||d>142&&d<378))return
     const y=c.height(x,-d)
     if(c.shore(x,d)<1.2||c.sand(x,d)<.45||c.green(x,d)<2.1)return
@@ -577,13 +577,38 @@ export function gallery(scene,c,models,shade){
       }
     }
   }else if(c.number===9){
-    for(let j=0;j<4;j++){
-      for(let i=0;i<44;i++){
-        const d=c.length+6-i*.62
-        fan(c.turn-10.2-j*.74-.18*(c.length-d)-rng()*.37,d,1.36)
+    for(let j=0;j<3;j++){
+      for(let i=0;i<28;i++){
+        const d=c.length+16-i*.62
+        fan(c.turn-10.6-j*.74-.06*(c.length-d)-rng()*.37,d,1.36)
       }
     }
-    grandstand(scene,far,rng,-16.41,c.height(-16.41,-253),-253,1.61,18.6,8,sponsorSign())
+    const side=random(9331)
+    for(let j=0;j<3;j++){
+      for(let i=0;i<219;i++){
+        const d=255+i*.71+j*.19+side()*.36
+        const x=-36.8+7.8*smooth(259,329,d)+18.7*smooth(342,403,d)
+          +2.43*Math.sin(.158*d)-j*.87+side()*.56
+        if(side()<.22||j>0&&d>342&&d<354)continue
+        const y=c.height(x,-d)
+        far.push({x,y,z:-d,yaw:1.36+side()*.47})
+        shade.shadow(x,-d,1.62,.45)
+      }
+    }
+    for(let j=0;j<166;j++){
+      const d=258+j*.47
+      const x=c.path(d)-2.9+side()*.81
+      if(side()>.27)far.push({x,z:-d,y:c.height(x,-d),yaw:1.64})
+    }
+    for(let j=0;j<4;j++){
+      for(let i=0;i<39;i++){
+        const d=400+i*.73+side()*.22,x=-4.81-j*.86+side()*.33+.14*(d-412)
+        far.push({x,z:-d,y:c.height(x,-d),yaw:1.36})
+        shade.shadow(x,-d,1.57,.52)
+      }
+    }
+    grandstand(scene,far,side,-54.8,c.height(-54.8,-358),-358,1.34,23.3,10,sponsorSign())
+    hospitality(scene,c,-48.8,331,10)
     grandstand(scene,near,rng,12.2,c.height(12.2,-39),-39,-1.43,17.3,8,sponsorSign())
   }else if(c.number!==7 && c.number!==17 && c.number!==4){
     for(let j=0;j<2;j++){

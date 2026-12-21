@@ -37,7 +37,7 @@ const drives = [
   [],
   [],
   [],
-  [[281,-19,8,5],[297,-17,7,6],[304,-20,6,4]],
+  [],
   [[263,-22,5,11],[268,-19,4,6],[278,-19,5,6]],
   [],
   [],
@@ -57,7 +57,7 @@ const traps = [
   [[17,2,5,12],[-2,19,10,5]],
   [],
   [[-15,-6,6,8],[15,-4,5,8],[9,14,6,5],[-9,14,6,4]],
-  [[-9,-36,5,7]],
+  [[-8.2,-24.3,5.87,4.86]],
   [[-13,-4,4,8],[-9,11,7,3],[.8,11,6,3],[8,8,4,5],[10,3,3,5]],
   [],
   [],
@@ -163,6 +163,16 @@ const secondTraps=sections([
    [-11.1,-10.7,3.26],[-7,-11.75,3.06],[-6.6,-15.7,2.5]],
   [[9.8,6.2,3.52],[11.9,3.9,3.28],[9.74,1.6,3.4],[10.59,-2.1,4.1],[12.67,-6.2,3.8]],
   [[6.75,-12.38,2.1],[9.37,-14.62,2.33],[13.55,-16.7,2.9]]
+])
+
+// Sections in metres traced from the ninth tee survey. The near trap
+// wraps around a grassy nose. Two separate ones guard the way in.
+const ninthBank=sections([
+  [[-14.4,224.3,3.29],[-9.24,225.6,3.46]],
+  [[-14.4,224.3,3.29],[-16.7,230.4,4.15],[-14.83,234.4,4.76],[-11.16,236.63,4.81],[-8.41,238.5,3.75]],
+  [[-12.6,357.5,2.76],[-9.2,357.8,2.61],[-7.6,361.1,3.06]],
+  [[-9.2,357.8,2.37],[-3.6,356.4,1.87],[.62,356.4,3.1],[4.2,355.4,2.31],[7.5,353.9,2.74]],
+  [[-4.1,370.3,3.06],[-2.5,369.3,3.13],[.8,368.3,2.18],[4.5,367.3,3.4],[6.9,364.5,2.82]]
 ])
 
 // From the third survey, in world metres. The kidney-shaped trap
@@ -446,7 +456,12 @@ export class Course {
     }
     if(this.number===11)return 6.5+14.4*smooth(54,163,d)-4*smooth(221,293,d)-11*smooth(294,343,d)
     if(this.number===10)return 6.1+14.1*smooth(63,193,d)-3.23*smooth(241,321,d)-9*smooth(319,337,d)
-    if(this.number===9)return 6+13.6*smooth(44,138,d)-6.9*smooth(305,323,d)-7*smooth(341,423,d)
+    if(this.number===9){
+      // Let the bluff crest below the tee, fall to the first cut and rise again.
+      const crown=10.6*smooth(135,234,d)*smooth(308.2,274,d)
+      const shoulder=5.6*smooth(326,345,d)*smooth(425,373,d)
+      return 6+13.6*smooth(44,138,d)-6.9*smooth(305,323,d)-7*smooth(341,423,d)+crown+shoulder
+    }
     const landing = smooth(48,132,d)
     const approach = smooth(this.length-75,this.length-8,d)
     if(this.number===1){
@@ -515,7 +530,9 @@ export class Course {
     }
     if (this.number===9){
       const rim=35.63+41*smooth(303,73,d)-4*smooth(371,439,d)-9*smooth(440,472,d)+46*smooth(468,548,d)
-      return rim-x+.52*ripple
+      const bluff=31*smooth(131,244,d)*smooth(321,293,d)
+      const point=12.9*smooth(330,360,d)*smooth(456,431,d)+5.63*smooth(435,465,d)
+      return rim+bluff+point-x+.52*ripple
     }
     if (this.number===10){
       edge=18.8+24.2*smooth(.64,.39,t)-7.13*smooth(318,352,d)+2.27*smooth(365,393,d)
@@ -671,6 +688,9 @@ export class Course {
     if(this.number===2&&d>252&&d<301&&x>-15&&x<6){
       best=contourSand(secondBank,x,d,.067)
     }
+    if(this.number===9&&(d>214&&d<250&&x> -28&&x<4||d>344&&d<381&&x> -21&&x<16)){
+      best=contourSand(ninthBank,x,d,.091)
+    }
     if(this.number===3&&(d>194&&d<216&&x>-33&&x< -8||d>241&&d<300&&x>-57&&x<20)){
       best=contourSand(thirdBank,x,d,.087)
     }
@@ -740,6 +760,14 @@ export class Course {
       const left=this.center(d)-this.width(d)+11.5*smooth(156,200,d)*smooth(260,215,d)
       edge=Math.max(left-x,x-right)
     }
+    if(this.number===9&&d>130&&d<425){
+      // The inland boundary turns up the bank towards the paired bunkers.
+      const toe=10.2*smooth(160,215,d)*smooth(278,244,d)
+      const left=-13.1+toe+10*smooth(219,295,d)+14.9*smooth(317,357,d)
+      const apron=smooth(130,203,d)*smooth(425,372,d)
+      const centre=this.center(d),width=this.width(d)
+      edge=Math.max(centre-width+apron*(left-centre+width)-x,x-centre-width)
+    }
     if(this.number===8&&d>125&&d<305){
       const left=-20.4+1.26*Math.sin(.044*d)+7.3*smooth(207,260,d)
       const width=28.2+36*smooth(142,194,d)
@@ -778,7 +806,7 @@ export class Course {
 
     if(this.number===14)return this.center(d)-9-23*smooth(9,122,d)-11*smooth(205,304,d)
     if(this.number===11)return this.center(d)-7.7-19*smooth(9,99,d)
-    if(this.number===9)return this.center(d)-6-39*smooth(15,123,d)
+    if(this.number===9)return this.center(d)-6-39*smooth(15,123,d)-29*smooth(159,299,d)*smooth(422,349,d)
     if(this.number===8){
       const lane=-12.4-31*smooth(0,14,-d)-15*smooth(7,89,d)
       return lane-11*smooth(121,194,d)+7*smooth(205,271,d)+this.center(d)*smooth(290,363,d)-4.2*smooth(244,268,d)
@@ -1005,8 +1033,35 @@ export class Course {
       const slope=-0.56767103841-0.0001708709695*(x-28)+0.01273167414*(d-282)-0.08124148516*crest+0.0594330602*hollow
       const bank=slope*smooth(237,256,d)*smooth(317.2,310,d)
       surround+=(grade+bank-surround)*bench
+      // Raised lip between the traps and the green. Beyond the cart
+      // path the stand overlooks a lower row of spectators.
+      const apronSand=smooth(181,218,d)*smooth(261,245,d)*smooth(-37,-25,x)*smooth(5,-11,x)
+      surround+=apronSand*(-5.97-.017*(d-230)+.11*grain-surround)
+      const rise=smooth(325,354,d)*smooth(408,377,d)
+      const lip=smooth(15,4,x)*smooth(-26,-14,x)
+      surround+=rise*lip*(.48+.09*(d-359)+.31*Math.sin(.39*x+.22*d))
+      const aisle=smooth(260,332,d)*smooth(420,366,d)*smooth(-23,-45,x)*smooth(-87,-62,x)
+      surround+=aisle*(-11.7+.017*(d-343)-surround)
+      const hill=smooth(-9,-23,x)*smooth(-81,-60,x)*smooth(314,344,d)*smooth(441,399,d)
+      surround+=hill*(-11.71+.13*Math.sin(.43*x+.071*d)-surround)
+      const coast=smooth(213,265,d)*smooth(365,312,d)*smooth(32,44,x)
+      surround+=coast*(grade+.38+.26*Math.sin(.28*d)-surround)
+      surround-=.92*smooth(31.6,37,x)*smooth(305,332,d)*smooth(412,377,d)
+      surround+=1.75*smooth(326,361,d)*smooth(404,366,d)*smooth(-8,8,x)*smooth(43,30,x)
+      const finger=smooth(312,328,d)*smooth(389,337,d)*smooth(30.68,32.4,x)*smooth(39,33,x)
+      surround+=.19*finger
+      const down=smooth(473,529,d)*smooth(23,48,x)
+      surround+=down*(this.sea+2.4+.29*grain-surround)
       const apron=smooth(44,19,Math.hypot(u,v))
       surround+=(this.rise+.15+.21*grain-surround)*apron
+      const bluffShelf=smooth(451,457,d)*smooth(536,501,d)*smooth(-27,-9,x)*smooth(46,31,x)
+      surround+=bluffShelf*(this.rise+.78-.046*(d-457)+.22*grain-surround)
+      const gallery=smooth(385,412,d)*smooth(442,419,d)*smooth(4,-6,x)*smooth(-25,-12,x)
+      surround+=gallery*(-17.99+.13*grain-surround)
+      const ridge=smooth(414,428,d)*smooth(452,439,d)*smooth(19,10,x)*smooth(-6,3,x)
+      surround+=ridge*(-18.99+.13*grain-surround)
+      const shoulder=smooth(406,422,d)*smooth(431,425,d)*smooth(0,8,x)*smooth(24,14,x)
+      surround+=shoulder*(-19.94+.11*grain-surround)
     }
     if(this.number===10){
       const bench=smooth(187,246,d)*smooth(371,338,d)*smooth(37,20,Math.abs(x+23))
@@ -1245,6 +1300,9 @@ export class Course {
       const bench=.21-.265*shelf-.135*smooth(-10,-3,v)
       return ground+bench*smooth(1.94,.55,bunker)-lip*smooth(1.28,-1.86,bunker)
         +.07*smooth(1.41,.01,Math.abs(bunker))
+    }
+    if(this.number===9&&d>214&&d<381&&bunker<2){
+      return ground-.35*smooth(.99,-1.63,bunker)+.061*smooth(.84,.04,Math.abs(bunker))
     }
     if(this.number===6&&d>240&&d<304&&bunker<2){
       // The traps follow the slope. Leave a shallow face below a

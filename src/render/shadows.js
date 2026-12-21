@@ -2,6 +2,7 @@ import { Vector3 } from 'three'
 import { smooth } from '../game/physics.js'
 import { updateLight } from './landscape.js'
 
+const flagSunNinth=new Vector3(.213,.303,.926).normalize()
 const approachSun=new Vector3(-.905,.269,.329).normalize()
 const chipSun=new Vector3(-.794,.296,.531).normalize()
 const flagSun=new Vector3(-.902,.285,.323).normalize()
@@ -46,6 +47,14 @@ export function courseLight(light,r,cue,player){
       if(green)light.target.position.copy(c.pin)
       // Preserve irradiance on the level green as the sun rises.
       light.intensity*=1+(slope/direction.y-1)*smooth(62,28,r.distance)
+      light.position.copy(direction).multiplyScalar(72).add(light.target.position)
+    }
+  }
+  if(hole===9&&!player&&!r.putt){
+    const green=smooth(47,12,(scout?r.targetPoint:r.current).distanceTo(c.pin))
+    if(green>0){
+      direction.lerp(flagSunNinth,green).normalize()
+      light.target.position.lerp(c.pin,green)
       light.position.copy(direction).multiplyScalar(72).add(light.target.position)
     }
   }

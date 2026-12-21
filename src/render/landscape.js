@@ -122,6 +122,18 @@ export function lighting(scene,c) {
         front+=.23*(1.-smoothstep(.022,.186,dir.y));
         col=mix(front,dome+.138*veil+.074*(1.-smoothstep(.08,.31,dir.y)),toward);
         ` : ''}
+        ${c.number===9?`
+        vec2 stratus=vec2(.214+.29*atan(dir.x,-dir.z),.491+1.62*asin(dir.y));
+        float cloudMask=smoothstep(.24,.63,texture2D(env,stratus,4.17).r);
+        float toward=smoothstep(.18,.86,-dir.z);
+        col=mix(col,col+.017+.109*cloudMask,toward*(1.-smoothstep(.059,.34,dir.y)));
+        vec2 backUv=vec2(.166-.219*atan(dir.x,dir.z),.473+1.31*asin(dir.y));
+        float billow=smoothstep(.31,.61,texture2D(env,backUv,2.71).r);
+        float back=smoothstep(.38,.89,dir.z)*smoothstep(.89,.99,sun.z);
+        vec3 recess=mix(vec3(.525,.627,.715),vec3(.136,.211,.312),smoothstep(.06,.49,dir.y));
+        recess+=vec3(.219,.218,.191)*billow+.301*exp(-6.4*r)+.39*exp(-6750.*r*r);
+        col=mix(col,recess,back);
+        `:''}
         gl_FragColor=vec4(col,1.);
         #include <colorspace_fragment>
       }`
@@ -339,6 +351,19 @@ export function ocean(scene,c,sun=c.sun) {
           haze*=.37;
         }
         sea=mix(sea,max(depth,vec3(.003)),above);
+        ${c.number===9?`
+        // The lee of the headland is grey-blue where it reflects
+        // the sky. Offshore, ripples catch the low sun.
+        float tide=smoothstep(.052,.18,eye.y);
+        float deep=smoothstep(.157,.414,eye.y);
+        vec3 surf=mix(vec3(.16,.217,.197),vec3(.193,.334,.432),tide);
+        surf=mix(surf,vec3(.012,.037,.072),deep);
+        float reflection=smoothstep(.14,.34,eye.y);
+        surf+=vec3(.039,.047,.047)*(1.-reflection)*smoothstep(.033,.13,eye.y);
+        surf*=clamp(1.+slope*4.5+coarse*1.8,.41,1.54);
+        sea=mix(sea,surf,.91);
+        haze*=.3;
+        `:''}
         ${c.number===17&&!c.aerial?`
         sea=mix(sea,vec3(.692,.754,.711),(1.-smoothstep(.018,.086,eye.y))*.774);
         haze*=.21;
@@ -415,6 +440,8 @@ export function forest(scene,c,shade) {
     }
     if(c.number===9){
       if(x>0 && d<264||d>216 && x>-26 && d<c.length+64)return
+      if(x> -84&&d>239&&d<396)return
+      if(x> -39&&d>452&&d<546)return
       if(d>c.length+64){h*=.45;w*=.65}
     }
     if(c.number===6 && (d>242||d>172&&x>c.center(d)-65))return
@@ -524,6 +551,32 @@ export function forest(scene,c,shade) {
       const x=c.center(Math.min(c.length,d))+side*(margin+Math.pow(rng(),1.4)*85)
       const h=8+rng()*13
       plant(x,d,h,h*(.78+.68*rng()),Math.floor(rng()*3))
+    }
+  }
+  if(c.number===9){
+    const grove=random(91331)
+    for(let i=0;i<122;i++){
+      const x=-93+grove()*151,d=567+grove()*18+.16*x,h=4.4+grove()*5.71
+      if(c.shore(x,d)<5.3||c.height(x,-d)<c.sea+4.)continue
+      forest.push({x,d,h,w:h*(.81+.72*grove()),type:i%3,y:c.height(x,-d)-1,light:.51+.22*grove()})
+    }
+    for(let i=0;i<245;i++){
+      const x=-274+grove()*321,d=573+grove()*26,h=7.3+grove()*7.4
+      forest.push({x,d,h,w:h*(.94+.57*grove()),type:i%3,y:-20+grove()*1.2,light:.52+.34*grove()})
+    }
+    for(let i=0;i<75;i++){
+      const x=-24+grove()*77,d=535+grove()*26+.22*x,h=3.81+grove()*4.3
+      if(c.shore(x,d)<8||c.height(x,-d)<c.sea+4.6)continue
+      forest.push({x,d,h,w:h*(.83+.47*grove()),type:i%3,y:c.height(x,-d)-1,light:.48+.29*grove()})
+    }
+    for(let i=0;i<43;i++){
+      const d=361+grove()*62,x=-84+grove()*24,h=9.8+grove()*6.3
+      forest.push({x,d,h,w:h*(.71+.32*grove()),type:i%3,y:c.height(x,-d)-1,light:.49+.25*grove()})
+    }
+    for(let i=0;i<85;i++){
+      const d=410+grove()*56,x=-94+grove()*62
+      const h=5.8+grove()*4.4
+      forest.push({x,d,h,w:h*(.92+.47*grove()),type:i%3,y:c.height(x,-d),light:.53+.23*grove()})
     }
   }
   if(c.number===18){

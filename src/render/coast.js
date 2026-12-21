@@ -95,6 +95,7 @@ export function coast(scene,c,model){
     spit.scale.set(148,12.64,35)
     return
   }
+  if(c.number===9)return ninthHills(scene,rng)
   // Far headland around Monterey Bay. Fade to the atmospheric horizon.
   const land=new T.PlaneGeometry(3100,360,260,18)
   land.rotateX(-Math.PI/2)
@@ -109,6 +110,49 @@ export function coast(scene,c,model){
   headland.rotation.y=c.number===5?.23:c.coast===2?.12:-.24*c.coast
 }
 
+// From the high inland view the forest continues behind the ninth
+// into the next fairway. The distant slope flattens at the bay.
+function ninthHills(scene,rng){
+  const slopes=new T.PlaneGeometry(1,1,416,54)
+  const p=slopes.attributes.position,colors=[]
+  for(let i=0;i<p.count;i++){
+    const x=p.getX(i)*1690-101
+    const distance=(p.getY(i)+.5)*800
+    const d=551+distance
+    const water=smooth(39,113,x)*smooth(798,641,d)
+    const bay=smooth(-207,89,x)
+    const ridge=smooth(0,192,distance)*smooth(627,384,distance)
+    const far=smooth(214,507,distance)
+    const swell=6+8*Math.sin(.009*x-.52)+3*Math.sin(.023*x)
+    const shoulder=18+3*Math.sin(.038*x+.019*d)
+    const low=(1-bay)*shoulder+bay*(10+4*Math.sin(.023*x+.006*d))
+    const river=5*smooth(417,162,x)*smooth(-586,-84,x)
+    let y=-25+ridge*(low+4-river)+far*(13+swell+river)
+    y+=1.84*rng()+.47*Math.sin(.148*x+.26*d)
+    y-=smooth(657,788,distance)*80+water*33
+    p.setXYZ(i,x,y,-d)
+    const grain=.93+.14*rng()+.075*Math.sin(.062*x+.032*d)
+    colors.push(.056*grain+.057*far,.087*grain+.048*far,.043*grain+.096*far)
+  }
+  slopes.setAttribute('color',new T.Float32BufferAttribute(colors,3))
+  const hills=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide,fog:false})
+  const canopy=texture('turf.webp',false)
+  hills.onBeforeCompile=s=>{
+    s.uniforms.grove={value:canopy}
+    s.vertexShader='varying vec2 slopeUv;\n'+s.vertexShader.replace('#include <begin_vertex>',`
+      #include <begin_vertex>
+      slopeUv=vec2(position.x,position.y*7.+.41*position.z);
+    `)
+    s.fragmentShader='uniform sampler2D grove; varying vec2 slopeUv;\n'+s.fragmentShader.replace('#include <color_fragment>',`
+      #include <color_fragment>
+      float crowns=texture2D(grove,slopeUv*.0124).g-.38;
+      float branches=texture2D(grove,slopeUv*.046).g-.38;
+      diffuseColor.rgb*=1.+crowns*1.29+branches*1.57;
+    `)
+  }
+  mesh(scene,slopes,hills,0,0,0,false)
+}
+
 // Across the fourth green, the skyline and the near bluff move at different
 // rates. A low cliff face leads up to a grass shelf, then a wooded ridge.
 function cove(scene,c){
@@ -119,12 +163,12 @@ function cove(scene,c){
   const point=new T.Vector3()
   function flank(a){
     if(c.number===10)return a>1.4?146+12*Math.sin(a*6)+5*Math.sin(a*21):305+43*Math.sin(a*5)+22*Math.sin(a*14)
-    if(c.number===9)return 216+120*Math.max(0,a-.25)+23*Math.cos(a*8)
+    if(c.number===9)return 233+93*Math.max(0,a-.25)+32*Math.cos(a*8)
     return 146+11*Math.sin(a*7)+9*Math.cos(a*12)+3*Math.sin(a*27)
   }
   function top(a){
     if(c.number===10)return -.12+1.87*Math.sin(a*9.2)
-    if(c.number===9)return .39+1.18*Math.sin(a*12.4)
+    if(c.number===9)return -8.9+.52*Math.sin(a*12.4)
     return 3.2+1.4*Math.sin(5.6*a)+.43*Math.cos(33*a)
   }
   const cols=433,rows=53
@@ -152,14 +196,15 @@ function cove(scene,c){
         color.setRGB(.43,.353,.251).multiplyScalar(.46+.58*rng())
       }
       if(c.number===9){
-        const beach=smooth(0,8,row)*(1-smooth(8,13,row))
-        r-=9*beach
-        y+=beach*(c.sea-base.y+.74-y)
-        color.lerp(new T.Color(.67,.59,.51),beach)
-        if(row>19&&row<25){
+        const beach=smooth(0,3,row)*(1-smooth(14,16,row))
+        r-=5*beach
+        y+=beach*(c.sea-base.y+1.17+.18*row-y)
+        color.lerp(new T.Color(.69,.63,.48),beach)
+        if(row>=16&&row<26){
           const ash=.11+.23*rng()
-          color.setRGB(.085,.144,.073).multiplyScalar(.62+rng())
-          y+=ash*9.1
+          color.setRGB(.035,.065,.019).multiplyScalar(.35+1.12*rng())
+          y+=ash*10.2+2.3+1.32*Math.sin(8*a)+.77*Math.sin(22*a)
+          if(row===16)y-=2.2
         }
       }
       if(c.number===5||c.number===9){
@@ -203,6 +248,7 @@ function cove(scene,c){
       float shade=mix(.78+forest+canopy*.72,cliff,region.w);
       float noise=texture2D(stone,region.xz*.081).r;
       shade*=1.+2.27*(noise-.42)*(1.-region.w);
+      ${c.number===9?'shade=mix(shade,.83+.11*seam,region.w*.81);':''}
       diffuseColor.rgb*=shade;
     `)
   }
@@ -231,18 +277,21 @@ function verge(scene,c){
   function clump(x,d,radius,height){
     for(let j=0;j<55;j++){
       const a=rng()*6.283,s=Math.sqrt(rng())*radius
-      let u=x+Math.cos(a)*s
-      const v=d+Math.sin(a)*s
-      // Tall clumps start beyond the mown shoulder. The ball crosses
-      // the first cut here while the camera is still low on the bank.
-      if(c.number===9)u+=smooth(256,287,v)*smooth(363,331,v)*Math.max(0,32-u)*.86
+      const u=x+Math.cos(a)*s,v=d+Math.sin(a)*s
       const y=c.height(u,-v)-.048
       const h=height*(.44+.56*rng()),w=(c.number===9?.43:1)*(.018+rng()*.037)
       const dx=Math.cos(5*a)*w,dz=Math.sin(5*a)*w
       const idx=xyz.length/3
       xyz.push(u-dx,y,-v-dz,u+dx,y,-v+dz,u+dx+.08+h*.25*Math.cos(a),y+h,-v+dz+.16*h*Math.sin(a))
       const dry=rng(),light=.7+rng()*.43
-      for(const value of [.27,.47,1.53])color.push(light*value*(.07+dry*.14),light*value*(.099+dry*.106),light*value*(.015+.03*dry))
+      if(c.number===9){
+        // The bluff grass turns from dry straw to green near the apron.
+        // Its roots catch less sun over the shaded landing.
+        const exposure=.11+.89*smooth(317,318.8,v)+.87*smooth(314,309,v)
+        const shade=(.43+.19*Math.sin(.43*d)+.4*dry)*(.27+.73*exposure)
+        const green=smooth(428,450,d)
+        for(const value of [.26,.58,1.24])color.push(light*value*shade*(.7-.52*green),light*value*shade*(.53-.29*green),light*value*shade*(.177-.141*green))
+      }else for(const value of [.27,.47,1.53])color.push(light*value*(.07+dry*.14),light*value*(.099+dry*.106),light*value*(.015+.03*dry))
       indices.push(idx,idx+1,idx+2)
     }
   }
@@ -259,9 +308,25 @@ function verge(scene,c){
     }
   }
   if(c.number===9){
-    for(let j=0;j<888;j++){
-      const d=301+rng()*151
-      clump(30.58+.53*Math.cos(.23*d)+rng()*2.5-4.8*smooth(385,446,d),d,.45,.16+.25*rng())
+    // Follow the changing edge of the bluff. Leave the first cut
+    // clear for the low chase and the stance in the rough.
+    for(let j=0;j<1762;j++){
+      const d=230+rng()*211
+      let x=36+c.shore(36,d)
+      x+=c.shore(x,d)
+      const inward=.51+3.81*rng()+.67*Math.sin(d*.57)
+      const u=x-inward
+      if(c.cut(u,d)<1.47||d<326&&u<31.6)continue
+      clump(u,d,.61,.21+.43*rng())
+    }
+    for(let j=0;j<417;j++){
+      const d=450.7+13*rng(),u=24.6+7.2*rng()
+      if(c.shore(u,d)>1.17&&c.green(u,d)>2.3)clump(u,d,.46,.16+.34*rng())
+    }
+    for(let j=0;j<386;j++){
+      const d=318.49+rng()*23
+      const u=30.64+2.7*rng()+1.7*smooth(325,337,d)
+      clump(u,d,.41,.083+.21*rng())
     }
   }
   if(c.number===8){
@@ -271,7 +336,7 @@ function verge(scene,c){
       if(bank>1.2&&bank<2.24)clump(x,d,.123,.27+.36*rng())
     }
   }
-  for(let j=0;j<430&&c.number!==8;j++){
+  for(let j=0;j<430&&c.number!==8&&c.number!==9;j++){
     const d=(c.number===7?4:c.number===5?c.length-44:257)+j*(c.number===7?.219:.173),x=c.center(d)
     let edge=x
     while(c.shore(edge,d)>2.7&&edge<x+65)edge+=.55
