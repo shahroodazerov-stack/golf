@@ -468,7 +468,7 @@ export function gallery(scene,c,models,shade){
     for(let j=0;j<2;j++){
       for(let d=11.7;d<111;d+=.63+rng()*.34){
         if(c.number===7&&d>33||c.number===17&&side===-1||side===1&&d<28||rng()<.23||d>58&&d<72)continue
-        if(c.number===3||c.number===17)continue
+        if(c.number===3||c.number===17||c.number===10)continue
         const margin=c.number===2?4.66:6.4
         const row=Math.min(1,d/81)*14.5
         const x=side*(margin+row+j*.69+rng()*.28)
@@ -482,7 +482,7 @@ export function gallery(scene,c,models,shade){
     const side=c.coast===1 || c.number===13?-1:1
     const rope=c.number===1?c.path(d)-2.3-rng()*.89:c.center(d)+side*(c.width(d)+4.9+rng()*1.8)
     if(c.number===2&&d>170&&d<311)continue
-    if(c.number===16&&d>190)continue
+    if(c.number===16&&d>190||c.number===10&&d<321)continue
     fan(rope,d,-side*1.73)
     if(c.number===1 && d>190){
       if(rng()>.19)fan(rope-.64,d+.34,-1.32)
@@ -716,13 +716,17 @@ export function gallery(scene,c,models,shade){
     for(let i=0;i<105;i++)fan(-32+1.16*i,c.length+16+rng()*1.18,.37)
   }
   if(c.number===10){
-    for(let j=0;j<112;j++){
-      const x=-37-j*.67,d=193+Math.cos(j*.07)*4+rng()*.69
-      if(x<c.center(d)-c.width(d)-1)fan(x,d,2.24)
-    }
     for(let j=0;j<2;j++){
-      for(let i=0;i<101;i++){
-        const d=9+i*.61,x=7.73+7*smooth(10,76,d)+.73*j+rng()*.47
+      for(let i=0;i<128;i++){
+        const x=-53-i*.643,d=236+2.74*Math.cos(i*.076)+j*.86+rng()*.32
+        fan(x,d,2.24)
+      }
+      for(let i=0;i<37;i++){
+        const x=-11.42-i*.61,d=18.1+.74*j+rng()*.43
+        fan(x,d,1.57)
+      }
+      for(let i=0;i<94;i++){
+        const d=8.93+i*.63,x=3.37-4.61*smooth(14,51,d)+.83*j+rng()*.47
         fan(x,d,-1.44)
       }
       for(let i=0;i<88;i++){
@@ -1014,11 +1018,12 @@ export function gallery(scene,c,models,shade){
   }
   if(c.number===10){
     scoringTower(scene,c,c.turn-16.22,c.length+19.81,.16,10)
-    scoringTower(scene,c,12.87,76,.12,0,1.1)
-    for(const d of [9.66,21.66])for(const x of [-1.51,1.52]){
+    scoringTower(scene,c,6.77,87,.12,0,.687)
+    scoringTower(scene,c,1.63,210,2.93,0,.783)
+    for(const d of [6.82,14.41])for(const x of [-5.53,-2.78]){
       box(scene,cube,x,c.height(x,-d)+.09,-d,.18,.18,.18)
     }
-    const panel=mesh(scene,new T.PlaneGeometry(.83,1.73),sign,2.94,.95,-1.91)
+    const panel=mesh(scene,new T.PlaneGeometry(.83,1.73),sign,3.08,.95,-1.91)
     panel.rotation.y=-.72
     for(let j=0;j<2;j++)hospitality(scene,c,c.turn-12+j*8,c.length+34+j*9,8.1)
     return {time,cheer}

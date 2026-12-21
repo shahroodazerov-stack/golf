@@ -578,6 +578,10 @@ export class Course {
     }
     if (this.number===10){
       edge=18.8+24.2*smooth(.64,.39,t)-7.13*smooth(318,352,d)+2.27*smooth(365,393,d)
+      // The strip of high grass bends inland just before the
+      // approach. Leave the low shelf between the cut and the sea.
+      edge+=smooth(241,302,d)*(12.2-9.08*smooth(303,319,d)-3.12*smooth(319,348,d))
+      edge-=28*smooth(7,66,d)*smooth(193,137,d)
       return edge-offset+.41*ripple
     }
     if (this.number===5) {
@@ -791,6 +795,20 @@ export class Course {
   cut(x,d) {
     let edge=Math.min(this.teeEdge(x,d),Math.max(12-d,d-this.length,
       Math.abs(x-this.center(d))-this.width(d)))
+    if(this.number===10&&d>256&&d<339){
+      const bend=smooth(256,295,d)*smooth(339,329,d)
+      const far=-22.68+.14*(d-327)
+      const lip=d-318.04+.458*(x+15.54)-.16*Math.max(0,-x-17)**2+.121*Math.max(0,x+10)**2
+      const turn=Math.min(lip,x-far)-.125*Math.max(0,2-Math.abs(lip-x+far))**2
+      const right=Math.max(x+2.2,turn)
+      edge+=bend*(Math.max(this.center(d)-this.width(d)-x,right)-edge)
+    }
+    if(this.number===10&&d>189&&d<301){
+      // Leave the rough in front of the drop even at the narrowest
+      // point of the dogleg.
+      const rim=4.62-this.shore(x,d)
+      edge+=Math.max(0,rim-edge)*smooth(189,235,d)*smooth(301,272,d)
+    }
     if(this.number===16&&d>178&&d<285){
       const centre=this.center(d),width=this.width(d)
       const corner=smooth(178,225,d)*smooth(285,258,d)
@@ -859,6 +877,8 @@ export class Course {
 
     if(this.number===14)return this.center(d)-9-23*smooth(9,122,d)-11*smooth(205,304,d)
     if(this.number===11)return this.center(d)-7.7-19*smooth(9,99,d)
+    if(this.number===10)return this.center(d)-6-23*smooth(2,68,d)-1.05*Math.sin(.108*d)
+      -(10+10*smooth(5,40,d))*smooth(152,103,d)
     if(this.number===9)return this.center(d)-6-39*smooth(15,123,d)-29*smooth(159,299,d)*smooth(422,349,d)
     if(this.number===8){
       const lane=-12.4-31*smooth(0,14,-d)-15*smooth(7,89,d)
@@ -1145,6 +1165,13 @@ export class Course {
       const ridge=smooth(49,117,d)*smooth(269,212,d)
       const shoulder=-.59-.008*(d-100)-.047*(x+33)*smooth(90,182,d)+.34*grain
       surround+=(shoulder-surround)*ridge
+      const drop=smooth(6,38,d)*smooth(222,145,d)
+      surround-=drop*(1.27+1.43*smooth(50,135,d))*smooth(-22,5,x)
+      const spit=smooth(-17,4,x)*smooth(90,178,d)*smooth(253,225,d)
+      surround-=spit*4.93
+      // Below the tee a second shelf steps down to the cove.
+      const ledge=smooth(-25,-10,x)*smooth(222,246,d)*smooth(294,273,d)
+      surround-=ledge*(1.64-.64*smooth(261,283,d))
       const grounds=smooth(35,17,Math.hypot(u,v))
       surround+=(this.rise+.04+.26*grain-surround)*grounds
     }
@@ -1345,6 +1372,10 @@ export class Course {
       return putting*(1-g)+g*surround-lip-floor
     }
     let ground=tee*(putting*(1-g)+g*surround)
+    if(this.number===10){
+      const gallery=smooth(4,11,d)*smooth(41,18,d)
+      ground+=gallery*(.84*smooth(-6,-14,x)-1.13*smooth(-1.2,3.6,x))
+    }
     if(this.number===3){
       ground+=fairwayBank(x+30.918366215319,d-250.46114354034,
         -.18828749362,.00645733756989,.0851006822967,.0999195473241,-.213064855124)

@@ -215,8 +215,8 @@ function renderView(showOverlay){
     light.target.position.set(c.turn+22.3,c.rise,c.pin.z-2.2)
     light.position.copy(direction).multiplyScalar(72).add(light.target.position)
   }
-  if(r.hole===10&&frame>=21529&&frame<21918){
-    const direction=light.userData.direction.set(.924,.29,.306).normalize()
+  if(r.hole===10&&r.lie==='Tee Box'&&!player&&r.ball&&!r.scout){
+    const direction=light.userData.direction.set(.671,.231,.705).normalize()
     light.position.copy(direction).multiplyScalar(72).add(camera.position)
     light.target.position.copy(camera.position)
   }

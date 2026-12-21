@@ -1,10 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { PerspectiveCamera, Vector3 } from 'three'
+import { PerspectiveCamera, Scene, Vector3 } from 'three'
 import { BallFlight, DT, RADIUS, simulate } from '../src/game/physics.js'
 import { Round } from '../src/game/round.js'
 import { Replay, shots } from '../src/game/replay.js'
 import { cameraPose, cutTime } from '../src/render/director.js'
+import { bluffGrass } from '../src/render/coast.js'
 
 const drive=shots[34]
 const near=(a,b,t)=>assert.ok(Math.abs(a-b)<t,a+' vs '+b)
@@ -101,4 +102,29 @@ test('nearby drives reach the bank continuously and shorter ones settle on the h
     assert.equal(live.state,'result')
     assert.equal(live.ball.phase,'rest')
   }
+})
+
+test('the tenth cut turns between the drive and the cliff without grass through the stance',()=>{
+  const r=new Round(10)
+  const c=r.course
+  const {position:p}=simulate(r.origin,r.shot(1.07),c)
+  assert.equal(c.surface(p.x,p.z),'Fairway')
+  assert.equal(c.surface(p.x,p.z-2.2),'Light Rough')
+  assert.equal(c.surface(p.x,p.z-4.6),'Rough')
+  assert.ok(c.shore(p.x,-p.z)>7)
+  const scene=new Scene()
+  bluffGrass(scene,c)
+  let edge=Infinity,verge=false
+  for(const grass of scene.children){
+    const pos=grass.geometry.attributes.position
+    for(let i=0;i<pos.count;i++){
+      const d=-pos.getZ(i)
+      if(d<285||d>339)continue
+      const cut=c.cut(pos.getX(i),d)
+      edge=Math.min(edge,cut)
+      if(d>317&&d<325&&cut<2.1)verge=true
+    }
+  }
+  assert.ok(verge)
+  assert.ok(edge>0,'blades on the fairway at '+edge+' m from the cut')
 })

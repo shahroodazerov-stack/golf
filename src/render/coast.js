@@ -6,8 +6,8 @@ import { mesh, texture } from './common.js'
 
 export function coast(scene,c,model){
   if(!c.coast)return
-  if(c.number===4||c.number===5||c.number===9||c.number===10){cove(scene,c);verge(scene,c)}
-  if(c.number===7||c.number===8)verge(scene,c)
+  if(c.number===4||c.number===5||c.number===9||c.number===10){cove(scene,c);bluffGrass(scene,c)}
+  if(c.number===7||c.number===8)bluffGrass(scene,c)
   const rng=random(332*c.number)
   const mat=texture('outcrop.webp')
   mat.flipY=false
@@ -197,10 +197,11 @@ function cove(scene,c){
   const cols=433,rows=53
   const geometry=new T.PlaneGeometry(1,1,cols,rows)
   const pos=geometry.attributes.position
+  const haze=new T.Color(.131,.157,.142)
   const tint=[],type=[],pine=new T.Color(.011,.058,.035)
   for(let row=0;row<=rows;row++){
     for(let i=0;i<=cols;i++){
-      const a=c.number===10?(i<218?-.34+1.14*i/217:1.88+1.53*(i-218)/215):-.22+(c.number===9?1.34:c.number===5?.945:2.18)*i/cols
+      const a=c.number===10?(i<218?-.34+1.14*i/217:1.87+1.59*(i-218)/215):-.22+(c.number===9?1.34:c.number===5?.945:2.18)*i/cols
       const radius=flank(a)
       const angle=a+.002*(rng()-.5)
       const bench=row<16
@@ -236,11 +237,35 @@ function cove(scene,c){
         r+=t*t*21
       }
       if(c.number===10){
-        const opening=smooth(0,23,Math.abs(i-217.5)-.5)
+        if(i>=218){
+          // The headland slopes away from the near cliffs. A longer
+          // radius opens the water between the first rocks and the sun.
+          const mist=1-smooth(1.94,2.73,a)
+          const depth=Math.max(0,row-16)**1.56
+          const ledge=smooth(2.26,2.8,a)
+          const coast=133+679*Math.exp(-2.26*(a-1.91))+.047*radius
+          r=coast*(1+.042*Math.sin(18*a)+.013*Math.sin(46*a))+depth+(t-1)*11+1.44*rng()
+          const shelf=8.43-1.86*ledge+1.26*Math.sin(a*7)+.41*Math.sin(a*23)
+          const ridge=Math.exp(-(((depth-76)/69)**2))
+          y=beach+t*(c.sea-base.y+shelf-beach)+.47*rng()
+          if(!bench){
+            const trees=(1+2.9*rng())*smooth(13,52,depth)
+            y+=ridge*(10.23+2.48*Math.sin(a*6)+2.64*Math.sin(a*19)+trees)
+            y-=smooth(75,228,depth)*(shelf+8)
+            color.setRGB(.101,.128,.045).lerp(pine,ridge).multiplyScalar(.52+.66*rng())
+          }else color.setRGB(.29,.225,.143).multiplyScalar(.38+.38*rng())
+          color.lerp(haze,mist*.29)
+        }
+        const head=smooth(2.963,2.72,a)
+        const opening=head*smooth(0,i>=218?11:23,Math.abs(i-217.5)-.5)
         y=beach+(y-beach)*opening
       }
       y+=base.y
       point.set(base.x+Math.sin(angle)*r,y,base.z-Math.cos(angle)*r)
+      if(c.number===10&&i>=218){
+        point.x+=4
+        point.z+=77
+      }
       pos.setXYZ(row*(cols+1)+i,...point.toArray())
       tint.push(...color.toArray())
       type.push(bench?1:0)
@@ -295,14 +320,14 @@ function cove(scene,c){
 
 // Tall, broken tufts along the sand cap. One draw call, with the roots
 // embedded in the same surface as the ball collision model.
-function verge(scene,c){
+export function bluffGrass(scene,c){
   const rng=random(4156),xyz=[],color=[],indices=[]
   function clump(x,d,radius,height){
     for(let j=0;j<55;j++){
       const a=rng()*6.283,s=Math.sqrt(rng())*radius
       const u=x+Math.cos(a)*s,v=d+Math.sin(a)*s
       const y=c.height(u,-v)-.048
-      const h=height*(.44+.56*rng()),w=(c.number===9?.43:1)*(.018+rng()*.037)
+      const h=height*(.44+.56*rng()),w=(c.number===9||c.number===10?.43:1)*(.018+rng()*.037)
       const dx=Math.cos(5*a)*w,dz=Math.sin(5*a)*w
       const idx=xyz.length/3
       xyz.push(u-dx,y,-v-dz,u+dx,y,-v+dz,u+dx+.08+h*.25*Math.cos(a),y+h,-v+dz+.16*h*Math.sin(a))
@@ -314,6 +339,10 @@ function verge(scene,c){
         const shade=(.43+.19*Math.sin(.43*d)+.4*dry)*(.27+.73*exposure)
         const green=smooth(428,450,d)
         for(const value of [.26,.58,1.24])color.push(light*value*shade*(.7-.52*green),light*value*shade*(.53-.29*green),light*value*shade*(.177-.141*green))
+      }else if(c.number===10){
+        const gold=dry*dry+.36*smooth(315,320,d)+.97*smooth(318,325,d)
+        const shade=.53+.47*smooth(320,323,d)+.39*smooth(319,314,d)+.21*Math.sin(.6*d+x)
+        for(const value of [.26,.47,1.41])color.push(shade*light*value*(.025+.116*gold),shade*light*value*(.063+.093*gold),shade*light*value*(.008+.024*gold))
       }else for(const value of [.27,.47,1.53])color.push(light*value*(.07+dry*.14),light*value*(.099+dry*.106),light*value*(.015+.03*dry))
       indices.push(idx,idx+1,idx+2)
     }
@@ -325,9 +354,13 @@ function verge(scene,c){
     }
   }
   if(c.number===10){
-    for(let i=0;i<1914;i++){
-      const d=278+139*rng(),x=c.center(d)+c.width(d)+1.44+3.74*rng()
-      if(c.sand(x,d)>1&&c.shore(x,d)>1.68&&c.green(x,d)>1.72)clump(x,d,.44,.078+.142*rng())
+    for(let i=0;i<4850;i++){
+      const d=i<2168?296+42*rng():265+151*rng()
+      const crest=c.center(d)+c.shore(c.center(d),d)
+      const x=crest-1.36-10.86*rng()
+      if(c.cut(x,d)<1.01||c.sand(x,d)<1||c.shore(x,d)<1.42||c.green(x,d)<1.72)continue
+      const height=.096+(.067+.163*rng())*(1+.73*Math.sin(d*2.7))
+      clump(x,d,.51,height)
     }
   }
   if(c.number===9){
@@ -359,7 +392,7 @@ function verge(scene,c){
       if(bank>1.2&&bank<2.24)clump(x,d,.123,.27+.36*rng())
     }
   }
-  for(let j=0;j<430&&c.number!==8&&c.number!==9;j++){
+  for(let j=0;j<430&&c.number!==8&&c.number!==9&&c.number!==10;j++){
     const d=(c.number===7?4:c.number===5?c.length-44:257)+j*(c.number===7?.219:.173),x=c.center(d)
     let edge=x
     while(c.shore(edge,d)>2.7&&edge<x+65)edge+=.55

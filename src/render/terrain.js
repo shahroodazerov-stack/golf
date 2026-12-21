@@ -480,6 +480,19 @@ const terrainColor = `
   }
   if(tenthHole>.5){
     base*=1.-.25*putting;
+    float ledge=smoothstep(140.,256.,dTee)*(1.-smoothstep(326.,376.,dTee));
+    base*=mix(vec3(.79,.81,.76),vec3(.539,.672,.59),ledge);
+    // The low shaft of sun picks out the close cut in front of the tee.
+    vec2 front=vec2(q.x+4.39-.036*dTee,dTee-10.36);
+    float pad=1.-smoothstep(.96,1.03,length(front/vec2(2.73,6.98)));
+    base=mix(base,vec3(.209,.245,.061)*(1.+noise+grain+.94*blade+broad),pad);
+    float wild=smoothstep(268.,284.,dTee)*(1.-smoothstep(331.,357.,dTee))*band(path,.3)*band(trap,.31);
+    float rim=smoothstep(.9,1.05,cut+.09*blade);
+    base*=1.-.29*wild*rim;
+    base*=1.-.137*ledge*(1.-smoothstep(284.,301.,dTee));
+    float sunlit=smoothstep(268.,315.,dTee)*(1.-smoothstep(343.,394.,dTee));
+    base*=mix(vec3(1.),vec3(1.392,1.274,1.25),sunlit);
+    base*=1.+.71*wild*(mottling+blade+grain);
     vec2 crossing=vec2(q.x+1.4,dTee-112.);
     float road=1.-smoothstep(1.35,1.62,abs(crossing.y+.12*crossing.x+2.*sin(.084*q.x)));
     base=mix(base,vec3(.184,.162,.118)*(1.+.29*grain),road*smoothstep(3.,6.,vShore.x));

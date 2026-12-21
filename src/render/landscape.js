@@ -122,6 +122,23 @@ export function lighting(scene,c) {
         front+=.23*(1.-smoothstep(.022,.186,dir.y));
         col=mix(front,dome+.138*veil+.074*(1.-smoothstep(.08,.31,dir.y)),toward);
         ` : ''}
+        ${c.number===10?`
+        float elevation=asin(dir.y);
+        float azimuth=atan(dir.x,dir.z);
+        float coast=smoothstep(-.16,.85,dir.z+.35*dir.x);
+        vec2 wind=vec2(.181-.193*azimuth,.376+1.56*elevation-.024*azimuth);
+        float cloudCover=smoothstep(.22,.76,texture2D(env,wind,2.36).r);
+        cloudCover*=.52+.46*texture2D(env,vec2(.223-.223*azimuth,.536+.43*elevation),1.6).r;
+        vec3 air=mix(vec3(.647,.747,.678),vec3(.089,.228,.398),smoothstep(-.044,.463,dir.y));
+        float scallop=texture2D(env,vec2(.72+.21*azimuth,.553+.62*elevation),2.1).r;
+        air+=vec3(.169,.146,.133)*cloudCover*(1.-smoothstep(.238,.46,elevation));
+        air+=.092*smoothstep(.19,.62,scallop)*(1.-smoothstep(.079,.17,elevation));
+        air+=vec3(.267,.24,.211)*exp(-5.07*r)+.49*exp(-6600.*r*r);
+        vec2 stratus=vec2(.213+.29*atan(dir.x,-dir.z),.494+1.64*elevation);
+        float veil=smoothstep(.24,.63,texture2D(env,stratus,4.17).r);
+        vec3 inland=col+.041+.082*veil*(1.-smoothstep(.061,.33,dir.y));
+        col=mix(inland,air,coast);
+        `:''}
         ${c.number===9?`
         vec2 stratus=vec2(.214+.29*atan(dir.x,-dir.z),.491+1.62*asin(dir.y));
         float cloudMask=smoothstep(.24,.63,texture2D(env,stratus,4.17).r);
@@ -148,8 +165,8 @@ export function lighting(scene,c) {
   // so it moves with camera pan and respects the current field of view.
   const glow=new T.ShaderMaterial({
     // The sky shader has already integrated the glow of the morning
-    // sun. Apply veiling glare only to the foreground on the first and ninth.
-    transparent:true,depthTest:first||c.number===9,depthFunc:T.GreaterDepth,depthWrite:false,
+    // sun. Apply veiling glare only to the foreground on the first, ninth and tenth.
+    transparent:true,depthTest:first||c.number===9||c.number===10,depthFunc:T.GreaterDepth,depthWrite:false,
     blending:first?T.CustomBlending:T.AdditiveBlending,
     blendSrc:T.OneFactor,blendDst:T.OneMinusSrcAlphaFactor,
     uniforms:{onBank,sun:{value:direction}},
@@ -443,7 +460,11 @@ export function forest(scene,c,shade) {
       if(d>255&&x>c.turn&&x<c.turn+58&&v<46&&v>-38)return
     }
     if(c.number===10){
-      if(d<71&&x>0||d>96&&x>c.center(d)+2&&d<c.length+14)return
+      if(d<105&&x> -21||d>=105&&x>c.center(d)+2&&d<c.length+14)return
+      if(d<116||d>276){h*=.61;w*=.72}
+      if(d>108&&d<180){h*=.67;w*=.75}
+      if(d>200&&d<279&&x< -80){h*=.48;w*=.68}
+      if(d>181&&d<251){h*=.63;w*=.72}
       if(d>c.length&&d<c.length+25&&x>c.turn-21)return
     }
     if(c.number===9){
@@ -731,6 +752,12 @@ export function forest(scene,c,shade) {
     }
   }
   if(c.number===10){
+    const grove=random(10347)
+    for(let j=0;j<102;j++){
+      const x=-59+j*.72,d=118+32*grove()
+      const h=6.5+5.72*grove(),w=8+5.11*grove()
+      if(c.shore(x,d)>5&&(x>4||x< -25))forest.push({x,d,y:c.height(x,-d)-.42,h,w,type:j%3,light:.38})
+    }
     for(let i=0;i<149;i++){
       const x=-111+rng()*118,d=128+45*rng(),h=9+10*rng()
       if(c.shore(x,d)>6&&Math.abs(x-c.center(d))>12)plant(x,d,h,h*.95,i%3)
