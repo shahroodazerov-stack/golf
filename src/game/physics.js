@@ -96,11 +96,12 @@ const flights={
   fiveIron:{center:34,width:21,drag:[.218633,-.07129],lift:[.379872,.142505,-.5],rpm:4899,max:1.5},
   coastDrive:{center:45,width:30,drag:[.2689755,-.104665],lift:[.060027,-.099658,.269526],rpm:2290,max:1.5},
   softSix:{center:32,width:20,drag:[.35784,-.006137],lift:[.14974,-.42429,.30],rpm:5520,max:1.5},
+  lowCoast:{center:45,width:30,drag:[.272411541501,-.113577731825],lift:[.192428794033,-.0362697284806,.0547361086071],rpm:2290,max:1.12},
   driver:{center:45,width:30,drag:[.27681,-.13136],lift:[.21095,-.09268,.06721],rpm:2290,max:1.12},
   lowIron:{center:34,width:20,drag:[.32566,-.03155],lift:[.25671,-.19329,.30],rpm:5525,max:1.5},
   loftedSix:{center:32,width:20,drag:[.314595,-.0212214],lift:[.202596,-.212623,.299993],rpm:5333,max:1.5},
   sixIron:{center:32,width:20,drag:[.34092,-.15],lift:[.38378,-.11634,-.31],rpm:5525,max:1.12},
-  threeIron:{center:40,width:22,drag:[.26291,.02160],lift:[.06005,-.13329,.30],rpm:3749,max:1.5},
+  threeIron:{center:40,width:22,drag:[.24920357523,-.0270891036587],lift:[.0956930859112,-.162779860032,.31334686034],rpm:3749,max:1.5},
   wedge:{center:28,width:14,drag:[.30538,.16],lift:[.37137,-.38273,.01387],rpm:9994,max:1.5}
 }
 
@@ -150,7 +151,11 @@ function calibratedFlight(index,loft){
   if(index===4 && loft>0)return {curve:flights.fiveIron,mix:smooth(0,1.24,loft),velocity:-.973,green:-0.00104449466,rebound:1.87}
   if(index===0 && loft<0){
     const low={curve:flights.driver,mix:1,velocity:-1.757,fairway:-0.01515992599}
-    if(loft<=-5.8)return low
+    if(loft< -5.8){
+      const coast={curve:flights.lowCoast,velocity:-.646717304299}
+      return blendFlight(low,coast,smooth(-5.8,-7.75,loft))
+    }
+    if(loft===-5.8)return low
     const power={curve:flights.powerDrive,mix:smooth(0,-1.26,loft),velocity:.55889,fairway:-0.0131454225}
     if(loft<=-1.92){
       const flat={curve:flights.flatDrive,velocity:0.745431445834,fairway:-0.02649110689}
@@ -174,7 +179,7 @@ function calibratedFlight(index,loft){
     const t=smooth(6.03,8.5,loft)
     return {...blendFlight(middle,high,t),green:t*high.green}
   }
-  if(index===2 && loft>0)return {curve:flights.threeIron,mix:smooth(0,7.29,loft),velocity:13.384,fairway:-0.0208938413}
+  if(index===2 && loft>0)return {curve:flights.threeIron,mix:smooth(0,7.29,loft),velocity:8.08272640847}
   if(index===11 && loft>0 && loft<9.8){
     const base={curve:flights.wedge,mix:smooth(0,1.68,loft),velocity:-1.173,green:0.03633253017}
     if(loft<=1.7)return base
@@ -249,7 +254,7 @@ export function launch({ club, power = 1, aim = 0, face = 0, path = 0,
   const flight=full ? calibratedFlight(club.index,profileLoft) : pitch ? pitchFlight(profileLoft) : null
   // The drive fits use near-full swings. Fade their correction towards
   // the stock ball for partial strokes and large changes of launch angle.
-  if(flight&&club.index===0)flight.mix*=smooth(10,0,Math.abs(degrees-nominal))*smooth(.12,.9,power)
+  if(flight&&(club.index===0||club.index===2))flight.mix*=smooth(10,0,Math.abs(degrees-nominal))*smooth(.12,.9,power)
   const adjustment=flight?flight.velocity*flight.mix:0
   const effort=clamp(power, 0, 1.1)
   const scale = Math.pow(effort, wood ? .80 : .67) * Math.sqrt(lie)

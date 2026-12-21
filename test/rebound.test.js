@@ -194,7 +194,7 @@ test('a rolling ball follows a gentle slope and releases from a steep crown with
 })
 
 test('rolling off a fairway lip into a bunker keeps the carry and absorbs speed in sand',()=>{
-  for(const [hole,aim,power] of [[2,.115,.875],[4,-.08,.625],[18,.08,.95]]){
+  for(const [hole,aim,power] of [[2,.115,.875],[4,-.08,.65],[18,.08,.95]]){
     const r=new Round(hole)
     r.aim+=aim
     const b=new BallFlight(r.origin,r.shot(power),r.course)
@@ -222,6 +222,26 @@ test('rolling off a fairway lip into a bunker keeps the carry and absorbs speed 
     assert.equal(b.phase,'rest')
     assert.equal(b.spin,0)
   }
+})
+
+test('a slower fourth tee shot catches turf before running into the same bunker',()=>{
+  const r=new Round(4)
+  r.aim-=.08
+  const b=new BallFlight(r.origin,r.shot(.625),r.course)
+  let release,touch
+  while(!b.done){
+    const rolling=b.phase==='roll',n=b.bounces
+    b.step()
+    if(rolling&&b.phase==='flight')release=b.time
+    if(release&&b.bounces!==n){
+      assert.equal(b.lie,'Fairway')
+      touch=b.time-release
+    }
+  }
+  assert.ok(touch>.04&&touch<.15)
+  assert.equal(b.phase,'rest')
+  assert.equal(b.lie,'Bunker')
+  assert.equal(b.spin,0)
 })
 
 test('an airborne strike meets the water plane between physics ticks before reaching the seabed',()=>{

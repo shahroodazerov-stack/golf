@@ -242,6 +242,16 @@ export function random(seed) {
   }
 }
 
+// Left and right crossfalls on the two doglegs. Roll the shoulders
+// into the existing grade before the traps and after the second shot.
+function fairwayBank(x,d,offset,grade,incoming,outgoing,lip){
+  if(d< -55||d>16||Math.abs(x)>32)return 0
+  const blend=smooth(-55,-34,d)*smooth(16,6,d)*smooth(32,17,Math.abs(x))
+  const cross=incoming+(outgoing-incoming)*smooth(-25,-9,d)
+  const shoulder=1-smooth(0,12,Math.abs(d+12))
+  return blend*(offset*smooth(-7,-29,d)+grade*d+cross*x+lip*shoulder)
+}
+
 export class Course {
   constructor(number = 1) {
     this.number = number
@@ -279,7 +289,21 @@ export class Course {
         resistance:(x,d)=>1.42047560332-0.090020598*smooth(277,291,d)
       }
     }
-    if (number===4) this.wind.set(-.55,0,.42)
+    if(number===3){
+      // The high three iron rolls around the left shoulder.
+      this.fairwayContact={
+        floor:.368119829081,restitution:.927110829294,knee:4.10666278794,
+        mark:.0412613545148,scuff:.0276866102403,friction:1.80898093907,support:1.95902833404
+      }
+    }
+    if(number===4){
+      // A shallow driver into the coastal upslope.
+      this.wind.set(-.55,0,.42)
+      this.fairwayContact={
+        floor:.330586455104,restitution:.96980606788,knee:4.16168119895,
+        mark:.0304007713197,scuff:.0450880376638,friction:1.39190558272,support:1.92
+      }
+    }
     if (number===5) this.wind.z=.71
     if (number===6){
       this.wind.set(.12,0,-.47)
@@ -675,6 +699,12 @@ export class Course {
       const right=centre+width+(rim-centre-width)*shoulder
       edge=Math.max(centre-width+(left-centre+width)*room-x,x-right)
     }
+    if(this.number===3&&d>214&&d<310){
+      // The outer edge opens below the corner before turning left
+      // toward the green. Keep the path outside the wider fairway.
+      const right=this.center(d)+this.width(d)+15*smooth(214,256,d)*smooth(310,265,d)
+      edge=Math.max(this.center(d)-this.width(d)-x,x-right)
+    }
     if(this.number===8&&d>125&&d<305){
       const left=-20.4+1.26*Math.sin(.044*d)+7.3*smooth(207,260,d)
       const width=28.2+36*smooth(142,194,d)
@@ -721,6 +751,7 @@ export class Course {
     if(this.number===7)return -9.48-3*smooth(15,39,d)-12*smooth(35,74,d)
     if(this.number===6)return this.center(d)-42-31*smooth(95,260,d)
     if(this.number===4)return this.center(d)-6.08-28*smooth(8,68,d)+1.4*Math.sin(.067*d)
+    if(this.number===3)return this.center(d)+6+23*smooth(2,68,d)+1.05*Math.sin(.108*d)+18*smooth(164,225,d)*smooth(340,290,d)
     if(this.number===2)return this.center(d)-5.76-24*smooth(7,66,d)-22*smooth(149,205,d)*smooth(374,289,d)-.24*Math.sin(.17*d)
     if(this.number===1){
       const back=4.73+3.37*smooth(10,-.2,d)+.21*smooth(9,18,d)
@@ -1116,6 +1147,13 @@ export class Course {
       return putting*(1-g)+g*surround-lip-floor
     }
     let ground=tee*(putting*(1-g)+g*surround)
+    if(this.number===3){
+      ground+=fairwayBank(x+30.918366215319,d-250.46114354034,
+        -.18828749362,.00645733756989,.0851006822967,.0999195473241,-.213064855124)
+      ground-=1.3*smooth(251,259,d)*smooth(288,266,d)*smooth(-34,-24,x)*smooth(-3,-12,x)
+    }
+    if(this.number===4)ground+=fairwayBank(x-14.861756890668,d-278.6560304202,
+      .364556149656,.0591372826981,-.0589894809806,-.0181697988915,.0420484416608)
     // On eight the tee is near the height of the landing ledge,
     // well above the green across the ravine.
     if(this.number===8)ground+=9*smooth(163,35,d)

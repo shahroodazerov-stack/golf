@@ -300,18 +300,48 @@ const secondDrive=[
   [3581,2.278940,-0.105141],
   [3618,2.278750,-0.105316]
 ]
-// Frame, pan relative to the flight line, pitch, optical depth
-// and the ball's measured screen coordinates.
+// The third and fourth holes pan from similar fixed tripods.
+// Frame, yaw and pitch in radians, measured from the treeline.
 const thirdDrive=[
-  [6801,-2.71,.208,53,320,190],[6810,-2.71,.196,49,320,190],
-  [6825,-2.714,.156,41,320,194],[6840,-2.72,.087,34,320,198],
-  [6855,-2.73,-.06,26,320,201],[6870,-2.722,-.08,23,320,200],
-  [6900,-2.692,-.078,19,320,202],[6930,-2.62,-.08,16,323,214],
-  [6945,-2.565,-.081,14.4,325,224],[6960,-2.48,-.084,13,327,233],
-  [6975,-2.38,-.086,12,328,240],[6990,-2.275,-.091,11.4,329,247],
-  [7005,-2.174,-.093,11.1,328,251],[7020,-2.09,-.097,10.9,326,254],
-  [7035,-2.02,-.099,10.8,324,255],[7050,-1.97,-.101,10.65,322,255],
-  [7075,-1.946,-.103,10.55,320,256]
+  [6801,3.045804,0.322317],
+  [6806,3.045053,0.318162],
+  [6813,3.043217,0.306008],
+  [6821,3.040744,0.284026],
+  [6828,3.038118,0.257281],
+  [6835,3.034964,0.226416],
+  [6841,3.031713,0.191770],
+  [6846,3.028455,0.154340],
+  [6850,3.025383,0.113316],
+  [6853,3.022673,0.075599],
+  [6855,3.021091,0.050297],
+  [6857,3.021055,0.037251],
+  [6859,3.021811,0.032021],
+  [6861,3.022919,0.030074],
+  [6865,3.025590,0.029061],
+  [6873,3.031552,0.028351],
+  [6883,3.040024,0.028705],
+  [6889,3.045696,0.029362],
+  [6893,3.049837,0.029993],
+  [6898,3.057636,0.030735],
+  [6905,3.070571,0.031833],
+  [6914,3.089543,0.032622],
+  [6923,3.112778,0.031621],
+  [6932,3.141265,0.030351],
+  [6942,3.180177,0.029186],
+  [6953,3.234424,0.026777],
+  [6965,3.311147,0.024604],
+  [6976,3.390833,0.022589],
+  [6988,3.481203,0.019405],
+  [7000,3.570643,0.015527],
+  [7013,3.660178,0.010428],
+  [7026,3.735582,0.005907],
+  [7037,3.785450,0.002901],
+  [7048,3.821912,0.000634],
+  [7059,3.844377,-0.000887],
+  [7066,3.851927,-0.001497],
+  [7072,3.854656,-0.001620],
+  [7082,3.855022,-0.001774],
+  [7111,3.855355,-0.001905]
 ]
 const thirdWedge=[
   [7452,2.46,.441,9.4,148,533],[7470,2.426,.394,9.36,163,512],
@@ -322,12 +352,40 @@ const thirdWedge=[
 ]
 
 const fourthDrive=[
-  [8988,-2.55,.223,51,320,186],[9000,-2.525,.206,45,320,186],
-  [9015,-2.48,.15,37,321,192],[9030,-2.416,.037,28,322,203],
-  [9045,-2.36,-.079,23,322,205],[9075,-2.286,-.084,18,324,217],
-  [9105,-2.204,-.091,14,327,232],[9135,-2.105,-.1,12,329,246],
-  [9165,-2.008,-.105,11,326,253],[9195,-1.95,-.109,10.69,321,256],
-  [9210,-1.945,-.109,10.67,320,256]
+  [8988,3.376010,0.256459],
+  [8992,3.380686,0.253287],
+  [8998,3.394649,0.241519],
+  [9006,3.417392,0.217172],
+  [9013,3.440339,0.188389],
+  [9019,3.462920,0.154982],
+  [9025,3.489075,0.109563],
+  [9030,3.514515,0.058064],
+  [9033,3.531762,0.019172],
+  [9035,3.544293,-0.010850],
+  [9037,3.554713,-0.034914],
+  [9039,3.561543,-0.045553],
+  [9041,3.566785,-0.049803],
+  [9045,3.575682,-0.051181],
+  [9051,3.589211,-0.050345],
+  [9058,3.606394,-0.048971],
+  [9065,3.625048,-0.047331],
+  [9070,3.639862,-0.046588],
+  [9077,3.657644,-0.046392],
+  [9086,3.683571,-0.045804],
+  [9096,3.712923,-0.045311],
+  [9105,3.739831,-0.045727],
+  [9115,3.770231,-0.045088],
+  [9125,3.802618,-0.042851],
+  [9136,3.841764,-0.039400],
+  [9147,3.881218,-0.036746],
+  [9158,3.918934,-0.034624],
+  [9169,3.952163,-0.032044],
+  [9179,3.975904,-0.029591],
+  [9188,3.990448,-0.027707],
+  [9197,3.998099,-0.026504],
+  [9205,3.999555,-0.026405],
+  [9214,3.999603,-0.026356],
+  [9244,3.999611,-0.026178]
 ]
 // Solve from the apparent flag height and separation of cup and ball
 // during the descending crane move. The pin is the optical anchor here.
@@ -953,8 +1011,17 @@ function bankCamera(camera,r,elapsed){
   return true
 }
 
+// Eye offsets along and across the flight line, height above the
+// finish, and focal length at a 360-pixel image height.
+const reverseAngles={
+  2:[6.166,-6.193,2.483,432.64],
+  3:[8.028,8.232,2.017,433.87],
+  4:[9.499,10.112,2.827,430.66]
+}
+
 export function reverseView(r){
-  return r.hole===2&&r.lie==='Tee Box'&&r.club.index===0&&r.predicted.firstBounce>2&&r.predicted.phase==='rest'
+  return !!reverseAngles[r.hole]&&r.lie==='Tee Box'&&r.club.index===r.course.club&&
+    r.predicted.firstBounce>2&&r.predicted.phase==='rest'
 }
 
 // Stand beyond the rollout. If the ball rolls back off a steep slope,
@@ -963,13 +1030,14 @@ function reverseTripod(r){
   const {predicted:b,line,course}=r
   const along=b.landing.clone().sub(r.origin).setY(0).normalize()
   const right=v(-along.z,0,along.x)
-  const eye=b.position.clone().addScaledVector(along,6.166).addScaledVector(right,-6.193)
+  const [forward,across,height]=reverseAngles[r.hole]
+  const eye=b.position.clone().addScaledVector(along,forward).addScaledVector(right,across)
   const start=cutTime(r)
   for(let i=Math.floor(start*20);i<line.length;i++){
     const margin=eye.dot(along)-line[i].dot(along)
     if(margin<5)eye.addScaledVector(along,5-margin)
   }
-  eye.y=Math.max(b.position.y+2.483,course.height(eye.x,eye.z)+1.45)
+  eye.y=Math.max(b.position.y+height,course.height(eye.x,eye.z)+1.45)
   return clearTripod(r,eye,start)
 }
 
@@ -982,7 +1050,8 @@ function reverseCamera(camera,r,elapsed){
   const sec=elapsed-b.firstBounce
   const dx=p.x-eye.x,dz=p.z-eye.z,range=Math.hypot(dx,dz)
   const angle=Math.atan2(p.y-eye.y,range)
-  const lead=.02*smooth(-.6,4.5,sec)*smooth(.05,1.9,b.time-elapsed)
+  const [,across,,focal]=reverseAngles[r.hole]
+  const lead=-Math.sign(across)*.02*smooth(-.6,4.5,sec)*smooth(.05,1.9,b.time-elapsed)
   const lag=.99*smooth(-1.68,-.64,sec)+2.3*smooth(-1.08,.14,sec)
   const down=Math.atan2(p.y+lag-eye.y,range)
   const rise=1.58+.65*smooth(.2,1.8,sec)*smooth(4.2,2,sec)
@@ -990,7 +1059,7 @@ function reverseCamera(camera,r,elapsed){
   const level=Math.atan2(ground+rise-eye.y,range)
   const pitch=down+(level-down)*smooth(-.035,.21,sec)
   camera.position.copy(eye)
-  camera.fov=2*Math.atan(180/432.64)*180/Math.PI
+  camera.fov=2*Math.atan(180/focal)*180/Math.PI
   camera.rotation.set(clamp(pitch,angle-.29,angle+.29),-Math.atan2(dx,-dz)-lead*Math.min(1,camera.aspect),0)
 }
 
@@ -1007,9 +1076,9 @@ function chase(camera,r,elapsed){
   }
   if(shot===4)return trackingCamera(camera,r,secondDrive,v(11.110392,7.100921,167.910595),432.64)
   if(shot===5)return ironCamera(camera,r)
-  if(shot===10)return landingCamera(camera,r,thirdDrive)
+  if(shot===10)return trackingCamera(camera,r,thirdDrive,v(77.6019753,0.5550281,78.0852344),433.87365)
   if(shot===11)return landingCamera(camera,r,thirdWedge)
-  if(shot===13)return landingCamera(camera,r,fourthDrive)
+  if(shot===13)return trackingCamera(camera,r,fourthDrive,v(0.3552943,2.0878729,26.7439728),430.65529)
   if(shot===14)return landingCamera(camera,r,fourthPitch)
   if(shot===17)return landingCamera(camera,r,fifthIron)
   if(shot===19)return trackingCamera(camera,r,sixthDrive,v(-32.575624,-17.188330,199.429856),432.8137)

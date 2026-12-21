@@ -1,4 +1,4 @@
-import { Round, CONTACT, driverTeeLoft, secondTeeAim, highNineLoft, raisedWoodLoft, uphillFiveLoft } from './round.js'
+import { Round, CONTACT, driverTeeLoft, teeAim, thirdTeeLoft, highNineLoft, raisedWoodLoft, uphillFiveLoft } from './round.js'
 import { CHECK_LOFT, clamp, clubs, smooth } from './physics.js'
 
 // Absolute frame numbers from the 30 Hz reference. Meter readings describe
@@ -15,7 +15,7 @@ export const shots=[
     meter:{face:-4.98,path:0,power:54,transition:'OVERSWING'}},
 
   // Second hole. The eagle putt misses low and keeps running down the shelf.
-  {start:2600,scout:[3024,3120],contact:3166.125,cut:3330,power:1,aim:secondTeeAim,loft:driverTeeLoft[2],club:0,target:287,
+  {start:2600,scout:[3024,3120],contact:3166.125,cut:3330,power:1,aim:teeAim[2],loft:driverTeeLoft[2],club:0,target:287,
     meter:{face:0,path:0,power:100,transition:'PERFECT'}},
   {start:3622,scout:[3649,3807],contact:3847.625,cut:4010,power:.98,offset:.0070625,loft:8.5,club:5,target:186,addressPower:100,
     meter:{face:0,path:0,power:98,transition:'UNDERSWING'}},
@@ -29,7 +29,7 @@ export const shots=[
     meter:{face:-11.54,path:0,power:51,transition:'OVERSWING'}},
 
   // Third hole. A 3 iron over the bunkers leaves 122 yards into the green.
-  {start:6428,scout:[6474,6591],contact:6639.5,cut:6801,power:.98,aim:-.1342717312,loft:7.29245,club:2,target:246,
+  {start:6428,scout:[6474,6591],contact:6639.5,cut:6801,power:.98,aim:teeAim[3],loft:thirdTeeLoft,club:2,target:246,
     meter:{face:-15.80,path:0,power:98,transition:'PERFECT'}},
   {start:7114,scout:[7132,7287],contact:7319.5,cut:7452,power:.97,offset:-.00413260864,loft:1.6923,club:11,target:119,
     meter:{face:-5.23,path:0,power:97,transition:'PERFECT'}},
@@ -37,7 +37,7 @@ export const shots=[
     meter:{face:-7.22,path:-8.45,power:44,transition:'OVERSWING'}},
 
   // Fourth hole. A low driver leaves a 41-yard pitch on the coast.
-  {start:8010,scout:[8692,8801],contact:8829.25,cut:8988,power:.99962,aim:.06173969,loft:driverTeeLoft[4],club:0,target:280,
+  {start:8010,scout:[8692,8801],contact:8829.25,cut:8988,power:.99962,aim:teeAim[4],loft:driverTeeLoft[4],club:0,target:280,
     meter:{face:4.63,path:0,power:100,transition:'PERFECT'}},
   {start:9247,scout:[9273,9419],contact:9455.875,cut:9503,power:0.53158830026,offset:0.00645094943,club:12,target:36,addressPower:93,
     meter:{face:10.34,path:4.06,power:87,transition:'UNDERSWING'}},
