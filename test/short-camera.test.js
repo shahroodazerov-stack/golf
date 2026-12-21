@@ -286,3 +286,47 @@ test('the live seventeenth keeps its tripod on the ace and the misses to the lef
     if(power===.98)assert.equal(live.ball.phase,'holed')
   }
 })
+
+test('the seventeenth pennant casts a moving shadow across the far slope',async()=>{
+  const {Group,MeshStandardMaterial}=await import('three')
+  const {PinFlag}=await import('../src/render/flag.js')
+  const light=new DirectionalLight()
+  light.userData.direction=new Vector3()
+  view(37648)
+  const c=r.course
+  const pole=new PinFlag(new Group(),c,new MeshStandardMaterial())
+  let previous
+  for(const [frame,x,y] of [[37648,567,215],[37674,518,210]]){
+    view(frame)
+    courseLight(light,r,null,false)
+    pole.update(r.time,true)
+    const tip=pole.tip(new Vector3())
+    if(previous)assert.ok(tip.distanceTo(previous)>.03)
+    previous=tip.clone()
+    // Midpoint of the fly projected along the light ray to the actual
+    // sloping green. The flag is several metres above its shadow.
+    const center=tip.lerp(new Vector3(0,2.275,0),.5).add(c.pin)
+    center.y-=.327/2
+    const direction=light.userData.direction
+    const pos=center.clone()
+    for(let i=0;i<20;i++){
+      const along=(c.height(pos.x,pos.z)-center.y)/direction.y
+      pos.lerp(center.clone().addScaledVector(direction,along),.5)
+    }
+    assert.ok(Math.abs(c.height(pos.x,pos.z)-pos.y)<.001)
+    at(pos,x,y,6)
+  }
+})
+
+test('the hillside trees stay behind the crane and the back row on seventeen',async()=>{
+  const {Group}=await import('three')
+  const {headland}=await import('../src/render/peninsula.js')
+  const trees=[]
+  view(36992)
+  headland(new Group(),r.course,trees)
+  for(const frame of [36992,37415,37731,38080,38139]){
+    view(frame)
+    const {x,z}=camera.position
+    for(const tree of trees)assert.ok(Math.hypot(tree.x-x,tree.d+z)>.84*tree.w)
+  }
+})

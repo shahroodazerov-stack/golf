@@ -98,6 +98,7 @@ uniform float sixteenthHole;
 uniform float eighteenthHole;
 uniform float sixthHole;
 uniform float pinShade;
+uniform vec3 fly;
 uniform float seventhHole;
 uniform float eighthHole;
 uniform float peninsula;
@@ -550,12 +551,80 @@ const terrainColor = `
     vec3 cliff=vec3(.36,.318,.231)*max(.24,1.+4.2*(stone.r-.39)+2.8*grain);
     base=mix(mix(bank,cliff,scree),base,fringe);
   }else if(peninsula>.5){
-    float standShade=smoothstep(-3.6,-2.3,rel.x-.76*rel.y+noise*1.7)*smoothstep(.8,3.1,rel.y);
-    float teeShade=smoothstep(-3.3,.84,q.x+.085*dTee+noise*1.5);
-    float bands=max(1.-smoothstep(1.02,1.3,abs(dTee-5.3)),1.-smoothstep(3.9,4.2,abs(dTee-17.)));
-    float shadow=mix(max(teeShade,bands)*.93,standShade*.94,smoothstep(26.,46.,dTee));
-    canopy*=1.-max(shadow,.79*(1.-smoothstep(.37,.79,abs(rel.y+rel.x*.34+4.38))));
-    base*=mix(vec3(1.32,1.42,1.31),vec3(.69,.72,.68),putting);
+    // World-space shadows follow the stand and the branches above
+    // the apron. Measure the three bands across the pin and bunker.
+    float lawnMask=1.-smoothstep(36.,58.,length(rel));
+    float roughShade=1.-smoothstep(-1.,.55,trap);
+    vec3 apronColor=mix(vec3(.866,.969,1.1),vec3(1.01,1.102,.921),putting);
+    apronColor=mix(apronColor,vec3(1.49,1.44,1.41),roughShade);
+    base*=mix(vec3(1.31,1.42,1.31),apronColor,lawnMask);
+    float drift=rel.y-rel.x*.51+1.48*mottling;
+    float farCast=smoothstep(17.1,19.1,drift)*(1.-smoothstep(54.,57.,drift));
+    float falloff=11.81*smoothstep(16.,37.,rel.y);
+    farCast*=smoothstep(-13.2,-9.6,rel.x+falloff);
+    float grove=smoothstep(4.1,7.4,rel.x+.124*rel.y);
+    float kick=1.-smoothstep(-1.6,4.86,rel.y);
+    float rim=1.-smoothstep(-.24,3.48,rel.y-2.22*rel.x+5.89);
+    float bandY=rel.y+.231*mottling;
+    float first=1.-smoothstep(.031,.719,abs(bandY+.24*rel.x-1.91));
+    float middle=1.-smoothstep(.042,.56,abs(bandY-.064*rel.x+1.41));
+    float last=1.-smoothstep(.057,.689,abs(bandY-.183*rel.x+2.74));
+    float branch=max(.54*first*smoothstep(2.71,5.41,rel.x),middle*smoothstep(1.29,4.11,rel.x));
+    branch=max(branch,last*smoothstep(.23,2.64,rel.x));
+    float deck=smoothstep(4.57,7.66,rel.x)*(1.-smoothstep(.54,2.25,rel.y));
+    float shade=max(.888*branch,.98*deck);
+    shade=max(shade,.21*grove+.34*rim+.15*kick);
+    shade=max(shade,.48*smoothstep(2.98,5.2,rel.x)*(1.-smoothstep(-1.61,.14,rel.y)));
+    base*=1.+(.12-.29*smoothstep(0.,5.1,rel.x))*putting;
+    base*=1.-.23*smoothstep(-.15,1.4,green)*(1.-smoothstep(0.,.48,-trap))*(1.-smoothstep(5.,12.,rel.y));
+    shade=max(shade,smoothstep(4.7,6.4,rel.x)*.72*(1.-smoothstep(4.1,6.2,rel.y)));
+    float collar=apron*(1.-smoothstep(-.8,2.1,rel.y))*(1.-roughShade);
+    base=mix(base,vec3(.141,.182,.041)*(1.+grain),collar*.86);
+    canopy=mix(canopy,1.-shade,lawnMask);
+    canopy*=1.-.966*farCast;
+    base*=1.-smoothstep(20.,43.,length(rel))*.38*smoothstep(48.,112.,dTee);
+    base*=1.-(.21+.62*grove)*roughShade;
+    float overhang=smoothstep(3.7,6.,rel.x)*(1.-smoothstep(5.,12.,rel.y));
+    base*=mix(vec3(1.),vec3(.39,.51,.284),overhang*roughShade);
+    // Project the narrow pole and the animated edge of the fly in
+    // light space. Use the local slope, including the elevated collar.
+    if(pinShade>.5){
+      vec2 axis=normalize(lightDir.xz);
+      float tangent=lightDir.y/length(lightDir.xz);
+      float span=-dot(rel,axis);
+      float side=dot(rel,vec2(-axis.y,axis.x));
+      float high=vTerrain.y-cup.y+span*tangent;
+      float radius=.012+.0027*max(0.,span)+.49*fwidth(side);
+      float pole=(1.-smoothstep(.01,.01+radius,abs(side)))*smoothstep(-.01,.03,span)*(1.-smoothstep(2.28,2.32,high));
+      float flySide=dot(fly.xz,vec2(-axis.y,axis.x));
+      float u=side/(abs(flySide)<.01?.01:flySide);
+      float y=high+u*(2.275-fly.y+dot(fly.xz,axis)*tangent);
+      float fringe=.056+.49*fwidth(u);
+      float fabric=smoothstep(-fringe,fringe,min(u,1.-u))*(1.-smoothstep(.142,.202,abs(y-2.112)));
+      canopy*=1.-max(pole*min(.57,.011/radius),fabric*.87);
+    }
+    // The hedge leaves a few shafts of low light across the tee.
+    float teeMask=1.-smoothstep(32.,66.,dTee);
+    float dx=q.x+.073*dTee;
+    float dz=dTee-.049*q.x+.39*mottling+.21*noise+.12*sin(.79*q.x);
+    float nearGap=smoothstep(.24,.977,dz)*(1.-smoothstep(3.61,4.79,dz));
+    float bough=1.-smoothstep(-3.67,1.25,dx+.54*sin(2.81*q.x)+2.1*mottling+1.11*noise+.33*(dTee-2.36));
+    float nearLight=nearGap*bough;
+    nearLight*=.87+.08*sin(2.41*dTee+q.x)+.16*smoothstep(1.1,3.3,-q.x);
+    float secondGap=smoothstep(6.1,6.9,dz)*(1.-smoothstep(8.6,9.57,dz));
+    float farLight=secondGap*(1.-smoothstep(-1.8,1.8,dx+.3*sin(3.48*dTee)+2.71*mottling));
+    farLight*=.81+.18*smoothstep(0.,2.,-q.x);
+    float alley=.37*smoothstep(12.1,13.3,dz)*(1.-smoothstep(14.,14.78,dz))+smoothstep(23.1,26.4,dz);
+    float shaft=smoothstep(18.1,18.91,dz)*(1.-smoothstep(19.51,20.59,dz));
+    float lane=1.-smoothstep(3.6,7.8,q.x-.078*dTee+2.49*mottling);
+    float light=max(nearLight,max(farLight,max(alley*lane,.62*shaft*(1.-smoothstep(3.3,6.4,dx)))));
+    vec3 dark=vec3(.033,.082,.029)*(1.-.14*(1.-smoothstep(-.57,.26,dTee)));
+    vec3 day=vec3(.358,.493,.116)*(1.-.46*smoothstep(12.,36.,dTee));
+    float grass=texture2D(turf,mat2(4.21,.71,-.94,2.17)*q).g-.378;
+    vec3 cutTee=mix(dark,day,light)*(1.+.8*noise+1.68*grain+.68*blade+1.15*mottling+.67*broad+1.6*grass);
+    cutTee*=1.-.31*smoothstep(3.1,4.57,q.x)*smoothstep(1.1,9.2,dTee);
+    base=mix(base,cutTee,teeMask);
+    canopy=mix(canopy,1.,teeMask);
     // Small exposed patches where previous irons clipped the tee.
     if(dist<28.&&abs(q.x)<1.2&&abs(q.y)<1.2){
       vec2 p=q*vec2(6.7,5.1);
@@ -565,7 +634,7 @@ const terrainColor = `
       point.x+=point.y*(seed-.5);
       float divot=(1.-smoothstep(.15,.31,length(point*vec2(2.41,1.))+noise))*
         smoothstep(.36,.51,seed)*(1.-smoothstep(.69,1.1,length(q)));
-      base=mix(base,vec3(.076,.033,.021)*(1.+grain*3.),divot);
+      base=mix(base,vec3(.052,.036,.023)*(1.+grain*3.),divot*.78);
     }
     float shore=1.-smoothstep(.18,4.6,vShore.x+9.*noise);
     base=mix(base,stone*stone*1.49,shore);
@@ -636,7 +705,7 @@ export function terrain(scene,c,shade) {
     rocks:{value:texture('rock.webp',false)},shade:{value:shade.map},
     shadeSize:{value:shade.size},shadeOffset:{value:shade.offset},
     fourthHole:{value:Number(c.number===4)},fifthHole:{value:Number(c.number===5)},ninthHole:{value:Number(c.number===9)},tenthHole:{value:Number(c.number===10)},
-    pinShade:{value:0},sixthHole:{value:Number(c.number===6)},seventhHole:{value:Number(c.number===7)},eighthHole:{value:Number(c.number===8)},peninsula:{value:Number(c.number===17)},aerial:{value:Number(!!c.aerial)},
+    pinShade:{value:0},fly:{value:new T.Vector3()},sixthHole:{value:Number(c.number===6)},seventhHole:{value:Number(c.number===7)},eighthHole:{value:Number(c.number===8)},peninsula:{value:Number(c.number===17)},aerial:{value:Number(!!c.aerial)},
     thirdHole:{value:Number(c.number===3)},eleventhHole:{value:Number(c.number===11)},twelfthHole:{value:Number(c.number===12)},thirteenthHole:{value:Number(c.number===13)},fourteenthHole:{value:Number(c.number===14)},
     fifteenthHole:{value:Number(c.number===15)},sixteenthHole:{value:Number(c.number===16)},eighteenthHole:{value:Number(c.number===18)},
     firstHole:{value:Number(c.number===1)},secondHole:{value:Number(c.number===2)},lightDir:{value:c.sun.clone()},
@@ -644,11 +713,20 @@ export function terrain(scene,c,shade) {
     gridForward:{value:new T.Vector2(.537,-.844).normalize()},
     cup:{value:c.pin},ball:{value:c.tee.clone()},rollShadow:{value:0},showGrid:{value:0},clock:{value:0}
   }
+  // The playable tee needs diffuse fill below the hedge. The crane
+  // insert can still have its own material in the renderer's cache.
+  if(c.number===17&&!c.aerial)mat.customProgramCacheKey=()=> 'peninsulaTurf'
   mat.onBeforeCompile=shader=>{
     Object.assign(shader.uniforms,state)
     shader.vertexShader='attribute vec4 zones; attribute vec2 bank;\n'+varyings+shader.vertexShader.replace(
       '#include <begin_vertex>','#include <begin_vertex>\nvAreas=zones;vTerrain=position;vShore=bank;')
     shader.fragmentShader=varyings+helpers+shader.fragmentShader.replace('#include <map_fragment>',terrainColor)
+    if(c.number===17&&!c.aerial)shader.fragmentShader=shader.fragmentShader.replace(
+      '#include <lights_fragment_end>',`#include <lights_fragment_end>
+      float diffuseTee=.78*(1.-smoothstep(3.,9.,length(q)))*(1.-smoothstep(.083,.197,base.g));
+      reflectedLight.directDiffuse*=1.-diffuseTee;
+      reflectedLight.indirectDiffuse*=1.+diffuseTee*vec3(5.03,3.97,2.13);
+    `)
   }
   const {geom,cols,rows}=surfaceMesh(c)
   cullGrid(mesh(scene,geom,mat,0,0,0,false),cols,rows)

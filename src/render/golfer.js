@@ -212,9 +212,10 @@ export class Golfer {
     this.root.add(this.club)
   }
 
-  setExposure(value){
-    if(this.exposure===value)return
+  setExposure(value,lower=1){
+    if(this.exposure===value&&this.lowerExposure===lower)return
     this.exposure=value
+    this.lowerExposure=lower
     this.root.traverse(child=>{
       if(!child.material?.color)return
       child.castShadow=value>.26
@@ -234,7 +235,7 @@ export class Golfer {
             'outgoingLight*=sunlight;\n#include <opaque_fragment>')
         }
       }
-      m.userData.sunlight.value=m.userData.polished?Math.sqrt(value):value
+      m.userData.sunlight.value=m.userData.polished?Math.sqrt(value):m===this.materials.pants?value*lower:value
     })
   }
 

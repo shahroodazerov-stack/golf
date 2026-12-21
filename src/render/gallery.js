@@ -1,6 +1,7 @@
 import {cullInstances} from './visibility.js'
 import { smooth } from '../game/physics.js'
 import * as T from 'three'
+import {markerPairs, teeRope, clubhouse} from './peninsula.js'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { random, secondPoint, GREEN_TURN } from '../game/course.js'
@@ -433,7 +434,7 @@ export function gallery(scene,c,models,shade){
     for(let j=0;j<2;j++){
       for(let d=11.7;d<111;d+=.63+rng()*.34){
         if(c.number===7&&d>33||c.number===17&&side===-1||side===1&&d<28||rng()<.23||d>58&&d<72)continue
-        if(c.number===3)continue
+        if(c.number===3||c.number===17)continue
         const margin=c.number===2?4.66:6.4
         const row=Math.min(1,d/81)*14.5
         const x=side*(margin+row+j*.69+rng()*.28)
@@ -712,13 +713,7 @@ export function gallery(scene,c,models,shade){
     people(greenStand,rows,models[0],rng,time,cheer)
     mergeStructures(teeStand,seatedStand(teeStand,seated,rng,teeSeats,signage(2048,292,drawSaluteBoard)))
     people(teeStand,seated,models[1],rng,time,cheer)
-    for(let row=0;row<3;row++){
-      for(let i=-18;i<56;i++){
-        const d=8.27+i*.71
-        const x=9.23+row*.65+d*.053+.23*rng()+1.85*smooth(28,5.5,d)
-        if(rng()>.14)fan(x,d,-1.35)
-      }
-    }
+    for(const {x,d,yaw} of teeRope())fan(x,d,yaw,undefined,1.11)
   }
   if(c.number===2){
     // The rope steps back behind the shoulder of the long bunker.
@@ -742,6 +737,15 @@ export function gallery(scene,c,models,shade){
     for(const [x,z,yaw] of openingMarkers){
       const marker=mesh(scene,shape,cube,x,c.height(x,z)+.094,z)
       marker.rotation.y=yaw
+    }
+  }else if(c.number===17){
+    cube.color.setRGB(.189,.237,.341)
+    cube.emissiveMap=cube.map
+    cube.emissive.setRGB(.094,.116,.175)
+    const shape=new RoundedBoxGeometry(.188,.188,.188,2,.004)
+    for(const [x,d,angle] of markerPairs){
+      const marker=mesh(scene,shape,cube,x,c.height(x,-d)+.094,-d)
+      marker.rotation.y=angle
     }
   }else for(const x of [-1.72,1.665]){
     const marker=box(scene,cube,x,c.height(x,0)+.094,0,.188,.188,.188)
@@ -955,11 +959,10 @@ export function gallery(scene,c,models,shade){
     return {time,cheer}
   }
   if(c.number===17){
-    const panel=mesh(scene,new T.PlaneGeometry(.89,1.93),signTexture(c),10.32,.944,-12.18)
-    panel.rotation.y=-.4
-    for(const side of [-1,1])for(const d of [3.27,7.37]){
-      box(scene,cube,side*1.63,c.height(side*1.63,-d)+.086,-d,.177,.172,.177)
-    }
+    const post=signTexture(c)
+    post.color.setRGB(.83,1.86,3.86)
+    const panel=mesh(scene,new T.PlaneGeometry(1.02,2.22),post,9.86,c.height(9.86,-18.31)+1.11,-18.31)
+    panel.rotation.y=-.46
     const wall=signage(1536,768,drawTeeWall)
     wall.color.setRGB(.52,.68,.74)
     const board=mesh(scene,new T.PlaneGeometry(14.2,7.68),wall,-16.19,3.78,-5.74)
@@ -971,21 +974,50 @@ export function gallery(scene,c,models,shade){
     welcome.rotation.set(-Math.PI*.5,.347,0,'YXZ')
     const groundSign=mesh(scene,new T.PlaneGeometry(2.88,1.14),tournamentBanner(),-11.85,.51,-8.61)
     groundSign.rotation.set(-.21,.81,0,'YXZ')
-    hospitality(scene,c,19.4,73,7.37,2)
-    const lodge=new T.Group()
-    lodge.rotation.y=2.67
-    lodge.position.set(-27,c.height(-27,-91),-91)
-    scene.add(lodge)
-    hospitality(lodge,{height:()=>0},0,0,17.48)
+    // The low white cabin peeks over the hedge on the inland side.
+    const annex=new T.Group()
+    const white=0xe9efed
+    box(annex,white,-13.61,-.025,-29.71,6.92,3.93,14.47)
+    box(annex,white,-14.05,2.67,-23.82,.75,1.65,.69)
+    for(let i of [-1,1]){
+      const roof=box(annex,white,-13.61+i*1.76,2.12,-29.71,3.94,.18,14.96)
+      roof.rotation.z=-.311*i
+      const trim=box(annex,0x8e958b,-13.61+i*1.76,2.11,-22.186,3.94,.161,.074)
+      trim.rotation.z=-.311*i
+    }
+    for(let i=0;i<7;i++)box(annex,white,-13.61,1.937+.122*i,-22.44,4.57-.64*i,.13,.102)
+    box(annex,0x121923,-8.93,-.65,-36.45,3.72,2.63,.36)
+    const cabin=new T.Group()
+    mergeStructures(cabin,annex)
+    for(const child of cabin.children){
+      if(child.material.color.getHex()===white)child.material.emissive.setRGB(.77,.79,.71)
+      if(child.material.color.getHex()===0x8e958b)child.material.emissive.setRGB(.156,.181,.147)
+    }
+    scene.add(cabin)
+    const back=new T.Group()
+    clubhouse(back)
+    mergeStructures(scene,back)
     const mark=sponsorSign()
-    mark.emissive.setScalar(.36)
-    const letters=mesh(scene,new T.PlaneGeometry(7.34,2.15),mark,-25.41,-.44,-118.34)
+    mark.emissiveMap=mark.map
+    mark.emissive.setScalar(.74)
+    const letters=mesh(scene,new T.PlaneGeometry(8.53,2.53),mark,-26.34,.19,-119.96)
     letters.rotation.y=2.64
-    const rail=new T.Group()
-    box(rail,0x444d2a,-37.65,-3.43,-118.32,27,2.8,2.4)
-    for(let i=0;i<=19;i++)box(rail,0xaaa891,-27.1-i*1.26,-1.88,-119.35,.078,2.15,.076)
-    for(const h of [-.84,-1.33])box(rail,0xc6c1af,-39.1,h,-119.35,24.5,.067,.079)
-    mergeStructures(scene,rail)
+    const low=new T.Group()
+    const boardMat=signage(528,164,(g,w,h)=>{
+      g.fillStyle='#d5dad1'
+      g.fillRect(0,0,w,h)
+      emblem(g,256,84,79)
+      g.fillStyle='#af4c2f'
+      g.fillRect(w-54,0,54,h)
+    })
+    boardMat.emissiveMap=boardMat.map
+    boardMat.color.setScalar(.29)
+    boardMat.emissive.setScalar(.376)
+    const backing=box(low,0x353a2f,-20.86,1.26,-62.73,8.74,4.13,2.43)
+    backing.rotation.y=2.77
+    backing.material.emissive.setRGB(.037,.044,.019)
+    mesh(low,new T.PlaneGeometry(6.77,2.07),boardMat,-20.41,2.29,-63.948).rotation.y=2.77
+    scene.add(low)
     return {time,cheer,teeStand,greenStand,seats:seatDetail(scene,c,rng,models[1],time,cheer)}
   }
   if(c.number===3){
@@ -1082,15 +1114,20 @@ export function peninsula(scene,c,far,rng){
   const structures=new T.Group()
   const white=0xe1e4df,glass=0x4a5864
   const y=c.rise+.21,z=-c.length
-  scoringTower(scene,c,-20.71,c.length+17.81,.19,17,.81)
-  scoringTower(scene,c,-17.81,c.length+17.98,.19,0,.81)
+  scoringTower(scene,c,-21.19,c.length+17.81,.19,17,.81)
+  scoringTower(scene,c,-18.29,c.length+17.98,.19,0,.81)
 
-  const coast={x:17.61,y:y+1.54,z:z-1.06,yaw:.88-Math.PI*.5,
-    rows:c.aerial?5:7,sections:[11,11,10,10],aisle:2.01,pitch:.686,rise:.405,depth:.87,rail:.99}
-  const suite={x:c.aerial?24.92:24.63,y:y+1.61,z:z+(c.aerial?28.42:20.76),
-    yaw:(c.aerial?-.169:-.034)-Math.PI*.5,rows:4,sections:c.aerial?[12,12,12]:[9,9,9],
+  const coast={x:c.aerial?17.61:17.78,y:y+(c.aerial?1.54:1.06),z:z-(c.aerial?1.06:4.74),
+    yaw:c.aerial?.88-Math.PI*.5:-.465,rows:c.aerial?5:4,
+    sections:[11,11,10,10],aisle:2.01,pitch:.686,rise:.405,depth:.87,rail:.99}
+  const suite={x:c.aerial?24.92:21.52,y:y+(c.aerial?1.61:1.29),z:z+(c.aerial?28.42:20.76),
+    yaw:c.aerial?-.169-Math.PI*.5:-1.416,rows:4,sections:c.aerial?[12,12,12]:[9,9,9],
     aisle:1.62,pitch:.685,rise:.31,depth:.863,rail:.978}
   const board=standBoard()
+  if(!c.aerial){
+    board.emissiveMap=board.map
+    board.emissive.setRGB(.19,.241,.29)
+  }
   structures.add(seatedStand(scene,far,rng,coast,board))
   const pavilion=seatedStand(scene,far,rng,suite,board)
   structures.add(pavilion)
@@ -1101,7 +1138,26 @@ export function peninsula(scene,c,far,rng){
   for(const level of [2.69,5.84]){
     box(pavilion,glass,0,level,front+.04,width-.53,2.7,.084)
     for(let col=-8;col<=8;col++)box(pavilion,white,col*width/17.22,level,front+.115,.132,2.78,.131)
-    for(const side of [-1,1])box(pavilion,glass,side*width*.5,level,front-3.62,.075,2.7,6.86)
+    for(const side of [-1,1]){
+      const end=side*width*.5
+      box(pavilion,glass,end,level,front-3.62,.075,2.7,6.86)
+      if(!c.aerial){
+        for(let i=0;i<=6;i++)box(pavilion,white,end+side*.06,level,front-.24-i*1.135,.16,2.76,.115)
+        box(pavilion,white,end+side*.34,level-1.32,front-3.62,.94,.17,6.9)
+        for(let i=0;i<=15;i++)box(pavilion,white,end+side*.76,level-.809,front-.24-i*.454,.08,1.062,.063)
+        box(pavilion,white,end+side*.76,level-.28,front-3.62,.081,.077,6.9)
+      }
+    }
+    if(!c.aerial){
+      box(pavilion,white,0,level-1.417,front+.47,width+.16,.18,1.67)
+      for(let i=-23;i<=23;i++)box(pavilion,white,.47*i,level-.791,front+1.24,.064,1.076,.079)
+      box(pavilion,white,0,level-.26,front+1.24,width,.093,.075)
+      for(let i=-5;i<6;i++){
+        const u=1.91*i,d=front+.66
+        far.push({x:suite.x+Math.cos(suite.yaw)*u+Math.sin(suite.yaw)*d,
+          y:suite.y+level-1.29,z:suite.z+Math.cos(suite.yaw)*d-Math.sin(suite.yaw)*u,yaw:suite.yaw,exposure:1.43})
+      }
+    }
     for(const bar of [-.66,.88])box(pavilion,white,0,level+bar,front+.112,width-.12,.08,.103)
   }
   for(const end of [-1,1]){
@@ -1128,7 +1184,16 @@ export function peninsula(scene,c,far,rng){
     marker.rotation.y=.32
     box(structures,0x1662a2,-11+side*3,c.rise+.59,z-21,2.96,.48,.094)
   }
-  mergeStructures(scene,structures)
+  const batch=new T.Group()
+  mergeStructures(batch,structures)
+  if(!c.aerial){
+    for(const child of batch.children){
+      child.castShadow=false
+      const mat=child.material
+      mat.emissive.setRGB(.199,.263,.287).multiplyScalar(mat.color.getHex()===glass?.239:mat.color.g)
+    }
+  }
+  scene.add(batch)
 }
 
 function scoringTower(scene,c,x,d,angle,number,scale=1){

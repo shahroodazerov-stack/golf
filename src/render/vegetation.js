@@ -29,7 +29,8 @@ export function foreground(scene,c,model){
       const length=Math.sqrt(width*h)*(.29+.29*randomize())
       dummy.position.set(x+dx*width,y+u*h*.94,z+dz*width)
       dummy.rotation.set(randomize()*.84+.32,angle,randomize()*2-1,'YXZ')
-      dummy.scale.set(length*.98,length*1.4,1)
+      const size=c.number===17?length*.765:length
+      dummy.scale.set(size*.98,size*1.4,1)
       dummy.updateMatrix()
       sprigs.push([dummy.matrix.clone(),.29+.44*randomize()+.32*u-.41*dx])
     }
@@ -51,8 +52,25 @@ export function foreground(scene,c,model){
   }
   if(c.number===17){
     for(let i=0;i<39;i++){
-      const x=-8.79-.67*randomize(),d=6.71+.76*i
-      bush(x,c.height(x,-d)+.77,-d,1.08,1.15+randomize()*.55,137)
+      const d=6.71+.681*i,x=-8.74-.69*randomize()
+      const w=1.31+.31*randomize(),h=1.083+.217*randomize()+.016*d
+      bush(x,c.height(x,-d)+.634,-d,w,h,296)
+    }
+    for(let i=0;i<12;i++){
+      const x=-14.78+.431*i,d=51.61+.61*randomize()
+      bush(x,c.height(x,-d)+.96,-d,1.58,1.76,192)
+    }
+    for(let i=0;i<32;i++){
+      const x=-30.27-.391*i,d=92.4+3.51*randomize()
+      bush(x,c.height(x,-d)+.469,-d,1.15,1.16+1.2*randomize(),87)
+    }
+    // Low scrub follows the beach side of the sand, leaving the
+    // bunker and the playable tongue of fairway in front unobstructed.
+    for(let j=0;j<96;j++){
+      const x=-27.84-.64*randomize(),d=c.length-1.11-.248*j
+      if(c.sand(x,d)<.47||c.shore(x,d)<.8)continue
+      const h=(.257+.23*randomize())*(1.-.47*smooth(4.,11.,c.length-d))
+      bush(x,c.height(x,-d)+.96*h,-d,.459,h,112)
     }
   }
   if(c.number===5){
@@ -217,8 +235,14 @@ export function foreground(scene,c,model){
     group.forEach(([m,l],i)=>{
       leaves.setMatrixAt(i,m)
       if(c.number===17){
-        const light=1.4-l*.46
-        leaves.setColorAt(i,shade.setRGB(2.6*light,2.54*light,1.99*light))
+        const z=m.elements[14],top=m.elements[13]-.014*z
+        const split=.39+.67*smooth(-.85,.41,Math.sin(z*1.34+.578+1.2*top))
+        const light=(.743-.284*l)*(.41+.832*smooth(.06,1.63,top))*split
+        if(z< -120){
+          const intensity=(.19+.33*l)*(.91+1.66*randomize())
+          leaves.setColorAt(i,shade.setRGB(7.81*intensity,8.76*intensity,1.78*intensity))
+        }else if(z< -48)leaves.setColorAt(i,shade.setRGB(5.92*light,5.03*light,2.82*light))
+        else leaves.setColorAt(i,shade.setRGB(19.2*light,14.12*light,9.9*light))
       }else if(c.number===1&&m.elements[14]>-55&&m.elements[13]>1.28){
         const light=.045+.69*Math.max(.03,l)
         leaves.setColorAt(i,shade.setRGB(.49*light,.57*light,.41*light))

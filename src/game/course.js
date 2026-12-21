@@ -1194,6 +1194,13 @@ export class Course {
       const seats=smooth(194,217,d)*smooth(258,245,d)*smooth(-47,-54,x)*smooth(-96,-79,x)
       ground+=seats*(1.86-.019*(d-221)+.11*grain-ground)
     }
+    if(this.number===17){
+      // The gallery drops away to the right as the bank rises on the
+      // clubhouse side. Keep the first pad and its ball lie level.
+      ground-=.88*smooth(6,14,x)*smooth(9,29,d)*smooth(84,41,d)
+      const grade=smooth(-17,-34,x)*smooth(27,46,d)*smooth(85,56,d)
+      ground+=(3.56+.18*grain-ground)*grade
+    }
     if(this.number===4)ground+=fairwayBank(x-14.861756890668,d-278.6560304202,
       .364556149656,.0591372826981,-.0589894809806,-.0181697988915,.0420484416608)
     // On eight the tee is near the height of the landing ledge,
@@ -1232,6 +1239,20 @@ export class Course {
       // A narrow shelf of sand sits above the rocks. Without the
       // lip a ball in the bunker can finish under the water plane.
       ground+=.25*smooth(315,325,d)*smooth(364,354,d)*smooth(2,1,edge)
+    }
+    // Roll the ground behind the front sand fingers. Their overhead
+    // outline stays fixed while the raised lips vary in the reverse pan.
+    if(this.number===17&&v<0&&v> -29&&x> -34&&x<4&&green>.01){
+      const z=-v
+      const mound=(cx,cz,w,h)=>Math.exp(-(((x-cx)/w)**2+((z-cz)/h)**2))
+      const near=.38*mound(-3.8,9.5,3.3,4.9)+.38*mound(-6.8,10,3.7,5.2)
+        +.28*mound(-10.5,7.1,4.8,4.7)+.52*mound(-16,4.2,4.8,4.1)
+        +.31*mound(-20,2,4.3,4.1)-.28*mound(-24,2.6,3.1,3.8)
+      const far=-.24*mound(-24.5,6.8,3.4,4.3)+.16*mound(-20.6,8.3,3.7,3.1)
+        -.27*mound(-17.7,10.8,3.1,3.4)+.43*mound(-16,15,3.3,2.8)
+        -.27*mound(-12.5,13,3.2,3.5)+.49*mound(-25.5,9.3,3.1,3.2)+.19*mound(-20,13.7,3.7,4.9)
+      const lip=.21*mound(-20.8,2.6,6.2,4.2)*smooth(-1.52,1.24,bunker)
+      ground+=(near+far+lip)*smooth(.01,1.81,green)*smooth(0,2.6,z)*smooth(29,24,z)*smooth(-34,-30,x)*smooth(4,1,x)
     }
     const grass = ground - .76*smooth(1.9,-1.7,bunker) + .10*smooth(1.6,.25,Math.abs(bunker))
     if(this.number===1&&d<52&&edge>2)return firstTeeGrade(this,x,d,grass,teeDistance)

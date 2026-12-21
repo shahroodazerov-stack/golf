@@ -6,12 +6,22 @@ const approachSun=new Vector3(-.905,.269,.329).normalize()
 const chipSun=new Vector3(-.794,.296,.531).normalize()
 const flagSun=new Vector3(-.902,.285,.323).normalize()
 
+export function onPeninsulaTee(r){
+  const frame=r.replay?.frame
+  return r.hole===17&&r.lie==='Tee Box'&&!r.scout&&(!r.replay||frame>=36959&&frame<37570||
+    r.replay.highlight?.scene==='retake'&&frame<38233)
+}
+
+export function teeAdaptation(r){
+  return r.replay?.highlight?.scene==='retake'?1:smooth(-.1,1.71,r.swingTime??-1)
+}
+
 // The sun's direction depends on where the hole bends. Its shadow camera
 // follows the visible subject, even when the broadcast leaves the player
 // a hundred metres behind. Never move the shadow map with the airborne ball.
 export function courseLight(light,r,cue,player){
   const {course:c,hole,origin,scout,replay}=r, frame=replay?.frame
-  const nearPin=hole===17&&(scout||frame>=37570&&frame<37694)
+  const nearPin=hole===17&&(scout||frame>=37570&&frame<37694||!replay&&!player&&r.ball&&r.current.distanceTo(c.pin)<48)
     ||hole===16&&(scout||frame>=35474)
     ||hole===15&&(scout||frame>=33030&&frame<33444||!replay&&r.current.distanceTo(c.pin)<15)
     ||replay?.index===5&&(frame>=4010||scout)
@@ -44,6 +54,22 @@ export function courseLight(light,r,cue,player){
     direction.set(-.74,.321,-.622).normalize()
     light.intensity=4.86
     light.position.copy(direction).multiplyScalar(72).add(light.target.position)
+  }
+  if(hole===17){
+    const tee=player&&onPeninsulaTee(r)
+    // Keep the same low sun on the far bank, even for a live miss
+    // short of the green that enters the tripod view later.
+    const follow=nearPin||!replay&&!player
+    if(tee||follow){
+      direction.set(1,.212,-.066).normalize()
+      light.position.copy(direction).multiplyScalar(72).add(light.target.position)
+    }
+    const stop=tee?teeAdaptation(r):0
+    const transmission=1-.48*stop
+    light.intensity=tee?8.92*transmission:follow?8.31:6.7
+    light.shadow.radius=tee?3.1:1.45
+    if(light.userData.fill)light.userData.fill.intensity=tee?.53*transmission:follow?.92:1.12
+    if(light.userData.teeStop)light.userData.teeStop.value=stop
   }
   const bank=(hole===2||hole===3)&&!player&&!!r.ball&&r.lie==='Tee Box'&&r.club.index===c.club
   if(light.userData.veil){

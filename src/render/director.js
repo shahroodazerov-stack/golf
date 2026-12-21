@@ -970,14 +970,14 @@ const tripods=new WeakMap()
 
 // Check sightlines once after release. A shot near the sand may run
 // behind a raised lip. Set the eye high enough to see the far side.
-function clearTripod(r,eye,start){
+function clearTripod(r,eye,start,rays=40){
   const {course:c,predicted,line}=r
   const sight=v()
   const check=point=>{
-    for(let j=1;j<40;j++){
-      sight.lerpVectors(eye,point,j/40)
+    for(let j=1;j<rays;j++){
+      sight.lerpVectors(eye,point,j/rays)
       const clearance=sight.y-c.height(sight.x,sight.z)
-      if(clearance<.032)eye.y+=(.034-clearance)/(1-j/40)
+      if(clearance<.032)eye.y+=(.034-clearance)/(1-j/rays)
     }
   }
   for(let i=Math.max(0,Math.floor(start*20));i<line.length;i++){
@@ -1091,6 +1091,52 @@ function reverseCamera(camera,r,elapsed){
   camera.rotation.set(clamp(pitch,angle-.29,angle+.29),-Math.atan2(dx,-dz)-lead*Math.min(1,camera.aspect),0)
 }
 
+// Pick an offshore position covering both the run down the bank and
+// the final drop. The seaward normal varies along a curving shoreline.
+function shoreTripod(r){
+  const {course:c,predicted:b,line}=r
+  const p=b.position
+  const coursePoint=line.findLast(pt=>c.shore(pt.x,-pt.z)>-.5)??p
+  const x=coursePoint.x,d=-coursePoint.z
+  const outward=v(c.shore(x-2,d)-c.shore(x+2,d),0,c.shore(x,d+2)-c.shore(x,d-2)).normalize()
+  const along=p.clone().sub(r.origin).setY(0).normalize()
+  const side=along.x*outward.z-along.z*outward.x
+  // Bias towards the side of the line so the ball crosses the frame.
+  const lateral=v(-along.z,0,along.x).multiplyScalar(side>0?1:-1)
+  const dir=outward.multiplyScalar(.76).addScaledVector(lateral,.53).normalize()
+  // Keep the rear pair of press towers on the far side of the ball.
+  if(c.number===17&&d>c.length+14){
+    const edge=line.find(pt=>-pt.z>=c.length+17.9)??coursePoint
+    dir.set(edge.x> -19.74?.84:-.84,0,-.543).normalize()
+  }
+  const radius=12
+  const eye=p.clone().addScaledVector(dir,radius)
+  eye.y=Math.max(p.y+4.21,c.height(eye.x,eye.z)+1.86)
+  // A low angle from below the lip can hide the first strike behind
+  // the grass even if the bare terrain ray clears the bank.
+  if(b.landing)eye.y=Math.max(eye.y,b.landing.y+2)
+  clearTripod(r,eye,cutTime(r),90)
+  eye.y+=1.25
+  return eye
+}
+
+function shoreCamera(camera,r,elapsed){
+  const {predicted:b,current:p,line}=r
+  const eye=tripods.get(b)??shoreTripod(r)
+  const dx=p.x-eye.x,dz=p.z-eye.z
+  const range=Math.hypot(dx,dz)
+  const angle=Math.atan2(p.y-eye.y,range)
+  const u=clamp((Math.min(b.time,elapsed)-.12)*20,0,line.length-1)
+  const i=Math.min(Math.floor(u),line.length-2)
+  const lag=line[i].y+(line[i+1].y-line[i].y)*(u-i)
+  const high=Math.atan2(lag+.94-eye.y,range)
+  const depth=Math.hypot(range,eye.y-p.y)
+  const zoom=clamp(19/depth,.44,1)
+  camera.fov=36*zoom
+  camera.position.copy(eye)
+  camera.rotation.set(clamp(high,angle-.21*zoom,angle+.217*zoom),-Math.atan2(dx,-dz),0)
+}
+
 function chase(camera,r,elapsed){
   if(r.replay?.index===62)return trackingCamera(camera,r,eighteenthDrive,v(85.93706,1.04708,133.35836),511)
   if(r.replay?.index===63)return trackingCamera(camera,r,eighteenthIron,v(1.38007,3.44798,-17.55801),520)
@@ -1132,6 +1178,10 @@ function chase(camera,r,elapsed){
   if(shot===30)return landingCamera(camera,r,ninthWedge)
   if((r.hole===1||r.hole===8)&&r.club.index===1&&r.lie==='Tee Box'&&fairwayCamera(camera,r,elapsed))return
   if(shot===26)return eighthIron(camera,r)
+  if(!r.replay&&r.course.coast&&r.predicted.phase==='penalty'&&
+      (r.predicted.lie==='Rocks'||r.predicted.lie==='Water')){
+    return shoreCamera(camera,r,elapsed)
+  }
   const wedge=r.ball.high>.5||r.ball.check>.5
   const path=wedge?approach:follow
   const bounce=r.ball.firstBounce??r.predicted.firstBounce??r.predicted.time
@@ -1249,7 +1299,8 @@ export function cameraPose(camera,round) {
   const chip=r.type==='Chip',wedge=r.club.index===11||r.type==='Full'&&r.club.index===12
   const distance=r.putt?4.5:chip||wedge?4.55:4.34
   const shortSix=c.number===6&&chip&&r.distance<9
-  const fov=shortSix?2*Math.atan(180/407)*180/Math.PI:36
+  const onPoint=c.number===17&&r.lie==='Tee Box'
+  const fov=onPoint?2*Math.atan(180/634)*180/Math.PI:shortSix?2*Math.atan(180/407)*180/Math.PI:36
   const iron=r.type==='Full'&&r.club.index>=2&&r.club.index<=10
   const [pan,lift,rise=0]=iron?ironPanTilt(r,t):[
     (wedge?.055:.012)*smooth(.1,1.1,t),
@@ -1269,11 +1320,13 @@ export function cameraPose(camera,round) {
   camera.rotation.order='YXZ'
   const ironPan=c.number===17&&!iron?.086*smooth(.33,1.38,t)-.049*smooth(1.6,3.81,t):0
   camera.rotation.set(pitch+ironPan+(c.number===7?.028:c.number===8&&!r.putt?.007:0),-axis-.02165+pan,0)
-  if(c.number===17&&r.lie==='Tee Box'&&r.club.index===8){
-    // The tee lens is centred on the pin behind the fading nine.
-    tee.addScaledVector(right,.094)
+  if(onPoint){
+    // A longer lens keeps both the player and the distant gallery
+    // in scale. The pan and tilt samples are measured in pixels.
+    tee.addScaledVector(forward,-.69*portrait).addScaledVector(right,.094)
+    tee.y=height+1.214-.05*rise
     camera.position.copy(tee)
-    camera.rotation.y+=.02165
+    camera.rotation.set(-.01452+(lift+ironPan)*554/634,-axis+pan*554/634,0)
   }
   if(c.number===3&&r.lie==='Tee Box'){
     // Looking across the lower tee markers, the horizon is just

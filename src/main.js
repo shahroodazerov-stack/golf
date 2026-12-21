@@ -9,7 +9,7 @@ import { RADIUS,clamp } from './game/physics.js'
 import { controls } from './game/input.js'
 import { terrain, shadeMap } from './render/terrain.js'
 import { lighting, forest, preloadForest, ocean } from './render/landscape.js'
-import { courseLight } from './render/shadows.js'
+import { courseLight, onPeninsulaTee, teeAdaptation } from './render/shadows.js'
 import { PinFlag } from './render/flag.js'
 import { mesh,disposeScene } from './render/common.js'
 import { loadPlayer, Golfer } from './render/golfer.js'
@@ -194,7 +194,8 @@ function renderView(showOverlay){
     const downNinth=c.number===9&&r.putt&&Math.cos(r.aim)<-.76
     const backlit=c.number===15&&r.type!=='Chip'&&!afterPitch
     const finalExposure=r.tapIn?1.21:r.putt?(v>0?.23:.186):r.lie==='Tee Box'?.146:.321
-    golfer.setExposure(openingReaction?(inShade?.514:.98):c.number===18?finalExposure:ace?.94:c.number===17?.57:finish?.94:c.number===16?(r.type==='Chip'?.96:r.lie==='Tee Box'?.49:.26):downNinth?.344:backlit?.203:c.number===15?(r.type==='Chip'?1.14:1.01):c.number===14?(r.lie==='Tee Box'?.23:.52):c.number===11&&!r.putt?.49:c.number===6&&r.lie==='Tee Box'?.069:c.number===3?(r.lie==='Tee Box'?.356:r.lie==='Fairway'?.198:.115):shade?.072:1)
+    if(onPeninsulaTee(r))golfer.setExposure(.815/(1-.48*teeAdaptation(r)),.51)
+    else golfer.setExposure(openingReaction?(inShade?.514:.98):c.number===18?finalExposure:ace?.94:c.number===17?.57:finish?.94:c.number===16?(r.type==='Chip'?.96:r.lie==='Tee Box'?.49:.26):downNinth?.344:backlit?.203:c.number===15?(r.type==='Chip'?1.14:1.01):c.number===14?(r.lie==='Tee Box'?.23:.52):c.number===11&&!r.putt?.49:c.number===6&&r.lie==='Tee Box'?.069:c.number===3?(r.lie==='Tee Box'?.356:r.lie==='Fairway'?.198:.115):shade?.072:1)
   }
   const onBank=courseLight(light,r,cue,player)
   if(c.number===1){
@@ -273,7 +274,8 @@ function renderView(showOverlay){
   ground.showGrid.value=!readGreen?0:grid?1:windingUp?clamp(-30*r.swingTime,0,1):0
   ground.clock.value=r.time
   flag.update(r.time,!openingReaction&&!exchange&&!r.putt&&cue?.name!=='bluff'&&cue?.name!=='lastGreen'&&(clip?.scene!=='walk'||clip.reverse),c.number===1&&r.type==='Chip')
-  ground.pinShade.value=Number(c.number===6&&flag.root.visible)
+  ground.pinShade.value=Number((c.number===6||c.number===17)&&flag.root.visible)
+  if(c.number===17&&flag.root.visible)flag.tip(ground.fly.value)
   if(waves)waves.value=r.time
   crowd.time.value=r.time
   crowd.cheer.target.value.copy(r.current)

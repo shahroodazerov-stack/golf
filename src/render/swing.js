@@ -4,7 +4,7 @@ import { chipClub, chipImpact, chipBody, shortChip } from './chip.js'
 import { wedgeBody, wedgeClub } from './wedge.js'
 import { woodBody, woodClub, woodStrike, driverOffset } from './wood.js'
 import { lobFull, lobPitch, fullBody, pitchBody, sandLow, sandHigh } from './lob.js'
-import { ironBody, ironClub, nineCarry } from './iron-motion.js'
+import { ironBody, ironClub, nineClub, nineCarry } from './iron-motion.js'
 import { CONTACT } from '../game/round.js'
 
 const rad=Math.PI/180
@@ -360,6 +360,15 @@ const ironSet=[
   [.7413,.61,.338,37.6],[.736,.572,.306,36.8],[.731,.543,.277,35.7]
 ]
 
+// Let the wrists turn the narrow blade edge into view on the way
+// up and open it again as the shaft crosses the right shoulder.
+const nineRoll=[
+  [-16.5,180],[-16,173],[-15.5,164],[-15,155],[-14.5,137],
+  [-13.5,94],[-12.5,43],[-11.5,-14],[-10.5,-68],[-9.5,-101],
+  [-8.5,-151],[-7.5,-185],[-6.5,-185],[-5.5,-181],[-4.5,-143],
+  [-3.5,-52],[-2.5,61],[-2,118],[-1.5,144],[-1,152],[-.5,160.04],[0,180]
+]
+
 function ironStroke(t,index,height,power){
   const [length,reach,offset,speed]=ironSet[index-2]
   const scale=.906
@@ -368,7 +377,7 @@ function ironStroke(t,index,height,power){
   const clock=t*(1-.194*long*smooth(0,-9,t))*(1+(tempo-1)*smooth(-24,-6,t)*(1-smooth(23,57,t)))
   const u=clamp(clock+16.5)
   const f=clock-u*(1-u)**2 // Start at rest without shifting the next measured key.
-  const [,gx,gy,gz,sx,sy,sz]=interpolate(f,ironClub)
+  const [,gx,gy,gz,sx,sy,sz]=interpolate(f,index===8?nineClub:ironClub)
   const grip=vector(gx,gy,gz+reach-.748)
   const shaft=vector(sx,sy,sz).normalize()
   const target=vector(0,height,reach)
@@ -447,7 +456,7 @@ function ironStroke(t,index,height,power){
     shaft.normalize()
   }
   const shaftLength=length/Math.hypot(shaft.x,shaft.y*scale,shaft.z)
-  const twist=f<0?interpolate(f*20.25/16.5,wedgeClub)[7]:club[7]
+  const twist=f>=0?club[7]:early?interpolate(f,nineRoll)[1]:interpolate(f*20.25/16.5,wedgeClub)[7]
   const clubQ=new Quaternion().setFromUnitVectors(vector(0,0,1),shaft)
     .multiply(rotation(90,twist,0))
   const [,x,y,z,hip,pitch,yaw,roll,nod,turn,...bends]=body.map((v,i)=>v+carry*(finish[i]-v))
@@ -471,11 +480,14 @@ function ironStroke(t,index,height,power){
   pelvis.y+=.004*settle-.025*hold
   bends[0]-=.23*hold
   bends[1]+=.09*smooth(-15,-10,f)*(1-smooth(-7,-2.5,f))
+  const crouch=early?1-smooth(-1.5,8.5,f):0
+  pelvis.y-=.021*crouch
+  pelvis.z-=.043*crouch
   const hipQ=rotation(7,hip-18*smooth(2.4,10,f)-5*stand-3*settle,0)
   const chest=yaw+(87-yaw)*stand+4*hold
-  const torsoQ=rotation(pitch-7*stand,chest,roll*(1-stand)-3.7*settle-1.6*stand)
+  const torsoQ=rotation(pitch-7*stand+crouch,chest,roll*(1-stand)-3.7*settle-1.6*stand)
 
-  const headQ=rotation(nod-7*stand,turn-7*stand,0)
+  const headQ=rotation(nod-7*stand+2.5*crouch,turn-7*stand,0)
   const release=early?smooth(45,57,f):smooth(104.75,119.75,f)
   const outward=smooth(115.75,128.75,f)*(1-smooth(128.75,144.75,f))
   return {pelvis,hipQ,torsoQ,neckQ:torsoQ.clone().slerp(headQ,.51),headQ,grip,shaft,shaftLength,reach,clubQ,

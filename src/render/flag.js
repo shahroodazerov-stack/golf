@@ -65,7 +65,7 @@ function fabric(){
 }
 
 export class PinFlag {
-  constructor(scene,c){
+  constructor(scene,c,material=fabric()){
     this.root=new T.Group()
     this.root.position.copy(c.pin)
     scene.add(this.root)
@@ -81,11 +81,18 @@ export class PinFlag {
     mesh(this.root,new T.SphereGeometry(.017,10,6),0xdad9d5,0,2.31,0)
     const cloth=new T.PlaneGeometry(width,height,across,down)
     cloth.attributes.position.setUsage(T.DynamicDrawUsage)
-    this.flag=mesh(this.root,cloth,fabric(),0,2.275,0)
-    if(c.number===6)for(const part of this.root.children)part.castShadow=false
+    this.flag=mesh(this.root,cloth,material,0,2.275,0)
+    if(c.number===6||c.number===17)for(const part of this.root.children)part.castShadow=false
+    if(c.number===17)this.flag.material.color.setRGB(.63,.714,.874)
     this.flag.frustumCulled=false
-    this.breeze=c.wind.length()
+    this.breeze=c.wind.length()*(c.number===17?.22:1)
     this.bearing=c.number===2?-.49:c.number===4?-.68:c.number===6?.33:c.number===9||c.number===10?-.31:Math.atan2(-c.wind.z,c.wind.x)
+  }
+  // Top corner of the fly relative to the cup, including the current
+  // bearing, gust and pole height. The ground shader casts this corner.
+  tip(out){
+    return out.fromBufferAttribute(this.flag.geometry.attributes.position,across)
+      .applyQuaternion(this.flag.quaternion).add(this.flag.position).multiply(this.root.scale)
   }
   update(time,visible,chip=false){
     this.root.visible=visible

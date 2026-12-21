@@ -47,3 +47,33 @@ test('the fifteenth green and the closing flyover keep their own shadow extents 
   courseLight(light,last,null,true)
   assert.deepEqual([lens.left,lens.bottom,lens.right,lens.top],[-11,-11,11,11])
 })
+
+test('the sun keeps its bearing through the seventeenth tee pan and the reverse angle',()=>{
+  const light=sun(),r=new Round(17)
+  const {direction}=light.userData
+  const fill=light.userData.fill={intensity:1}
+  const stop=light.userData.teeStop={value:0}
+  courseLight(light,r,null,true)
+  const start=direction.clone(),key=light.intensity,ambient=fill.intensity
+  assert.equal(stop.value,0)
+  assert.ok(light.target.position.equals(r.origin))
+  r.aim=-.000298171058
+  r.fire(.98)
+  r.tick(r.windup+3)
+  courseLight(light,r,null,true)
+  assert.ok(direction.equals(start))
+  assert.equal(stop.value,1)
+  assert.ok(light.intensity<key*.56&&fill.intensity<ambient*.56)
+  assert.ok(Math.abs(light.intensity/key-fill.intensity/ambient)<1e-8)
+  r.tick(3.4)
+  courseLight(light,r,null,false)
+  assert.ok(direction.equals(start))
+  assert.ok(light.target.position.equals(r.course.pin))
+  assert.ok(fill.intensity>ambient&&light.intensity>key*.9)
+  assert.equal(stop.value,0)
+  r.load(17)
+  courseLight(light,r,null,true)
+  assert.equal(light.intensity,key)
+  assert.equal(fill.intensity,ambient)
+  assert.equal(stop.value,0)
+})

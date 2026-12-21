@@ -85,12 +85,15 @@ test('the club stays on the palm and clears the head and hip throughout the carr
   }
 })
 
-test('the nine-iron blade settles behind the neck before the handle turns over',()=>{
+test('the nine-iron blade passes the ball, settles behind the neck and turns in the hand',()=>{
   const r=new Round(),replay=new Replay(r)
   const actor=new Golfer(new Scene(),{rig,geometry:{}},true)
   const lens=new PerspectiveCamera(36,16/9,.04,3000)
   // Centres of the visible blade and ends of the black grip, respectively.
   const blade=[
+    [37407,320,316],[37409,289,282],[37412,205,115],
+    [37414,198,64],[37415,209,67],[37416,223,78],[37419,190,107],
+    [37421,199,207],[37423,317,310],[37427,231,58],[37430,294,118],
     [37434,333,179],[37437,336,186],[37440,338,193],
     [37446,340,208],[37455,342,220],[37467,343,224],[37473,328,192]
   ]
@@ -103,7 +106,10 @@ test('the nine-iron blade settles behind the neck before the handle turns over',
     assert.ok(cameraPose(lens,r))
     const {origin,club,type,swingTime,power,course}=r
     const ground=course.height(origin.x,origin.z)
-    actor.update(origin,r.aim,club,type,swingTime,power,ground,undefined,course)
+    // Measure the actual blade, including the delofted delivery.
+    const pose=swingPose(swingTime,club,type,power,origin.y-ground,false,
+      r.predicted.launchSpeed,r.predicted.launchLoft,r.predicted.launchYaw)
+    actor.update(origin,r.aim,club,type,swingTime,power,ground,pose,course)
     actor.root.updateMatrixWorld(true)
     const project=p=>{
       p.project(lens)
@@ -125,7 +131,7 @@ test('the nine-iron blade settles behind the neck before the handle turns over',
       mark=project(actor.club.localToWorld(v(0,-.132,0)))
     }
     const error=mark.distanceTo(v(x,y,0))
-    assert.ok(error<3,'frame '+frame+', '+error.toFixed(2)+' pixels')
+    assert.ok(error<(frame===37423?4.2:3),'frame '+frame+', '+error.toFixed(2)+' pixels')
   }
 })
 

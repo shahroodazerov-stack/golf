@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {headland} from './peninsula.js'
 import { mesh, texture } from './common.js'
 import { random, secondPoint, GREEN_TURN } from '../game/course.js'
 import { smooth } from '../game/physics.js'
@@ -21,6 +22,8 @@ export function lighting(scene,c) {
   sun.shadow.radius=1.45
   const direction=c.sun.clone()
   sun.userData.direction=direction
+  const teeStop={value:0}
+  if(c.number===17)Object.assign(sun.userData,{fill:ambient,teeStop})
   const first=c.number===1,fifteenth=c.number===15
   const disk=fifteenth?fifteenthSun:'sun'
   const chipExposure={value:1},onBank={value:false}
@@ -29,7 +32,7 @@ export function lighting(scene,c) {
   const sky=new T.ShaderMaterial({
     side:T.BackSide,depthWrite:false,
     uniforms:{
-      onBank,chipExposure,firstPin:{value:first?new T.Vector2(c.pin.x,c.pin.z):null},
+      onBank,chipExposure,teeStop,firstPin:{value:first?new T.Vector2(c.pin.x,c.pin.z):null},
       peninsula:{value:Number(c.number===17)},seventh:{value:Number(c.number===7)},eighth:{value:Number(c.number===8||c.number===11)},establishing:{value:Number(c.number>100)},env:{value:texture('sky.webp')},sun:{value:direction},cloudiness:{value:c.number===1?.18:c.number===18?.28:c.number===16?.37:c.number===15?.31:c.number===14?.57:c.number===13?.26:c.number===12?.074:c.number===2?.18:c.number===9||c.number===10?.28:c.number===4?.39:1}},
     vertexShader:`
       varying vec3 ray;
@@ -44,6 +47,7 @@ export function lighting(scene,c) {
       uniform float cloudiness;
       uniform float establishing;
       uniform bool onBank;
+      uniform float teeStop;
       uniform float seventh;
       uniform float peninsula;
       uniform float eighth;
@@ -73,9 +77,32 @@ export function lighting(scene,c) {
           col=mix(sky,vec3(.57,.535,.479)*(.38+.81*textureCloud.r),mask);
         }
         if(peninsula>.5){
-          vec3 bank=texture2D(env,vec2(.756+.131*atan(dir.x,-dir.z),.535+.37*asin(dir.y))).rgb;
-          float mask=smoothstep(.28,.63,bank.r)*smoothstep(.007,.091,dir.y);
-          col=mix(sky,vec3(.59,.61,.623)*(.57+.55*bank.r),mask*.82);
+          float height=asin(dir.y);
+          float tilt=teeStop;
+          float fall=max(height,0.);
+          vec3 air=max(vec3(.07,.238,.422),vec3(.683,.794,.811)-vec3(1.51,1.259,.657)*fall);
+          vec3 dusk=vec3(.009+.433*exp(-5.42*fall),max(.086,.569-1.153*fall),max(.23,.628-.789*fall));
+          air=mix(air,dusk,tilt);
+          float yaw=atan(dir.x,-dir.z);
+          vec2 uv=vec2(.189+.22*yaw,.611+.71*height);
+          vec3 bank=texture2D(env,uv,1.2).rgb;
+          float puff=smoothstep(.242,.61,bank.r)*smoothstep(-.008,.028,height)*(1.-smoothstep(.104,.153,height));
+          float front=smoothstep(.0,.52,-dir.z);
+          vec3 cumulus=mix(vec3(.329,.418,.452),vec3(.847,.838,.788),smoothstep(.29,.82,bank.r));
+          vec3 hazy=mix(air,cumulus*(1.-.319*tilt),puff*.829);
+          float streaks=texture2D(env,vec2(.229+.211*yaw,.489+1.296*height-.041*yaw),4.42).r;
+          hazy+=.058*smoothstep(.24,.6,streaks)*smoothstep(.062,.176,height);
+          float coastMist=1.-smoothstep(.0,.065,fall);
+          hazy+=vec3(.073,.055,.0)*coastMist;
+          vec3 rear=vec3(.039,.086,.058)+vec3(.735,.722,.604)*exp(-fall*vec3(6.52,4.169,1.589));
+          float shade=1.-smoothstep(.334,.661,height);
+          rear+=shade*vec3(.081,.058,.032)*(-dir.x-.419);
+          vec2 coastUV=vec2(.162-.256*atan(dir.x,dir.z),.372+1.231*height);
+          float coastCloud=smoothstep(.241,.619,texture2D(env,coastUV,2.74).r)*(1.-smoothstep(.209,.286,height));
+          float veil=texture2D(env,vec2(.224-.29*atan(dir.x,dir.z),.486+1.27*height),4.61).r;
+          rear+=.076*coastCloud+shade*(.022*veil+vec3(.034,.052,.032)*(-dir.x-.169));
+          rear=max(rear,vec3(.026,.059,.111));
+          col=mix(rear,hazy,front);
         }
         ${first ? 'col=openingDaylight(dir);cloud=0.;' : fifteenth ? 'col=fifteenthDaylight(dir);cloud=0.;' : ''}
         float r=distance(dir,${disk});
@@ -312,6 +339,10 @@ export function ocean(scene,c,sun=c.sun) {
           haze*=.37;
         }
         sea=mix(sea,max(depth,vec3(.003)),above);
+        ${c.number===17&&!c.aerial?`
+        sea=mix(sea,vec3(.692,.754,.711),(1.-smoothstep(.018,.086,eye.y))*.774);
+        haze*=.21;
+        `:''}
         gl_FragColor=vec4(mix(sea,vec3(.57,.68,.73),haze*(1.-above*.79)),1.);
         #include <colorspace_fragment>
       }`
@@ -526,10 +557,16 @@ export function forest(scene,c,shade) {
       if(x>-26&&x<32||c.shore(x,d)<1)continue
       forest.push({x,d,y:c.height(x,-d)-1.46,h,w:h*.96,type:j%3,light:.91})
     }
-    for(let j=0;j<162;j++){
+    if(c.aerial)for(let j=0;j<162;j++){
       const x=-47-j*1.1,d=66+rng()*24,h=16+rng()*7
       forest.push({x,d,y:-11,h,w:h*1.01,type:j%3,light:.72})
     }
+    const hedge=random(108124)
+    for(let j=0;j<80;j++){
+      const d=17+.676*j,x=19.41+d*.048+1.74*hedge(),h=3.92+hedge()*1.19
+      forest.push({x,d,y:c.height(x,-d)-.34,h,w:h*1.17,type:j%3,light:.31})
+    }
+    if(!c.aerial)headland(scene,c,forest)
     for(let j=0;j<103;j++){
       const d=441+77*rng(),x=178+3.84*j,h=12+13*rng()
       forest.push({x,d,y:-12,h,w:h*1.12,type:j%3,light:.49})
