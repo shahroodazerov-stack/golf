@@ -51,7 +51,7 @@ function checkStrike(actor,club,type,power,shot,origin,course,ticks,aim=Math.PI/
   const label=club.name+' '+type+' at '+power
   for(let i=0;i<=ticks;i++){
     if(i)ball.step()
-    const pose=swingPose(i*DT,club,type,power,origin.y-ground,false,speed)
+    const pose=swingPose(i*DT,club,type,power,origin.y-ground,false,speed,ball.launchLoft,ball.launchYaw)
     actor.update(origin,aim,club,type,i*DT,power,ground,pose)
     actor.root.updateMatrixWorld(true)
     const gap=clearance(actor,ball.position)
@@ -75,7 +75,8 @@ test('all full clubs separate from the ball on short strokes',()=>{
 test('a checked stroke stays clear in sand and on uphill rough',()=>{
   const actor=golfer()
   for(const [index,type,power,lie,slope,loft,ticks] of [
-    [8,'Full',.70,.78,.10,-8,12],[10,'Full',.95,.78,.03,-6,12],
+    [8,'Full',.70,.78,.10,-8,12],[9,'Full',.09,.78,.10,12,30],
+    [9,'Full',.72,.78,-.075,-8,12],[10,'Full',.95,.78,.03,-6,12],
     [12,'Pitch',.035,.78,.10,-8,120],[12,'Chip',.02,.97,-.035,3,120],
     [12,'Splash',.005,.72,.075,8,120],[12,'Splash',.45,.72,.075,8,120],
     [12,'Splash',.67,.72,.075,8,60]

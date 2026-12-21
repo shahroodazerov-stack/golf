@@ -4,7 +4,7 @@ import { chipClub, chipImpact, chipBody, shortChip } from './chip.js'
 import { wedgeBody, wedgeClub } from './wedge.js'
 import { woodBody, woodClub, woodStrike, driverOffset } from './wood.js'
 import { lobFull, lobPitch, fullBody, pitchBody, sandLow, sandHigh } from './lob.js'
-import { ironBody, ironClub, nineClub, nineCarry } from './iron-motion.js'
+import { ironBody, ironClub, pwClub, nineClub, nineCarry } from './iron-motion.js'
 import { CONTACT } from '../game/round.js'
 
 const rad=Math.PI/180
@@ -369,6 +369,13 @@ const nineRoll=[
   [-3.5,-52],[-2.5,61],[-2,118],[-1.5,144],[-1,152],[-.5,160.04],[0,180]
 ]
 
+// On the shorter wedge the back of the blade has turned edge-on
+// before the glove passes the right knee.
+const wedgeRoll=[
+  [-9.5,0],[-8.5,2],[-7.5,9],[-6.5,23],[-5.5,34],[-4.5,60],
+  [-3.5,99],[-3,113],[-2.5,119],[-2,104],[-1.5,70],[-1,29],[-.5,5],[-.18,0],[0,0]
+]
+
 function ironStroke(t,index,height,power){
   const [length,reach,offset,speed]=ironSet[index-2]
   const scale=.906
@@ -376,8 +383,12 @@ function ironStroke(t,index,height,power){
   const long=clamp((5-index)/3)
   const clock=t*(1-.194*long*smooth(0,-9,t))*(1+(tempo-1)*smooth(-24,-6,t)*(1-smooth(23,57,t)))
   const u=clamp(clock+16.5)
-  const f=clock-u*(1-u)**2 // Start at rest without shifting the next measured key.
-  const [,gx,gy,gz,sx,sy,sz]=interpolate(f,index===8?nineClub:ironClub)
+  // From the grass the shorter wedge starts with the palms further
+  // out, hinges later, then comes down off the shoulder earlier.
+  const pitching=index===9&&height<=.039
+  let f=clock-u*(1-u)**2 // Start at rest without shifting the next measured key.
+  if(pitching)f+=10.4*smooth(27,65,f)*(1-smooth(103,147,f))
+  const [,gx,gy,gz,sx,sy,sz]=interpolate(f,pitching?pwClub:index===8?nineClub:ironClub)
   const grip=vector(gx,gy,gz+reach-.748)
   const shaft=vector(sx,sy,sz).normalize()
   const target=vector(0,height,reach)
@@ -388,7 +399,7 @@ function ironStroke(t,index,height,power){
   grip.y+=(hands.y/scale-.7831)*strikeWeight
   if(f<-14.5){
     const weight=1-smooth(-16.5,-14.5,f)
-    const depth=offset+.02
+    const depth=offset+(pitching?-.003:.02)
     const position=vector(.0251,(height+.004+Math.sqrt(length*length-depth*depth-.039**2))/scale,reach-depth)
     const direction=vector(-.039,-Math.sqrt(length*length-depth*depth-.039**2)/scale,depth)
     grip.addScaledVector(position.sub(vector(.0251,.7824,.39+reach-.748)),weight)
@@ -456,7 +467,8 @@ function ironStroke(t,index,height,power){
     shaft.normalize()
   }
   const shaftLength=length/Math.hypot(shaft.x,shaft.y*scale,shaft.z)
-  const twist=f>=0?club[7]:early?interpolate(f,nineRoll)[1]:interpolate(f*20.25/16.5,wedgeClub)[7]
+  let twist=f>=0?club[7]:early?interpolate(f,nineRoll)[1]:interpolate(f*20.25/16.5,wedgeClub)[7]
+  if(pitching&&f<0)twist+=interpolate(f,wedgeRoll)[1]
   const clubQ=new Quaternion().setFromUnitVectors(vector(0,0,1),shaft)
     .multiply(rotation(90,twist,0))
   const [,x,y,z,hip,pitch,yaw,roll,nod,turn,...bends]=body.map((v,i)=>v+carry*(finish[i]-v))
@@ -480,12 +492,16 @@ function ironStroke(t,index,height,power){
   pelvis.y+=.004*settle-.025*hold
   bends[0]-=.23*hold
   bends[1]+=.09*smooth(-15,-10,f)*(1-smooth(-7,-2.5,f))
-  const crouch=early?1-smooth(-1.5,8.5,f):0
-  pelvis.y-=.021*crouch
-  pelvis.z-=.043*crouch
+  const crouch=early?1-smooth(-1.5,8.5,f):pitching?1-smooth(1.5,8,f):0
+  if(pitching){
+    bends[2]+=.04*crouch
+    bends[3]-=.13*crouch
+  }
+  pelvis.y-=(pitching?.026:.021)*crouch
+  pelvis.z-=(pitching?.031:.043)*crouch
   const hipQ=rotation(7,hip-18*smooth(2.4,10,f)-5*stand-3*settle,0)
   const chest=yaw+(87-yaw)*stand+4*hold
-  const torsoQ=rotation(pitch-7*stand+crouch,chest,roll*(1-stand)-3.7*settle-1.6*stand)
+  const torsoQ=rotation(pitch-7*stand+(pitching?5.6:1)*crouch,chest,roll*(1-stand)-3.7*settle-1.6*stand)
 
   const headQ=rotation(nod-7*stand+2.5*crouch,turn-7*stand,0)
   const release=early?smooth(45,57,f):smooth(104.75,119.75,f)
@@ -510,6 +526,7 @@ function ironStroke(t,index,height,power){
       if(extend.length()>.63)point.add(extend.setLength(Math.min(.069,(extend.length()-.63)*.68)*(1-smooth(5,9,f))))
     },
     step(sign,ankle,q){
+      if(pitching)ankle.z-=sign*.033
       if(sign>0)return
       const toe=vector(0,-.075,.207)
       ankle.add(toe.clone().applyQuaternion(q))
@@ -743,12 +760,12 @@ function takeBack(p,rest,w,checkSole){
   return {...p,clubQ:q}
 }
 
-// Dynamic loft of each fitted face on the tee, in degrees.
+// Delivered loft of each fitted face before adjustments, in degrees.
 const standardLoft=[10.5,14,18,20,22.5,25,28,31,34,37,41,48,52.4]
 
 // Turn the complete shaft and head about the ball. Work in metres,
 // then recover the two perpendicular rig axes for the wrists.
-function deliverFace(p,impact,index,t,angle,yaw){
+function deliverFace(p,impact,index,t,angle,yaw,turf,velocity){
   const scale=vector(1,.906,1)
   const turn=new Quaternion().setFromAxisAngle(vector(0,0,1),angle)
   turn.premultiply(new Quaternion().setFromAxisAngle(vector(0,1,0),-yaw))
@@ -756,7 +773,8 @@ function deliverFace(p,impact,index,t,angle,yaw){
   // face doesn't force the hands out of reach. Leave less room for
   // roll on a lofted driver to keep its broad sole clear of the turf.
   const face=vector(1,0,0).applyAxisAngle(vector(0,0,1),standardLoft[index]*rad).applyQuaternion(turn)
-  const limit=index===0?.16-.093*smooth(.13,.237,angle):index===1?.24:.42
+  const limit=turf?.025+.10*smooth(.21,-.04,angle):
+    index===0?.16-.093*smooth(.13,.237,angle):index===1?.24:.42
   const lean=Math.min(limit,(yaw>0?1.07:.4)*Math.abs(yaw)*smooth(.015,.085,Math.abs(yaw)))
   turn.premultiply(new Quaternion().setFromAxisAngle(face,lean))
   const span=p.shaft.clone().multiplyScalar(p.shaftLength)
@@ -775,7 +793,10 @@ function deliverFace(p,impact,index,t,angle,yaw){
   const correction=anchor.clone().applyQuaternion(turn).sub(anchor).negate().divide(scale)
   const blend=smooth(.01,.21,Math.abs(yaw))
   const leading=smooth(-.27,.62,clamp(angle/.026,-1,1)*t)
-  const weight=(1-blend)*leading+blend*(.42-.12*smooth(.04,.19,angle))
+  // Let a slow, open wedge travel closer to the original arc. Turning
+  // the entire path about the ball would dig the toe into the grass.
+  const open=turf?smooth(0,.16,angle)*(.83-.70*smooth(.33,.94,velocity)):0
+  const weight=((1-blend)*leading+blend*(.42-.12*smooth(.04,.19,angle)))*(1-open)
   p.grip.add(delta.lerp(correction,weight))
   const extendShoulder=smooth(.015,.12,Math.hypot(yaw,angle))
   const armEase=Math.max(p.armEase??0,.0037*smooth(0,.07,Math.abs(angle)),.012*smooth(0,.19,Math.abs(yaw)))
@@ -819,12 +840,16 @@ export function swingPose(time, club, type, power=1, height=.054, tapIn=false, s
   const p=strokePose(frame,club,type,power,height)
   p.grip.x-=drawBack
   p.heel*=smooth(.07,.51,velocity)
-  if(tee&&velocity>.1&&Math.abs(t)<4.1){
+  // Only the pitching wedge currently has the trailing sole relief
+  // and wrist motion for this range of delivery off tight turf.
+  const turf=club.index===9&&type==='Full'&&loft!==undefined&&height<=.039
+  if((tee||turf)&&Math.abs(t)<4.1){
+    const wedge=turf?smooth(.02,.12,velocity):0
     const shift=clamp(loft-standardLoft[club.index]*rad,-10*rad,14*rad)
-    const through=(1-smooth(.16,2.5,Math.abs(t)))*smooth(.4,.9,velocity)
+    const through=(1-smooth(.16,2.5,Math.abs(t)))*(turf?wedge:smooth(.4,.9,velocity))
     const angle=shift*through
-    const turn=yaw*(1-smooth(.13,4.1,Math.abs(t)))*smooth(.10,.4,velocity)
-    if(turn||angle)return deliverFace(p,strokePose(0,club,type,power,height),club.index,t,angle,turn)
+    const turn=yaw*(1-smooth(.13,turf?2.65:4.1,Math.abs(t)))*(turf?wedge:smooth(.10,.4,velocity))
+    if(turn||angle)return deliverFace(p,strokePose(0,club,type,power,height),club.index,t,angle,turn,turf,velocity)
   }
   if(compact&&t<0){
     const rest=1-smooth(-25.125,-25.125+20*compact,t)

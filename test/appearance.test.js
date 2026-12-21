@@ -769,6 +769,65 @@ test('one rigid lob wedge presents four distinct lofts without changing the grip
   }
 })
 
+test('the pitching wedge delivers the measured strike from the ninth bank and clears an open sole',()=>{
+  const r=new Round(),replay=new Replay(r)
+  const actor=new Golfer(new Scene(),asset)
+  replay.seek(19068)
+  const {origin,aim,club,type,power,course,predicted}=r
+  const ground=course.height(origin.x,origin.z)
+  const down=new Vector3(Math.sin(aim),0,-Math.cos(aim))
+  const at=t=>{
+    const p=swingPose(t,club,type,power,origin.y-ground,false,
+      predicted.launchSpeed,predicted.launchLoft,predicted.launchYaw)
+    actor.update(origin,aim,club,type,t,power,ground,p,course)
+    actor.root.updateMatrixWorld(true)
+  }
+  at(0)
+  const {touch,nearest}=clubClearance(actor,origin)
+  assert.equal(touch.material.customProgramCacheKey(),'iron-face')
+  const normal=origin.clone().sub(nearest)
+  assert.ok(Math.abs(normal.length()-RADIUS)<.00001)
+  assert.ok(Math.abs(Math.asin(normal.normalize().y)-predicted.launchLoft)<.0001)
+  const marker=touch.worldToLocal(nearest)
+  at(-1e-6)
+  const start=touch.localToWorld(marker.clone())
+  at(1e-6)
+  const velocity=touch.localToWorld(marker).sub(start).divideScalar(2e-6)
+  assert.ok(velocity.dot(down)>36&&velocity.dot(down)<39)
+  assert.ok(velocity.y<-.3&&velocity.y>-2.5)
+  const point=new Vector3()
+  for(const tick of [-132,-130,-128,-2,-1,0,1,2]){
+    at(tick/240)
+    for(const part of actor.club.children.slice(-2)){
+      const pos=part.geometry.attributes.position
+      for(let i=0;i<pos.count;i++){
+        point.fromBufferAttribute(pos,i).applyMatrix4(part.matrixWorld)
+        assert.ok(point.y>course.height(point.x,point.z))
+      }
+    }
+  }
+  // Stress both edges of the toe grind with a partly open face
+  // and a slow swing, and check the delivered face normal.
+  const ball=new Vector3(0,RADIUS,0)
+  for(const [speed,strength,degrees,turn] of [[7,.08,51,12],[20,.38,47,-18],[39,.96,27,17]]){
+    const loft=degrees*Math.PI/180,yaw=turn*Math.PI/180
+    for(const tick of [-2,-1,0,1,2]){
+      const t=tick/480
+      const p=swingPose(t,club,type,strength,RADIUS,false,speed,loft,yaw)
+      actor.update(ball,Math.PI/2,club,type,t,strength,0,p)
+      actor.root.updateMatrixWorld(true)
+      const {nearest,lowest}=clubClearance(actor,ball)
+      assert.ok(lowest>.0002)
+      if(tick===0){
+        const d=ball.clone().sub(nearest)
+        assert.ok(Math.abs(d.length()-RADIUS)<.00001)
+        assert.ok(Math.abs(Math.atan2(d.z,d.x)-yaw)<.0001)
+        assert.ok(Math.abs(Math.asin(d.normalize().y)-loft)<.0001)
+      }
+    }
+  }
+})
+
 test('the teed club presents the fitted face and clears the grass on each recorded launch',()=>{
   const r=new Round(),replay=new Replay(r)
   const actor=new Golfer(new Scene(),asset)

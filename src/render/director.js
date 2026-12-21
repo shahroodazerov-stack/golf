@@ -1525,7 +1525,14 @@ export function cameraPose(camera,round) {
   }
   if(c.number===9&&!r.putt){
     camera.position.y-=r.strokes&&r.lie!=='Tee Box'?.12:.02
-    if(r.lie==='Rough')camera.position.addScaledVector(forward,-.34)
+    if(r.lie==='Rough'){
+      camera.position.addScaledVector(forward,-.34)
+      if(r.club.index===9&&r.type==='Full'){
+        camera.position.y+=.073-.039*smooth(.1,.65,t)
+        camera.position.addScaledVector(right,.147)
+        camera.rotation.y+=.031
+      }
+    }
   }
   if(r.replay?.index===39){
     const change=.039+.102*smooth(24440,24493,r.replay.frame)

@@ -55,7 +55,12 @@ function blade(index){
     const recess=cavity*(1-T.MathUtils.smoothstep(abs(z-.004),.026,.04))
     const lip=.0015*arch,wall=.0056
     const y=t=>T.MathUtils.lerp(top,base,t)
-    const point=(y,d)=>[faceX(y)-d*arch,y,z]
+    const point=(y,d)=>{
+      // A trailing grind on the pitching wedge leaves room to add
+      // loft from grass without changing the face or the shaft.
+      const grind=index===9?.249*d*arch*(1-T.MathUtils.smoothstep(y-base,.001,.017)):0
+      return [faceX(y)-d*arch,y+grind,z]
+    }
     return [
       point(top-.00152*arch,0),point(top-.0004*arch,.00048),
       point(top,.00126),point(top,.00365),point(top-.00028*arch,.00454),
@@ -67,7 +72,7 @@ function blade(index){
       point(y(.74),depth*.89),point(y(.82),depth*.986),point(y(.891),depth),
       point(base+.0019*arch,depth*.978),point(base+.00072*arch,depth*.917),
       point(base+.00019*arch,depth*.787),point(base,depth*.52),
-      point(base+.00015*arch,depth*.24),point(base+.00055*arch,.0013),
+      point(base+.00015*arch,depth*.24),point(base+(index===9?.00039:.00055)*arch,.0013),
       point(base+.00092*arch,.00036),point(base+.00135*arch,0)
     ]
   })

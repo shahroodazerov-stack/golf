@@ -60,7 +60,7 @@ test('the long and middle irons lower together while the nine iron turns in the 
 test('the club stays on the palm and clears the head and hip throughout the carry',()=>{
   const actor=new Golfer(new Scene(),{rig,geometry:{}},true)
   const ball=v(0,RADIUS,0)
-  for(const i of [2,5,8,10]){
+  for(const i of [2,5,8,9,10]){
     const club=clubs[i]
     const loc=k=>actor.bones[k].getWorldPosition(v())
     let old
@@ -82,6 +82,49 @@ test('the club stays on the palm and clears the head and hip throughout the carr
       }
       old=shaft
     }
+  }
+})
+
+function bladeCentre(actor,project){
+  const low=v(Infinity,Infinity,0),high=v(-Infinity,-Infinity,0)
+  for(const part of actor.club.children.slice(-2)){
+    const position=part.geometry.attributes.position
+    for(let i=0;i<position.count;i++){
+      const p=project(part.localToWorld(v().fromBufferAttribute(position,i)))
+      low.min(p)
+      high.max(p)
+    }
+  }
+  return low.lerp(high,.5)
+}
+
+test('the pitching wedge hinges late and finishes over the shoulder from the ninth bank',()=>{
+  const r=new Round(),replay=new Replay(r)
+  const actor=new Golfer(new Scene(),{rig,geometry:{}},true)
+  const lens=new PerspectiveCamera(36,16/9,.04,3000)
+  const project=p=>{
+    p.project(lens)
+    return v(320*(1+p.x),180*(1-p.y),0)
+  }
+  // Grip and blade centres. The grass obscures the head near impact.
+  for(const [frame,x,y,u,w] of [
+    [19053,284,224,309,308],[19054,284,219,292,295],[19055,281,211,286,255],
+    [19057,274,188,226,121],[19060,256,134,215,51],[19061,254,126,226,61],
+    [19064,260,162,195,93],[19066,285,222,244,253],[19068,286,227],
+    [19071,267,140,244,67],[19073,257,123,264,59],[19075,251,125,315,122],
+    [19077,251,134,340,159],[19081,264,149,353,172],[19105,281,184,370,207]
+  ]){
+    replay.seek(frame)
+    assert.ok(cameraPose(lens,r))
+    const {origin,aim,club,type,swingTime,power,course,predicted}=r
+    const g=course.height(origin.x,origin.z)
+    const p=swingPose(swingTime,club,type,power,origin.y-g,false,
+      predicted.launchSpeed,predicted.launchLoft,predicted.launchYaw)
+    actor.update(origin,aim,club,type,swingTime,power,g,p,course)
+    actor.root.updateMatrixWorld(true)
+    const grip=project(actor.club.getWorldPosition(v()))
+    assert.ok(grip.distanceTo(v(x,y,0))<5,'grip at '+frame)
+    if(u)assert.ok(bladeCentre(actor,project).distanceTo(v(u,w,0))<8,'blade at '+frame)
   }
 })
 
@@ -115,21 +158,7 @@ test('the nine-iron blade passes the ball, settles behind the neck and turns in 
       p.project(lens)
       return v(320*(1+p.x),180*(1-p.y),0)
     }
-    let mark
-    if(frame<37500){
-      const low=v(Infinity,Infinity,0),high=v(-Infinity,-Infinity,0)
-      for(const part of actor.club.children.slice(-2)){
-        const position=part.geometry.attributes.position
-        for(let i=0;i<position.count;i++){
-          const p=project(part.localToWorld(v().fromBufferAttribute(position,i)))
-          low.min(p)
-          high.max(p)
-        }
-      }
-      mark=low.lerp(high,.5)
-    }else{
-      mark=project(actor.club.localToWorld(v(0,-.132,0)))
-    }
+    const mark=frame<37500?bladeCentre(actor,project):project(actor.club.localToWorld(v(0,-.132,0)))
     const error=mark.distanceTo(v(x,y,0))
     assert.ok(error<(frame===37423?4.2:3),'frame '+frame+', '+error.toFixed(2)+' pixels')
   }
@@ -140,7 +169,7 @@ test('the elbow follows the shoulder through a full turn without reversing the s
   const actor=new Golfer(new Scene(),{rig,geometry:{}},true)
   // Include the high backswing on the first wedge, both arms folded
   // after impact, the long iron, driver and the one-handed release.
-  for(const frame of [491,506,525,1312,1325,3160,6656,6683,7312,10893,14595,23203,23806,27815,37512,37520]){
+  for(const frame of [491,506,525,1312,1325,3160,6656,6683,7312,10893,14595,19062,19072,19080,23203,23806,27815,37512,37520]){
     replay.seek(frame)
     const {origin,aim,club,type,swingTime,power,course}=r
     const ground=course.height(origin.x,origin.z)
