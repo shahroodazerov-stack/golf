@@ -60,14 +60,27 @@ export function holdClub(holder,fit,pose,scale){
     axis.lerp(to,Number(carry)).normalize()
     motion.premultiply(new T.Quaternion().setFromUnitVectors(up.clone().applyQuaternion(motion),axis))
   }
+  setRigidMatrix(holder,motion,scale)
+  return axis.divide(scale).normalize()
+}
+
+function setRigidMatrix(holder,motion,scale,length=1){
   // Cancel the nonuniform scale of the figure *before* the rigid
   // rotation. A conventional TRS matrix would scale the club instead.
   holder.matrixAutoUpdate=false
   holder.matrix.makeScale(1/scale.x,1/scale.y,1/scale.z)
     .multiply(new T.Matrix4().makeRotationFromQuaternion(motion))
-    .setPosition(holder.position)
+    .scale(V(1,length,1)).setPosition(holder.position)
   holder.matrixWorldNeedsUpdate=true
-  return axis.divide(scale).normalize()
+}
+
+// The putter is keyed along the shaft itself. Preserve its authored
+// twist while moving from the rig to an orthonormal frame in metres.
+export function holdShaft(holder,rotation,scale,length){
+  holder.quaternion.copy(rotation)
+  const shaft=up.clone().applyQuaternion(rotation)
+  const motion=frame({shaft,clubQ:rotation},scale)
+  setRigidMatrix(holder,motion,scale,length)
 }
 
 // Cross sections run from the butt cap towards the head. Keep the

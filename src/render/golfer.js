@@ -4,9 +4,9 @@ import { poloMaterial, pantsMaterial, collar, waistband } from './apparel.js'
 import { cap, complexion, sculptFace, smoothSkin } from './portrait.js'
 import { facialTargets, Expression } from './expression.js'
 import { driver, threeWood } from './woods.js'
-import { holdClub, setDelivery } from './club-fit.js'
+import { holdClub, holdShaft, setDelivery } from './club-fit.js'
 import { iron } from './iron.js'
-import { putterHead, putterSteel } from './putter.js'
+import { putter } from './putter.js'
 import { Hand, handMaterial } from './hands.js'
 import { shoes, plantFoot } from './footwear.js'
 import { tailor, shoulderTargets } from './tailor.js'
@@ -46,14 +46,10 @@ function addEquipment(holder,club,fit,height) {
     const impact=swingPose(0,club,club.index===12?'Chip':'Full',1,height)
     return club.index===0?driver(holder,impact,height):iron(holder,club.index,impact,height)
   }
+  if(club.index===13)return {shaftScale:putter(holder,swingPose(0,club,'Putt',1,height))}
   const grip=mat(0x191919)
   taper(holder,grip,V(0,-.12,0),V(0,.16,0),.014,.011)
-  if(club.index===1)return threeWood(holder,fit==='tee')
-  if(club.index===13){
-    const steel=putterSteel()
-    taper(holder,steel,V(0,.153,0),V(0,.934,0),.005,.0037)
-    putterHead(holder,steel,fit==='stroke')
-  }
+  return threeWood(holder,fit==='tee')
 }
 
 export async function loadPlayer() {
@@ -255,10 +251,11 @@ export class Golfer {
     const height=origin.y-groundY
     const fit=equipmentFit(club.index,type,height,rotation,pose)
     const changed=this.index!==club.index||this.fit!==fit
-    if(this.index!==club.index||changed&&club.index!==12) {
+    if(this.index!==club.index||changed&&club.index<12) {
       const equipment=addEquipment(this.club,club,fit,height)
-      this.fitted=typeof equipment==='object'?equipment:null
-      this.squareRoll=this.fitted?0:equipment??0
+      this.fitted=equipment?.alignment?equipment:null
+      this.shaftScale=equipment?.shaftScale
+      this.squareRoll=typeof equipment==='number'?equipment:0
       this.parts=this.club.children.map(part=>({
         part,position:part.position.clone(),rotation:part.quaternion.clone()
       }))
@@ -313,10 +310,13 @@ export class Golfer {
     place('neck',from('torso','neck'),neckQ)
     place('head',from('neck','head'),headQ)
     this.club.position.copy(grip)
+    if(pose.gripOffset)this.club.position.addScaledVector(shaft,pose.gripOffset)
     let handAxis=shaft,handQ=clubQ
     if(this.fitted){
       handAxis=holdClub(this.club,this.fitted,pose,this.root.scale)
       handQ=qBetween(shaft.clone(),handAxis.clone()).multiply(clubQ)
+    }else if(this.shaftScale){
+      holdShaft(this.club,clubQ,this.root.scale,this.shaftScale)
     }else{
       this.club.matrixAutoUpdate=true
       this.club.quaternion.copy(clubQ)

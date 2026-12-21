@@ -212,6 +212,12 @@ function sandSpeed(power){
   return Math.sqrt(Math.max(high,low)+blend*blend/(4*width))
 }
 
+// Solve the rolling loss over the requested distance. The player uses
+// this same speed to choose the length and pace of the putting stroke.
+export function puttSpeed(club,power){
+  return Math.sqrt(surfaces.Green[1] * Math.expm1(2 * .013 * club.yards * YARD * power) / .013)
+}
+
 export function launch({ club, power = 1, aim = 0, face = 0, path = 0,
   loft = 0, profileLoft = 0, shape = 0, lie = 1, type = 'Full', wind = new Vector3() }) {
   const putt = club.name === 'Putter'
@@ -257,7 +263,7 @@ export function launch({ club, power = 1, aim = 0, face = 0, path = 0,
   const speedFactor=delta ? Math.cos(base+delta)/Math.cos(base) : 1
   const spinFactor=delta ? Math.sin(2*(base+delta))/Math.sin(2*base) : 1
   const retention=direct&&!flight ? Math.pow(lie,.75) : 1
-  const strike = putt ? Math.sqrt(surfaces.Green[1] * Math.expm1(2 * .013 * club.yards * YARD * power) / .013) :
+  const strike = putt ? puttSpeed(club,power) :
     (chip ? 11.182 : splash ? 17 : pitch ? 24+adjustment : club.speed + 4.94*high + 4.54888386*check + adjustment) * scale * speedFactor
   const speed = sand ? sand*sandSpeed(effort)+(1-sand)*strike : strike
   const v = new Vector3(Math.sin(heading), 0, -Math.cos(heading))

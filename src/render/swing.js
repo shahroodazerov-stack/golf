@@ -1,5 +1,5 @@
 import { Euler,Quaternion,Vector3 } from 'three'
-import { clamp, smooth, RADIUS } from '../game/physics.js'
+import { clamp, smooth, RADIUS, puttSpeed } from '../game/physics.js'
 import { chipClub, chipImpact, chipBody, shortChip } from './chip.js'
 import { wedgeBody, wedgeClub } from './wedge.js'
 import { woodBody, woodClub, woodStrike, driverOffset } from './wood.js'
@@ -554,56 +554,99 @@ function lobPose(t,type,height,power){
   }
 }
 
+// Frame zero marks the instant the face meets the ball. The backstroke
+// and finish slow down at opposite ends, with a common angular velocity
+// through contact. The ball leaves about 1.56 times faster than the blade.
+const drop=.677,across=.216
+const puttingRadius=1.29
+const puttingRest=-.041/puttingRadius
+function puttingPose(t,club,power,height,tap){
+  const rate=puttSpeed(club,power)/(30*1.56*puttingRadius)
+  const quick=tap?.77:1
+  const long=smooth(.045,.123,rate)
+  const wind=(9-3*long)*quick,through=(10-3*long)*quick
+  const back=Math.min(puttingRest,-rate*wind*.624)
+  const finish=rate*through*(.72+.16*smooth(.0025,.008,rate)-.26*long)
+  let angle
+  if(t<=-wind){
+    angle=puttingRest+(back-puttingRest)*smooth(-22,-wind,t)
+  }else{
+    // Cubic Hermite with slopes of one at impact and zero at each end.
+    const span=t<0?-wind:through
+    const end=t<0?back:finish
+    const u=clamp(t/span)
+    angle=end*u*u*(3-2*u)+span*rate*u*(1-u)*(1-u)
+  }
+  const follow=smooth(0,through,t)
+  // A short follow-through lifts the hands. A longer one gets more of
+  // its height from the swing arc. Keep a tap-in low through the finish.
+  const lift=(tap?.003:.134-.104*smooth(.022,.052,rate))*follow*smooth(0,.029,rate)
+  const clear=.012*smooth(0,-.113,angle)
+  const curl=(tap?.011:.052)*smooth(0,.028,rate)
+  const inside=curl*smooth(0,-wind,t)*smooth(-22,-wind,t)
+  const reach=.47
+  const rise=1-Math.cos(angle)
+  const travel=Math.sin(angle)
+  const hand=puttingRadius-drop
+  const grip=vector(hand*travel,(height+drop+hand*rise+.69*lift+clear)/.906,reach-across-.35*inside-(tap?.002:.031)*follow)
+  const shaft=vector(drop*travel,-drop*Math.cos(angle)+.46*lift,across-.65*inside)
+    .setLength(Math.hypot(drop,across))
+  shaft.y/=.906
+  const shaftLength=shaft.length()
+  shaft.normalize()
+  const pelvis=vector(.02*angle,.923,-.033)
+  const hipQ=rotation(7,angle*3,0)
+  const chest=angle*12
+  const torsoQ=rotation(34,chest,-angle*34)
+  const looking=smooth(4,19,t)
+  const headQ=rotation(53-9*looking,27*looking,0)
+  const neckQ=torsoQ.clone().slerp(headQ,.51)
+  return {pelvis,hipQ,torsoQ,neckQ,headQ,grip,shaft,shaftLength,reach,
+    stance:.79*.245,heel:0,release:0,chest,follow:follow*.21,back:0,
+    // Keep the forearms close together in the view down the line. A
+    // one-handed carry supplies its own arm targets after the stroke.
+    get bends(){
+      const set=clamp(68*angle,-17,17)
+      if(!this.palm)return [(49+set)*rad,(-55+set)*rad]
+    },
+    // A tap-in is played off the lead leg, with the other foot behind.
+    step(sign,ankle,q){
+      if(!tap)ankle.z+=.026
+      else if(sign>0)ankle.z+=.074
+      else{
+        ankle.z-=.225
+        ankle.x+=.08
+        q.multiply(rotation(.6,-15,0))
+      }
+    }}
+}
+
 export function swingPose(time, club, type, power=1, height=.054, tapIn=false) {
   if(type==='Splash')return splashPose(time*30,height,power)
   if(type==='Chip')return chipPose(time*30,height,power)
-  if(club.index<=1&&type!=='Putt')return woodPose(time*30,power,height,club.index===0)
-  const putt=type==='Putt'
   const t=time*30
+  if(type==='Putt')return puttingPose(t,club,power,height,tapIn)
+  if(club.index<=1)return woodPose(t,power,height,club.index===0)
   const iron=clamp((club.index-1)/10)
-  const reach=putt?.47:.94-.264*iron-.131*smooth(.65,1,iron)
-  const offset=putt?.79:1
+  const reach=.94-.264*iron-.131*smooth(.65,1,iron)
   const behind=t<=0 ? smooth(0,-24,t) : smooth(0,20,t)
-  const f=putt ? 0 : t*(1-.4*behind*Math.max(0,.97-power))
+  const f=t*(1-.4*behind*Math.max(0,.97-power))
   if(club.index===11&&type==='Full'){
     const tempo=.28+.72*Math.sqrt(clamp(power,0,1.12))
     return wedgePose(t*(1+(tempo-1)*smooth(-22,-6,t)*(1-smooth(9,40,t))),height)
   }
-  if(club.index===12&&!putt)return lobPose(t,type,height,power)
-  const stroke=club.index>=2&&club.index<=10&&!putt?ironStroke(t,club.index,height,power):null
+  if(club.index===12)return lobPose(t,type,height,power)
+  const stroke=club.index>=2&&club.index<=10?ironStroke(t,club.index,height,power):null
   const pose=interpolate(stroke?.frame??CONTACT+f)
   let [,x,y,z,hip,chest,tilt,roll,gx,gy,gz,sx,sy,sz]=pose
   const neutral=opening[0]
   const back=smooth(0,-9,t)*smooth(-25,-14,t)
   const through=smooth(0,11,t)
-  if (putt) {
-    const arc=tapIn?.034:.106+.29*power
-    const takeaway=smooth(-21,-9,t)
-    const down=smooth(-9,0,t)
-    const follow=smooth(0,8,t)
-    const travel=follow-takeaway*(1-down)
-    const phase=travel*arc
-    x=phase*.028
-    y=.941
-    z=-.05
-    hip=phase*3
-    chest=phase*8
-    tilt=37
-    roll=phase*21
-    gx=.57*Math.sin(phase)
-    gy=.726+.52*(1-Math.cos(phase))
-    gz=.28-.084*(1-Math.cos(phase))
-    sx=Math.sin(phase)
-    sy=-Math.cos(phase)
-    sz=.26-.31*phase*phase
-  }
   // Side bend is sustained through the finish as the player watches the ball.
-  if(!putt){
-    tilt+=smooth(4,15,t)*19-smooth(70,118,t)*9
-    gy-=smooth(6,13,t)*.044*(1-smooth(16,32,t))
-    gx+=smooth(5,13,t)*.18*(1-smooth(68,95,t))
-    gz-=smooth(5,13,t)*.045*(1-smooth(68,95,t))
-  }
+  tilt+=smooth(4,15,t)*19-smooth(70,118,t)*9
+  gy-=smooth(6,13,t)*.044*(1-smooth(16,32,t))
+  gx+=smooth(5,13,t)*.18*(1-smooth(68,95,t))
+  gz-=smooth(5,13,t)*.045*(1-smooth(68,95,t))
   if(stroke){
     z+=.042+.116*smooth(1,19,t)*(1-smooth(69,105,t))+.06*smooth(83,129,t)
     const address=1-smooth(-16.5,-7,stroke.f)
@@ -614,37 +657,29 @@ export function swingPose(time, club, type, power=1, height=.054, tapIn=false) {
     chest+=(86-chest)*stand
     roll*=1-.97*stand
   }
-  const pitch=putt?0:iron*5
+  const pitch=iron*5
   const grip=stroke?.grip??vector(gx,gy,gz)
   const shaft=stroke?.shaft??vector(sx,sy,sz).normalize()
   let shaftLength=stroke?.shaftLength
   if(!stroke){
     const address=vector(neutral[8],neutral[9],neutral[10])
     const target=vector(0,height/.906,reach)
-    shaftLength=putt?vector(0,.726,.28).distanceTo(target):address.distanceTo(target)
-    const contact=1-smooth(0,putt?1.5:.28,Math.abs(t))
-    if(t<-19&&!putt)shaft.lerp(target.clone().sub(address).normalize(),smooth(-19,-26,t)).normalize()
+    shaftLength=address.distanceTo(target)
+    const contact=1-smooth(0,.28,Math.abs(t))
+    if(t<-19)shaft.lerp(target.clone().sub(address).normalize(),smooth(-19,-26,t)).normalize()
     shaft.lerp(target.clone().sub(grip).normalize(),contact).normalize()
-    if(!putt)grip.y+=.003*Math.sin(t*.09)*(1-back)*(1-through)
+    grip.y+=.003*Math.sin(t*.09)*(1-back)*(1-through)
   }
   const pelvis=vector(x,y-.018,z-.012)
   const torsoQ=rotation(tilt+pitch+1,chest,roll+2*back)
   const hipQ=rotation(7,hip,0)
-  const looking=putt ? .28*smooth(4,19,t) : smooth(3,15,t)
-  const headQ=rotation((putt?53:47+pitch)*(1-looking)+looking*19,looking*94-back*9,0)
+  const looking=smooth(3,15,t)
+  const headQ=rotation((47+pitch)*(1-looking)+looking*19,looking*94-back*9,0)
   if(stroke)headQ.slerp(rotation(5,86,0),smooth(45,86,t))
   const neckQ=torsoQ.clone().slerp(headQ,.51)
   return {pelvis,hipQ,torsoQ,neckQ,headQ,grip,shaft,shaftLength,reach:stroke?.reach??reach,clubQ:stroke?.clubQ,
-    // A tap-in is played off the lead leg, with the other foot stepped
-    // away from the ball so the knee stays clear of the putting stroke.
-    step:tapIn?(sign,ankle,q)=>{
-      if(sign>0)return
-      ankle.z-=.304
-      ankle.x+=.08
-      q.multiply(rotation(.6,-15,0))
-    }:undefined,
-    stance:offset*(.305-.06*iron),heel:putt?0:.58*smooth(-4,0,t)+.42*smooth(0,10,t),
-    release:putt?0:stroke?smooth(48,64,t):smooth(155,178,t),chest,follow:through,back}
+    stance:.305-.06*iron,heel:.58*smooth(-4,0,t)+.42*smooth(0,10,t),
+    release:stroke?smooth(48,64,t):smooth(155,178,t),chest,follow:through,back}
 }
 
 // A two-link chain with an explicit bend plane prevents elbow/knee flipping.

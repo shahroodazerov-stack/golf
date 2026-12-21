@@ -154,3 +154,20 @@ test('reaction fades encompass the two full-black holds and restore the putt',as
   assert.equal(fade(2600),undefined)
   assert.equal(fade(undefined),undefined)
 })
+
+test('the centre of the fitted blade follows the first-green close-up during the hand slide',()=>{
+  const camera=new PerspectiveCamera(36,16/9,.04,3000)
+  for(const [f,x,y] of [
+    [2534,136,303],[2539,150,247],[2545,79,295],[2554,124,284],
+    [2559,264,192],[2564,369,229],[2567,414,302],[2576,359,321],[2580,305,314]
+  ]){
+    sample(putt,f)
+    firstReactionCamera(camera,putt,f)
+    camera.updateProjectionMatrix()
+    camera.updateMatrixWorld()
+    const blade=model.club.children.find(part=>part.material.customProgramCacheKey()==='putter-head')
+    blade.geometry.computeBoundingBox()
+    const centre=blade.localToWorld(blade.geometry.boundingBox.getCenter(V())).project(camera)
+    assert.ok(Math.hypot((1+centre.x)*320-x,(1-centre.y)*180-y)<6,'blade at '+f)
+  }
+})
