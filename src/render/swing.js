@@ -1,4 +1,4 @@
-import { Euler,Quaternion,Vector3 } from 'three'
+import { Euler,Matrix4,Quaternion,Vector3 } from 'three'
 import { clamp, smooth, RADIUS, puttSpeed, launch } from '../game/physics.js'
 import { chipClub, chipImpact, chipBody, shortChip } from './chip.js'
 import { wedgeBody, wedgeClub } from './wedge.js'
@@ -644,7 +644,11 @@ function swingTime(t,club,type,power,speed){
   const full=strokeTempo(i,type,1)
   const target=velocity*full*(i<2?1:1+.18*smooth(.23,.52,velocity))
   const weight=1-smooth(.55,.83,velocity)
-  const rate=1+weight*(Math.min(1,target/tempo)-1)
+  // A faster-than-stock launch also needs a faster face. Scale the
+  // release locally so the top, impact and finish keep their timing.
+  // Open wedges and explosion shots have their own release.
+  const quick=i<=10?Math.max(0,velocity*full/tempo-1):0
+  const rate=1+weight*(Math.min(1,target/tempo)-1)+quick*(1-smooth(.01,1.72,Math.abs(t)))
   // A blast out of deep sand can leave a slow ball despite a full
   // takeaway. Let the sand check the head only near the strike.
   const blast=splash?smooth(.52,.68,power)*smooth(1.8,3.4,speed):0
@@ -700,7 +704,34 @@ function takeBack(p,rest,w,checkSole){
   return {...p,clubQ:q}
 }
 
-export function swingPose(time, club, type, power=1, height=.054, tapIn=false, speed) {
+// Dynamic loft of each fitted face on the tee, in degrees.
+const standardLoft=[10.5,14,18,20,22.5,25,28,31,34,37,41,48,52.4]
+
+// Turn the complete shaft and head about the ball. Work in metres,
+// then recover the two perpendicular rig axes for the wrists.
+function setLean(p,angle,impact,t){
+  const scale=vector(1,.906,1)
+  const turn=new Quaternion().setFromAxisAngle(vector(0,0,1),angle)
+  const span=p.shaft.clone().multiplyScalar(p.shaftLength)
+  const up=span.clone().multiply(scale).normalize()
+  const x=vector(1,0,0).applyQuaternion(p.clubQ).multiply(scale)
+  x.projectOnPlane(up).applyQuaternion(turn)
+  span.multiply(scale).applyQuaternion(turn).divide(scale)
+  const axis=span.clone().normalize()
+  x.divide(scale).projectOnPlane(axis).normalize()
+  const q=new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(x,axis,vector().crossVectors(x,axis)))
+  // Follow the moving head into an open strike, then the hands as
+  // they come through. Reverse that order on a delofted shot. Both
+  // arcs meet at impact without stretching the grip-to-head span.
+  const delta=p.shaft.clone().multiplyScalar(p.shaftLength).sub(span)
+  const anchor=impact.shaft.clone().multiplyScalar(impact.shaftLength).multiply(scale)
+  const correction=anchor.clone().applyQuaternion(turn).sub(anchor).negate().divide(scale)
+  const weight=smooth(-.27,.62,Math.sign(angle)*t)
+  p.grip.add(delta.lerp(correction,weight))
+  return {...p,clubQ:q,shaft:axis,shaftLength:span.length(),armEase:.0037*smooth(0,.07,Math.abs(angle))}
+}
+
+export function swingPose(time, club, type, power=1, height=.054, tapIn=false, speed, loft) {
   const t=time*30
   if(type==='Putt')return puttingPose(t,club,power,height,tapIn)
   if(t<=-25.125&&type!=='Chip')return strokePose(t,club,type,power,height)
@@ -727,6 +758,13 @@ export function swingPose(time, club, type, power=1, height=.054, tapIn=false, s
   const p=strokePose(f,club,type,power,height)
   p.grip.x-=drawBack
   p.heel*=smooth(.07,.51,velocity)
+  // A face pitched back on a turf lie can put the rear of the sole
+  // underground. Keep the fitted grass and sand strikes separate.
+  if(loft!==undefined&&type==='Full'&&height>.039&&velocity>.4&&Math.abs(t)<2.5){
+    const shift=clamp(loft-standardLoft[club.index]*rad,-10*rad,14*rad)
+    const angle=shift*(1-smooth(.16,2.5,Math.abs(t)))*smooth(.4,.9,velocity)
+    return setLean(p,angle,strokePose(0,club,type,power,height),t)
+  }
   if(compact&&t<0){
     const rest=1-smooth(-25.125,-25.125+20*compact,t)
     if(rest)return takeBack(p,strokePose(-30,club,type,power,height),rest,club.index<=10)
@@ -793,12 +831,16 @@ function strokePose(t,club,type,power,height){
 }
 
 // A two-link chain with an explicit bend plane prevents elbow/knee flipping.
-export function jointBetween(start,end,pole,a,b,twist=0) {
+export function jointBetween(start,end,pole,a,b,twist=0,ease=0) {
   const dir=end.clone().sub(start)
   const d=Math.max(.001,dir.length())
   dir.divideScalar(d)
   const along=clamp((d*d+a*a-b*b)/(2*d),0,d)
-  const height=Math.sqrt(Math.max(.00009,a*a-along*along))
+  // Ease into full extension as the altered grip path straightens
+  // the elbow. A hard clamp can make the forearm snap between ticks.
+  const bend=a*a-along*along
+  const soften=ease?ease*Math.log1p(Math.exp(-Math.abs(bend-.00009)/ease)):0
+  const height=Math.sqrt(Math.max(.00009,bend)+soften)
   pole.addScaledVector(dir,-dir.dot(pole)).normalize()
   if(twist)pole.applyAxisAngle(dir,twist)
   return pole.multiplyScalar(height)

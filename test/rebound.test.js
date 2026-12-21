@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Vector3 } from 'three'
 import { BallFlight, clubs, DT, launch, RADIUS } from '../src/game/physics.js'
+import { Course } from '../src/game/course.js'
 import { Round } from '../src/game/round.js'
 import { Replay, shots } from '../src/game/replay.js'
 
@@ -260,4 +261,30 @@ test('an airborne strike meets the water plane between physics ticks before reac
   assert.equal(e.position.y,sea+RADIUS)
   assert.ok(Math.abs(e.position.z+.018)<.0002)
   assert.ok(e.speed>13)
+})
+
+test('the inland tee boxes and the outer sand on 18 stay above the rendered ocean',()=>{
+  // A coincident tee and ocean plane can swap draw order at impact.
+  for(let hole=1;hole<=18;hole++){
+    const c=new Course(hole)
+    if(!c.coast&&hole!==11&&hole!==14)continue
+    for(let x=-4;x<=4;x+=.5)for(let d=-4;d<=4;d+=.5){
+      if(c.teeEdge(x,d)<0)assert.ok(c.height(x,-d)>c.sea+.5,'tee '+hole)
+    }
+  }
+  const c=new Course(18)
+  for(let d=322;d<360;d+=.2){
+    for(let x=c.center(d)-26;x<c.center(d)-19;x+=.1){
+      if(c.surface(x,-d)==='Bunker')assert.ok(c.height(x,-d)>c.sea+.12)
+    }
+  }
+  const x=-62.35,z=-327.6
+  const shot=launch({club:clubs[9]})
+  shot.v.set(0,-11,0)
+  const b=new BallFlight(new Vector3(x,c.height(x,z)+RADIUS+.3,z),shot,c)
+  while(!b.done)b.step()
+  assert.equal(b.lie,'Bunker')
+  assert.equal(b.phase,'rest')
+  assert.equal(b.bounces,1)
+  assert.ok(b.position.y-RADIUS>c.sea+.15)
 })

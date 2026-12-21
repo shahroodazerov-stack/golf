@@ -261,7 +261,9 @@ export class Course {
     // drive and a remaining 56 yards to the flag.
     this.length = Math.sqrt((yards*YARD)**2-turn**2)
     this.sun = new Vector3(Math.sin(bearing*Math.PI/180),.328,-Math.cos(bearing*Math.PI/180)).normalize()
-    this.sea = [0,0,0,-14,-20,-17,-20,-24,-31,-18,0,0,0,-8,0,0,-10,-5][number-1]
+    // The inland eleventh and fourteenth have distant ocean views.
+    // Keep the water plane below both tees, even on the reverse view.
+    this.sea = [0,0,0,-14,-20,-17,-20,-24,-31,-18,-10,0,0,-8,0,0,-10,-5][number-1]
     this.bunkers = [
       ...drives[number-1].map(([d,x,w,l])=>[this.center(d)+x,d,w,l]),
       ...traps[number-1].map(([x,d,w,l])=>[turn+x,this.length+d,w,l]),
@@ -1182,8 +1184,13 @@ export class Course {
       // raised rim so the upper edge remains exposed from the tee.
       return ground-.23*smooth(.63,-1.17,bunker)+.114*smooth(.86,.01,Math.abs(bunker))
     }
-    const grass = ground - .76*smooth(1.9,-1.7,bunker) + .10*smooth(1.6,.25,Math.abs(bunker))
     const edge=this.shore(x,d)
+    if(this.number===18&&edge<2){
+      // A narrow shelf of sand sits above the rocks. Without the
+      // lip a ball in the bunker can finish under the water plane.
+      ground+=.25*smooth(315,325,d)*smooth(364,354,d)*smooth(2,1,edge)
+    }
+    const grass = ground - .76*smooth(1.9,-1.7,bunker) + .10*smooth(1.6,.25,Math.abs(bunker))
     if(this.number===1&&d<52&&edge>2)return firstTeeGrade(this,x,d,grass,teeDistance)
     if(edge>2)return grass
     if(this.number===4||this.number===5||this.number===9||this.number===10){

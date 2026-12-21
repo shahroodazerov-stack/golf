@@ -336,6 +336,12 @@ export class BallFlight {
     this.position = origin.clone()
     this.origin = origin.clone()
     this.launchSpeed = shot.v.length()
+    // Infer the face normal from the impulse on an initially still
+    // ball. For a solid sphere, tangential impulse per unit mass is
+    // 2 R omega / 5. Only backspin contributes to the vertical plane.
+    const backspin=shot.spin*Math.cos(shot.tilt)
+    const tangent=this.launchSpeed ? .4*RADIUS*backspin/this.launchSpeed : 0
+    this.launchLoft=Math.atan2(shot.v.y,Math.hypot(shot.v.x,shot.v.z))+Math.asin(clamp(tangent,-1,1))
     this.velocity = shot.v.clone()
     this.wind = shot.wind.clone()
     this.wood = shot.wood
@@ -610,7 +616,9 @@ export class BallFlight {
     // The ball is supported once the return arc lasts less than a
     // simulation tick (flight time about twice normal speed over g).
     const exit=firm||firmGreen?rebound:normalExit(rebound,this.lie,this.chip,this.pitchOrSplash)
-    const hop=exit>.5*GRAVITY*DT&&this.bounces-this.crestBounces<9
+    // Let the surface and incident velocity decide when the ball
+    // settles. Fast shots on firm turf can clear a ninth skip.
+    const hop=exit>.5*GRAVITY*DT
     // Closely spaced skips share one compression of the turf. Scale
     // the second traction impulse by the time the ball was unsupported.
     const load=this.lastTakeoff===undefined?1:smooth(0,firm||firmGreen ? .062 : .013,time-this.lastTakeoff)

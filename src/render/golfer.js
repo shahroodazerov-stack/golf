@@ -347,7 +347,7 @@ export class Golfer {
       if(!left)pole.lerp(V(-.2,-1,-.28),pose.back).lerp(V(.8,-.9,.41),pose.follow)
       else pole.lerp(V(-.175,-.48,-1),pose.follow)
       pose.pole?.(sign,pole)
-      const elbow=jointBetween(shoulder,wrist,pole,.291,.303,pose.bends?.[left?0:1])
+      const elbow=jointBetween(shoulder,wrist,pole,.291,.303,pose.bends?.[left?0:1],pose.armEase)
       if(raised){
         const lift=elbow.clone().sub(shoulder).normalize().dot(torsoUp)
         const i=left?0:1

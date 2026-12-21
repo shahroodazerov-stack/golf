@@ -82,7 +82,7 @@ test('a short tee shot can slide from long grass onto the first fairway',()=>{
 })
 
 test('short irons and wedges compress the same turf that supports the long wood skips',()=>{
-  for(const hole of [1,6,8]){
+  for(const hole of [1,2,3,4,6,8]){
     const contact=new Course(hole).fairwayContact
     for(const club of clubs.slice(8,13))for(const grade of [0,.08,-.08]){
       const c=bank('Fairway',grade,contact)
@@ -96,6 +96,47 @@ test('short irons and wedges compress the same turf that supports the long wood 
       assert.ok(peak<.8,club.name+' on '+hole)
       assert.ok(b.carry-b.distance<1*YARD)
       assert.ok(b.bounces<=5)
+    }
+  }
+})
+
+test('after repeated skips the remaining speed sets the last hop',()=>{
+  const r=new Round(2)
+  for(const [power,low,high] of [[.9,.002,.006],[1.05,.009,.013],[1.075,.012,.016]]){
+    const b=new BallFlight(r.origin,r.shot(power),r.course)
+    const peaks=[]
+    while(!b.done){
+      b.step()
+      if(!b.bounces)continue
+      const h=b.position.y-r.course.height(b.position.x,b.position.z)-RADIUS
+      const i=b.bounces-1
+      peaks[i]=Math.max(h,peaks[i]??0)
+    }
+    assert.ok(peaks[8]>low&&peaks[8]<high)
+    assert.equal(b.bounces,10)
+    assert.equal(b.phase,'rest')
+    assert.equal(b.lie,'Fairway')
+    for(let i=1;i<peaks.length;i++)assert.ok(peaks[i]<peaks[i-1])
+  }
+})
+
+test('the same impact after any number of contacts gets the same rebound impulse',()=>{
+  for(const lie of ['Path','Light Rough','Fairway']){
+    const c=bank(lie,.08,new Course(2).fairwayContact)
+    let reference
+    for(const hits of [3,8,9,15]){
+      const shot=launch({club:clubs[1]})
+      const n=c.normal(0,0,new Vector3())
+      shot.v.set(0,.08,-1).setLength(5).addScaledVector(n,-3.1)
+      const b=new BallFlight(start,shot,c)
+      b.bounces=hits
+      b.rim=new Vector3(0,-.08,1).setLength(3)
+      b.spin=3/RADIUS
+      b.bounce()
+      assert.equal(b.phase,'flight')
+      reference??=b
+      assert.ok(b.velocity.distanceTo(reference.velocity)<1e-9)
+      assert.ok(b.rim.distanceTo(reference.rim)<1e-9)
     }
   }
 })

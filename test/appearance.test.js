@@ -5,7 +5,7 @@ import {Line3,PerspectiveCamera,Quaternion,Raycaster,Scene,ShaderLib,Texture,Tri
 import {buildPlayer,Golfer} from '../src/render/golfer.js'
 import {clubs,RADIUS} from '../src/game/physics.js'
 import {Round} from '../src/game/round.js'
-import {Replay} from '../src/game/replay.js'
+import {Replay,shots} from '../src/game/replay.js'
 import {openingCamera,walkIn} from '../src/render/opening.js'
 import {swingPose} from '../src/render/swing.js'
 
@@ -765,6 +765,57 @@ test('one rigid lob wedge presents four distinct lofts without changing the grip
       assert.ok(Math.abs(full.x-speed)<.1&&Math.abs(full.z)<.42,type)
       assert.ok(full.y<0&&full.y>-1.2,type)
       assert.ok(partial.x>full.x*.68&&partial.x<full.x*.82,type)
+    }
+  }
+})
+
+test('the teed club presents the fitted face and clears the grass on each recorded launch',()=>{
+  const r=new Round(),replay=new Replay(r)
+  const actor=new Golfer(new Scene(),asset)
+  const ball=new Vector3(0,RADIUS+.033,0)
+  // Fitted loft in degrees and speed at the point of contact in m/s.
+  // These are estimates from the launch, not launch monitor readings.
+  for(const [index,angle,speed] of [
+    [0,10.99,46.57],[4,7.55,51.75],[10,25.25,48.66],[13,5.57,51.66],
+    [17,22.48,42.07],[19,13.98,52.86],[22,55.40,31.05],[25,12.41,46.09],
+    [29,15.57,57.08],[34,11.81,54.70],[37,24.42,56.87],[41,29.39,42.79],
+    [44,12.42,57.01],[48,20.82,50.98],[53,7.87,52.26],[57,21.96,47.35],
+    [61,36.51,38.71],[62,14.22,54.06]
+  ]){
+    replay.seek(Math.floor(shots[index].contact))
+    assert.equal(r.lie,'Tee Box')
+    const {club,power,predicted:{launchSpeed,launchLoft}}=r
+    const at=t=>{
+      const p=swingPose(t,club,'Full',power,ball.y,false,launchSpeed,launchLoft)
+      actor.update(ball,Math.PI/2,club,'Full',t,power,0,p)
+      actor.root.updateMatrixWorld(true)
+    }
+    at(0)
+    const {nearest,touch,lowest}=clubClearance(actor,ball)
+    const offset=ball.clone().sub(nearest)
+    assert.match(touch.material.customProgramCacheKey(),/-face$/)
+    assert.ok(Math.abs(offset.length()-RADIUS)<.00001)
+    assert.ok(Math.abs(Math.atan2(offset.y,offset.x)*180/Math.PI-angle)<.06)
+    assert.ok(lowest>.003)
+    const local=touch.worldToLocal(nearest.clone())
+    at(-1e-6)
+    const start=touch.localToWorld(local.clone())
+    at(1e-6)
+    const velocity=touch.localToWorld(local).sub(start).divideScalar(2e-6)
+    assert.ok(Math.abs(speed-velocity.length())<.1)
+    assert.ok(launchSpeed/velocity.length()<1.5)
+    let left,right
+    for(let step=-16;step<=16;step++){
+      at(step/480)
+      const a=actor.bones.lowerL.getWorldPosition(new Vector3())
+      const b=actor.bones.lowerR.getWorldPosition(new Vector3())
+      if(left){
+        assert.ok(a.distanceTo(left)*480<13)
+        assert.ok(b.distanceTo(right)*480<13)
+      }
+      left=a
+      right=b
+      if(Math.abs(step)<=3)assert.ok(clubClearance(actor,ball).lowest>.001)
     }
   }
 })

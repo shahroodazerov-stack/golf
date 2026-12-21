@@ -186,7 +186,7 @@ function renderView(showOverlay){
   else if(frame>=8312&&frame<8486)pose=fourthWalk(r,frame)
   const time=r.swingTime+(r.type==='Splash'&&r.state==='result'?r.elapsed:0)
   if(player){
-    pose??=swingPose(time,r.club,r.type,r.power,r.origin.y-height,false,r.predicted?.launchSpeed)
+    pose??=swingPose(time,r.club,r.type,r.power,r.origin.y-height,false,r.predicted?.launchSpeed,r.predicted?.launchLoft)
     golfer.update(r.origin,r.aim,r.club,r.type,time,r.power,height,pose,c)
     const u=r.origin.x-c.pin.x,v=c.pin.z-r.origin.z
     const edge=.537*u+.844*v-.54*(.844*u-.537*v)+2.4
