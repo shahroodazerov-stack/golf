@@ -987,7 +987,7 @@ test('the grandstand cut replays the ace without changing the score or the origi
 test('the last drive and six iron match the distance counters down the coast',()=>{
   const r=new Round(),replay=new Replay(r)
   for(const [frame,club,bounce,readings] of [
-    [39060,'Driver',39256,[10,48,81,110,136,158,179,198,215,231,246,260,273,286,293,297,301,305,308,312,315,318,320,322,324,325,325]],
+    [39060,'Driver',39260,[10,48,81,110,136,158,179,198,215,231,246,260,273,286,293,297,301,305,308,312,315,318,320,322,324,325,325]],
     [39720,'6 Iron',39907,[14,36,56,74,90,104,117,130,141,153,164,175,186,192,195,197,198,199,200,200,200,201,201]]
   ]){
     for(const [i,d] of readings.entries()){

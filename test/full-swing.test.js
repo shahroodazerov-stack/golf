@@ -149,7 +149,7 @@ test('driver profiles meet continuously in carry, curve and rebound',()=>{
     assert.ok(b.landing)
     return b
   }
-  for(const level of [-7.75,-5.8,-4.98,-4.79,-3.2,-3.04,-1.92,-1.26,-.96,-.62,0,.58,.78,.959,1,1.33,1.35,2.45,2.5,10.7]){
+  for(const level of [-7.75,-5.8,-4.98,-4.79,-3.2,-3.04,-1.92,-1.26,-.96,-.62,0,.36,.37,.76,.78,1.33,1.35,2.45,2.5,10.7]){
     for(const power of [.6,1,1.07]){
       const left=landing(level-.000001,power),right=landing(level+.000001,power)
       assert.ok(left.landing.distanceTo(right.landing)<.0001)

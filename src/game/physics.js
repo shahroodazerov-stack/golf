@@ -126,7 +126,10 @@ const flights={
   lobWedge:{center:28,width:14,drag:[.392116,.16],lift:[.223878,-.378682,.30],rpm:9900,max:1.5},
   highDrive:{center:45,width:30,drag:[0.22622265776,-0.016100551124],lift:[0.21731025656,0.012931304424,-0.20607646852],rpm:2166,max:1.5},
   fiveIron:{center:34,width:21,drag:[.218633,-.07129],lift:[.379872,.142505,-.5],rpm:4899,max:1.5},
-  coastDrive:{center:45,width:30,drag:[.2689755,-.104665],lift:[.060027,-.099658,.269526],rpm:2290,max:1.5},
+  coastDrive:{center:45,width:30,rpm:2290,max:1.5,
+    drag:[.265480174944897,-.0732149658848505,.0188121761250673,-.0447889181691671],
+    lift:[.185630159720595,-.0313342782506035,-.0362556638955784,-.10963181230446]
+  },
   softSix:{center:32,width:20,drag:[.35784,-.006137],lift:[.14974,-.42429,.30],rpm:5520,max:1.5},
   lowCoast:{center:45,width:30,drag:[.272411541501,-.113577731825],lift:[.192428794033,-.0362697284806,.0547361086071],rpm:2290,max:1.12},
   driver:{center:45,width:30,drag:[.27681,-.13136],lift:[.21095,-.09268,.06721],rpm:2290,max:1.12},
@@ -180,13 +183,15 @@ function calibratedFlight(index,loft){
     velocity:9.317783353668,rpm:8825.6093196012,clock:.96442976619755,
     heading:-5.1327705603819,tilt:10.080322829579}
   if(index===0 && loft>0){
-    const high={curve:flights.highDrive,mix:smooth(0,.58,loft),velocity:5.8740895549}
+    const coast={curve:flights.coastDrive,mix:smooth(0,.36,loft),velocity:3.07652947926644,
+      heading:1.16139647218489,tilt:-.231147221927973}
+    if(loft<=.37)return coast
+    const high={curve:flights.highDrive,mix:1,velocity:5.8740895549}
+    if(loft<.76)return blendFlight(coast,high,smooth(.37,.76,loft))
     if(loft<=.78)return high
-    const coast={curve:flights.coastDrive,velocity:3.1102841794153,fairway:-0.02071638697}
-    if(loft<=1)return blendFlight(high,coast,smooth(.78,.959,loft))
     const downhill={curve:flights.downhillDrive,velocity:5.05588402407109,
       heading:1.36481259266242,tilt:-.146042428127158}
-    if(loft<=1.35)return blendFlight(coast,downhill,smooth(1,1.33,loft))
+    if(loft<=1.35)return blendFlight(high,downhill,smooth(.78,1.33,loft))
     const long={curve:flights.longDrive,velocity:7.553,fairway:-0.02830494308}
     if(loft<=2.5)return blendFlight(downhill,long,smooth(1.35,2.45,loft))
     return blendFlight(long,{curve:flights.climbingDrive,velocity:7.10018,fairway:-0.03923728084},smooth(2.5,10.7,loft))

@@ -179,7 +179,7 @@ export const shots=[
 
   // Eighteenth. The iron finishes beyond the cup. Both putts run past
   // on the player's right, with a much closer shave on the way back.
-  {start:38541,scout:[38911,39013],contact:39056.5,cut:39213,club:0,power:1,aim:-0.04721752357933,loft:driverTeeLoft[18],
+  {start:38541,scout:[38911,39013],contact:39056.5,cut:39213,club:0,power:1,aim:teeAim[18],loft:driverTeeLoft[18],
     target:290,addressPower:100,meter:{face:-9.46,path:0,power:100,transition:'PERFECT'}},
   {start:39507,scout:[39525,39669],contact:39712.125,cut:39863,club:5,power:.98,offset:-0.00200673978213,loft:13.42627339263288,
     target:192,addressPower:99,meter:{face:-23.24,path:0,power:98,transition:'PERFECT'}},

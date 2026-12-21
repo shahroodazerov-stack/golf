@@ -489,6 +489,10 @@ export class Course {
     if (number===18){
       this.greenResistance=.383
       this.wind.set(-.39,0,-1.29)
+      this.fairwayContact={
+        floor:.366715215724687,restitution:.947647328696354,knee:4.65391601127532,exponent:2.26238983815763,
+        mark:.0382702440854617,scuff:.0319108071192974,support:2.08723679601849,friction:1.77598934827874
+      }
       this.sun.set(-.205,.208,-.98).normalize()
     }
     if (number===17){
@@ -1360,9 +1364,21 @@ export class Course {
       // The fairway drops past the drive landing then levels out
       // before the approach. Blend the grade at each change of slope.
       const ramp=x=>.5*(x+Math.hypot(x,2))
-      const bench=.1+.0027*(d-264)+.001*(x+15)
+      let bench=.1+.0027*(d-264)+.001*(x+15)
         -.109291958397*(ramp(d-270.19272622)-ramp(d-286.99950404))
         +.0746637138145*(ramp(d-292.52624926)-ramp(d-297))
+      if(d>216&&d<315){
+        // A bank runs beside the sea, softening near the dogleg.
+        // The long first skip crosses a shallow rise into the swale.
+        const side=x+14
+        const w=smooth(216,246,d)*smooth(315,301,d)*smooth(24,10,Math.abs(side))
+        const r=(start,b)=>.5*(d-start+Math.hypot(d-start,b))
+        const slope=-.00381935483440364*(d-265)+.0482838582380675*r(273.8,1.9)
+          -.0622859693816235*r(283,2.32)+.0216146859370385*r(291,1.6)
+        const grade=.101874981494214-.0525844988600348*smooth(261,283,d)-.0110753198981532*smooth(284,296,d)
+        const bank=-1.57000304660117+slope-.152138290318185*(1-smooth(0,8,Math.abs(d-284)))+grade*6*Math.tanh(side/6)
+        bench+=w*(bank-bench)
+      }
       const grade=bench+.22*grain*smooth(16,28,Math.abs(x-this.center(d)))
       surround+=(grade-surround)*smooth(172,235,d)*smooth(400,325,d)
       const side=x-this.center(d)

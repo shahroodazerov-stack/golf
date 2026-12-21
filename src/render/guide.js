@@ -45,7 +45,7 @@ export class Tracer {
     // Keep the endpoints on the predicted line. The live tracer always
     // follows samples straight from the flight integrator.
     const wedge=r.hole===9&&r.club?.index===9&&r.type==='Full'
-    if(!live&&(r.hole===18||r.hole===9&&r.lie==='Tee Box'||r.hole===13||r.hole===15||r.hole===16&&r.type!=='Chip'||(r.hole===10||r.hole===11)&&r.lie==='Tee Box')&&r.replay&&!r.putt&&!r.scout){
+    if(!live&&(r.hole===18&&r.lie!=='Tee Box'||r.hole===9&&r.lie==='Tee Box'||r.hole===13||r.hole===15||r.hole===16&&r.type!=='Chip'||(r.hole===10||r.hole===11)&&r.lie==='Tee Box')&&r.replay&&!r.putt&&!r.scout){
       const tee=r.lie==='Tee Box'
       const carry=r.predicted.carry||r.distance
       points=points.map(point=>{
@@ -53,8 +53,8 @@ export class Tracer {
         const d=Math.hypot(p.x-r.origin.x,p.z-r.origin.z)
         const t=Math.min(1,d/carry)
         const chord=r.origin.y+t*(r.targetPoint.y-r.origin.y)
-        const bend=(r.hole===18?(tee?.046:.037):r.hole===16?(tee?-.014:-.026):r.hole===15?(tee?-.004:-.011):r.hole===13?(tee?-.019:.013):r.hole===11?.005:-.037)*d*Math.sin(Math.PI*Math.sqrt(t))
-        p.y-=(r.hole===18?(tee?.408:.48):r.hole===16?(tee?.48:.44):r.hole===15?(tee?.014:r.type==='Chip'?.55:.12):r.hole===13?(tee?.89:.24):r.hole===11?.535:.36)*Math.max(0,p.y-chord)
+        const bend=(r.hole===18?.037:r.hole===16?(tee?-.014:-.026):r.hole===15?(tee?-.004:-.011):r.hole===13?(tee?-.019:.013):r.hole===11?.005:-.037)*d*Math.sin(Math.PI*Math.sqrt(t))
+        p.y-=(r.hole===18?.48:r.hole===16?(tee?.48:.44):r.hole===15?(tee?.014:r.type==='Chip'?.55:.12):r.hole===13?(tee?.89:.24):r.hole===11?.535:.36)*Math.max(0,p.y-chord)
         p.x+=bend*Math.cos(r.aim)
         p.z+=bend*Math.sin(r.aim)
         return p
@@ -109,7 +109,7 @@ export class Tracer {
     const bankDrive=chase&&(r.hole===9||r.hole===13)&&r.club?.index===0&&r.lie==='Tee Box'&&r.predicted.firstBounce!=null
     const wood=chase&&r.hole===16&&r.club.index===1&&r.lie==='Tee Box'
     const crossingLight=crossing?smooth(-.53,-.17,r.ball.time-r.predicted.firstBounce):0
-    const fade=crossing?smooth(.81,1.25,age):reverse&&r.hole===14?smooth(.08,.37,age):wood?smooth(.12,.57,age):bankDrive?smooth(-1.04,-.78,r.ball.time-r.predicted.firstBounce):green?smooth(.64,1.36,age):reverse?smooth(.28,1.72,age):bank?smooth(.58,.95,age):0
+    const fade=crossing?smooth(.81,1.25,age):reverse&&(r.hole===14||r.hole===18)?smooth(.08,.37,age):wood?smooth(.12,.57,age):bankDrive?smooth(-1.04,-.78,r.ball.time-r.predicted.firstBounce):green?smooth(.64,1.36,age):reverse?smooth(.28,1.72,age):bank?smooth(.58,.95,age):0
     const splash=r.type==='Splash'&&live
     const tail=splash&&r.replay?.highlight?Math.max(2,23-Math.floor(Math.max(0,r.ball.time-1.32)*15)):9
     const start=!chase&&splash?Math.max(0,count-tail):0
@@ -135,7 +135,7 @@ export class Tracer {
       const w=depth*(crossing?.00189:green?.0011+.0013*close:teeReplay?.00056+.00044*near:full?.00068+.00225*near:reverse?.00158:bank?.00242:chase?.00096:.0025-.0016*f)
       let alpha=chase?.66*f*(1-fade):live?.33+.38*f:.63-.43*f
       if(crossing)alpha=(.21+.44*f)*smooth(.14,.44,f)*(1-fade)*crossingLight
-      else if(reverse)alpha*=r.hole===14?.44:.74
+      else if(reverse)alpha*=r.hole===14||r.hole===18?.44:.74
       if(green)alpha=(.2+.36*close)*smooth(.08,.57,f)*smooth(35,23,depth)*(1-fade)
       if(preview){
         const fno=r.replay.frame

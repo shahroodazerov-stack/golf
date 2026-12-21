@@ -1119,12 +1119,20 @@ const seventeenthIron=[
 // Reverse angles on eighteen. Use a separate tripod on the fairway,
 // behind the cup and on the inland side for the downhill putt.
 const eighteenthDrive=[
-  [39213,2.951735,0.208061],[39225,2.932654,0.186012],[39240,2.899493,0.142668],
-  [39255,2.858695,0.048051],[39259,2.849667,0.021896],[39261,2.845889,0.004493],
-  [39264,2.839232,-0.010703],[39270,2.828473,-0.013100],[39285,2.801955,-0.015999],
-  [39300,2.774429,-0.021987],[39315,2.747944,-0.027560],[39345,2.678906,-0.037392],
-  [39375,2.600135,-0.035600],[39405,2.511137,-0.022954],[39435,2.445927,-0.009073],
-  [39465,2.421812,-0.006695],[39506,2.421812,-0.006695]
+  [39213,2.9430829,0.2570285],[39221,2.9307184,0.2460280],[39228,2.9158057,0.2294955],
+  [39235,2.8981467,0.2079752],[39242,2.8777308,0.1792518],[39249,2.8538897,0.1397579],
+  [39254,2.8342073,0.1017350],[39257,2.8210795,0.0736988],[39259,2.8116833,0.0520993],
+  [39260,2.8068589,0.0403553],[39261,2.8022049,0.0294124],[39262,2.7983487,0.0209811],
+  [39263,2.7951998,0.0152789],[39265,2.7904460,0.0094712],[39269,2.7832545,0.0065267],
+  [39274,2.7750086,0.0062654],[39281,2.7629911,0.0061774],[39289,2.7479629,0.0063697],
+  [39296,2.7336939,0.0066745],[39302,2.7211893,0.0067679],[39308,2.7101141,0.0069590],
+  [39315,2.6954020,0.0061564],[39323,2.6772884,0.0058603],[39332,2.6558491,0.0064664],
+  [39342,2.6307111,0.0048407],[39354,2.5964646,0.0047556],[39363,2.5697607,0.0053561],
+  [39373,2.5357821,0.0059418],[39384,2.4966051,0.0064605],[39396,2.4536606,0.0062600],
+  [39408,2.4131915,0.0065456],[39420,2.3778398,0.0064874],[39429,2.3563761,0.0066689],
+  [39438,2.3400296,0.0064009],[39448,2.3285014,0.0064445],[39457,2.3243525,0.0068114],
+  [39462,2.3239842,0.0065898],[39468,2.3237890,0.0060707],[39480,2.3237651,0.0063694],
+  [39506,2.3238085,0.0056271]
 ]
 const eighteenthIron=[
   [39863,2.774345,0.376956],[39870,2.797667,0.353554],[39885,2.868457,0.267205],
@@ -1294,7 +1302,8 @@ const reverseAngles={
   11:[5.26,5.15,1.54,437.35],
   14:[6.08,-5.14,1.36,438.63],
   15:[7.11,6.94,1.91,435.51],
-  17:[5.753,5.632,1.607,429.33]
+  17:[5.753,5.632,1.607,429.33],
+  18:[7.208,-7.205,1.674,437.86]
 }
 
 const upperWood=[5.6,-3.53,1.35,438.25]
@@ -1414,7 +1423,7 @@ function shoreCamera(camera,r,elapsed){
 }
 
 function chase(camera,r,elapsed){
-  if(r.replay?.index===62)return trackingCamera(camera,r,eighteenthDrive,v(85.93706,1.04708,133.35836),511)
+  if(r.replay?.index===62)return trackingCamera(camera,r,eighteenthDrive,v(91.128419,-.185204,140.79543),437.86)
   if(r.replay?.index===63)return trackingCamera(camera,r,eighteenthIron,v(1.38007,3.44798,-17.55801),520)
   if(r.replay?.index===61)return trackingCamera(camera,r,seventeenthIron,v(5.632132,1.607197,-5.753112),429.326287)
   const shot=r.replay?.index
@@ -1490,6 +1499,7 @@ export function cutTime(r){
   if(r.hole===13&&r.lie==='Tee Box'&&r.club.index===0&&r.predicted.firstBounce>4)
     return r.predicted.firstBounce-49.95552/30
   if(r.hole===14&&reverseView(r))return r.predicted.firstBounce-(r.lie==='Tee Box'?47.83:41.29)/30
+  if(r.hole===18&&reverseView(r))return r.predicted.firstBounce-47.016/30
   if(r.hole===15&&reverseView(r))return r.predicted.firstBounce-56.34/30
   if(r.hole===10&&reverseView(r))return r.predicted.firstBounce-50.5/30
   if(r.hole===11&&reverseView(r))return r.predicted.firstBounce-34.870586/30
@@ -1536,6 +1546,13 @@ function seventhTee(camera,frame){
 // Down-the-line views. Track static detail outside the player,
 // tracer and HUD. For each hole store the club, airborne frames and
 // [frames after impact, yaw, pitch] in focal-length-scaled radians.
+const eighteenthFlight=[0,203.516,[
+  [0,0.0,0.0],[2,-0.0,0.5],[5,-0.5,3.8],[8,-1.6,10.1],[12,-3.6,19.7],
+  [17,-5.6,28.4],[22,-6.7,33.3],[28,-7.4,36.7],[35,-7.7,38.8],[46,-7.8,40.5],
+  [60,-7.6,41.3],[75,-6.9,41.2],[95,-5.3,38.3],[122,-3.6,32.5],[139,-2.5,27.8],
+  [150,-1.8,24.4],[156,-1.4,22.4]
+]]
+
 const fifteenthFlight=[0,223.59,[
   [0,0,0],[3,-0.2,1.4],[6,-0.8,6.0],[9,-1.9,12.9],[14,-3.9,24.0],
   [21,-5.6,33.0],[30,-6.7,37.7],[43,-7.2,40.5],[56,-7.2,41.5],[69,-7.0,41.7],
@@ -1609,7 +1626,7 @@ const upperFlight=[1,197.04,[
 function ironPanTilt(r,t){
   if(!t)return [0,0]
   const i=r.club.index
-  const driver=r.hole===15?fifteenthFlight:r.hole===10?tenthFlight:r.hole===13?thirteenthFlight:eleventhFlight
+  const driver=r.hole===18?eighteenthFlight:r.hole===15?fifteenthFlight:r.hole===10?tenthFlight:r.hole===13?thirteenthFlight:eleventhFlight
   const wood=r.hole===14?(r.lie==='Fairway'?upperFlight:cornerFlight):sixteenthFlight
   const [club,duration,path]=i===0?driver:i===1?wood:i===11?highWedges[r.hole]:irons[r.hole]??irons[i<=3?3:i<=6?8:17]
   // A short flight comes back down sooner. Keep the initial move
@@ -1627,7 +1644,8 @@ export function cameraPose(camera,round) {
   const r=round,c=r.course,aim=r.aim,p=r.origin
   const climbing=longWood(r),uphill=climbing&&r.lie==='Fairway'
   const downhillTee=r.hole===15&&r.lie==='Tee Box'&&r.club.index===0
-  const axis=aim+(downhillTee?-.01162876:climbing?(uphill?-.0025687:-.0150832):r.replay?.index===58?-.021:r.replay?.index===59?.005:r.replay?.index===45?-.031:r.replay?.index===7?.19:r.replay?.index===18?-.053:r.replay?.index===24?-.141:r.replay?.index===23?.032:r.replay?.index===22?-.021:0)
+  const closingTee=r.hole===18&&r.lie==='Tee Box'&&r.club.index===0
+  const axis=aim+(closingTee?-.01733518:downhillTee?-.01162876:climbing?(uphill?-.0025687:-.0150832):r.replay?.index===58?-.021:r.replay?.index===59?.005:r.replay?.index===45?-.031:r.replay?.index===7?.19:r.replay?.index===18?-.053:r.replay?.index===24?-.141:r.replay?.index===23?.032:r.replay?.index===22?-.021:0)
   const forward=v(Math.sin(axis),0,-Math.cos(axis)),right=v(-forward.z,0,forward.x)
   const t=r.ball?.time??0
   const elapsed=t+(r.state==='result'?r.elapsed:0)
@@ -1641,7 +1659,7 @@ export function cameraPose(camera,round) {
   const iron=r.type==='Full'&&r.club.index>=2&&r.club.index<=10
   const high=r.club.index===11&&r.type==='Full'&&r.lie!=='Tee Box'&&highWedges[r.hole]
   const wood=c.number===16&&r.lie==='Tee Box'&&r.club.index===1
-  const driver=(c.number===10||c.number===11||c.number===13||c.number===15)&&r.lie==='Tee Box'&&r.club.index===0
+  const driver=closingTee||(c.number===10||c.number===11||c.number===13||c.number===15)&&r.lie==='Tee Box'&&r.club.index===0
   const [pan,lift,rise=0]=iron||high||wood||climbing||driver?ironPanTilt(r,t):[
     (wedge?.055:.012)*smooth(.1,1.1,t),
     smooth(0,1.04,t)*(r.putt?.017:wedge||pitchShot?.161:chip?.056:.071)+.008*smooth(1,4,t)
@@ -1699,6 +1717,10 @@ export function cameraPose(camera,round) {
     camera.position.y-=0.208791
     camera.rotation.x+=0.061294
     camera.rotation.y+=0.000821
+  }else if(closingTee){
+    camera.position.addScaledVector(forward,-.00606588*portrait)
+    camera.position.y=height+.94768614
+    camera.rotation.set(.04152579+lift,-axis-.02164573+pan,0)
   }else if(downhillTee){
     camera.position.addScaledVector(forward,-.3445024*portrait)
     camera.position.y=height+.9783122
@@ -1723,7 +1745,7 @@ export function cameraPose(camera,round) {
     camera.position.addScaledVector(forward,push)
     camera.position.y+=lift
   }
-  if(c.number===18&&r.replay&&(!r.putt||r.tapIn)){
+  if(c.number===18&&!closingTee&&r.replay&&(!r.putt||r.tapIn)){
     const shift=r.tapIn?0:r.replay.index===63?.014:.007
     camera.rotation.y-=shift
     camera.position.sub(p).applyAxisAngle(v(0,1,0),-shift).add(p)
