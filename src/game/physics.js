@@ -301,14 +301,18 @@ function lipContactTime(x,z,height,v,up,dt) {
 function normalExit(speed,lie,chip,short){
   if(lie==='Bunker'||lie==='Green'&&(short||chip))return speed*smooth(.35,.55,speed)
   if(lie==='Path')return speed*smooth(.12,.36,speed)
-  if(lie==='Rough'||lie==='Light Rough')return speed*smooth(.60,.93,speed)
+  if(longGrass(lie))return speed*smooth(.60,.93,speed)
   return speed*smooth(.52,.68,speed)
 }
 
-// Fitted fairways and greens carry a signed spin vector
+function longGrass(lie){
+  return lie==='Rough'||lie==='Light Rough'
+}
+
+// Deep grass, fitted fairways and greens carry a signed spin vector
 // between contacts. Keep its decay in sync with the scalar speed.
 function signedSkip(course,lie){
-  return lie==='Fairway'&&course.fairwayContact || lie==='Green'&&course.greenContact?.knee
+  return longGrass(lie)||lie==='Fairway'&&course.fairwayContact || lie==='Green'&&course.greenContact?.knee
 }
 
 function freeFall(p,v,t){
@@ -344,6 +348,8 @@ export class BallFlight {
     this.crestBounces=0
     this.lastTakeoff=undefined
     this.skipVelocity=null
+    this.shear=0
+    this.unloaded=0
     this.apex = origin.y
     this.carry = 0
     this.tmp = new Vector3()
@@ -407,9 +413,9 @@ export class BallFlight {
     // The measured carry curves use end-of-step velocities. On the
     // shorter arcs integrate with the mean velocity instead. Near the
     // turf one tick of gravity can be as large as the rebound itself.
-    // Resolve the initial landing on measured turf too. At
+    // Resolve the initial landing on signed-spin turf too. At
     // driver speed a whole extra tick can move the impact by 10 cm.
-    const approach=this.phase==='flight'&&!this.bounces&&(c.fairwayContact||c.greenContact?.knee)
+    const approach=this.phase==='flight'&&!this.bounces
     const before=skipping||approach?(this.skipVelocity??=new Vector3()).copy(v):null
     if (this.phase === 'flight') this.air(dt)
     else this.roll()
@@ -569,13 +575,22 @@ export class BallFlight {
     // so a fast, shallow strike can still skip across the bunker.
     const buried=sand?smooth(.12,.62,impact/Math.max(.001,v.length())):0
     let rebound
+    if(!firm)this.shear=0
     if(firm){
+      // The drives enter with rim speeds up to a quarter of the
+      // incoming speed. More backspin tears the turf and absorbs
+      // more of the normal and rotational energy through the skips.
+      if(!this.rim)this.shear=smooth(.26,.5,this.spin*RADIUS/Math.max(1,v.length()))
       // The first, steep drive dents the bank. Shallower landings
       // recover more of the normal speed until the grass supports
       // the ball. Coefficients come from successive contact times.
       const elastic=1/(1+(impact/firm.knee)**3)
       const restitution=firm.floor+(firm.restitution-firm.floor)*elastic
       rebound=impact*restitution*smooth(.78,firm.support,impact)
+      if(this.shear){
+        const soft=normalExit(impact*e/(1+impact*compression),this.lie)
+        rebound+=this.shear*(Math.min(rebound,soft)-rebound)
+      }
     }else if(firmGreen){
       // The sixth green recovers more energy on each shallower
       // contact. Fade out as the turf supports the whole ball.
@@ -608,6 +623,7 @@ export class BallFlight {
       const slide=smooth(8,16,v.length())
       const loss=firm.mark*mark+(1-mark)*(skip+(0.048-skip)*slide)
       v.multiplyScalar(Math.exp(-load*impact*loss))
+      if(this.shear)this.rim.multiplyScalar(Math.exp(-this.shear*load*impact*.072))
     }
     if(this.wedge&&firstGreen){
       // Keep signed spin through the hops. At low spin or a glancing
@@ -622,6 +638,12 @@ export class BallFlight {
       v.multiplyScalar(engage*(1-(.629+0.20532552302*this.check)*bite)+(1-engage)*turf)
     }
     if(sand)this.rim=null
+    const rough=longGrass(this.lie)
+    if(rough){
+      // Keep signed spin through a shallow contact. A steep wedge
+      // can lose most of its spin in long grass without biting back.
+      this.rim??=v.clone().setLength(Math.min(this.spin*RADIUS,2*v.length()))
+    }
     if(firmGreen){
       // Apply the friction impulse before turf drag. Once the ball
       // grips, decelerate the contact patch and the centre together.
@@ -632,10 +654,10 @@ export class BallFlight {
       const loss=response.scuff+response.mark*smooth(6.2,16,impact)
       this.dampContact(Math.exp(-load*impact*loss))
     }else if(this.rim){
-      this.grip(n,load*mu*(.76+.13479*this.check)*(impact+rebound),!hop)
-      // A detached rolling ball can land on a different surface.
-      // Preserve the rotation but still lose speed to the new turf.
-      if(this.crestBounces&&!firm)this.dampContact(Math.exp(-load*impact*turfLoss))
+      this.grip(n,load*mu*(rough?1:.76+.13479*this.check)*(impact+rebound),!hop)
+      // A skip across a change of cut still loses speed to the new
+      // turf. Measured fairways and checking greens account for it above.
+      if(!firm&&(!green||this.crestBounces))this.dampContact(Math.exp(-load*impact*turfLoss))
     }else{
       const speed = v.length()
       // In the displaced sand the ball cannot bite and spin back
@@ -653,7 +675,14 @@ export class BallFlight {
       this.spin=Math.max(0,this.spin-2.5*grip/RADIUS)*.66*(1-buried)
     }
     if (hop) v.addScaledVector(n,exit)
-    else this.phase = 'roll'
+    else {
+      this.phase='roll'
+      this.shear=0
+      // A hop shorter than one tick rises less than 22 µm. For
+      // a ball still sliding, delay traction for that fraction of
+      // the tick without manufacturing another visible bounce.
+      if(this.rim&&(firm||rough)&&exit>0&&exit<=.5*GRAVITY*DT)this.unloaded=2*exit/GRAVITY
+    }
   }
 
   dampContact(factor){
@@ -680,17 +709,27 @@ export class BallFlight {
     const v=this.velocity,p=this.position
     const n=this.course.normal(p.x,p.z,this.normal)
     v.addScaledVector(n, -v.dot(n))
-    const slope = this.tmp.set(0,-GRAVITY,0).addScaledVector(n, GRAVITY*n.y)
+    if(this.unloaded){
+      const free=Math.min(dt,this.unloaded)
+      this.air(free)
+      v.addScaledVector(n,-v.dot(n))
+      dt-=free
+      this.unloaded-=free
+      if(!dt)return
+    }
+    // grip() reuses tmp, so keep the downslope force in its own vector.
+    const slope = (this.slope??=new Vector3()).set(0,-GRAVITY,0).addScaledVector(n, GRAVITY*n.y)
     const turf=this.lie==='Fairway'?this.course.fairwayContact:null
     const resistance=this.lie==='Green'?this.course.greenResistance:
       turf?.resistance?.(p.x,-p.z)??turf?.friction
     const friction=resistance??surfaces[this.lie][1]
     v.addScaledVector(slope, dt*5/7)
     if(this.rim){
-      // A sliding ball is in continuous contact now. On measured
-      // fairways apply the grass drag even before the rim grips.
-      this.grip(n,surfaces[this.lie][2]*(turf?1:.44)*GRAVITY*dt)
-      if(!turf)return
+      // Grass drag slows the centre before the rim has gripped, even
+      // when the slide carries a ball across a change of cut.
+      const grass=longGrass(this.lie)||this.lie==='Fairway'
+      this.grip(n,surfaces[this.lie][2]*(grass?1:.44)*GRAVITY*dt)
+      if(!grass)return
     }
     const speed=v.length()
     // On a steep shelf, gravity can exceed rolling resistance. A ball

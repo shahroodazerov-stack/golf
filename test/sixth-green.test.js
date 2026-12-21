@@ -116,7 +116,7 @@ test('misses can plug in the sixth greenside trap or skip off its shoulder',()=>
   const r=uphill(),c=r.course
   for(const [offset,power,first,run] of [
     [-.066,.93571,'Bunker',0],[-.075,.95171,'Bunker',0],[-.081,.95771,'Bunker',0],
-    [-.084,.93571,'Rough',1.56],[-.072,.92571,'Light Rough',2.94]
+    [-.084,.93571,'Rough',1.65],[-.072,.92571,'Light Rough',2.92]
   ]){
     const bearing=r.aim
     r.aim+=iron.offset+offset
