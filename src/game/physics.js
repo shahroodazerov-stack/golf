@@ -452,12 +452,18 @@ export class BallFlight {
     const [e,,mu,turfLoss=mu*.52,compression=.095]=surfaces[this.lie]
     const firstGreen=this.bounces===1 && this.lie==='Green'
     const spring = firstGreen ? 1+.02593855*this.check+((this.flight?.rebound??1)-1)*(this.flight?.mix??0) : 1
-    const rebound = impact * e * spring / (1 + impact*compression)
+    const sand=this.lie==='Bunker'
+    // A steep entry displaces loose sand instead of compressing an
+    // elastic surface. Resolve incidence about the local bank normal
+    // so a fast, shallow strike can still skip across the bunker.
+    const buried=sand?smooth(.12,.62,impact/Math.max(.001,v.length())):0
+    const rebound=impact*e*spring*(1-.82*buried)/(1+impact*compression)
     // A small hop on a pitch or splash would only clear the turf by
     // 5–16 mm. Let the turf absorb that rebound progressively, keeping
     // the contact impulse for friction. Skip hops shorter than one tick.
-    const exit=this.pitchOrSplash ? rebound*smooth(.3,.56,rebound) : rebound
-    const hop=exit>(this.pitchOrSplash ? GRAVITY*DT : .52) && this.bounces<9
+    const soft=sand||this.pitchOrSplash
+    const exit=soft ? rebound*smooth(.3,.56,rebound) : rebound
+    const hop=exit>(soft ? GRAVITY*DT : .52) && this.bounces<9
     v.addScaledVector(n,impact)
     if(this.wedge&&firstGreen){
       // Keep signed spin through the hops. At low spin or a glancing
@@ -471,18 +477,21 @@ export class BallFlight {
       this.rim=v.clone().setLength(surfaceSpeed*(engage+(1-engage)*turf))
       v.multiplyScalar(engage*(1-(.629+.2051909038315166*this.check)*bite)+(1-engage)*turf)
     }
+    if(sand)this.rim=null
     if(this.rim){
       this.grip(n,mu*(.76+.13479*this.check)*(impact+rebound),!hop)
     }else{
       const speed = v.length()
-      const grip = Math.min((speed + RADIUS*this.spin)*2/7, mu*(impact+rebound))
+      // In the displaced sand the ball cannot bite and spin back
+      // against a fixed contact patch as it can on a putting green.
+      const grip=Math.min((speed+RADIUS*this.spin)*2/7,mu*(impact+rebound),sand?speed:Infinity)
       const mix=this.flight?.mix??0
       const woodLoss=0.056815057729*(1-mix)+.05842*mix
       const fairwayLoss=(this.wood?woodLoss:.048)+(this.flight?.fairway||0)*mix
       const loss=this.lie==='Green' ? .054+(this.flight?.green||0)*(this.flight?.mix||0) : this.lie==='Fairway' ? fairwayLoss : turfLoss
       const turf=Math.exp(-impact*loss*(this.chip?1.80:1))
       v.multiplyScalar((speed-grip) * turf / Math.max(.001,speed))
-      this.spin = Math.max(0, this.spin - 2.5*grip/RADIUS) * .66
+      this.spin=Math.max(0,this.spin-2.5*grip/RADIUS)*.66*(1-buried)
     }
     if (hop) v.addScaledVector(n,exit)
     else this.phase = 'roll'
