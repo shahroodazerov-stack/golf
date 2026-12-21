@@ -26,7 +26,7 @@ export function surfaceMesh(course) {
       d=243
     }
     rows.push(d)
-    const dense=d<14||course.number===16&&d>267&&d<302||course.number===3&&d>242&&d<285||course.number===2&&d>235&&d<311||d>course.length-28||sixth&&d>240&&d<304||eighth&&d>203&&d<339
+    const dense=d<14||course.number===16&&d>220&&d<302||course.number===3&&d>242&&d<285||course.number===2&&d>235&&d<311||d>course.length-28||sixth&&d>240&&d<304||eighth&&d>203&&d<339
     if(d<-8||d>course.length+32)d+=course.number===9&&d>0?(d<600?1.12:2.7):3.6
     else d+=dense?.32:.74
   }
@@ -352,11 +352,58 @@ const terrainColor = `
     float shadeLine=q.x-.24*dTee+.63+mottling+noise;
     float teeShade=smoothstep(-1.81,-1.52,shadeLine)*(1.-smoothstep(0.,1.04,shadeLine-1.3));
     canopy=mix(canopy,1.-.84*teeShade,1.-smoothstep(8.,15.,dTee));
-    float bands=dTee-.32*q.x+broad*10.+noise*2.5;
-    float shadows=smoothstep(-.71,.33,sin(.336*bands)+.31*cos(.9*bands));
-    float edge=smoothstep(284.,293.,dTee);
-    float roughShade=mix(.81*shadows,.7+.22*shadows,edge);
-    canopy=mix(canopy,1.-roughShade,smoothstep(180.,229.,dTee)*(1.-smoothstep(308.,332.,dTee)));
+    // A broad cast shadow covers the fairway below the bunkers.
+    // Light reaches the grass through a narrow break in the branches
+    // and again across the slope near the bottom of the dogleg.
+    float bank=smoothstep(160.,221.,dTee)*(1.-smoothstep(314.,333.,dTee));
+    float bough=sin(.67*dTee+.426*q.x)+.68*sin(1.11*dTee-.93*q.x+1.29*sin(.73*dTee));
+    bough+=.38*sin(1.82*q.x+.89*dTee+3.*mottling)+.24*sin(3.15*q.x-.94*dTee);
+    float curl=9.*broad+6.8*mottling+.49*noise+.52*bough;
+    float x=q.x+.75*curl;
+    float d=dTee+.71*curl;
+    float edge=smoothstep(1.8,6.5,x+1.15*curl);
+    float upper=1.-smoothstep(256.7,259.4,d-.06*x+.42*sin(.38*x));
+    float branch=1.-smoothstep(1.2,3.3,abs(d-247.-.26*x-.47*sin(.51*x)));
+    upper*=1.-.93*max(.67*edge,branch*smoothstep(-5.,2.,x));
+    float dapples=(1.-smoothstep(.77,2.91,abs(d-269.99+.47*sin(.55*x)+.71*bough+.19*x)))*(1.-smoothstep(-3.,8.6,x));
+    float rim=smoothstep(276.1,283.4,d-.74*x)*(1.-smoothstep(295.8,300.1,d-.13*x));
+    float lower=smoothstep(304.,308.,d-.33*x);
+    float pine=1.-smoothstep(1.1,3.9,abs(d-315.-.49*(x-6.6)));
+    lower*=1.-.86*pine*(1.-smoothstep(4.6,8.,x));
+    float light=max(max(upper,dapples),max(rim,.83*lower));
+    float boughShade=1.-smoothstep(.27,1.08,abs(d-258.24-.36*x-.26*bough));
+    light*=1.-.74*boughShade*smoothstep(.1,4.8,x);
+    float trees=smoothstep(6.,27.,x+curl);
+    float park=smoothstep(32.,39.,x);
+    light*=1.-.47*trees;
+    float left=smoothstep(3.,26.,-x);
+    float grove=smoothstep(289.,302.,d)*(1.-smoothstep(321.,353.,d));
+    float bandShade=1.-smoothstep(.63,3.64,abs(d-301.-.27*x+curl));
+    light*=1.-grove*left*(.34+.55*bandShade);
+    light=max(light,.65*left*(1.-smoothstep(280.,289.,d)));
+    float trunk=1.-smoothstep(.21,.69,abs(dTee-316.5-.43*(q.x-6.91)));
+    light*=1.-.89*trunk*(1.-smoothstep(5.87,7.12,x));
+    light=max(light,.56*park*(1.-.61*branch)*(1.-.49*smoothstep(297.,322.,d)));
+    float fanShade=smoothstep(24.,31.,x)*(1.-smoothstep(39.,44.,x));
+    light*=1.-.67*fanShade*(1.-smoothstep(254.,263.,d))*(1.-canopy);
+    base=mix(base,vec3(.201,.152,.082)*(1.+2.43*mottling+2.1*noise),bank*park*band(path,.21)*band(trap,.18));
+    base=mix(base,vec3(.106,.095,.094)*(1.+grain),bank*park*(1.-band(path,.21)));
+    float curve=dTee-240.5;
+    float sandSun=1.-smoothstep(14.9,15.6,q.x+.17*curl+.12*curve-.122*curve*curve-8.7*smoothstep(22.,25.,q.x));
+    float sand=(1.-smoothstep(-.5,.78,trap))*(1.-smoothstep(243.,255.,d));
+    light=mix(light,sandSun,sand);
+    canopy=mix(canopy,.022+.978*light,bank);
+    vec3 grass=mix(vec3(1.31,2.13,2.4),vec3(1.63,1.81,1.46),light);
+    grass*=1.+rough*.17;
+    grass*=1.+.31*rim;
+    float blades=smoothstep(293.,300.,d)*(1.-smoothstep(311.,318.,d));
+    grass*=1.+blades*(2.94*grain+1.34*noise+.85*mottling);
+    grass*=1.-.57*smoothstep(12.,30.,cameraPosition.y);
+    grass*=1.-.15*trees;
+    base*=mix(vec3(1.),mix(grass,vec3(1.19,1.31,1.49),sand),bank);
+    float bunkerShade=(1.-band(trap,.1))*smoothstep(313.,326.,d)*(1.-smoothstep(338.,350.,d));
+    canopy=mix(canopy,.086+.46*smoothstep(5.,12.,-x+.045*d),bunkerShade);
+    base*=mix(vec3(1.),vec3(1.28,1.52,1.63),bunkerShade);
     float apron=smoothstep(19.,29.,length(rel));
     float stand=smoothstep(6.,13.,.84*rel.x+.543*rel.y+.7*broad);
     canopy=mix(.97-.76*stand,canopy,apron);

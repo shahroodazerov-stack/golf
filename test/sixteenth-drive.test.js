@@ -1,10 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { PerspectiveCamera, Vector3 } from 'three'
+import { PerspectiveCamera, Scene, Vector3 } from 'three'
 import { BallFlight, DT, RADIUS, simulate } from '../src/game/physics.js'
 import { Round } from '../src/game/round.js'
 import { Replay, shots } from '../src/game/replay.js'
 import { cameraPose, cutTime } from '../src/render/director.js'
+import { Tracer } from '../src/render/guide.js'
 
 const drive=shots[57]
 const near=(a,b,t)=>assert.ok(Math.abs(a-b)<t,a+' vs '+b)
@@ -93,7 +94,12 @@ test('the downhill chase follows the ground while the three-wood rebounds indepe
 
 test('the chase clears the sixteenth fairway and the near lip on a bunker miss',()=>{
   const lens=new PerspectiveCamera(36,.46,.04,3000),q=new Vector3()
-  for(const [power,angle,loft] of [[.98,0,0],[.93,.052,3],[.885,.035,0],[.85,-.1,0],[1,.02,-3]]){
+  const stock=new Round(16).loft
+  for(const [power,angle,loft] of [
+    [.98,0,0],[.91,.052,0],[.88,.091,0],[.93,.052,3],[.885,.035,0],[.85,-.1,0],[1,.02,-3],
+    // The near bunker lip previously hid both of these balls.
+    [.94,.02,-2-stock],[.965,.05,8-stock]
+  ]){
     const r=new Round(16)
     r.aim+=angle
     r.loft+=loft
@@ -139,5 +145,49 @@ test('a nearly flat skip meets the bank before the next simulation tick',()=>{
     }
     assert.ok(b.time<26)
     assert.equal(b.velocity.length(),0)
+  }
+})
+
+test('the paired traps on the sixteenth slope take a miss on either side of the tongue',()=>{
+  const r=new Round(16),c=r.course
+  const aim=r.aim
+  for(const [power,yaw,x,d] of [[.91,.052,16.48,240.69],[.88,.091,24.48,228.5]]){
+    r.aim=aim+yaw
+    const b=simulate(r.origin,r.shot(power),c)
+    assert.equal(b.lie,'Bunker')
+    assert.equal(b.bounces,1)
+    near(b.position.x,x,.02)
+    near(b.position.z,-d,.02)
+    near(b.position.y,c.height(b.position.x,b.position.z)+RADIUS,.0001)
+    assert.ok(b.time-b.firstBounce<.16)
+    assert.ok(b.position.distanceTo(b.landing)<.05)
+  }
+  assert.equal(c.surface(22,-236),'Rough')
+  assert.equal(c.surface(-26,-240),'Fairway')
+  assert.equal(c.surface(36,-326),'Bunker')
+  assert.equal(c.surface(36,-331),'Fairway')
+  assert.equal(c.surface(35,-337),'Bunker')
+})
+
+test('the sixteenth inlet stays outside the playable ground',()=>{
+  const c=new Round(16).course
+  for(let d=0;d<c.length+64;d+=3){
+    for(const side of [-94,-50,0,50,94]){
+      const x=c.center(d)+side
+      assert.ok(c.shore(x,d)>4&&c.height(x,-d)>c.sea)
+    }
+  }
+  assert.ok(c.out(-118,-475))
+  assert.equal(c.surface(-118,-475),'Water')
+})
+
+test('the approach guide clears the ball at contact then the live trail starts',()=>{
+  const r=new Round(),replay=new Replay(r),lens=new PerspectiveCamera(36,16/9,.04,3000)
+  const guide=new Tracer(new Scene())
+  for(const [f,show] of [[35385,true],[35386,false],[35389,true],[35004,false],[34975,true]]){
+    replay.seek(f)
+    cameraPose(lens,r)
+    guide.update(r,lens)
+    assert.equal(guide.mesh.visible,show,'frame '+f)
   }
 })

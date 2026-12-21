@@ -288,7 +288,7 @@ export function updateLight(light,c,origin,round){
 }
 
 export function ocean(scene,c,sun=c.sun) {
-  if(!c.coast&&c.number!==11&&c.number!==14)return
+  if(!c.coast&&c.number!==11&&c.number!==14&&c.number!==16)return
   const time={value:0}
   const mat=new T.ShaderMaterial({
     uniforms:{aerial:{value:Number(!!c.aerial)},bay:{value:Number(c.number===18)},sun:{value:sun},time,reef:{value:new T.Vector2(c.turn-34,-c.length-(c.aerial?48:36))},noise:{value:texture('turf.webp',false)}},
@@ -367,6 +367,11 @@ export function ocean(scene,c,sun=c.sun) {
         sea=mix(sea,surf,.91);
         haze*=.3;
         `:''}
+        ${c.number===16?`
+        sea=mix(vec3(.069,.122,.128),vec3(.39,.52,.51),smoothstep(275.,730.,distance(cameraPosition,oceanPos)));
+        sea*=1.+2.6*slope+.68*coarse;
+        haze*=.14;
+        `:''}
         ${c.number===17&&!c.aerial?`
         sea=mix(sea,vec3(.692,.754,.711),(1.-smoothstep(.018,.086,eye.y))*.774);
         haze*=.21;
@@ -386,8 +391,8 @@ export function forest(scene,c,shade) {
   function plant(x,d,h,w,type) {
     if(c.shore(x,d)<3 || c.green(x,d)<6 || Math.abs(x-c.path(d))<2)return
     if(c.number===16){
-      if(d<84||d>135&&d<c.length+51&&x>-41&&x<91)return
-      h*=.76
+      if(d<84||d>201&&d<c.length+51&&x>-83&&x<91||d>356&&x<27||d>c.length+76)return
+      h*=d>352?.41:.76
     }
     if(c.number===15){
       if(d<40||d>156&&d<c.length+57&&Math.abs(x-c.turn)<53)return
@@ -631,11 +636,23 @@ export function forest(scene,c,shade) {
   if(c.number===16){
     for(let i=0;i<52;i++){
       const x=c.turn-61+2.59*i,d=c.length+51+19*rng()
-      forest.push({x,d,y:c.height(x,-d),h:6+9*rng(),w:12+8*rng(),type:i%3,light:.87})
+      const h=4.1+3.7*rng(),w=8+5*rng()
+      if(x>22&&c.shore(x,d)>5)forest.push({x,d,y:c.height(x,-d),h,w,type:i%3,light:1.26})
+    }
+    const grove=random(1978)
+    for(let i=0;i<107;i++){
+      const x=-72+1.04*i,d=321+71*grove()
+      const h=6.4+6.52*grove()
+      if(x<5&&x> -63&&c.shore(x,d)>5)forest.push({x,d,y:c.height(x,-d),h,w:1.12*h,type:i%3,light:1.66})
+    }
+    for(let j=0;j<37;j++){
+      const x=-38+j*2.14,d=399+11*grove(),h=6.5+5*grove()
+      forest.push({x,d,y:c.height(x,-d),h,w:1.1*h,type:j%3,light:1.47})
     }
     for(let i=0;i<35;i++){
       const d=190+4.21*i,x=c.center(d)-29-rng()*6
-      forest.push({x,d,y:c.height(x,-d),h:7+8*rng(),w:8+5*rng(),type:i%3,light:.86})
+      const h=7+8*rng(),w=8+5*rng()
+      if(d<225)forest.push({x,d,y:c.height(x,-d),h,w,type:i%3,light:.86})
     }
   }
   if(c.number===15){

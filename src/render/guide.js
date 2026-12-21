@@ -97,7 +97,8 @@ export class Tracer {
     const count=Math.min(4095,points.length)
     this.mesh.visible=!(r.type==="Chip" && live && r.ball.bounces) && r.state!=='result' && !r.scout && !r.putt && count>1
     if(r.replay?.frame>=36959&&r.replay.frame<37222||r.replay?.frame>=15739&&r.replay.frame<16053||r.replay?.frame>=29385&&r.replay.frame<29428||r.replay?.frame<292||r.replay?.frame>=8312&&r.replay.frame<8634)this.mesh.visible=false
-    if((r.hole===17||wedge)&&r.state==='swing'&&r.swingTime>-.03)this.mesh.visible=false
+    const lob=r.hole===16&&r.club?.index===12&&r.type==='Full'
+    if((r.hole===17||wedge||lob)&&r.state==='swing'&&r.swingTime>-.03)this.mesh.visible=false
     if(!this.mesh.visible)return
     const age=live&&r.ball.bounces?r.ball.time-r.ball.firstBounce:0
     // The short blue tail fades on the way down the ninth bank.

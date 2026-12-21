@@ -108,8 +108,8 @@ export function foreground(scene,c,model){
     }
   }
   if(c.number===16){
-    for(const [x,d,h] of [[-6.6,5.1,7.4],[-17.4,54.1,14.9],[-22.4,149,14.6],[-26.1,246,9],[6.82,315.4,10.28],
-      [-12.65,277,14.77],[54.83,377.3,12.2],[25.1,367.82,13.3],[24.3,361,14.9],[26.6,353.2,14.6],[39.8,327.3,8.2],[53.4,312.3,7.1],[45.8,317.7,13.9],
+    for(const [x,d,h] of [[-6.6,5.1,7.4],[-17.4,54.1,14.9],[-22.4,149,14.6],
+      [54.83,377.3,12.2],[25.1,367.82,7.9],[24.3,361,9.6],[26.6,353.2,8.12],[61.7,327.3,8.2],[58.4,312.3,7.1],[48.8,317.7,13.9],
       [12.5,336,12.1],[13.24,351,9.7],[9.9,358.1,11.1],[23.1,384,16.4],[73,347.2,14.13],
       [67.8,392,10.2],[76.2,389,12.54],[83.2,390,16.2],[59.6,402.5,11.1],[45.4,405.7,14]]){
       tree(x,d,h,randomize()*3.14)
@@ -291,6 +291,53 @@ export function foreground(scene,c,model){
     }
     tee.finish(scene,{clip:.28,shadow:false})
   }
+  if(c.number===16){
+    const pos=(x,d)=>new T.Vector3(x,c.height(x,-d),-d)
+    const corner=canopy(16889)
+    // Shallow fans of needles on the low limbs above the rough.
+    const pine=pos(6.91,316.5),limbs=random(2317)
+    const core=t=>pine.clone().add(new T.Vector3(.028*t,t,-.011*t))
+    const tau=Math.PI*2
+    for(let j=0;j<12;j++){
+      corner.bough(core(j-.12),core(j+1),.319-.022*j,.161)
+      if(j<1)continue
+      for(let i=0;i<6;i++){
+        const a=tau*(i/6+.297*j+.093*limbs())
+        const side=new T.Vector3(-Math.sin(a),0,Math.cos(a))
+        const start=core(1.17+.915*j+.18*limbs())
+        const arm=new T.Vector3(Math.cos(a),.06+.11*limbs(),Math.sin(a))
+        const len=(5.79-.4*j)*(.67+.62*limbs())
+        const tip=start.clone().addScaledVector(arm,len)
+        const knee=start.clone().lerp(tip,.48)
+        knee.y-=.33
+        const thick=.032+.009*len
+        corner.bough(start,knee,thick,.18)
+        corner.bough(knee,tip,.57*thick,.24)
+        const glow=(.088+.033*j)*(.81+.55*arm.x+.27*arm.z+.34*limbs())
+        for(let k=-2;k<=2;k++){
+          const fan=knee.clone().lerp(tip,1.06-.36*Math.abs(k)).addScaledVector(side,.121*k*len)
+          fan.y+=.15*limbs()
+          corner.spray(fan,1.1+.11*len,.191+.162*limbs(),20,glow,1.12)
+        }
+      }
+    }
+    const grove=random(8643)
+    for(let i=0;i<10;i++){
+      const root=pos(-56+4.73*i+2.4*grove(),292+1.88*i+8.9*grove())
+      const h=9.57+5.92*grove()
+      layeredPine(root,h,7.4+2.7*grove(),.319+.056*grove(),corner,grove,-.95)
+    }
+    corner.oak(pos(-12.76,322),9.5,15.2,{light:1.32,tint:1.04,density:37})
+    corner.sycamore(pos(-9.1,323),10.24,13.2)
+    layeredPine(pos(57.1,273),13.1,15.7,.15,corner,grove,-.85)
+    layeredPine(pos(50.2,294),17.2,19.6,.17,corner,grove,-.82)
+    corner.sycamore(pos(-21.8,311),11.78,14.6)
+    layeredPine(pos(38.1,289.3),13.17,14.6,.17,corner,grove)
+    layeredPine(pos(46.2,304.9),17.17,21.7,.21,corner,grove)
+    const {wood,crown}=corner.finish(scene,{clip:.216,shadow:false})
+    wood.material.color.setRGB(1.7,1.85,2.1)
+    crown.material.color.setRGB(.93,1.03,1.2)
+  }
   if(c.number===1){
     teeTrees(scene,c)
     approachTrees(scene,c)
@@ -349,23 +396,32 @@ function approachTrees(scene,c){
 // The telephoto lens behind the cup resolves individual blades at the edge
 // of the first cut. Anchor each patch to the same surface the player walks on.
 export function greenRough(scene,course){
-  const rng=random(6118)
+  roughPatch(scene,course,false)
+  if(course.number===16)roughPatch(scene,course,true)
+}
+
+function roughPatch(scene,course,bank){
+  const rng=random(bank?1618:6118)
   const positions=[],colors=[],indices=[]
   const front=course.number===12
-  for(let i=0;i<8500;i++){
-    const x=course.pin.x+(front?-8+16*rng():-4.2+7.8*rng())
-    const z=course.pin.z+(front?7.4+3.53*rng():-4.54-9.32*rng())
+  const count=bank?7200:8500
+  for(let i=0;i<count;i++){
+    const x=bank?1.25+8.5*rng():course.pin.x+(front?-8+16*rng():-4.2+7.8*rng())
+    const z=bank?-297.65-8.7*rng():course.pin.z+(front?7.4+3.53*rng():-4.54-9.32*rng())
     const h=course.height(x,z)
     const nx=(course.height(x+.04,z)-h)*25,nz=(course.height(x,z+.04)-h)*25
     const green=course.green(x,-z)
     if(green<(front?.28:1.25)||course.sand(x,-z)<.1)continue
     // Feather the sides of the rough around the sixth chip.
     // The iron camera can see both ends of this patch at once.
-    const fringe=course.number===6 ?
-      smooth(3.9,1.9,Math.abs(x-course.pin.x+.3))*smooth(4.66,2.9,Math.abs(z-course.pin.z+9.2)) : 1
-    const length=fringe*Math.min(1,front?(green-.28)*1.88:(green-1.25)/1.1)*(.067+.031*rng())
+    const fringe=bank ?
+      smooth(4.25,2.52,Math.abs(x-5.5))*smooth(4.35,2.55,Math.abs(z+302))*smooth(.05,2.2,course.cut(x,-z)) :
+      course.number===6 ? smooth(3.9,1.9,Math.abs(x-course.pin.x+.3))*smooth(4.66,2.9,Math.abs(z-course.pin.z+9.2)) : 1
+    const length=bank?fringe*(.041+.023*rng()):fringe*Math.min(1,front?(green-.28)*1.88:(green-1.25)/1.1)*(.067+.031*rng())
+    if(bank&&length<.009)continue
     const azimuth=rng()*6.283
-    for(let j=0;j<15;j++){
+    const light=bank?.414+.46*smooth(300.3,297.8,-z-.13*x+.21*Math.sin(.9*x)):1
+    for(let j=0;j<(bank?12:15);j++){
       const a=rng()*6.283,r=Math.sqrt(rng())*.103
       const u=r*Math.cos(a),v=r*Math.sin(a)
       const y=h+u*nx+v*nz-.013
@@ -375,7 +431,7 @@ export function greenRough(scene,course){
       const tipX=x+u+lean*Math.cos(azimuth+a*.26),tipZ=z+v+lean*Math.sin(azimuth+a*.26)
       const index=positions.length/3
       positions.push(x+u-dx,y,z+v-dz,x+u+dx,y,z+v+dz,tipX,y+blade,tipZ)
-      const sun=.74+rng()*.75,tint=.68+rng()*.48
+      const sun=light*(.74+rng()*.75),tint=.68+rng()*.48
       for(const k of [.26,.46,1.39])colors.push(.085*sun*tint*k,.143*sun*k,.019*sun*k)
       indices.push(index,index+1,index+2)
     }
@@ -390,5 +446,22 @@ export function greenRough(scene,course){
   const grass=new T.Mesh(geometry,new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}))
   if(course.number===6)grass.material.emissive.setRGB(.015,.019,.004)
   grass.receiveShadow=true
-  scene.add(grass)
+  if(bank){
+    // The blades in the shade receive soft light from the surrounding
+    // grass. Drop this detail when it no longer fills a pixel.
+    grass.material.emissive.setRGB(.012,.021,.005)
+    grass.material.onBeforeCompile=shader=>{
+      shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>',`
+        #include <begin_vertex>
+        float range=distance(cameraPosition,(modelMatrix*vec4(position,1.)).xyz);
+        transformed.y-=.061*smoothstep(8.,16.,range);
+      `)
+    }
+    const detail=new T.LOD()
+    detail.position.set(5.5,course.height(5.5,-302),-302)
+    geometry.translate(-detail.position.x,-detail.position.y,-detail.position.z)
+    detail.addLevel(grass,0)
+    detail.addLevel(new T.Object3D(),24)
+    scene.add(detail)
+  }else scene.add(grass)
 }

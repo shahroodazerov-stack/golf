@@ -44,7 +44,7 @@ const drives = [
   [[263,16.7,5.71,4.12],[270.5,15.9,4.59,4.08],[278,12.99,5.91,4.08],[265,-19,3.78,19]],
   [[220,-24,4.2,5.9],[202,20,5.1,8.3],[212,20,4.2,7.5],[224,21,6,8.8],[243,17,5,4.2],[260,28,4.2,7.1]],
   [[252,-21,4.6,8],[264,-21,4.16,5.2],[268,-12,3.7,8.1],[276,-21,4.2,4.1],[285,-19,4.6,5.22],[292,-19,3.8,4.8],[324,12,5,5.5]],
-  [[240,24,4.5,4.4],[247,16.2,5.9,6.2],[248,26.3,3.5,5.7],[251,27,3,4.2]],
+  [],
   [],
   [[222,21,6,9],[265,23,7,6],[334,-21,4,19],[352,-23,5,21],[370,-23,4,21],[396,-22,5,18]]
 ]
@@ -131,8 +131,15 @@ const eighteenthTraps=sections([
   [[14.17,-7.68,2.76],[14.31,-12.45,2.47],[15.07,-15.1,1.98]]
 ])
 
+// Two separate fairway bunkers with a tongue of turf between them.
+const sixteenthBank=sections([
+  [[9.63,236.23,3.68],[10.72,238.9,4.47],[13.68,240.21,4.22],[16.24,240.44,4.16],[17.82,239.07,2.93]],
+  [[27.18,229.12,3.54],[26.71,233.12,4.52],[31.5,233.37,3.17]]
+])
+
 const sixteenthTraps=sections([
-  [[-12,-21,3.7],[-8,-20,4.5],[-4,-19.6,4.2],[1.7,-20.9,4.5],[5.6,-22,3.68],[9,-20,4.1],[11,-16,3.7],[10,-11,2.4]],
+  [[-14.2,-22,3.7],[-8,-21.1,4.5],[-4,-21.6,4.6],[.7,-22.5,4.2],[4.6,-21,3.48],[9,-20,4.1],[11,-16,3.7],[10,-11,2.4]],
+  [[6.35,-31.63,2.86],[9.81,-31.17,3.57],[13.25,-28.6,3.87],[17.53,-28.1,3.15],[19,-25.1,2.6]],
   [[-11,-7.6,2.8],[-10,-6.5,3.2],[-10,-4,2.5]],
   [[-3.1,10.7,1.78],[.1,10.97,2.23],[3.4,12.3,2.45],[5.1,11,2.96],[7.14,12.54,1.62]]
 ])
@@ -286,7 +293,7 @@ export class Course {
     this.sun = new Vector3(Math.sin(bearing*Math.PI/180),.328,-Math.cos(bearing*Math.PI/180)).normalize()
     // The inland eleventh and fourteenth have distant ocean views.
     // Keep the water plane below both tees, even on the reverse view.
-    this.sea = [0,0,0,-14,-20,-17,-20,-24,-31,-18,-10,0,0,-8,0,0,-10,-5][number-1]
+    this.sea = [0,0,0,-14,-20,-17,-20,-24,-31,-18,-10,0,0,-8,0,-23,-10,-5][number-1]
     this.bunkers = [
       ...drives[number-1].map(([d,x,w,l])=>[this.center(d)+x,d,w,l]),
       ...traps[number-1].map(([x,d,w,l])=>[turn+x,this.length+d,w,l]),
@@ -498,6 +505,12 @@ export class Course {
   }
 
   shore(x,d) {
+    if(this.number===16){
+      // The inlet and the pier lie beyond the left boundary of play.
+      const cove=x+105-53*smooth(299,440,d)+2.8*Math.cos(.074*d)
+      const bay=416-d+.32*(x+56)+2.54*Math.cos(.135*x)
+      return Math.max(Math.min(cove,bay),Math.min(99-Math.abs(x-this.center(d)),this.length+70-d))
+    }
     if (!this.coast) return 999
     const t = d/this.length
     const offset = x-this.center(d)
@@ -678,7 +691,10 @@ export class Course {
       const X=x-this.turn,D=d-this.length
       best=contourSand(eighteenthTraps,.833*X+.554*D,-.554*X+.833*D)
     }
-    if(this.number===16&&Math.abs(d-this.length)<32&&Math.abs(x-this.turn)<32){
+    if(this.number===16&&d>216&&d<257&&x> -4&&x<44){
+      best=contourSand(sixteenthBank,x,d,.081)
+    }
+    if(this.number===16&&Math.abs(d-this.length)<50&&Math.abs(x-this.turn)<32){
       const X=x-this.turn,D=d-this.length
       best=contourSand(sixteenthTraps,.84*X-.543*D,.543*X+.84*D)
     }
@@ -766,6 +782,12 @@ export class Course {
   cut(x,d) {
     let edge=Math.min(this.teeEdge(x,d),Math.max(12-d,d-this.length,
       Math.abs(x-this.center(d))-this.width(d)))
+    if(this.number===16&&d>178&&d<285){
+      const centre=this.center(d),width=this.width(d)
+      const corner=smooth(178,225,d)*smooth(285,258,d)
+      const right=5.42+.0046*(d-249)**2
+      edge=Math.max(centre-width-14.5*corner-x,x-centre-width+corner*(centre+width-right))
+    }
     if(this.number===2&&d>147&&d<334){
       const room=smooth(147,222,d)*smooth(334,279,d)
       const centre=this.center(d),width=this.width(d)
@@ -823,7 +845,7 @@ export class Course {
 
   path(d) {
     if(this.number===17)return 39+17*smooth(50,95,d)
-    if(this.number===16)return this.center(d)+7.8+23*smooth(21,174,d)
+    if(this.number===16)return this.center(d)+7.8+23*smooth(21,174,d)+8.1*smooth(160,230,d)*smooth(326,257,d)
     if(this.number===15)return this.center(d)+18.41+17.4*smooth(15,91,d)
 
     if(this.number===14)return this.center(d)-9-23*smooth(9,122,d)-11*smooth(205,304,d)

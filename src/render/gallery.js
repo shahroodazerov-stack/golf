@@ -267,6 +267,37 @@ function standBoard(){
 }
 
 function sixteenthGallery(scene,c,far,rng){
+  // The pier and shoreline fence sit behind the row of pines on
+  // the left. Batch the timbers and rails into the same two draws.
+  const coast=new T.Group()
+  const pier=new T.Group()
+  coast.add(pier)
+  pier.position.set(-118,-17.5,-475)
+  pier.rotation.y=.626
+  const wood=0x766e5d,rail=0xafafa6
+  box(pier,wood,0,-.5,53,6.5,1,106)
+  for(const side of [-1,1]){
+    box(pier,rail,side*3.1,1,53,.16,.14,106)
+    for(let d=0;d<=106;d+=4.25){
+      box(pier,wood,side*2.94,-3.31,d,.57,7.8,.57)
+      box(pier,rail,side*3.1,.5,d,.12,1,.12)
+    }
+  }
+  box(pier,rail,0,1.57,4,4.3,3.14,3.7)
+  box(pier,wood,0,3.12,4,5.7,.31,4.7)
+  box(pier,rail,-2.9,4.21,1,.23,8.5,.26)
+  for(let x=-61;x<16;x+=2.5){
+    const d=309+.43*(x+40)+3.8*smooth(-5,18,x),y=c.height(x,-d)
+    box(coast,wood,x,y+.22,-d,2.91,1.37,.27).rotation.y=.406
+    box(coast,rail,x,y+.924,-d,2.91,.071,.35).rotation.y=.406
+    box(coast,rail,x,y+.43,-d+.153,.145,1.23,.14)
+  }
+  for(const [x,d,w] of [[-18,423,19],[6,429,25],[81,407,28],[91,390,25]]){
+    const y=c.height(x,-d)
+    box(coast,rail,x,y+2,-d,w,5,13)
+    box(coast,wood,x,y+4.53,-d,w+1.12,.53,14)
+    for(let i=1;i<w-1;i+=3)box(coast,wood,x+i-w*.5+.63,y+2.76,6.5-d,1.53,1.82,.28)
+  }
   const board=standBoard(),point=(u,v)=>[c.turn+.84*u+.543*v,c.length-.543*u+.84*v]
   function fan(u,v){
     const [x,d]=point(u,v)
@@ -291,9 +322,9 @@ function sixteenthGallery(scene,c,far,rng){
   }
   const [x,d]=point(20.45,-9.3)
   grandstand(scene,far,rng,x,c.rise-.53,-d,-2.139,33.45,7,board)
-  const [tx,td]=point(-5.68,24.47)
+  const [tx,td]=point(-3.87,23.6)
   scoringTower(scene,c,tx,td,-.48,16,1.04)
-  const logo=sponsorSign()
+  const logo=sponsorSign(true)
   const [lx,ld]=point(-10.81,-28.03)
   const letters=mesh(scene,new T.PlaneGeometry(7.42,2.13),logo,lx,c.rise+.47,-ld)
   letters.rotation.y=2.423
@@ -307,7 +338,10 @@ function sixteenthGallery(scene,c,far,rng){
   for(let i=0;i<5;i++){
     const post=box(scene,0xc6c6bb,lx-2.7+i*1.33,c.rise-1.43,-ld-2.17+i*1.16,.069,3.82,.08)
     post.rotation.y=2.423
+    const brace=box(coast,rail,lx-3.15+i*1.33,c.rise-1.36,-ld-1.62+i*1.16,.062,3.87,.082)
+    brace.rotation.set(.36,2.423,0,'YXZ')
   }
+  mergeStructures(scene,coast)
   hospitality(scene,c,c.turn-24.6,c.length+47.3,13)
   hospitality(scene,c,c.turn+57.7,c.length+6.1,17.1)
   hospitality(scene,c,c.turn+58.63,c.length-1.39,13.7)
@@ -448,6 +482,7 @@ export function gallery(scene,c,models,shade){
     const side=c.coast===1 || c.number===13?-1:1
     const rope=c.number===1?c.path(d)-2.3-rng()*.89:c.center(d)+side*(c.width(d)+4.9+rng()*1.8)
     if(c.number===2&&d>170&&d<311)continue
+    if(c.number===16&&d>190)continue
     fan(rope,d,-side*1.73)
     if(c.number===1 && d>190){
       if(rng()>.19)fan(rope-.64,d+.34,-1.32)
@@ -741,7 +776,18 @@ export function gallery(scene,c,models,shade){
     }
   }
   if(c.number===18)finalGallery(scene,c,far,rng)
-  if(c.number===16)sixteenthGallery(scene,c,far,rng)
+  if(c.number===16){
+    const pick=random(16509)
+    for(let j=0;j<3;j++){
+      for(let d=238.8;d<290;d+=.56+.31*pick()){
+        if(pick()<.2+.17*j||d>256&&d<259||d>270&&d<272)continue
+        const x=29.8+1.41*Math.cos(.24*d)+.9*j+.46*pick()+6.8*smooth(257,279,d)
+        if(c.sand(x,d)<.47)continue
+        fan(x,d,-1.53+.56*pick())
+      }
+    }
+    sixteenthGallery(scene,c,far,rng)
+  }
   if(c.number===15)fifteenthGallery(scene,c,models,rng,far,time,cheer,shade)
   let teeStand,greenStand
   if(c.number===17){
@@ -1309,10 +1355,24 @@ function scoringTower(scene,c,x,d,angle,number,scale=1){
   }
 }
 
-function sponsorSign(){
+function sponsorSign(curved=false){
   const logo=signage(1024,300,g=>{
     g.fillStyle='#fffcf4'
-    for(let i=-3;i<=3;i++){
+    if(curved){
+      g.save()
+      g.beginPath()
+      g.arc(146,150,142,0,2*Math.PI)
+      g.clip()
+      g.fillRect(0,0,291,300)
+      g.globalCompositeOperation='destination-out'
+      for(let j=0;j<6;j++){
+        g.beginPath()
+        g.ellipse(164,-141,333,182+j*47,-.161,0,Math.PI)
+        g.lineWidth=18+j*1.4
+        g.stroke()
+      }
+      g.restore()
+    }else for(let i=-3;i<=3;i++){
       const w=Math.sqrt(141**2-(i*39)**2)
       g.beginPath()
       g.ellipse(146,150+i*39,w,13,-.045,0,Math.PI*2)
