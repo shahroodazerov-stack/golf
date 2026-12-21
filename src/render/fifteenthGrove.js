@@ -100,6 +100,21 @@ export function fifteenthTrees(c){
   add(13.65,-14.61,7.64,8.19,3,.19)
   add(18.13,-25.65,9.71,11.24,5,.34)
   add(25.84,-23.08,8.44,8.4,0,.29)
+  // Tall crowns bracket the tee vista. Keep the trunks beyond
+  // each edge of the downhill fairway and short of the cart path.
+  for(const [x,d,h,w,tile] of [
+    [-11.42,78,11.36,19.05,2],[-14.4,76.1,11.74,10.42,4],
+    [-16.28,59.7,9.35,10.2,0],[-12.42,50.9,7.7,8.7,6],
+    [6.34,83.1,10.37,16.8,0],[12.26,93.52,10.7,7.95,2],
+    [10.49,65.56,7.38,7.84,4],[11.36,74.3,8.7,7.11,3],
+    [15.3,54.4,8.6,8.12,7],[14.26,61.13,9.21,7.6,0],
+    [13.17,50.44,8.43,8.67,1],
+    [-13.95,91.4,10.52,17.1,6],[8.61,98.51,11.57,17.6,4],
+    [5.64,77.45,9.41,16.81,6],[-11.24,66,8.86,15.1,0],
+    [-27.33,469,16.73,14.5,3],
+    [-48.7,243.11,16.03,6.75,5],[-47.66,255.42,15.92,7.21,2],
+    [-54.12,289.56,17.42,10.54,0]
+  ])add(x,d,h,w,tile,x< -40?.224:.145)
   return trees
 }
 
@@ -124,7 +139,7 @@ export function fifteenthGrove(scene,c,shade){
       float backlit=smoothstep(.5,.89,normalize(eye).z);
       float warm=backlit*(1.-distant);
       tint=instanceColor*(.79+.28*uv.y)*vec3(1.12+.27*warm,1.21-.125*warm,1.56+.28*warm)*(1.57-.44*backlit);
-      haze=(.036+.139*distant)*(.43+.57*backlit)+.101*warm*smoothstep(.31,.96,instanceColor.g);
+      haze=(.019+.086*distant)*(.43+.57*backlit)+.101*warm*smoothstep(.31,.96,instanceColor.g);
     }`,new T.Vector3(.184,.207,.12))
 
   const near=canopy(17702)
@@ -132,7 +147,7 @@ export function fifteenthGrove(scene,c,shade){
     near.sycamore(new T.Vector3(x,c.height(x,-d),-d),h,w)
     if(d>0)shade.shadow(x,-d,h,w*.42)
   }
-  for(const [x,d,h,w] of [[11.68,263.88,17.73,9.47],[18.61,261.18,16.14,8.6]]){
+  for(const [x,d,h,w] of [[16.68,263.88,15.73,9.47],[21.61,261.18,16.14,8.6]]){
     near.pine(new T.Vector3(x,c.height(x,-d),-d),h,w,{density:37,light:.54,tint:1.06})
     shade.shadow(x,-d,h,w*.48)
   }

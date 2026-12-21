@@ -96,8 +96,19 @@ export function courseLight(light,r,cue,player){
     light.target.position.copy(r.predicted.position)
     light.position.copy(direction).multiplyScalar(72).add(light.target.position)
   }
-  if(hole===15&&nearPin){
-    direction.set(-.115,.342,-1).normalize()
+  if(hole===15&&r.type==='Chip'){
+    direction.set(.483,.35,-1).normalize()
+    light.intensity=6.29
+    light.position.copy(direction).multiplyScalar(72).add(light.target.position)
+  }else if(hole===15&&r.putt){
+    direction.set(-.29,.302,-1).normalize()
+    light.intensity=6.14
+    light.position.copy(direction).multiplyScalar(72).add(light.target.position)
+  }else if(hole===15&&nearPin){
+    direction.set(-.114,.249,-1).normalize()
+    // The lens opens as the camera settles over the rough.
+    const settle=r.state==='result'?smooth(.24,2.28,r.elapsed):0
+    light.intensity=6.22+2.77*settle
     light.position.copy(direction).multiplyScalar(72).add(light.target.position)
   }
   const span=cue?.name==='lastGreen'?31:hole===15&&nearPin?24:11

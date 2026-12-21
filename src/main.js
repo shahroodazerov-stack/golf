@@ -195,7 +195,9 @@ function renderView(showOverlay){
     const backlit=c.number===15&&r.type!=='Chip'&&!afterPitch
     const finalExposure=r.tapIn?1.21:r.putt?(v>0?.23:.186):r.lie==='Tee Box'?.146:.321
     if(onPeninsulaTee(r))golfer.setExposure(.815/(1-.48*teeAdaptation(r)),.51)
-    else golfer.setExposure(openingReaction?(inShade?.514:.98):c.number===18?finalExposure:ace?.94:c.number===17?.57:finish?.94:c.number===16?(r.type==='Chip'?.96:r.lie==='Tee Box'?.49:.26):downNinth?.344:backlit?.203:c.number===15?(r.type==='Chip'?1.14:1.01):c.number===14?(r.lie==='Tee Box'?.23:.52):c.number===11&&!r.putt?.49:c.number===6&&r.lie==='Tee Box'?.069:c.number===3?(r.lie==='Tee Box'?.356:r.lie==='Fairway'?.198:.115):shade?.072:1)
+    // A backlit player still casts a shadow across the short grass.
+    else if(backlit)golfer.setExposure(r.putt?.162:.119,1.06,true)
+    else golfer.setExposure(openingReaction?(inShade?.514:.98):c.number===18?finalExposure:ace?.94:c.number===17?.57:finish?.94:c.number===16?(r.type==='Chip'?.96:r.lie==='Tee Box'?.49:.26):downNinth?.344:c.number===15?(r.type==='Chip'?1.14:1.01):c.number===14?(r.lie==='Tee Box'?.23:.52):c.number===11&&!r.putt?.49:c.number===6&&r.lie==='Tee Box'?.069:c.number===3?(r.lie==='Tee Box'?.356:r.lie==='Fairway'?.198:.115):shade?.072:1)
   }
   const onBank=courseLight(light,r,cue,player)
   if(c.number===1){

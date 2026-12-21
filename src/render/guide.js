@@ -53,8 +53,8 @@ export class Tracer {
         const d=Math.hypot(p.x-r.origin.x,p.z-r.origin.z)
         const t=Math.min(1,d/carry)
         const chord=r.origin.y+t*(r.targetPoint.y-r.origin.y)
-        const bend=(r.hole===18?(tee?.046:.037):r.hole===16?(tee?-.014:-.026):r.hole===15?.021:r.hole===13?(tee?-.019:.013):r.hole===11?.005:-.037)*d*Math.sin(Math.PI*Math.sqrt(t))
-        p.y-=(r.hole===18?(tee?.408:.48):r.hole===16?(tee?.48:.44):r.hole===15?(tee?.8:.55):r.hole===13?(tee?.89:.24):r.hole===11?.535:.36)*Math.max(0,p.y-chord)
+        const bend=(r.hole===18?(tee?.046:.037):r.hole===16?(tee?-.014:-.026):r.hole===15?(tee?-.004:-.011):r.hole===13?(tee?-.019:.013):r.hole===11?.005:-.037)*d*Math.sin(Math.PI*Math.sqrt(t))
+        p.y-=(r.hole===18?(tee?.408:.48):r.hole===16?(tee?.48:.44):r.hole===15?(tee?.014:r.type==='Chip'?.55:.12):r.hole===13?(tee?.89:.24):r.hole===11?.535:.36)*Math.max(0,p.y-chord)
         p.x+=bend*Math.cos(r.aim)
         p.z+=bend*Math.sin(r.aim)
         return p
@@ -82,15 +82,18 @@ export class Tracer {
     // through the first rebound and fades around the second.
     const green=chase&&r.hole===17&&reverseView(r)&&!r.replay?.highlight
     const reverse=chase&&r.hole!==17&&reverseView(r)
+    // On fifteen the cyan tracer follows the first high return,
+    // then disappears while the ball comes back down to the grass.
+    const crossing=reverse&&r.hole===15
     if(chase){
       // The reverse tracer fades at the pitch mark. Leave the ball
       // free to rebound away from the end of the line.
-      if(reverse&&r.ball.landing){
+      if(reverse&&!crossing&&r.ball.landing){
         const stop=points.lastIndexOf(r.ball.landing)+1
         points=points.slice(Math.max(0,stop-64),stop)
       }else{
         // Include the ball itself between the trail's distance samples.
-        points=points.slice(reverse?-64:green?-40:bank?-37:-12)
+        points=points.slice(crossing?-49:reverse?-64:green?-40:bank?-37:-12)
         if(r.ball.position&&points.at(-1)?.distanceToSquared(r.ball.position)>1e-8)points.push(r.ball.position)
       }
     }
@@ -98,14 +101,15 @@ export class Tracer {
     this.mesh.visible=!(r.type==="Chip" && live && r.ball.bounces) && r.state!=='result' && !r.scout && !r.putt && count>1
     if(r.replay?.frame>=36959&&r.replay.frame<37222||r.replay?.frame>=15739&&r.replay.frame<16053||r.replay?.frame<292||r.replay?.frame>=8312&&r.replay.frame<8634)this.mesh.visible=false
     const lob=r.hole===16&&r.club?.index===12&&r.type==='Full'
-    if((r.hole===17||wedge||lob)&&r.state==='swing'&&r.swingTime>-.03)this.mesh.visible=false
+    if((r.hole===17||wedge||lob||r.hole===15&&r.type==='Pitch')&&r.state==='swing'&&r.swingTime>-.03)this.mesh.visible=false
     if(!this.mesh.visible)return
     const age=live&&r.ball.bounces?r.ball.time-r.ball.firstBounce:0
     // The short blue tail fades on the descent to the fairway.
     // Clear the pitch mark before the first skip.
     const bankDrive=chase&&(r.hole===9||r.hole===13)&&r.club?.index===0&&r.lie==='Tee Box'&&r.predicted.firstBounce!=null
     const wood=chase&&r.hole===16&&r.club.index===1&&r.lie==='Tee Box'
-    const fade=reverse&&r.hole===14?smooth(.08,.37,age):wood?smooth(.12,.57,age):bankDrive?smooth(-1.04,-.78,r.ball.time-r.predicted.firstBounce):green?smooth(.64,1.36,age):reverse?smooth(.28,1.72,age):bank?smooth(.58,.95,age):0
+    const crossingLight=crossing?smooth(-.53,-.17,r.ball.time-r.predicted.firstBounce):0
+    const fade=crossing?smooth(.81,1.25,age):reverse&&r.hole===14?smooth(.08,.37,age):wood?smooth(.12,.57,age):bankDrive?smooth(-1.04,-.78,r.ball.time-r.predicted.firstBounce):green?smooth(.64,1.36,age):reverse?smooth(.28,1.72,age):bank?smooth(.58,.95,age):0
     const splash=r.type==='Splash'&&live
     const tail=splash&&r.replay?.highlight?Math.max(2,23-Math.floor(Math.max(0,r.ball.time-1.32)*15)):9
     const start=!chase&&splash?Math.max(0,count-tail):0
@@ -128,9 +132,10 @@ export class Tracer {
       const depth=eye.length()
       const near=full?1-smooth(6,72,depth):0
       const close=green?smooth(26,13,depth):0
-      const w=depth*(green?.0011+.0013*close:teeReplay?.00056+.00044*near:full?.00068+.00225*near:reverse?.00158:bank?.00242:chase?.00096:.0025-.0016*f)
+      const w=depth*(crossing?.00189:green?.0011+.0013*close:teeReplay?.00056+.00044*near:full?.00068+.00225*near:reverse?.00158:bank?.00242:chase?.00096:.0025-.0016*f)
       let alpha=chase?.66*f*(1-fade):live?.33+.38*f:.63-.43*f
-      if(reverse)alpha*=r.hole===14?.44:.74
+      if(crossing)alpha=(.21+.44*f)*smooth(.14,.44,f)*(1-fade)*crossingLight
+      else if(reverse)alpha*=r.hole===14?.44:.74
       if(green)alpha=(.2+.36*close)*smooth(.08,.57,f)*smooth(35,23,depth)*(1-fade)
       if(preview){
         const fno=r.replay.frame
@@ -148,11 +153,16 @@ export class Tracer {
       if(!live&&r.hole===14&&r.club.index===1&&r.state==='swing'){
         alpha*=1-smooth(-.116,0,r.swingTime)
       }
+      if(!live&&r.replay&&r.hole===15){
+        if(r.type==='Chip')alpha*=.31
+        if(r.type==='Pitch')alpha*=.79*(1-smooth(.07,.31,f))
+        if(r.lie==='Tee Box')alpha*=.84
+      }
       if(teeReplay)alpha=.072+.105*smooth(16,56,depth)
       dir.subVectors(points[Math.min(j+1,count-1)],points[Math.max(j-1,0)]).cross(eye).setLength(w)
       for(let sign of [-1,1]){
         this.vertices.set([p.x+dir.x*sign,p.y+dir.y*sign,p.z+dir.z*sign],offset*3)
-        this.colors.set(full?[.007,.157+.134*near,.225+.238*near,alpha]:
+        this.colors.set(crossing?[.007,.154+.084*f,.219+.18*f,alpha]:full?[.007,.157+.134*near,.225+.238*near,alpha]:
           [.018,.38,.67,alpha],offset*4)
         offset++
       }

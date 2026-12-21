@@ -22,8 +22,10 @@ export function backBank(c,rng){
   for(let row=0;row<3;row++){
     for(let col=0;col<44;col++){
       const u=-11.49+.671*col+.291*(row%2)+.097*(rng()-.5)
-      const crest=Math.max(5.64,8.51+.336*u-.007*u*u)
-      const clearance=1.96*smooth(2.62,.17,Math.abs(u-2.09))
+      const crest=Math.max(5.64,8.32+.335*u-.007*u*u)
+      // Behind the short side the rope curves around the collar,
+      // leaving space for a full rehearsal stroke from light rough.
+      const clearance=2.44*smooth(4.69,.93,Math.abs(u-1.19))
       const spread=.185+.438*smooth(1.9,4.1,Math.abs(u-1.27))
       const d=c.length+crest+clearance+row*.836+rng()*spread
       const x=c.turn+u,z=-d
@@ -40,7 +42,7 @@ export function backBank(c,rng){
 // supports all use the same reference point, the centre of the front rail.
 export const teeSeats={tee:true,x:-.61,y:.995,z:10.19,yaw:Math.PI,rows:7,sections:[8,8],aisle:3.05,pitch:.65,rise:.418,depth:.887,rail:.796}
 export function fifteenthSeats(c){
-  return {x:c.turn-17.27,y:c.rise+1.16,z:-c.length+6.21,yaw:1.674,rows:7,sections:[12,13,10,9],aisle:1.36,pitch:.685,rise:.397,depth:.858,rail:1.02}
+  return {x:c.turn-18.6,y:c.rise+1.3,z:-c.length+4.31,yaw:1.61,rows:5,sections:[13,14,11,10],aisle:1.36,pitch:.685,rise:.397,depth:.858,rail:1.02}
 }
 
 const saluteStyles=[

@@ -212,13 +212,14 @@ export class Golfer {
     this.root.add(this.club)
   }
 
-  setExposure(value,lower=1){
-    if(this.exposure===value&&this.lowerExposure===lower)return
+  setExposure(value,lower=1,cast=value>.26){
+    if(this.exposure===value&&this.lowerExposure===lower&&this.cast===cast)return
     this.exposure=value
     this.lowerExposure=lower
+    this.cast=cast
     this.root.traverse(child=>{
       if(!child.material?.color)return
-      child.castShadow=value>.26
+      child.castShadow=cast
       const m=child.material
       // A mirror-like shaft still reflects open sky when the player is in shade.
       if(m.userData.reflectsSky)return

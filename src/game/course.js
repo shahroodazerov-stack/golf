@@ -43,7 +43,7 @@ const drives = [
   [],
   [],
   [[220,-24,4.2,5.9],[243,14.19,4.12,2.7],[247.9,19.31,1.48,1.18],[251,26.41,3.17,2.25],[256.43,31.12,4.21,4.29],[281,38.91,4.72,7.66]],
-  [[252,-21,4.6,8],[264,-21,4.16,5.2],[268,-12,3.7,8.1],[276,-21,4.2,4.1],[285,-19,4.6,5.22],[292,-19,3.8,4.8],[324,12,5,5.5]],
+  [[249,-20,4.6,8],[261,-21,4.16,5.2],[264,-11,3.45,7.45],[274,-20,4.2,4.1],[284,-17,4.6,5.22],[291,-17,3.8,4.8],[324,19.5,4.78,6.3]],
   [],
   [],
   [[222,21,6,9],[265,23,7,6],[334,-21,4,19],[352,-23,5,21],[370,-23,4,21],[396,-22,5,18]]
@@ -839,6 +839,7 @@ export class Course {
 
   teeEdge(x,d) {
     if(this.number===1)return teeMargin(x,d)
+    if(this.number===15)return Math.hypot(x,.563*(d-1.16))-3.72
     if(this.number===3)return Math.hypot(x,.72*(d-1.26))-3.51
     return Math.max(Math.abs(x)-3.9, Math.abs(d-1.15)-4.85)
   }
@@ -1285,8 +1286,19 @@ export class Course {
         +.061*Math.max(0,Math.abs(side)-16)
       surround+=(shelf-surround)*smooth(101,233,d)
       const bank=this.rise+.016*u-.013*v+.88*smooth(5,12,v)+.18*grain
+      // The hollow below the green exposes the left bunker
+      // from the fairway. The back bank shades
+      // the green without raising a second ridge across the approach.
+      const left=smooth(4,-13,u)
+      const approach=smooth(-6,-21,v)
       surround+=(bank-surround)*smooth(53,24,Math.hypot(u,v))
-      surround+=.11*Math.max(0,side-1.85)*smooth(75,14,d)-1.3*smooth(5,16,d)*smooth(64,28,d)
+      surround-=(1.42+1.01*left)*approach*smooth(-49,-22,v)*smooth(38,23,Math.abs(u))
+      surround-=.51*smooth(3,9,u)*smooth(21,14,u)*smooth(-22,-10,v)*smooth(2,-5,v)
+      surround-=.55*smooth(-1,-12,u)*smooth(-24,-13,u)*smooth(-32,-20,v)*smooth(1,-12,v)
+      surround-=1.36*smooth(302,318,d)*smooth(341,328,d)*smooth(-11,-23,side)
+      const mound=.94*smooth(4.6,12,side)*smooth(35,21,side)
+      const lawn=smooth(7,14,d)*smooth(113,48,d)
+      surround+=.11*Math.max(0,side-1.85)*smooth(75,14,d)+(.31+mound)*lawn
     }
     if(this.number===14){
       const across=.889*u-.458*v,along=.458*u+.889*v

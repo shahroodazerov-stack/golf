@@ -82,9 +82,9 @@ export const openingSky = /* glsl */ `
 // Low, late sunlight on the fifteenth. The small rise in the visible
 // disk is shared with the lens flare, independent of the shadow camera.
 export const fifteenthSun = /* glsl */ `
-  normalize(sun + vec3(-.003,
-    mix(.032 + .033 * smoothstep(22., 292., -cameraPosition.z), -.036,
-        smoothstep(.165, .226, sun.y)), 0.) * (1. - smoothstep(.236, .30, sun.y)))
+  normalize(mix(mix(vec3(-.1094,.2435,-1.),vec3(-.0834,.2508,-1.),
+    smoothstep(33.,281.,-cameraPosition.z)),mix(vec3(-.1283,.2229,-1.),vec3(-.102,.185,-1.),
+    smoothstep(318.,352.,-cameraPosition.z)),smoothstep(291.,307.,-cameraPosition.z)))
 `
 
 export const fifteenthSky = /* glsl */ `
@@ -92,20 +92,26 @@ export const fifteenthSky = /* glsl */ `
   vec3 fifteenthDaylight(vec3 dir) {
     float h = max(0., dir.y);
     float facing = 1. - smoothstep(-.87, -.14, dir.z);
-    vec3 clear = vec3(.044, .138, .248) + vec3(.54, .58, .464)
+    vec3 clear = vec3(.016, .064, .131) + vec3(.59, .612, .58)
       * exp(-h * vec3(5.3, 4.1, 2.58));
-    clear += facing * vec3(.033, .049, .036) * exp(-2.2*h);
+    clear += facing * vec3(.105, .163, .091) * exp(-2.2*h);
+    clear += vec3(.012,.061,.076) * smoothstep(.03,.33,h) * (1.-facing);
     float elevation = asin(clamp(dir.y, -1., 1.));
-    if (dir.z > -.42) {
+    vec3 western = clear;
+    if (dir.z > -.58) {
       vec2 a = vec2(atan(dir.x, dir.z), elevation);
-      float side = .13 * cirrus((a - vec2(-.227, .119)) / vec2(.368, .029))
+      float side = .56 * cirrus((a - vec2(-.763, .114)) / vec2(.27, .034))
+                 + .66 * cumulus((a - vec2(-1.806, .238)) / vec2(.082, .062))
+                 + .52 * cumulus((a - vec2(-1.652, .212)) / vec2(.085, .037))
+                 + .27 * cirrus((a - vec2(-.227, .119)) / vec2(.368, .029))
                  + .34 * cirrus((a - vec2(-1.096, .28)) / vec2(.149, .049))
                  + .38 * cirrus((a - vec2(-1.3, .336)) / vec2(.318, .028))
                  + .67 * cumulus((a - vec2(-1.41, .228)) / vec2(-.072, .055))
                  + .55 * cumulus((a - vec2(-1.51, .197)) / vec2(.097, .062));
-      return mix(clear, vec3(.673, .624, .545), min(side, .79));
+      western = mix(clear, vec3(.673, .624, .545), min(side, .79));
+      if(dir.z > -.26) return western;
     }
-    float shift = .033 * smoothstep(22., 292., -cameraPosition.z);
+    float shift = .053 - .019 * smoothstep(22., 292., -cameraPosition.z);
     vec2 a = vec2(atan(dir.x, -dir.z), elevation - shift);
     float veil = .32 * cirrus((a - vec2(-.513, .183)) / vec2(.147, .03))
                + .49 * cirrus((a - vec2(-.062, .26)) / vec2(.155, .05))
@@ -119,10 +125,11 @@ export const fifteenthSky = /* glsl */ `
                 + .97 * cumulus((a - vec2(.21, .099)) / vec2(-.137, .025))
                 + 1.11 * cumulus((a - vec2(.306, .069)) / vec2(.078, .045));
     float scatter = (1. - smoothstep(.27, .61, abs(a.x - .03))) * smoothstep(.036, .242, h);
-    clear += scatter * vec3(.093, .061, .043);
+    clear += scatter * vec3(.117, .096, .075);
     vec3 sky = mix(clear, vec3(.838, .812, .777), min(veil + tufts, .85));
-    float mist = facing * smoothstep(.184, .31, sun.y);
-    return mix(sky, vec3(.872, .943, .931), .66 * mist) + .076 * mist * cirrus((a - vec2(-.404, .066)) / vec2(.318, .025));
+    float mist = facing * smoothstep(.305, .349, sun.y);
+    sky = mix(sky, vec3(.872, .943, .931), .66 * mist) + .076 * mist * cirrus((a - vec2(-.404, .066)) / vec2(.318, .025));
+    return mix(sky, western, smoothstep(-.58, -.26, dir.z));
   }
 `
 

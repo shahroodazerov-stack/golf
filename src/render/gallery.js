@@ -189,6 +189,14 @@ function hospitality(scene,c,x,d,width,levels=1) {
 
 // Spectators form two ropes behind the green. Limit dynamic shadows to
 // this group so the low sun reaches the turf between the spectators.
+// Leave one metre of grass along the scalloped bunker edge. Calculate
+// the outer rows from the same rope so they never converge inside a bay.
+export function fifteenthRope(c,d,row){
+  let x=c.turn-23.4
+  for(let k=0;k<20&&c.sand(x,d)<1.05;k++)x-=.38
+  return x-row*.76
+}
+
 function fifteenthGallery(scene,c,models,rng,far,time,cheer,shade){
   const crowd=backBank(c,rng)
   function addFan(x,d,yaw){
@@ -200,46 +208,69 @@ function fifteenthGallery(scene,c,models,rng,far,time,cheer,shade){
       const x=c.turn+19.29+j*.71+.44*rng(),d=c.length-27.7+.65*i
       if(rng()>.27)addFan(x,d,-1.46)
     }
-    for(let i=0;i<92;i++){
-      const x=c.turn-24.8-j*.71-rng()*.28,d=246+.664*i
+    for(let i=0;i<124;i++){
+      const d=218.4+.665*i
+      const x=fifteenthRope(c,d,j)-rng()*.18
       if(rng()>.21)addFan(x,d,1.4)
     }
     for(let i=0;i<75;i++){
       const x=c.turn-19.2+i*.64,d=c.length+29.28+j*.82+rng()*.57
-      if(rng()>.17)addFan(x,d,.17)
+      if(rng()>.57)addFan(x,d,.17)
     }
   }
   people(scene,crowd,models[1],rng,time,cheer,true)
   const structures=new T.Group()
-  const white=0xf3f1ea,steel=0x9ba6ad,glass=0x424d57
+  const white=0xd8e0e8,steel=0x9ba6ad,glass=0x4d6271
   const board=standBoard()
-  function pavilion(x,d,length,base){
+  board.color.setRGB(.69,.8,.95)
+  function pavilion(x,d,length,base,lower=false){
+    const angle=lower?.26:0
+    const scale=lower?1.22:1.19
+    const reach=lower?1:4.45
+    const span=length-2*reach
     const frame=new T.Group()
     frame.position.set(x,base,-d)
+    frame.rotation.y=angle
+    frame.scale.y=scale
     structures.add(frame)
-    box(frame,white,-5,.34,0,10,4.26,length)
-    box(frame,glass,-6,4.62,0,7.84,4.54,length-2)
+    box(frame,white,-5,.16,0,10,4.62,length)
+    box(frame,glass,-6,4.42,0,7.84,4.06,span)
+    // Cross ribs and end walls under a low pitched canvas roof.
     for(const side of [-1,1]){
-      const roof=box(frame,white,-6+side*2.09,7.39,0,4.57,.17,length-1.34)
-      roof.rotation.z=-side*.276
-      box(frame,white,-6,6.92,side*(length*.5-1),7.92,.31,.09)
-      for(let k=0;k<5;k++)box(frame,white,-6,7.13+k*.18,side*(length*.5-1),7.64-1.48*k,.21,.072)
-      for(let i=0;i<5;i++)box(frame,white,-2.14-i*1.94,4.63,side*(length*.5-.98),.113,4.55,.11)
+      const roof=box(frame,white,-6+side*2.09,7.13,0,4.61,.135,span+.56)
+      roof.rotation.z=-side*.344
+      for(let z=-span/2;z<=span/2+.01;z+=span/Math.ceil(span/4.54)){
+        const rib=box(frame,steel,-6+side*2.09,7.216,z,4.61,.086,.143)
+        rib.rotation.z=-side*.344
+      }
+      const end=side*(span*.5+.07)
+      for(let k=0;k<9;k++)box(frame,white,-6,6.46+k*.166,end,8.39-.912*k,.19,.072)
+      box(frame,white,-6,4.47,end,7.93,4.11,.084)
+      if(!lower)box(frame,glass,-3.42,4.33,end+.07*side,2.57,3.78,.087)
     }
     for(let i=0;i<=length;i++){
       const z=i-length/2
-      if(i>0&&i<length&&i%3===1)box(frame,white,-2.07,4.63,z,.12,4.64,.12)
+      if(Math.abs(z)<span/2&&i%3===1)box(frame,white,-2.07,4.42,z,.12,4.12,.12)
       box(frame,steel,-.08,3.019,z,.053,1.12,.056)
-      if(rng()<.83)far.push({x:x-.51-rng()*.39,y:base+2.47,z:z-d,yaw:1.52})
+      if(rng()<.67){
+        const p=frame.localToWorld(new T.Vector3(-.51-rng()*.39,2.47,z))
+        far.push({x:p.x,y:p.y,z:p.z,yaw:1.52+angle,exposure:lower?.86:.5})
+      }
     }
     for(const y of [2.62,3.55])box(frame,steel,-.08,y,0,.068,.063,length)
-    for(const y of [3.78,4.57,6.83])box(frame,white,-2.05,y,0,.11,.078,length-2)
-    const wall=mesh(scene,new T.PlaneGeometry(length,2.34),board,x+.017,base+1.23,-d)
-    wall.rotation.y=Math.PI/2
+    for(const y of [2.88,4.65,6.39])box(frame,white,-2.05,y,0,.11,.078,span)
+    if(lower){
+      for(let i=0;i<length;i+=6.38)box(frame,steel,.01,1.24,i-length/2,.062,2.4,.123)
+    }else{
+      const wall=mesh(scene,new T.PlaneGeometry(length,2.35),board,x+.017,base+1.69,-d)
+      wall.rotation.y=Math.PI/2
+    }
   }
-  pavilion(c.turn-22.7,319.1,32,-7.43)
-  pavilion(c.turn-26.6,229.1,36,-6.77)
-  structures.add(seatedStand(scene,far,rng,fifteenthSeats(c),board))
+  pavilion(-32.05,321.19,35,-9.11)
+  pavilion(-31.77,186.59,54,-5.57,true)
+  const banner=board.clone()
+  banner.color.setRGB(.326,.416,.54)
+  structures.add(seatedStand(scene,far,rng,fifteenthSeats(c),banner))
   cypress(scene,c.turn+18.45,c.height(c.turn+18.45,-355.21),-355.21,11.9,6.2,151)
   mergeStructures(scene,structures)
 }
@@ -438,7 +469,7 @@ export function gallery(scene,c,models,shade){
     if(c.number===18&&(d>325||x<c.center(d)+4||d<19))return
     if(c.number===17&&(d>93||x<0))return
     if(c.number===16&&(d>289||d>90&&d<208||d>206&&x<c.center(d)+1))return
-    if(c.number===15&&(d>92||x>0))return
+    if(c.number===15&&(d>92||x>0||d<25))return
     if(c.number===14){
       if(d<90&&x>0||d>108&&d<387&&x>c.center(d))return
       if(d>=387&&x>c.center(d)-17)return
@@ -842,6 +873,12 @@ export function gallery(scene,c,models,shade){
       const marker=mesh(scene,shape,cube,x,c.height(x,-d)+.094,-d)
       marker.rotation.y=angle
     }
+  }else if(c.number===15){
+    cube.color.setScalar(.47)
+    for(const [x,d,yaw] of [[-1.79,.07,.42],[1.81,.056,-.32]]){
+      const marker=box(scene,cube,x,c.height(x,-d)+.096,-d,.195,.194,.195)
+      marker.rotation.y=yaw
+    }
   }else if(c.number===14){
     cube.color.setScalar(.49)
     for(const [x,d,angle] of [[-1.734,-.1,.32],[1.66,.28,-.34]]){
@@ -874,15 +911,27 @@ export function gallery(scene,c,models,shade){
     return {time,cheer}
   }
   if(c.number===15){
-    scoringTower(scene,c,-7.65,45.2,.86,14,.735)
-    scoringTower(scene,c,c.turn+7.97,c.length+37.98,-.11,15,1.192)
-    const sign=sponsorSign()
-    const letters=mesh(scene,new T.PlaneGeometry(7.91,2.87),sign,12.03,c.height(12.03,-30.46)+1.67,-30.46)
-    letters.rotation.y=-1.08
-    sign.emissive.setScalar(.226)
+    scoringTower(scene,c,-7.01,44.6,.39,15,.647)
+    scoringTower(scene,c,c.turn+7.97,c.length+37.98,.15,15,1.186)
+    const sign=sponsorSign(true)
+    const letters=mesh(scene,new T.PlaneGeometry(6.73,2.17),sign,11.46,c.height(11.46,-29.46)+1.17,-29.46)
+    letters.rotation.y=-1.42
+    sign.emissive.setScalar(.37)
+    const bin=0x252923
+    for(const [x,w,h] of [[3.73,.19,.27],[3.99,.23,.34],[4.39,.41,.52]]){
+      const y=c.height(x,-18.54)
+      box(scene,bin,x,y+h/2,-18.54,w,h,w)
+      box(scene,0x394442,x,y+h+.012,-18.54,w+.034,.047,w+.034)
+    }
     for(const side of [-1,1]){
-      const panel=mesh(scene,new T.PlaneGeometry(4.12,.94),tournamentBanner(),3.64*side,.49,-.63)
-      panel.rotation.y=-1.39*side
+      const banner=tournamentBanner(side)
+      if(side<0)banner.color.setRGB(.31,.32,.34)
+      else{
+        banner.emissiveMap=banner.map
+        banner.emissive.setScalar(.48)
+      }
+      const panel=mesh(scene,new T.PlaneGeometry(4.31,1.01),banner,(side<0?3.68:4.09)*side,.621,-1.17)
+      panel.rotation.set(.56,-1.31*side,0,'YXZ')
       for(const d of [17.4,28.43,47.11]){
         const x=side*1.54-d*.024
         box(scene,cube,x,c.height(x,-d)+.09,-d,.19,.18,.19)
@@ -1494,8 +1543,22 @@ function secondGreen(parent,course){
 
 // The white canvas roofs are visible from the short dogleg and again at
 // the green. Batch the static architecture by material for the wide shots.
-function tournamentBanner(){
+function tournamentBanner(side=0){
   return signage(930,252,(g,w,h)=>{
+    if(side){
+      g.fillStyle=side>0?'#80bcd8':'#127bbb'
+      g.fillRect(0,0,w,h)
+      g.fillStyle='#f7f2e2'
+      g.fillRect(0,53,w,h-53)
+      const x=side<0?678:225
+      emblem(g,x-89,152,37)
+      g.fillStyle='#153748'
+      g.font='bold 22px Arial'
+      g.fillText('AT&T',x-13,124)
+      g.fillText('PEBBLE BEACH',x+45,151)
+      g.fillText('PRO-AM',x+6,178)
+      return
+    }
     g.fillStyle='#127bbb'
     g.fillRect(0,0,w,h)
     g.fillStyle='#f7f2e2'

@@ -1,10 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { PerspectiveCamera, Vector3 } from 'three'
+import { PerspectiveCamera, Scene, Vector3 } from 'three'
 import { BallFlight, DT, RADIUS, simulate } from '../src/game/physics.js'
 import { Round } from '../src/game/round.js'
 import { Replay, shots } from '../src/game/replay.js'
 import { cameraPose, cutTime } from '../src/render/director.js'
+import { Tracer } from '../src/render/guide.js'
+import { fifteenthRope } from '../src/render/gallery.js'
 
 const drive=shots[53]
 const near=(a,b,t)=>assert.ok(Math.abs(a-b)<t,a+' vs '+b)
@@ -116,5 +118,52 @@ test('a shifted drive on fifteen can cross in front of the live camera without c
     }
     assert.equal(r.state,'result')
     assert.equal(r.ball.phase,'rest')
+  }
+})
+
+test('the fifteenth ribbon bends at the actual landing and fades on descent',()=>{
+  const r=new Round(),replay=new Replay(r),lens=new PerspectiveCamera(36,16/9,.04,3000)
+  const tracer=new Tracer(new Scene())
+  function ribbon(frame){
+    replay.seek(frame)
+    cameraPose(lens,r)
+    tracer.update(r,lens)
+    if(!tracer.mesh.visible)return []
+    return Array.from({length:tracer.geo.drawRange.count/6+1},(_,j)=>{
+      const p=new Vector3().fromArray(tracer.vertices,6*j)
+      p.lerp(new Vector3().fromArray(tracer.vertices,6*j+3),.5)
+      return {p,alpha:tracer.colors[8*j+3]}
+    })
+  }
+  const forecast=ribbon(32218).filter(v=>v.alpha>.08).map(v=>v.p.project(lens))
+  near(Math.min(...forecast.map(u=>(1-u.y)*180)),94,3)
+  assert.ok(ribbon(32453).every(v=>v.alpha<.04))
+  for(const f of [32478,32488,32497]){
+    const strip=ribbon(f)
+    assert.ok(strip.at(-1).p.distanceTo(r.current)<.00004)
+    assert.ok(strip.at(-1).alpha>.4)
+    const mark=strip.find(v=>v.p.distanceTo(r.ball.landing)<.00004)
+    assert.ok(mark&&mark.alpha>.2)
+  }
+  assert.equal(ribbon(32510).length,0)
+  assert.equal(ribbon(32951).length,0)
+  tracer.geo.dispose()
+  tracer.mesh.material.dispose()
+})
+
+test('the three fairway rows on fifteen follow the outside lip of the traps',()=>{
+  const c=new Round(15).course
+  for(let i=0;i<124;i++){
+    const d=218.4+.665*i
+    let previous
+    for(let row=0;row<3;row++){
+      const x=fifteenthRope(c,d,row)
+      if(row)assert.ok(previous-x-.18>.57)
+      for(const edge of [x,x-.18]){
+        assert.ok(c.sand(edge,d)>=1,'sand at '+edge+', '+d)
+        assert.ok(c.center(d)-edge>c.width(d))
+      }
+      previous=x
+    }
   }
 })

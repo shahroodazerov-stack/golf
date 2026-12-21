@@ -110,7 +110,7 @@ export function lighting(scene,c) {
         ${first ? 'glow*=.23;' : fifteenth ? 'glow=0.;' : ''}
         col=mix(col,vec3(.76,.815,.85),glow*(.38+.11*cloud));
         col+=.18*glow*cloud;
-        float disk=${first?'(1.-smoothstep(.001,.016,r))*.30':'(1.-smoothstep(.006,.011,r))*1.3'};
+        float disk=${fifteenth?'.43*exp(-8620.*r*r)':first?'(1.-smoothstep(.001,.016,r))*.30':'(1.-smoothstep(.006,.011,r))*1.3'};
         col+=vec3(1.,.82,.5)*(.012/(.088+r)+exp(-r*29.)*.055+disk);
         ${c.number===2 ? 'if(onBank)col=morningDaylight(dir,r);' : ''}
         ${c.number===3 ? `
@@ -193,7 +193,7 @@ export function lighting(scene,c) {
   const glow=new T.ShaderMaterial({
     // The sky shader has already integrated the glow of the morning
     // sun. Apply veiling glare only to the foreground on shots facing the low sun.
-    transparent:true,depthTest:first||c.number===9||c.number===10||c.number===13||c.number===14,depthFunc:T.GreaterDepth,depthWrite:false,
+    transparent:true,depthTest:first||c.number===9||c.number===10||c.number===13||c.number===14||fifteenth,depthFunc:T.GreaterDepth,depthWrite:false,
     blending:first?T.CustomBlending:T.AdditiveBlending,
     blendSrc:T.OneFactor,blendDst:T.OneMinusSrcAlphaFactor,
     uniforms:{onBank,sun:{value:direction}},
@@ -236,6 +236,10 @@ export function lighting(scene,c) {
         float haze=smoothstep(.88,.97,sun.z);
         float veil=.186*exp(-13.*d*d)+.024*exp(-3.1*d);
         gl_FragColor=vec4(vec3(1.,.72,.39),strength*(mix(scatter,veil,haze)+.078*ghost));
+        ` : fifteenth ? `
+        float veil=.416*exp(-17.4*d*d)+.038*exp(-6.*d);
+        veil*=1.-.64*smoothstep(.2,.242,sun.y)*(1.-smoothstep(.261,.278,sun.y));
+        gl_FragColor=vec4(vec3(1.,.689,.316),strength*(veil+.052*ghost));
         ` : c.number===14 ? `
         float veil=.29*exp(-10.6*d*d)+.047*exp(-5.4*d);
         gl_FragColor=vec4(vec3(1.,.683,.324),strength*veil);
@@ -543,7 +547,7 @@ export function forest(scene,c,shade) {
       // through to the pavilions. Taller pines resume on the descent.
       if(d<167&&x<0){
         const edge=smooth(-.61,-.27,x/(d+4.3))
-        const maxHeight=1.24+(.049+.027*edge)*(d+4.3)-c.height(x,-d)
+        const maxHeight=1.24+(.09+.027*edge)*(d+4.3)-c.height(x,-d)
         const scale=Math.min(1,Math.max(2.6,maxHeight+.61*Math.sin(2.83*x))/h)
         h*=scale
         w*=Math.max(.53,scale)
@@ -809,12 +813,12 @@ export function forest(scene,c,shade) {
     }
     for(let i=0;i<19;i++){
       const d=225+5.5*i,x=c.turn-35-rng()*6
-      forest.push({x,d,y:c.height(x,-d),h:7+11*rng(),w:9+4*rng(),type:i%3,light:.83})
+      forest.push({x,d,y:c.height(x,-d),h:6.7+7.2*rng(),w:9+4*rng(),type:i%3,light:.83})
     }
     for(let i=0;i<14;i++){
       const d=41+5.3*i,x=-15+34*rng()
       if(Math.abs(x)<7.72)continue
-      forest.push({x,d,y:c.height(x,-d),h:4+4*rng(),w:8+3*rng(),type:i%3,light:.95})
+      forest.push({x,d,y:c.height(x,-d),h:6+4*rng(),w:8+3*rng(),type:i%3,light:.59})
     }
   }
   if(c.number===14){
@@ -1150,6 +1154,7 @@ export function forest(scene,c,shade) {
   if(c.number===15){
     for(const t of forest){
       t.replaced=aboveFifteenth(t.x,t.d)
+      if(t.d>0&&t.d<99)t.light*=.49
       if(t.d<166&&t.x>31){
         t.light*=1.44
         t.warm=true
