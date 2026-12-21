@@ -131,3 +131,31 @@ test('the opening fairway release, checking wedge and short chip keep their dist
     assert.ok(Math.abs(shots[i].contact+30*z.time-second)<.6)
   }
 })
+
+test('the live nine iron follows the four contacts measured on the seventeenth green',()=>{
+  const r=new Round(17)
+  assert.equal(r.club.name,'9 Iron')
+  // Keep the normal tee setup. Use the same aim and power as the replay.
+  r.aim=-.000298171058
+  r.power=.98
+  r.predict()
+  const b=new BallFlight(r.origin,r.shot(),r.course)
+  const peaks=[0,0,0,0]
+  while(!b.done){
+    b.step()
+    const i=b.bounces-1
+    if(i<0)continue
+    const p=b.position
+    peaks[i]=Math.max(peaks[i],p.y-r.course.height(p.x,p.z)-RADIUS)
+  }
+  const contacts=b.events.filter(e=>e.type==='bounce')
+  assert.equal(contacts.length,4)
+  // Heights are estimates from time aloft, not measured elevations.
+  for(const [i,frame,height] of [[0,37617.1,1.44],[1,37649.55,.216],[2,37662.2,.039],[3,37667.5,0]]){
+    assert.ok(Math.abs(37423.5+contacts[i].time*30-frame)<.4)
+    assert.ok(Math.abs(peaks[i]-height)<.012)
+  }
+  assert.equal(b.phase,'holed')
+  assert.ok(Math.abs(37423.5+30*b.sinkTime-37683.5)<.5)
+  assert.deepEqual(r.predicted.events,b.events)
+})

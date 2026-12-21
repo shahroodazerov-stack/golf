@@ -202,3 +202,19 @@ test('the golfer releases the trail hand and turns toward the downhill miss',()=
     previous={left,right,tip}
   }
 })
+
+test('the fixed seventeenth tripod tracks the first rebound, skips and roll',()=>{
+  let eye
+  for(const [frame,x,y,pinX,pinY] of [
+    [37617,338.3,258.2,475,297],[37620,328.6,214.1,455,268],
+    [37635,327.3,170.5,415,256],[37645,328,208,386,253],
+    [37650,327.3,242.5,370,252],[37660,323.6,239.5,352,252],
+    [37665,323.2,244.8,345,252],[37680,323.3,248.8,327,251]
+  ]){
+    view(frame)
+    eye??=camera.position.clone()
+    assert.ok(camera.position.distanceTo(eye)<1e-9)
+    at(r.current,x,y,1.8)
+    at(r.course.pin,pinX,pinY,4)
+  }
+})

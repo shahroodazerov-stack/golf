@@ -127,7 +127,7 @@ function calibratedFlight(index,loft){
     return blendFlight(high,floating,smooth(10,11,loft))
   }
   if(index===8 && loft>0)return {curve:flights.highNine,mix:smooth(0,3.17,loft),
-    velocity:1.123604873664,green:0.018151082990,rebound:1.723700924255}
+    velocity:1.123604873664}
   if(index===6 && loft>0)return {curve:flights.sevenIron,mix:smooth(0,11.5,loft),velocity:4.589,green:0.01163444856}
   if(index===12 && loft<0)return {curve:flights.lowLob,mix:smooth(0,-1.8,loft),velocity:-1.224164,green:0.02904687654,rebound:1.6207627594254619}
   if(index===12 && loft>0){
@@ -498,14 +498,20 @@ export class BallFlight {
     this.bounces++
     if (impact > .6) this.event('bounce',impact,time)
     const [e,,mu,turfLoss=mu*.52,compression=.095]=surfaces[this.lie]
-    const firstGreen=this.bounces===1 && this.lie==='Green'
+    const green=this.lie==='Green'
+    const firstGreen=this.bounces===1&&green
+    const response=green&&this.course.greenContact
     const spring = firstGreen ? 1+.02593855*this.check+((this.flight?.rebound??1)-1)*(this.flight?.mix??0) : 1
     const sand=this.lie==='Bunker'
     // A steep entry displaces loose sand instead of compressing an
     // elastic surface. Resolve incidence about the local bank normal
     // so a fast, shallow strike can still skip across the bunker.
     const buried=sand?smooth(.12,.62,impact/Math.max(.001,v.length())):0
-    const rebound=impact*e*spring*(1-.82*buried)/(1+impact*compression)
+    // When there are multiple measured skips on one green, use
+    // that surface's compression curve at every impact. A single
+    // high-iron multiplier would miss the next two contact times.
+    const rebound=response?impact*response.restitution/(1+impact*response.compression):
+      impact*e*spring*(1-.82*buried)/(1+impact*compression)
     // The ball is supported once the return arc lasts less than a
     // simulation tick (flight time about twice normal speed over g).
     const exit=normalExit(rebound,this.lie,this.chip,this.pitchOrSplash)
@@ -538,7 +544,10 @@ export class BallFlight {
       const mix=this.flight?.mix??0
       const woodLoss=0.05658145605*(1-mix)+.05842*mix
       const fairwayLoss=(this.wood?woodLoss:.048)+(this.flight?.fairway||0)*mix
-      const loss=this.lie==='Green' ? 0.05366518118+(this.flight?.green||0)*(this.flight?.mix||0) : this.lie==='Fairway' ? fairwayLoss : turfLoss
+      // A steep strike can leave a pitch mark even on firm turf.
+      // The shallower skips pass over the grass without digging in.
+      const mark=response?response.markLoss*smooth(6,18,impact):(this.flight?.green||0)*mix
+      const loss=green?0.05366518118+mark:this.lie==='Fairway'?fairwayLoss:turfLoss
       const turf=Math.exp(-load*impact*loss*(this.chip?1.79600156683:1))
       v.multiplyScalar((speed-grip) * turf / Math.max(.001,speed))
       this.spin=Math.max(0,this.spin-2.5*grip/RADIUS)*.66*(1-buried)

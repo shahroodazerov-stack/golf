@@ -13,6 +13,7 @@ export const driverTeeLoft=Object.freeze({
   2:-5.8,4:-7.759,6:.76730524,9:2.3910500977,10:-1.4949012621,
   11:11.2253494481,13:-.75999086531,15:-5.430312863620,18:.96385526395976
 })
+export const highNineLoft=3.238491462649
 const lieFactor={'Tee Box':1,Fairway:1,'Light Rough':.93,Rough:.78,Fringe:.97,Green:1,Bunker:.72,Path:1}
 const horizontal=(p,q)=>Math.hypot(q.x-p.x,q.z-p.z)
 const bearing=(p,q)=>Math.atan2(q.x-p.x,p.z-q.z)
@@ -157,6 +158,7 @@ export class Round {
     if(this.type==='Full'){
       if(this.lie==='Tee Box'&&this.club.index===0)preset=driverTeeLoft[this.hole]??0
       if(this.lie==='Tee Box'&&this.hole===8&&this.club.index===1)preset=1.43645
+      if(this.lie==='Tee Box'&&this.hole===17&&this.club.index===8)preset=highNineLoft
       if(this.hole===1&&this.strokes===1&&this.club.index===11)preset=CHECK_LOFT
     }
     if(this.profileLoft!==preset)this.loft=preset

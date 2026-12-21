@@ -642,11 +642,13 @@ function landingCamera(camera,r,path){
 // From just behind and right of the cup. The fixed tripod follows the
 // descent, brakes near the first bounce and settles on the flagstick.
 const seventeenthIron=[
-  [37570,3.29724,.51416],[37575,3.30953,.50915],[37590,3.35299,.46711],
-  [37605,3.44099,.31372],[37610,3.48625,.23679],[37614,3.53431,.15795],
-  [37617,3.59136,.05996],[37620,3.62380,.0031],[37625,3.64994,-.01135],
-  [37634,3.69166,-.02018],[37645,3.75239,-.01797],[37650,3.78012,-.0109],
-  [37665,3.82823,-.01526],[37680,3.86198,-.01633],[37694,3.86571,-.01633]
+  [37570,3.29028,.51049],[37575,3.30209,.50518],[37590,3.34380,.46148],
+  [37605,3.42895,.30368],[37610,3.47305,.22275],[37614,3.52013,.13878],
+  [37617,3.57751,.02739],[37620,3.60939,-.02940],[37625,3.63493,-.04346],
+  [37634,3.67449,-.04650],[37640,3.70418,-.04531],[37645,3.73104,-.04395],
+  [37649,3.75440,-.04281],[37650,3.76144,-.04473],[37653,3.77732,-.04606],[37660,3.80285,-.04844],
+  [37665,3.81798,-.04971],[37672,3.83233,-.05030],[37680,3.84490,-.05147],
+  [37685,3.84933,-.05240],[37694,3.84933,-.05240]
 ]
 
 // Reverse angles on eighteen. Use a separate tripod on the fairway,
@@ -753,7 +755,7 @@ function followWedge(camera,r,frame){
 function chase(camera,r,elapsed){
   if(r.replay?.index===62)return trackingCamera(camera,r,eighteenthDrive,v(85.93706,1.04708,133.35836),511)
   if(r.replay?.index===63)return trackingCamera(camera,r,eighteenthIron,v(1.38007,3.44798,-17.55801),520)
-  if(r.replay?.index===61)return trackingCamera(camera,r,seventeenthIron,v(6.73461,1.54341,-7.48696),520)
+  if(r.replay?.index===61)return trackingCamera(camera,r,seventeenthIron,v(6.40593,1.81556,-7.34325),530.86)
   const shot=r.replay?.index
   if(shot===1)return followWedge(camera,r,r.replay.frame)
   if(!r.replay&&r.hole===1&&r.ball.check>.5&&r.predicted.firstBounce>2.5){

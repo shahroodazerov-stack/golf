@@ -273,7 +273,12 @@ export class Course {
       this.wind.set(-.39,0,-1.29)
       this.sun.set(-.205,.208,-.98).normalize()
     }
-    if (number===17) this.wind.set(0,0,-2.6)
+    if (number===17){
+      this.wind.set(0,0,-2.6)
+      // The long rebound, second skip and short final hop are all
+      // visible on this green. Compression and loss have units s/m.
+      this.greenContact={restitution:.454,compression:.032,markLoss:.02075}
+    }
   }
 
   center(d) {

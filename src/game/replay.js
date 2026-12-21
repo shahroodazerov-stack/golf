@@ -1,4 +1,4 @@
-import { Round, CONTACT, driverTeeLoft } from './round.js'
+import { Round, CONTACT, driverTeeLoft, highNineLoft } from './round.js'
 import { CHECK_LOFT, clamp, clubs } from './physics.js'
 
 // Absolute frame numbers from the 30 Hz reference. Meter readings describe
@@ -174,7 +174,7 @@ export const shots=[
   {start:36128,contact:36285.5,power:0.07154292877268,offset:0.03962619916894,target:6,addressPower:42,
     adjust:[36156,36179,7,46],meter:{face:-10.39,path:3.09,power:46,transition:'OVERSWING'}},
   // One swing on the seventeenth. The later grandstand feed reuses this launch.
-  {start:36605,scout:[37261,37385],contact:37423.5,cut:37570,club:8,power:.98,aim:-0.000298171058,loft:3.238491462649,
+  {start:36605,scout:[37261,37385],contact:37423.5,cut:37570,club:8,power:.98,aim:-0.000298171058,loft:highNineLoft,
     target:167,addressPower:98,meter:{face:-5.23,path:0,power:98,transition:'PERFECT'}},
 
   // Eighteenth. The iron finishes beyond the cup. Both putts run past
