@@ -261,17 +261,47 @@ function ironCamera(camera,r){
   camera.rotation.set(pitch,-pan,0)
 }
 
-// On the two long landings the background moves in opposite directions.
-// Each row holds frame, pan relative to the flight line, pitch, optical
-// depth and the ball's measured screen coordinates.
+// The reverse camera on 2 is fixed above the shoulder. Its pan is
+// measured from the background as the sun moves past the treetops.
 const secondDrive=[
-  [3330,2.68,.213,58,320,192],[3345,2.68,.187,49,320,189],
-  [3360,2.68,.125,42,320,189],[3375,2.68,.009,36,320,203],
-  [3390,2.674,-.11,30,320,196],[3420,2.65,-.114,24,319,200],
-  [3450,2.59,-.124,19,316,211],[3480,2.47,-.139,15,314,225],
-  [3510,2.29,-.142,12.4,313,242],[3540,2.12,-.152,11,315,251],
-  [3555,2.065,-.156,10.6,316,254],[3585,2.03,-.156,10.4,320,254]
+  [3330,3.052481,0.258211],
+  [3337,3.053139,0.250744],
+  [3345,3.053760,0.231526],
+  [3354,3.053641,0.198556],
+  [3360,3.053362,0.169728],
+  [3366,3.052877,0.133252],
+  [3371,3.051841,0.093613],
+  [3376,3.050835,0.042711],
+  [3380,3.049590,-0.010330],
+  [3383,3.048610,-0.052051],
+  [3385,3.047863,-0.063759],
+  [3387,3.046851,-0.068896],
+  [3390,3.045418,-0.071015],
+  [3397,3.041503,-0.071271],
+  [3407,3.035252,-0.070911],
+  [3414,3.030243,-0.070700],
+  [3418,3.027044,-0.070794],
+  [3421,3.023403,-0.071260],
+  [3428,3.011181,-0.072746],
+  [3437,2.993121,-0.075195],
+  [3448,2.963599,-0.079310],
+  [3460,2.920082,-0.083804],
+  [3473,2.856762,-0.087247],
+  [3484,2.787868,-0.089505],
+  [3494,2.714294,-0.090517],
+  [3504,2.636964,-0.091478],
+  [3515,2.552242,-0.094582],
+  [3525,2.479508,-0.097742],
+  [3535,2.414577,-0.100696],
+  [3545,2.360591,-0.102789],
+  [3555,2.319547,-0.104069],
+  [3565,2.292715,-0.104822],
+  [3573,2.281488,-0.105029],
+  [3581,2.278940,-0.105141],
+  [3618,2.278750,-0.105316]
 ]
+// Frame, pan relative to the flight line, pitch, optical depth
+// and the ball's measured screen coordinates.
 const thirdDrive=[
   [6801,-2.71,.208,53,320,190],[6810,-2.71,.196,49,320,190],
   [6825,-2.714,.156,41,320,194],[6840,-2.72,.087,34,320,198],
@@ -861,27 +891,35 @@ function followWedge(camera,r,frame){
   p.y=Math.max(p.y,r.course.height(p.x,p.z)+.85)
 }
 
-const bankTripods=new WeakMap()
+const tripods=new WeakMap()
 
 // Check sightlines once after release. A shot near the sand may run
 // behind a raised lip. Set the eye high enough to see the far side.
-function bankTripod(r){
+function clearTripod(r,eye,start){
   const {course:c,predicted,line}=r
+  const sight=v()
+  const check=point=>{
+    for(let j=1;j<40;j++){
+      sight.lerpVectors(eye,point,j/40)
+      const clearance=sight.y-c.height(sight.x,sight.z)
+      if(clearance<.032)eye.y+=(.034-clearance)/(1-j/40)
+    }
+  }
+  for(let i=Math.max(0,Math.floor(start*20));i<line.length;i++)check(line[i])
+  // A fractional contact falls below both neighbouring flight samples.
+  for(const e of predicted.events)if(e.type==='bounce')check(e.position)
+  tripods.set(predicted,eye)
+  return eye
+}
+
+function bankTripod(r){
+  const {course:c,predicted}=r
   const {landing,firstBounce,events}=predicted
   const along=events[1].position.clone().sub(landing).setY(0).normalize()
   const right=v(-along.z,0,along.x)
   const eye=landing.clone().addScaledVector(along,8).addScaledVector(right,6.6)
   eye.y=Math.max(landing.y+1.75,c.height(eye.x,eye.z)+1.45)
-  const sight=v()
-  for(let i=Math.max(0,Math.floor((firstBounce-.65)*20));i<line.length;i++){
-    for(let j=1;j<40;j++){
-      sight.lerpVectors(eye,line[i],j/40)
-      const clearance=sight.y-c.height(sight.x,sight.z)
-      if(clearance<.032)eye.y+=(.034-clearance)/(1-j/40)
-    }
-  }
-  bankTripods.set(predicted,eye)
-  return eye
+  return clearTripod(r,eye,firstBounce-.65)
 }
 
 // In live play the landing and release move with the strike. Set the
@@ -893,7 +931,7 @@ function bankCamera(camera,r,elapsed){
   const c=r.course
   if(-landing.z<235||-landing.z>317||c.surface(landing.x,landing.z)!=='Fairway')return false
   if(events[1].position.distanceToSquared(landing)<16)return false
-  const eye=bankTripods.get(r.predicted)??bankTripod(r)
+  const eye=tripods.get(r.predicted)??bankTripod(r)
   camera.position.copy(eye)
   const p=r.current,sec=elapsed-firstBounce
   const dx=p.x-eye.x,dz=p.z-eye.z
@@ -915,17 +953,59 @@ function bankCamera(camera,r,elapsed){
   return true
 }
 
+export function reverseView(r){
+  return r.hole===2&&r.lie==='Tee Box'&&r.club.index===0&&r.predicted.firstBounce>2&&r.predicted.phase==='rest'
+}
+
+// Stand beyond the rollout. If the ball rolls back off a steep slope,
+// place the eye beyond its furthest approach, clear of the whole arc.
+function reverseTripod(r){
+  const {predicted:b,line,course}=r
+  const along=b.landing.clone().sub(r.origin).setY(0).normalize()
+  const right=v(-along.z,0,along.x)
+  const eye=b.position.clone().addScaledVector(along,6.166).addScaledVector(right,-6.193)
+  const start=cutTime(r)
+  for(let i=Math.floor(start*20);i<line.length;i++){
+    const margin=eye.dot(along)-line[i].dot(along)
+    if(margin<5)eye.addScaledVector(along,5-margin)
+  }
+  eye.y=Math.max(b.position.y+2.483,course.height(eye.x,eye.z)+1.45)
+  return clearTripod(r,eye,start)
+}
+
+// Let the lens trail the descent, then pan over the release without
+// copying the vertical motion of each skip. The angles are calculated
+// from the live trajectory, including any curve and change of grade.
+function reverseCamera(camera,r,elapsed){
+  const b=r.predicted,p=r.current
+  const eye=tripods.get(b)??reverseTripod(r)
+  const sec=elapsed-b.firstBounce
+  const dx=p.x-eye.x,dz=p.z-eye.z,range=Math.hypot(dx,dz)
+  const angle=Math.atan2(p.y-eye.y,range)
+  const lead=.02*smooth(-.6,4.5,sec)*smooth(.05,1.9,b.time-elapsed)
+  const lag=.99*smooth(-1.68,-.64,sec)+2.3*smooth(-1.08,.14,sec)
+  const down=Math.atan2(p.y+lag-eye.y,range)
+  const rise=1.58+.65*smooth(.2,1.8,sec)*smooth(4.2,2,sec)
+  const ground=r.course.height(p.x,p.z)
+  const level=Math.atan2(ground+rise-eye.y,range)
+  const pitch=down+(level-down)*smooth(-.035,.21,sec)
+  camera.position.copy(eye)
+  camera.fov=2*Math.atan(180/432.64)*180/Math.PI
+  camera.rotation.set(clamp(pitch,angle-.29,angle+.29),-Math.atan2(dx,-dz)-lead*Math.min(1,camera.aspect),0)
+}
+
 function chase(camera,r,elapsed){
   if(r.replay?.index===62)return trackingCamera(camera,r,eighteenthDrive,v(85.93706,1.04708,133.35836),511)
   if(r.replay?.index===63)return trackingCamera(camera,r,eighteenthIron,v(1.38007,3.44798,-17.55801),520)
   if(r.replay?.index===61)return trackingCamera(camera,r,seventeenthIron,v(6.40593,1.81556,-7.34325),530.86)
   const shot=r.replay?.index
+  if(!r.replay&&reverseView(r))return reverseCamera(camera,r,elapsed)
   if(!r.replay&&r.hole===6&&r.club.index===0&&r.lie==='Tee Box'&&bankCamera(camera,r,elapsed))return
   if(shot===1)return followWedge(camera,r,r.replay.frame)
   if(!r.replay&&r.hole===1&&r.ball.check>.5&&r.predicted.firstBounce>2.5){
     return followWedge(camera,r,1516.375+(elapsed-r.predicted.firstBounce)*30)
   }
-  if(shot===4)return landingCamera(camera,r,secondDrive)
+  if(shot===4)return trackingCamera(camera,r,secondDrive,v(11.110392,7.100921,167.910595),432.64)
   if(shot===5)return ironCamera(camera,r)
   if(shot===10)return landingCamera(camera,r,thirdDrive)
   if(shot===11)return landingCamera(camera,r,thirdWedge)

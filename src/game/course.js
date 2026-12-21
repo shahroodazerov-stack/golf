@@ -30,7 +30,7 @@ const holes = [
 
 const drives = [
   [[230,-18.47,8.8,9],[271,-21.81,3.73,6.04]],
-  [[220,18,8,8],[246,19,6,7],[275,-21,9,7],[325,20,5,12]],
+  [[220,18,8,8],[246,19,6,7],[275,-32,9,7],[325,20,5,12]],
   [[160,21,6,9],[182,17,8,10],[202,20,5,11],[217,16,6,9]],
   [[164,-9,9,6],[185,18,5,14],[222,-17,9,7]],
   [],
@@ -257,6 +257,16 @@ export class Course {
         restitution:.870515147,floor:.411154276,knee:3.12739069,support:1.37132677,
         mark:.08041401885,scuff:.05792267055,
         resistance:(x,d)=>1.15+.161505775*smooth(299,249,d)
+      }
+    }
+    if (number===2){
+      // The descending drive meets a low shoulder and releases
+      // across the slope. Fit the spring and drag from the tracer,
+      // yardage display and the end of the uphill roll.
+      this.fairwayContact={
+        floor:0.3796347290,restitution:0.9270880174,knee:4.3010730089,
+        mark:0.034509763720,scuff:0.00900101978,support:1.626823649,
+        resistance:(x,d)=>1.42047560332-0.090020598*smooth(277,291,d)
       }
     }
     if (number===4) this.wind.set(-.55,0,.42)
@@ -751,7 +761,14 @@ export class Course {
     }
     if(this.number===2){
       const bench=smooth(252,272,d)*(1-smooth(308,356,d))*(1-smooth(17,32,Math.abs(x-this.center(d))))
-      surround+=(-3.38-.009*(d-271)-surround)*bench
+      const plane=-3.38-.009*(d-271)
+      surround+=(plane-surround)*bench
+      // Left of the centre line, the fairway falls into a shallow
+      // hollow. Its crossfall turns the ball back towards the middle.
+      const hollow=smooth(236,254,d)*smooth(289,275.2520836,d)*smooth(17,7,Math.abs(x+18))
+      const cross=-0.03302046676-0.05191750206*smooth(261,275.7635621,d)
+      const grade=plane-1.69874710134+0.01306149051*(d-261)+cross*(x+19)
+      surround+=(grade-surround)*hollow
       const edge=smooth(55,22,Math.abs(v))*smooth(86,32,Math.abs(u))
       const bank=-8.47+.47*Math.cos(.11*u+.065*v)+.035*v+.043*Math.abs(u)
       surround+=(bank-surround)*edge

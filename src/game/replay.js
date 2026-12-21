@@ -1,4 +1,4 @@
-import { Round, CONTACT, driverTeeLoft, highNineLoft, raisedWoodLoft, uphillFiveLoft } from './round.js'
+import { Round, CONTACT, driverTeeLoft, secondTeeAim, highNineLoft, raisedWoodLoft, uphillFiveLoft } from './round.js'
 import { CHECK_LOFT, clamp, clubs, smooth } from './physics.js'
 
 // Absolute frame numbers from the 30 Hz reference. Meter readings describe
@@ -15,7 +15,7 @@ export const shots=[
     meter:{face:-4.98,path:0,power:54,transition:'OVERSWING'}},
 
   // Second hole. The eagle putt misses low and keeps running down the shelf.
-  {start:2600,scout:[3024,3120],contact:3166.125,cut:3330,power:1,aim:-.055,loft:driverTeeLoft[2],club:0,target:287,
+  {start:2600,scout:[3024,3120],contact:3166.125,cut:3330,power:1,aim:secondTeeAim,loft:driverTeeLoft[2],club:0,target:287,
     meter:{face:0,path:0,power:100,transition:'PERFECT'}},
   {start:3622,scout:[3649,3807],contact:3847.625,cut:4010,power:.98,offset:.0070625,loft:8.5,club:5,target:186,addressPower:100,
     meter:{face:0,path:0,power:98,transition:'UNDERSWING'}},

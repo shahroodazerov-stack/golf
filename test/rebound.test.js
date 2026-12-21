@@ -194,7 +194,7 @@ test('a rolling ball follows a gentle slope and releases from a steep crown with
 })
 
 test('rolling off a fairway lip into a bunker keeps the carry and absorbs speed in sand',()=>{
-  for(const [hole,aim,power] of [[2,.08,.825],[4,-.08,.625],[18,.08,.95]]){
+  for(const [hole,aim,power] of [[2,.115,.875],[4,-.08,.625],[18,.08,.95]]){
     const r=new Round(hole)
     r.aim+=aim
     const b=new BallFlight(r.origin,r.shot(power),r.course)

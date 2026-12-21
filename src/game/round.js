@@ -13,6 +13,7 @@ export const driverTeeLoft=Object.freeze({
   2:-5.8,4:-7.759,6:.76730524,9:2.3910500977,10:-1.4949012621,
   11:11.2253494481,13:-.75999086531,15:-5.430312863620,18:.96385526395976
 })
+export const secondTeeAim=-0.0751287004669
 export const raisedWoodLoft=1.43645386
 export const uphillFiveLoft=1.44960907
 export const highNineLoft=3.238491462649
@@ -177,7 +178,9 @@ export class Round {
     const c=this.course
     const d=Math.min(c.length,-this.origin.z+this.range*.93)
     const point=this.type==='Full'&&this.distance>this.range*1.12 ? new Vector3(c.center(d),0,-d) : c.pin
-    this.aim=this.teed&&this.hole===1 ? 0.01158725622 : bearing(this.origin,point)
+    if(this.teed&&this.hole===1)this.aim=.01158725622
+    else if(this.teed&&this.hole===2&&this.club.index===0)this.aim=secondTeeAim
+    else this.aim=bearing(this.origin,point)
   }
 
   shot(power=this.power,face=this.face,path=this.path) {
