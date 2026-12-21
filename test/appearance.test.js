@@ -775,18 +775,18 @@ test('the teed club presents the fitted face and clears the grass on each record
   const ball=new Vector3(0,RADIUS+.033,0)
   // Fitted loft in degrees and speed at the point of contact in m/s.
   // These are estimates from the launch, not launch monitor readings.
-  for(const [index,angle,speed] of [
-    [0,10.99,46.57],[4,7.55,51.75],[10,25.25,48.66],[13,5.57,51.66],
+  for(const [index,angle,speed,yaw=0] of [
+    [0,10.99,46.57,.0876],[4,7.55,51.75],[10,25.25,48.66],[13,5.57,51.80],
     [17,22.48,42.07],[19,13.98,52.86],[22,55.40,31.05],[25,12.41,46.09],
     [29,15.57,57.08],[34,11.81,54.70],[37,24.42,56.87],[41,29.39,42.79],
     [44,12.42,57.01],[48,20.82,50.98],[53,7.87,52.26],[57,21.96,47.35],
-    [61,25.71,38.61],[62,14.22,54.06]
+    [61,25.71,38.63,-1.524],[62,14.22,54.06]
   ]){
     replay.seek(Math.floor(shots[index].contact))
     assert.equal(r.lie,'Tee Box')
-    const {club,power,predicted:{launchSpeed,launchLoft}}=r
+    const {club,power,predicted:{launchSpeed,launchLoft,launchYaw}}=r
     const at=t=>{
-      const p=swingPose(t,club,'Full',power,ball.y,false,launchSpeed,launchLoft)
+      const p=swingPose(t,club,'Full',power,ball.y,false,launchSpeed,launchLoft,launchYaw)
       actor.update(ball,Math.PI/2,club,'Full',t,power,0,p)
       actor.root.updateMatrixWorld(true)
     }
@@ -795,7 +795,8 @@ test('the teed club presents the fitted face and clears the grass on each record
     const offset=ball.clone().sub(nearest)
     assert.match(touch.material.customProgramCacheKey(),/-face$/)
     assert.ok(Math.abs(offset.length()-RADIUS)<.00001)
-    assert.ok(Math.abs(Math.atan2(offset.y,offset.x)*180/Math.PI-angle)<.06)
+    assert.ok(Math.abs(Math.atan2(offset.y,Math.hypot(offset.x,offset.z))*180/Math.PI-angle)<.06)
+    assert.ok(Math.abs(Math.atan2(offset.z,offset.x)*180/Math.PI-yaw)<.005)
     assert.ok(lowest>.003)
     const local=touch.worldToLocal(nearest.clone())
     at(-1e-6)
@@ -816,6 +817,59 @@ test('the teed club presents the fitted face and clears the grass on each record
       left=a
       right=b
       if(Math.abs(step)<=3)assert.ok(clubClearance(actor,ball).lowest>.001)
+    }
+  }
+})
+
+test('shape, face and path turn the metal face around the teed ball',()=>{
+  const actor=new Golfer(new Scene(),asset)
+  const ball=new Vector3(0,RADIUS+.033,0)
+  // Expected horizontal direction of the face relative to the stance.
+  // Include both limits of the live controls and a spin-only change.
+  for(const [hole,power,loft,shape,face,path,yaw] of [
+    [11,1.073,-8,36,12,4,11.104],
+    [15,.925,12,-36,-12,-18,-14.559],
+    [14,1.073,-8,36,12,18,13.753],
+    [3,1.073,-8,36,12,-18,8.038],
+    [17,.98,-8,36,-12,-18,-7.996],
+    [7,.9,6,36,12,18,25.037],
+    [1,.875,1,-36,0,0,-1.482],
+    [5,.7,-4,36,-12,18,-9.014]
+  ]){
+    const r=new Round(hole)
+    r.loft=loft
+    r.shape=shape
+    r.fire(power,face,path)
+    const {club,predicted:{launchSpeed,launchLoft,launchYaw}}=r
+    const at=t=>{
+      const p=swingPose(t,club,'Full',power,ball.y,false,launchSpeed,launchLoft,launchYaw)
+      actor.update(ball,Math.PI/2,club,'Full',t,power,0,p)
+      actor.root.updateMatrixWorld(true)
+    }
+    at(0)
+    const {nearest,touch}=clubClearance(actor,ball)
+    const normal=ball.clone().sub(nearest)
+    assert.match(touch.material.customProgramCacheKey(),/-face$/)
+    assert.ok(Math.abs(normal.length()-RADIUS)<.00001)
+    assert.ok(Math.abs(Math.atan2(normal.z,normal.x)*180/Math.PI-yaw)<.01)
+    const local=touch.worldToLocal(nearest)
+    at(-1e-6)
+    const start=touch.localToWorld(local.clone())
+    at(1e-6)
+    const speed=touch.localToWorld(local).distanceTo(start)/2e-6
+    assert.ok(launchSpeed/speed<1.5)
+    let previous
+    for(let step=-16;step<=16;step++){
+      at(step/480)
+      const arms=['L','R'].map(side=>{
+        const upper=actor.bones['upper'+side]
+        const hand=actor.bones['hand'+side]
+        assert.ok(upper.position.distanceTo(hand.position)<.715)
+        return actor.bones['lower'+side].getWorldPosition(new Vector3())
+      })
+      if(previous)arms.forEach((elbow,i)=>assert.ok(elbow.distanceTo(previous[i])*480<13.5))
+      previous=arms
+      if(!(step%4))assert.ok(clubClearance(actor,ball).lowest>.001)
     }
   }
 })

@@ -41,7 +41,7 @@ test('the long and middle irons lower together while the nine iron turns in the 
     assert.equal(cameraPose(lens,r),true)
     const height=r.course.height(r.origin.x,r.origin.z)
     const p=swingPose(r.swingTime,r.club,r.type,r.power,r.origin.y-height,false,
-      r.predicted.launchSpeed,r.predicted.launchLoft)
+      r.predicted.launchSpeed,r.predicted.launchLoft,r.predicted.launchYaw)
     actor.update(r.origin,r.aim,r.club,r.type,r.swingTime,r.power,height,p,r.course)
     actor.root.updateMatrixWorld(true)
     const check=(object,local,a,b,limit)=>{

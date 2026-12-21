@@ -341,6 +341,14 @@ export class Golfer {
       palm.x+=sign*(club.index===13?.012:.009)
       if(!left)palm.lerp(shoulder.clone().add(V(-.019,-.621,.046)),release)
       pose.palm?.(sign,palm,handAxis)
+      if(pose.extendShoulder){
+        // Let the shoulder slide forward as the hand reaches full
+        // extension. Keep the elbow off the locked-arm limit.
+        const d=palm.distanceTo(shoulder)
+        const extra=d-.68
+        const travel=.5*(extra+Math.hypot(extra,.018))
+        shoulder.lerp(palm,pose.extendShoulder*Math.min(.045,travel)/Math.max(.1,d))
+      }
       const wrist=palm.clone().lerp(shoulder,.139)
       pose.wrist?.(sign,wrist)
       const pole=V(sign*.38,-.68,-.6).applyQuaternion(torsoQ)

@@ -702,9 +702,17 @@ const standardLoft=[10.5,14,18,20,22.5,25,28,31,34,37,41,48,52.4]
 
 // Turn the complete shaft and head about the ball. Work in metres,
 // then recover the two perpendicular rig axes for the wrists.
-function setLean(p,angle,impact,t){
+function deliverFace(p,impact,index,t,angle,yaw){
   const scale=vector(1,.906,1)
   const turn=new Quaternion().setFromAxisAngle(vector(0,0,1),angle)
+  turn.premultiply(new Quaternion().setFromAxisAngle(vector(0,1,0),-yaw))
+  // Let the shaft roll around the delivered normal so opening the
+  // face doesn't force the hands out of reach. Leave less room for
+  // roll on a lofted driver to keep its broad sole clear of the turf.
+  const face=vector(1,0,0).applyAxisAngle(vector(0,0,1),standardLoft[index]*rad).applyQuaternion(turn)
+  const limit=index===0?.16-.093*smooth(.13,.237,angle):index===1?.24:.42
+  const lean=Math.min(limit,(yaw>0?1.07:.4)*Math.abs(yaw)*smooth(.015,.085,Math.abs(yaw)))
+  turn.premultiply(new Quaternion().setFromAxisAngle(face,lean))
   const span=p.shaft.clone().multiplyScalar(p.shaftLength)
   const up=span.clone().multiply(scale).normalize()
   const x=vector(1,0,0).applyQuaternion(p.clubQ).multiply(scale)
@@ -719,12 +727,16 @@ function setLean(p,angle,impact,t){
   const delta=p.shaft.clone().multiplyScalar(p.shaftLength).sub(span)
   const anchor=impact.shaft.clone().multiplyScalar(impact.shaftLength).multiply(scale)
   const correction=anchor.clone().applyQuaternion(turn).sub(anchor).negate().divide(scale)
-  const weight=smooth(-.27,.62,Math.sign(angle)*t)
+  const blend=smooth(.01,.21,Math.abs(yaw))
+  const leading=smooth(-.27,.62,clamp(angle/.026,-1,1)*t)
+  const weight=(1-blend)*leading+blend*(.42-.12*smooth(.04,.19,angle))
   p.grip.add(delta.lerp(correction,weight))
-  return {...p,clubQ:q,shaft:axis,shaftLength:span.length(),armEase:Math.max(p.armEase??0,.0037*smooth(0,.07,Math.abs(angle)))}
+  const extendShoulder=smooth(.015,.12,Math.hypot(yaw,angle))
+  const armEase=Math.max(p.armEase??0,.0037*smooth(0,.07,Math.abs(angle)),.012*smooth(0,.19,Math.abs(yaw)))
+  return {...p,clubQ:q,shaft:axis,shaftLength:span.length(),extendShoulder,armEase}
 }
 
-export function swingPose(time, club, type, power=1, height=.054, tapIn=false, speed, loft) {
+export function swingPose(time, club, type, power=1, height=.054, tapIn=false, speed, loft, yaw=0) {
   const t=time*30
   if(type==='Putt')return puttingPose(t,club,power,height,tapIn)
   if(t<=-25.125&&type!=='Chip')return strokePose(t,club,type,power,height)
@@ -748,15 +760,25 @@ export function swingPose(time, club, type, power=1, height=.054, tapIn=false, s
     return p
   }
   const {f,compact,velocity}=swingTime(t,club,type,power,speed)
-  const p=strokePose(f,club,type,power,height)
-  p.grip.x-=drawBack
-  p.heel*=smooth(.07,.51,velocity)
   // A face pitched back on a turf lie can put the rear of the sole
   // underground. Keep the fitted grass and sand strikes separate.
-  if(loft!==undefined&&type==='Full'&&height>.039&&velocity>.4&&Math.abs(t)<2.5){
+  const tee=loft!==undefined&&type==='Full'&&height>.039
+  let frame=f
+  if(tee&&club.index<2){
+    // A turned or delofted wood loses speed when the two grip arcs
+    // are blended. Give it a little more release near impact.
+    const kick=.21*yaw*yaw+.08*Math.max(0,(standardLoft[club.index]-3)*rad-loft)
+    frame*=1+kick*smooth(.1,.4,velocity)*(1-smooth(.01,1.72,Math.abs(t)))
+  }
+  const p=strokePose(frame,club,type,power,height)
+  p.grip.x-=drawBack
+  p.heel*=smooth(.07,.51,velocity)
+  if(tee&&velocity>.1&&Math.abs(t)<4.1){
     const shift=clamp(loft-standardLoft[club.index]*rad,-10*rad,14*rad)
-    const angle=shift*(1-smooth(.16,2.5,Math.abs(t)))*smooth(.4,.9,velocity)
-    return setLean(p,angle,strokePose(0,club,type,power,height),t)
+    const through=(1-smooth(.16,2.5,Math.abs(t)))*smooth(.4,.9,velocity)
+    const angle=shift*through
+    const turn=yaw*(1-smooth(.13,4.1,Math.abs(t)))*smooth(.10,.4,velocity)
+    if(turn||angle)return deliverFace(p,strokePose(0,club,type,power,height),club.index,t,angle,turn)
   }
   if(compact&&t<0){
     const rest=1-smooth(-25.125,-25.125+20*compact,t)

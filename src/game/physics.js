@@ -290,7 +290,7 @@ export function launch({ club, power = 1, aim = 0, face = 0, path = 0,
   const rpm = (chip ? 1500 : pitch || splash ? 4700 : club.rpm+spinChange-262.58326684*check) * scale * spinTransfer
   const tilt=RAD*(shape+axis+5.15091001*check+(face-path)*2.4)
   const wedge=full && club.index>=10 && !flight
-  return { v, wood, high, check, chip, wedge, pitchOrSplash:pitch||splash, flight, spin: rpm * Math.PI / 30, tilt, wind, putt }
+  return { v, launchOffset:heading-aim, wood, high, check, chip, wedge, pitchOrSplash:pitch||splash, flight, spin: rpm * Math.PI / 30, tilt, wind, putt }
 }
 
 // The cup rim is tiny compared with a stroke. Locate the first contact
@@ -346,12 +346,17 @@ export class BallFlight {
     this.position = origin.clone()
     this.origin = origin.clone()
     this.launchSpeed = shot.v.length()
-    // Infer the face normal from the impulse on an initially still
-    // ball. For a solid sphere, tangential impulse per unit mass is
-    // 2 R omega / 5. Only backspin contributes to the vertical plane.
-    const backspin=shot.spin*Math.cos(shot.tilt)
-    const tangent=this.launchSpeed ? .4*RADIUS*backspin/this.launchSpeed : 0
-    this.launchLoft=Math.atan2(shot.v.y,Math.hypot(shot.v.x,shot.v.z))+Math.asin(clamp(tangent,-1,1))
+    // Resolve the impulse on a stationary ball into a normal push
+    // and a tangential component 2 R omega / 5 per unit mass. Spin
+    // axis tilt rotates that tangent around the launch direction.
+    const angle=Math.atan2(shot.v.y,Math.hypot(shot.v.x,shot.v.z))
+    const tangent=this.launchSpeed ? clamp(.4*RADIUS*shot.spin/this.launchSpeed,0,1) : 0
+    const normal=Math.sqrt(1-tangent*tangent)
+    const back=tangent*Math.cos(shot.tilt)
+    const side=tangent*Math.sin(shot.tilt)
+    const forward=Math.cos(angle)*normal-Math.sin(angle)*back
+    this.launchYaw=(shot.launchOffset??0)+Math.atan2(side,forward)
+    this.launchLoft=Math.asin(clamp(Math.sin(angle)*normal+Math.cos(angle)*back,-1,1))
     this.velocity = shot.v.clone()
     this.wind = shot.wind.clone()
     this.wood = shot.wood
