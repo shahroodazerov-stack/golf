@@ -92,7 +92,7 @@ const flights={
   raisedWood:{center:45,width:30,drag:[.314171,-.058052],lift:[.23005,-.49051,.29678],rpm:3044,max:1.5},
   sevenIron:{center:34,width:21,drag:[.38604,-.15],lift:[.270678,-.171567,-.023074],rpm:6355,max:1.5},
   lobWedge:{center:28,width:14,drag:[.392116,.16],lift:[.223878,-.378682,.30],rpm:9900,max:1.5},
-  highDrive:{center:45,width:30,drag:[.26036,-.008495],lift:[.23306,-.49992,-.08357],rpm:2166,max:1.5},
+  highDrive:{center:45,width:30,drag:[0.22622265776,-0.016100551124],lift:[0.21731025656,0.012931304424,-0.20607646852],rpm:2166,max:1.5},
   fiveIron:{center:34,width:21,drag:[.218633,-.07129],lift:[.379872,.142505,-.5],rpm:4899,max:1.5},
   coastDrive:{center:45,width:30,drag:[.2689755,-.104665],lift:[.060027,-.099658,.269526],rpm:2290,max:1.5},
   softSix:{center:32,width:20,drag:[.35784,-.006137],lift:[.14974,-.42429,.30],rpm:5520,max:1.5},
@@ -139,7 +139,7 @@ function calibratedFlight(index,loft){
   }
   if(index===9 && loft<0)return {curve:flights.pitchingWedge,mix:smooth(0,-6.5,loft),velocity:7.88,green:-0.01688992387}
   if(index===0 && loft>0){
-    const high={curve:flights.highDrive,mix:smooth(0,.58,loft),velocity:6.95251513,fairway:0.07634889204}
+    const high={curve:flights.highDrive,mix:smooth(0,.58,loft),velocity:5.8740895549}
     if(loft<=.78)return high
     const coast={curve:flights.coastDrive,velocity:3.1102841794153,fairway:-0.02071638697}
     if(loft<=1)return blendFlight(high,coast,smooth(.78,.959,loft))
@@ -382,7 +382,10 @@ export class BallFlight {
     // The measured carry curves use end-of-step velocities. On the
     // shorter arcs integrate with the mean velocity instead. Near the
     // turf one tick of gravity can be as large as the rebound itself.
-    const before=skipping?(this.skipVelocity??=new Vector3()).copy(v):null
+    // Resolve the initial landing on a measured fairway too. At
+    // driver speed a whole extra tick can move the impact by 10 cm.
+    const approach=this.phase==='flight'&&c.fairwayContact&&!this.bounces
+    const before=skipping||approach?(this.skipVelocity??=new Vector3()).copy(v):null
     if (this.phase === 'flight') this.air(dt)
     else this.roll()
     if(skipping)p.addScaledVector(before,.5*dt).addScaledVector(v,.5*dt)
@@ -391,7 +394,7 @@ export class BallFlight {
     const y = c.height(p.x, p.z) + RADIUS
     if (p.y <= y || this.phase === 'roll') {
       let residual=0
-      if(skipping){
+      if(skipping||approach&&c.surface(p.x,p.z)==='Fairway'){
         // Resolve the crossing inside this tick. Measured backwards
         // from its endpoint, the normal clearance above the tangent
         // plane is -depth + down*t + dot(a,n)*t²/2. Rewind to the
@@ -404,7 +407,9 @@ export class BallFlight {
         residual=clamp(2*depth/Math.max(1e-8,down+speed),0,dt)
         p.addScaledVector(v,-residual).addScaledVector(a,.5*residual*residual)
         v.addScaledVector(a,-residual)
-        this.spin*=Math.exp(residual/23)
+        const rewind=Math.exp(residual/23)
+        this.spin*=rewind
+        if(this.rim&&c.fairwayContact&&this.lie==='Fairway')this.rim.multiplyScalar(rewind)
       }
       this.lie = c.surface(p.x,p.z)
       if (this.lie === 'Water' || this.lie === 'Rocks' || c.out?.(p.x,p.z)) {
@@ -412,7 +417,7 @@ export class BallFlight {
         this.event(this.lie === 'Water' ? 'splash' : 'out')
         return
       }
-      p.y=skipping?c.height(p.x,p.z)+RADIUS:y
+      p.y=residual?c.height(p.x,p.z)+RADIUS:y
       if(this.phase==='flight')this.bounce(this.time-residual)
       // Spend the remainder with the new velocity. Otherwise a tiny
       // change in contact time can buy a full extra tick of rollout.
@@ -470,6 +475,12 @@ export class BallFlight {
     }
     const horizontal = Math.hypot(a.x,a.z) || 1
     const dx = a.x / horizontal, dz = a.z / horizontal
+    // Spin picked up in the skip is forward roll. Its Magnus force
+    // bends the next arc down. Carry the signed rim speed to touchdown.
+    if(this.rim&&this.bounces&&this.course.fairwayContact&&this.lie==='Fairway'){
+      this.rim.multiplyScalar(Math.exp(-dt/23))
+      lift*=clamp(this.rim.dot(a)/Math.max(.001,this.rim.length()*speed),-1,1)
+    }
     const up = Math.cos(this.tilt) * lift
     const curve = Math.sin(this.tilt) * lift * speed
     const k = AERO * speed * dt
@@ -497,7 +508,7 @@ export class BallFlight {
     }
     if (!this.bounces) {
       this.carry=this.distance
-      this.firstBounce=this.time
+      this.firstBounce=time
       // A soft chip may settle into roll below the audible bounce
       // threshold. Its carry and scout marker still end right here.
       this.landing=p.clone()
@@ -507,6 +518,7 @@ export class BallFlight {
     const [e,,mu,turfLoss=mu*.52,compression=.095]=surfaces[this.lie]
     const green=this.lie==='Green'
     const firstGreen=this.bounces===1&&green
+    const firm=this.lie==='Fairway'&&this.course.fairwayContact
     const response=green&&this.course.greenContact
     const spring = firstGreen ? 1+.02593855*this.check+((this.flight?.rebound??1)-1)*(this.flight?.mix??0) : 1
     const sand=this.lie==='Bunker'
@@ -514,20 +526,36 @@ export class BallFlight {
     // elastic surface. Resolve incidence about the local bank normal
     // so a fast, shallow strike can still skip across the bunker.
     const buried=sand?smooth(.12,.62,impact/Math.max(.001,v.length())):0
-    // When there are multiple measured skips on one green, use
-    // that surface's compression curve at every impact. A single
-    // high-iron multiplier would miss the next two contact times.
-    const rebound=response?impact*response.restitution/(1+impact*response.compression):
-      impact*e*spring*(1-.82*buried)/(1+impact*compression)
+    let rebound
+    if(firm){
+      // The first, steep drive dents the bank. Shallower landings
+      // recover more of the normal speed until the grass supports
+      // the ball. Coefficients come from successive contact times.
+      const elastic=1/(1+(impact/firm.knee)**3)
+      const restitution=firm.floor+(firm.restitution-firm.floor)*elastic
+      rebound=impact*restitution*smooth(.78,2.35,impact)
+    }else if(response){
+      // The fitted green compression applies to each skip, independent
+      // of club selection.
+      rebound=impact*response.restitution/(1+impact*response.compression)
+    }else rebound=impact*e*spring*(1-.82*buried)/(1+impact*compression)
     // The ball is supported once the return arc lasts less than a
     // simulation tick (flight time about twice normal speed over g).
-    const exit=normalExit(rebound,this.lie,this.chip,this.pitchOrSplash)
+    const exit=firm?rebound:normalExit(rebound,this.lie,this.chip,this.pitchOrSplash)
     const hop=exit>.5*GRAVITY*DT&&this.bounces<9
     // Closely spaced skips share one compression of the turf. Scale
     // the second traction impulse by the time the ball was unsupported.
-    const load=this.lastTakeoff===undefined?1:smooth(0,.013,time-this.lastTakeoff)
+    const load=this.lastTakeoff===undefined?1:smooth(0,firm?.062:.013,time-this.lastTakeoff)
     this.lastTakeoff=hop?time:undefined
     v.addScaledVector(n,impact)
+    if(firm){
+      // The first impact brakes the centre sharply. Rolling spin
+      // still carries through the subsequent lower skips.
+      this.rim??=v.clone().setLength(this.spin*RADIUS)
+      const mark=smooth(6.2,18,impact)
+      const loss=firm.scuff*(1-smooth(1.1,6,impact))+firm.mark*mark
+      v.multiplyScalar(Math.exp(-load*impact*loss))
+    }
     if(this.wedge&&firstGreen){
       // Keep signed spin through the hops. At low spin or a glancing
       // strike, the grass damps both speeds. A steep spinning approach
@@ -580,7 +608,9 @@ export class BallFlight {
     const n=this.course.normal(p.x,p.z,this.normal)
     v.addScaledVector(n, -v.dot(n))
     const slope = this.tmp.set(0,-GRAVITY,0).addScaledVector(n, GRAVITY*n.y)
-    const friction=this.lie==='Green' ? this.course.greenResistance??surfaces.Green[1] : surfaces[this.lie][1]
+    const resistance=this.lie==='Green'?this.course.greenResistance:
+      this.lie==='Fairway'?this.course.fairwayContact?.friction:null
+    const friction=resistance??surfaces[this.lie][1]
     v.addScaledVector(slope, dt*5/7)
     if(this.rim){
       this.grip(n,surfaces[this.lie][2]*.44*GRAVITY*dt)

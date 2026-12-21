@@ -34,7 +34,7 @@ const drives = [
   [[160,21,6,9],[182,17,8,10],[202,20,5,11],[217,16,6,9]],
   [[164,-9,9,6],[185,18,5,14],[222,-17,9,7]],
   [],
-  [[199,-19,10,16],[232,-24,8,11],[257,-21,7,14],[285,-14,7,7]],
+  [[199,-19,10,16],[232,-24,8,11],[257,-21,7,14],[285,-21,6.2,7]],
   [],
   [],
   [[281,-19,8,5],[297,-17,7,6],[304,-20,6,4]],
@@ -230,7 +230,15 @@ export class Course {
     if (number===1) this.wind.set(.1,0,-.09)
     if (number===4) this.wind.set(-.55,0,.42)
     if (number===5) this.wind.z=.71
-    if (number===6) this.wind.set(.12,0,-.47)
+    if (number===6){
+      this.wind.set(.12,0,-.47)
+      // The long, springy release is visible between the two
+      // left-hand bunkers. Speeds and rolling losses are in SI units.
+      this.fairwayContact={
+        restitution:0.9286510,floor:0.3679035,knee:5.0826168,
+        mark:.03571189816,scuff:0.064866742,friction:2.1188706
+      }
+    }
     if (number===7){
       this.wind.set(.04,0,1.29)
       this.sun.set(.625,.189,.76).normalize()
@@ -703,8 +711,14 @@ export class Course {
       const wall=1.7+.073*(d-368)-.11*margin+.56*grain+.48*Math.sin(.41*x)
       surround+=(wall-surround)*headland*smooth(441,401,d)*smooth(48,24,Math.abs(margin))
       const shelf=smooth(206,248,d)*smooth(335,312,d)*smooth(25,14,Math.abs(x-this.center(d)))
-      const offset=Math.max(-24,d-275)
-      const grade=-2.93-.12985373*offset+.001838063*offset**2
+      // A crossfall turns the first long skip away from the sand.
+      // Farther on, the fairway pitches down towards the second shot.
+      let t=(d-273)/34
+      if(t<0)t=.45*Math.tanh(t/.45)
+      if(t>1.04)t=1.04+.12*Math.tanh((t-1.04)/.12)
+      const across=x-16-10*t
+      const slope=-0.117999189+t*(0.055448301+0.016437382*t)
+      const grade=-3.333995150+t*(-2.068278250+t*(3.853772908-3.649037822*t))+across*slope
       surround+=(grade-surround)*shelf
       const edge=smooth(45,19,Math.hypot(u,v))
       const crown=16.04+.19*Math.sin(.21*u+.16*v)+.126*Math.sin(.24*v)

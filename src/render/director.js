@@ -310,19 +310,22 @@ const fifthIron=[
   [11250,-.234,-.21,7.21,143,281],[11265,-.179,-.205,6.72,127,291],
   [11280,-.154,-.2,6.47,117,296],[11295,-.143,-.2,6.42,113,299]
 ]
-// The camera swings from the incoming drive to a low view uphill. The
-// heading changes most quickly as the ball runs past the camera operator.
+// Tripod across the fairway. Follow the high skip over the bunker
+// lip and the shorter rebounds down the slope. Frame, yaw and tilt.
 const sixthDrive=[
-  [12240,-2.74,.345,55,320,196],[12255,-2.702,.324,43,322,203],
-  [12270,-2.63,.293,31,330,210],[12285,-2.47,.221,19,339,225],
-  [12293,-2.32,.011,13.5,342,246],[12300,-2.155,-.112,10.8,344,225],
-  [12315,-1.79,-.134,7.9,357,219],[12330,-1.27,-.128,7.2,372,206],
-  [12345,-.83,-.092,7.7,356,246],[12360,-.52,-.079,9.6,338,251],
-  [12375,-.33,-.065,11.9,331,247],[12390,-.224,-.054,14.5,327,245],
-  [12405,-.15,-.052,16.7,323,244],[12420,-.094,-.051,18.9,320,243],
-  [12435,-.055,-.05,20.9,320,243],[12450,-.024,-.05,22.4,320,242],
-  [12480,.02,-.05,25.2,320,241],[12510,.041,-.05,26.7,320,240],
-  [12535,.048,-.05,27.1,320,240]
+  [12240,-2.956955,0.514355],[12255,-2.917560,0.540008],[12270,-2.856339,0.520927],
+  [12278,-2.786928,0.481945],[12282,-2.734975,0.442885],[12285,-2.682215,0.394289],
+  [12288,-2.617025,0.348411],[12290,-2.560520,0.297109],[12293,-2.472577,0.221520],
+  [12294,-2.440077,0.193647],[12295,-2.400263,0.153812],[12296,-2.350483,0.104566],
+  [12297,-2.316045,0.068548],[12298,-2.286874,0.044124],[12300,-2.239839,0.017242],
+  [12304,-2.156379,0.001667],[12310,-2.011695,-0.006997],[12317,-1.792412,-0.020965],
+  [12324,-1.516716,-0.038004],[12330,-1.258314,-0.052027],[12334,-1.091042,-0.059998],
+  [12337,-0.974586,-0.064273],[12338,-0.929403,-0.057460],[12343,-0.762597,-0.057975],
+  [12350,-0.565018,-0.057812],[12359,-0.379933,-0.057884],[12367,-0.264856,-0.056244],
+  [12376,-0.166350,-0.056800],[12384,-0.101892,-0.056678],[12390,-0.062006,-0.056407],
+  [12392,-0.049939,-0.060254],[12402,0.003617,-0.058735],[12416,0.061108,-0.061177],
+  [12435,0.116750,-0.051204],[12455,0.149661,-0.041105],[12480,0.173598,-0.036732],
+  [12505,0.184446,-0.035805],[12525,0.186946,-0.035259],[12534,0.187037,-0.035267]
 ]
 const sixthIron=[
   [12929,-2.77,.24,12.07,486,378],[12930,-2.768,.238,12.1,481,371],
@@ -752,11 +755,63 @@ function followWedge(camera,r,frame){
   p.y=Math.max(p.y,r.course.height(p.x,p.z)+.85)
 }
 
+const bankTripods=new WeakMap()
+
+// Check sightlines once after release. A shot near the sand may run
+// behind a raised lip. Set the eye high enough to see the far side.
+function bankTripod(r){
+  const {course:c,predicted,line}=r
+  const {landing,firstBounce,events}=predicted
+  const along=events[1].position.clone().sub(landing).setY(0).normalize()
+  const right=v(-along.z,0,along.x)
+  const eye=landing.clone().addScaledVector(along,8).addScaledVector(right,6.6)
+  eye.y=Math.max(landing.y+1.75,c.height(eye.x,eye.z)+1.45)
+  const sight=v()
+  for(let i=Math.max(0,Math.floor((firstBounce-.65)*20));i<line.length;i+=2){
+    for(let j=1;j<40;j++){
+      sight.lerpVectors(eye,line[i],j/40)
+      const clearance=sight.y-c.height(sight.x,sight.z)
+      if(clearance<.032)eye.y+=(.034-clearance)/(1-j/40)
+    }
+  }
+  bankTripods.set(predicted,eye)
+  return eye
+}
+
+// In live play the landing and release move with the strike. Set the
+// tripod off the predicted line, then pan without following each hop
+// vertically. Keep a clear view of both sides of the first contact.
+function bankCamera(camera,r,elapsed){
+  const {landing,firstBounce,events}=r.predicted
+  if(!landing||!events[1]||events[1].type!=='bounce')return false
+  const c=r.course
+  if(-landing.z<235||-landing.z>317||c.surface(landing.x,landing.z)!=='Fairway')return false
+  if(events[1].position.distanceToSquared(landing)<16)return false
+  const eye=bankTripods.get(r.predicted)??bankTripod(r)
+  camera.position.copy(eye)
+  const p=r.current,sec=elapsed-firstBounce
+  const dx=p.x-eye.x,dz=p.z-eye.z
+  const range=Math.hypot(dx,dz)
+  const yaw=Math.atan2(dx,-dz)
+  const pan=(.04+.075*smooth(-.9,.9,sec))*(1-smooth(.94,3.9,sec))
+  const ground=c.height(p.x,p.z)
+  const rise=1.54-.65*smooth(1.55,3.6,sec)
+  const u=clamp((elapsed-.135)*20,0,r.line.length-1)
+  const i=Math.min(Math.floor(u),r.line.length-2)
+  const lag=r.line[i].y+(r.line[i+1].y-r.line[i].y)*(u-i)
+  const height=lag+(ground+rise-lag)*smooth(-.075,.16,sec)
+  const tilt=Math.atan2(height-eye.y,range),ball=Math.atan2(p.y-eye.y,range)
+  camera.fov=45
+  camera.rotation.set(clamp(tilt,ball-.29,ball+.31),-yaw+pan*Math.min(1,camera.aspect),0)
+  return true
+}
+
 function chase(camera,r,elapsed){
   if(r.replay?.index===62)return trackingCamera(camera,r,eighteenthDrive,v(85.93706,1.04708,133.35836),511)
   if(r.replay?.index===63)return trackingCamera(camera,r,eighteenthIron,v(1.38007,3.44798,-17.55801),520)
   if(r.replay?.index===61)return trackingCamera(camera,r,seventeenthIron,v(6.40593,1.81556,-7.34325),530.86)
   const shot=r.replay?.index
+  if(!r.replay&&r.course.fairwayContact&&r.club.index===0&&r.lie==='Tee Box'&&bankCamera(camera,r,elapsed))return
   if(shot===1)return followWedge(camera,r,r.replay.frame)
   if(!r.replay&&r.hole===1&&r.ball.check>.5&&r.predicted.firstBounce>2.5){
     return followWedge(camera,r,1516.375+(elapsed-r.predicted.firstBounce)*30)
@@ -768,7 +823,7 @@ function chase(camera,r,elapsed){
   if(shot===13)return landingCamera(camera,r,fourthDrive)
   if(shot===14)return landingCamera(camera,r,fourthPitch)
   if(shot===17)return landingCamera(camera,r,fifthIron)
-  if(shot===19)return landingCamera(camera,r,sixthDrive)
+  if(shot===19)return trackingCamera(camera,r,sixthDrive,v(-32.575624,-17.188330,199.429856),432.8137)
   if(shot===20)return landingCamera(camera,r,sixthIron)
   if(shot===22)return seventhWedge(camera,r)
   if(shot===57)return landingCamera(camera,r,sixteenthDrive)

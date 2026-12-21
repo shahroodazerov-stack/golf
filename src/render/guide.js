@@ -75,15 +75,22 @@ export class Tracer {
       points=points.slice(0,Math.max(1,Math.ceil(20*r.predicted.firstBounce)))
       points.push(r.targetPoint)
     }
+    const chase=live && r.ball.time>=cutTime(r)
+    const bank=chase&&r.course?.fairwayContact&&r.club?.index===0
+    if(chase){
+      // Include the ball itself between the trail's distance samples.
+      points=points.slice(bank?-37:-12)
+      if(r.ball.position&&points.at(-1)?.distanceToSquared(r.ball.position)>1e-8)points.push(r.ball.position)
+    }
     const count=Math.min(4095,points.length)
     this.mesh.visible=!(r.type==="Chip" && live && r.ball.bounces) && r.state!=='result' && !r.scout && !r.putt && count>1
     if(r.replay?.frame>=36959&&r.replay.frame<37222||r.replay?.frame>=15739&&r.replay.frame<16053||r.replay?.frame>=29385&&r.replay.frame<29428||r.replay?.frame<292||r.replay?.frame>=8312&&r.replay.frame<8634)this.mesh.visible=false
     if(!this.mesh.visible)return
-    const chase=live && r.ball.time>=cutTime(r)
+    const fade=bank&&r.ball.bounces?smooth(.58,.95,r.ball.time-r.ball.firstBounce):0
     const splash=r.type==='Splash'&&live
     const tail=splash&&r.replay?.highlight?Math.max(2,23-Math.floor(Math.max(0,r.ball.time-1.32)*15)):9
-    const start=chase?Math.max(0,count-12):splash?Math.max(0,count-tail):0
-    if(chase && r.ball.bounces>1||splash&&r.ball.phase==='roll'&&r.ball.time>2.51){
+    const start=!chase&&splash?Math.max(0,count-tail):0
+    if(fade===1||chase && r.ball.bounces>1||splash&&r.ball.phase==='roll'&&r.ball.time>2.51){
       this.mesh.visible=false
       return
     }
@@ -101,8 +108,8 @@ export class Tracer {
       // change the apparent width of a fixed segment as the ball flies.
       const depth=eye.length()
       const near=full?1-smooth(6,72,depth):0
-      const w=depth*(teeReplay?.00056+.00044*near:full?.00068+.00225*near:chase?.00096:.0025-.0016*f)
-      let alpha=chase?.66*f:live?.33+.38*f:.63-.43*f
+      const w=depth*(teeReplay?.00056+.00044*near:full?.00068+.00225*near:bank?.00242:chase?.00096:.0025-.0016*f)
+      let alpha=chase?.66*f*(1-fade):live?.33+.38*f:.63-.43*f
       if(preview){
         const fno=r.replay.frame
         const fading=fno<1817?1-smooth(1698,1705,fno):smooth(1817,1825,fno)*(1-smooth(1855,1857,fno))

@@ -54,7 +54,7 @@ export const shots=[
 
   // Sixth hole. Driver down the bank, 5 iron over the cliff and an eagle
   // from the first cut behind the flag. The highlight reuses this chip.
-  {start:11536,scout:[11924,12044],contact:12081.375,cut:12240,power:.91972,aim:.0844256254,loft:driverTeeLoft[6],club:0,target:313,addressPower:98,
+  {start:11536,scout:[11924,12044],contact:12081.375,cut:12240,power:.91972,aim:.04568106085,loft:driverTeeLoft[6],club:0,target:313,addressPower:98,
     meter:{face:0,path:0,power:92,transition:'UNDERSWING'}},
   {start:12569,scout:[12603,12749],contact:12787.5,cut:12929,power:0.96967259167,offset:-0.00520617705,loft:1.24756139,club:4,target:184,addressPower:97,
     meter:{face:5.28,path:0,power:97,transition:'PERFECT'}},

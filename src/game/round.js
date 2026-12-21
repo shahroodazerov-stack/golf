@@ -347,8 +347,12 @@ export class Round {
     if(this.state==='flight'){
       this.accumulator+=dt*(this.fast?8:1)
       while(this.accumulator+1e-10>=DT&&!this.ball.done){
+        const beforeLanding=!this.ball.bounces
         this.ball.step()
         this.accumulator-=DT
+        // Keep the corner of the ribbon at the true first contact,
+        // even when the ball rises again before this tick ends.
+        if(beforeLanding&&this.ball.landing)this.trail.push(this.ball.landing)
         if(this.trail.at(-1).distanceToSquared(this.ball.position)>.075)this.trail.push(this.ball.position.clone())
       }
       for(const e of this.ball.events.splice(0))this.events.push(e)
