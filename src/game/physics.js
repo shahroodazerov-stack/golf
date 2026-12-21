@@ -92,7 +92,9 @@ const flights={
   powerDrive:{center:45,width:30,drag:[.252821,-.074776],lift:[.078513,-.015643,.203123],rpm:2396,max:1.5},
   lowLob:{center:28,width:14,drag:[.46129,.16],lift:[.5,-.5,.3],rpm:9755,max:1.5},
   longDrive:{center:45,width:30,drag:[.281552,-.074587],lift:[.064577,-.012521,.135097],rpm:2290,max:1.5},
-  pitchingWedge:{center:34,width:21,drag:[.373552,-.051484],lift:[.357336,.247089,.235404],rpm:7735,max:1.5},
+  pitchingWedge:{center:31,width:16,
+    drag:[.50618042948498,.1721961346842,-.030943254738407,-.25233605841676],
+    lift:[.3758557009449,-.34945983212287,-.068832159725212,.18747393437245],rpm:7584.2689654089,max:1.5},
   raisedWood:{center:45,width:30,drag:[0.3102245732,-0.1181072382],lift:[0.2638401273,-0.2363527055,-0.1558024189],rpm:3044,max:1.5},
   sevenIron:{center:34,width:21,drag:[.38604,-.15],lift:[.270678,-.171567,-.023074],rpm:6355,max:1.5},
   lobWedge:{center:28,width:14,drag:[.392116,.16],lift:[.223878,-.378682,.30],rpm:9900,max:1.5},
@@ -143,7 +145,9 @@ function calibratedFlight(index,loft){
     const t=smooth(1.5,4.3,loft)
     return {...blendFlight(lob,open,t),green:lob.green+t*(open.green-lob.green),rebound:1+t*(open.rebound-1)}
   }
-  if(index===9 && loft<0)return {curve:flights.pitchingWedge,mix:smooth(0,-6.5,loft),velocity:7.88,green:-0.01688992387}
+  if(index===9 && loft<0)return {curve:flights.pitchingWedge,mix:smooth(0,-9.5,loft),
+    velocity:9.317783353668,rpm:8825.6093196012,clock:.96442976619755,
+    heading:-5.1327705603819,tilt:10.080322829579}
   if(index===0 && loft>0){
     const high={curve:flights.highDrive,mix:smooth(0,.58,loft),velocity:5.8740895549}
     if(loft<=.78)return high
@@ -256,10 +260,12 @@ export function launch({ club, power = 1, aim = 0, face = 0, path = 0,
   // Keep the stock club calibration at neutral loft.
   const high = wedge56 ? smooth(7.5,9.8,loft) : 0
   const flight=full ? calibratedFlight(club.index,profileLoft) : pitch ? pitchFlight(profileLoft) : null
-  // The tee fits use near-full swings. Fade their correction towards
+  // The carry fits use near-full swings. Fade their correction towards
   // the stock ball for partial strokes and large changes of launch angle.
-  if(flight&&(club.index===0||club.index===2||club.index===8))flight.mix*=smooth(10,0,Math.abs(degrees-nominal))*smooth(.12,.9,power)
-  // The low nine starts slightly left and fades back. Blend its
+  if(flight&&(club.index===0||club.index===2||club.index===8||club.index===9)){
+    flight.mix*=smooth(10,0,Math.abs(degrees-nominal))*smooth(.12,.9,power)
+  }
+  // The low nine and PW start left and fade back. Blend their
   // launch direction and spin axis with the measured speed correction.
   const startAngle=flight?.heading ? flight.heading*flight.mix : 0
   const axis=flight?.tilt ? flight.tilt*flight.mix : 0
@@ -566,8 +572,8 @@ export class BallFlight {
       const u=clamp((speed-curve.center)/curve.width,-1,curve.max)
       const spin=clamp(this.spin*Math.exp(this.time*this.clockScale/23)/(curve.rpm*Math.PI/30))
       const [l,m,n]=curve.lift,[base,slope]=curve.drag
-      if(curve===flights.lowNine){
-        // The nine iron passes through the same airspeed twice. The
+      if(curve===flights.lowNine||curve===flights.pitchingWedge){
+        // These approaches pass through the same airspeed twice. The
         // tracer, reverse descent and distance readings constrain
         // different effective lift on the way up and down. The last
         // coefficient multiplies the sine of the flight path angle.
@@ -659,7 +665,7 @@ export class BallFlight {
       // contact. Fade out as the turf supports the whole ball.
       const elastic=1/(1+impact/response.knee)
       const restitution=response.floor+(response.restitution-response.floor)*elastic
-      rebound=impact*restitution*smooth(.23,.72,impact)
+      rebound=impact*restitution*smooth(response.support??.23,response.recovery??.72,impact)
     }else rebound=impact*e*spring*(1-.82*buried)/(1+impact*compression)
     if(brush){
       const roughExit=normalExit(impact*border.restitution/(1+.095*impact),'Light Rough')
@@ -796,7 +802,15 @@ export class BallFlight {
     const resistance=this.lie==='Green'?this.course.greenResistance:
       turf?.resistance?.(p.x,-p.z)??turf?.friction
     const base=resistance??surfaces[this.lie][1]
-    const friction=border?base+border.light*(border.friction-base):base
+    // Blend the resistance of the collar before a ball rolling up
+    // the shoulder reaches long grass. Keep the lie at the actual cut.
+    let friction=border?base+border.light*(border.friction-base):base
+    const width=this.course.greenContact?.collar
+    if(width&&this.course.green&&(this.lie==='Green'||this.lie==='Fringe')){
+      const edge=this.course.green(p.x,-p.z)
+      const from=this.course.greenResistance??surfaces.Green[1]
+      friction=from+(surfaces.Fringe[1]-from)*smooth(-width,width,edge)
+    }
     v.addScaledVector(slope, dt*5/7)
     if(this.rim){
       // Grass drag slows the centre before the rim has gripped, even

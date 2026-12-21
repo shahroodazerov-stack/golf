@@ -364,6 +364,12 @@ export class Course {
     }
     if (number===9){
       this.wind.set(-.07,0,-.97)
+      // The low pitching wedge takes four shorter hops toward
+      // the cup. The turf supports the ball on the final landing.
+      this.greenContact={
+        restitution:.70376757347939,floor:.24239505255451,knee:2.9928311573177,
+        scuff:.022872871016227,mark:.039029495849928,support:.65,recovery:.98,collar:.29
+      }
       // Short grass on the dry right bank carries a succession of
       // low skips. The shallow hollow and the verge absorb them.
       const bank=(x,d)=>smooth(9,25,x)*smooth(247,263,d)*smooth(329,314,d)
@@ -589,7 +595,9 @@ export class Course {
       return (Math.hypot((X+1.8+.14*D)/8.55,(D+1.23)/9.65)+.042*Math.sin(.41*X+.64*D)-1)*8.5
     }
     if(this.number===9){
-      const X=x-this.turn,D=d-this.length
+      // The fringe is still visible behind the ball at the top
+      // of its roll. Carry the putting surface over the shoulder.
+      const X=x-this.turn,D=d-this.length-.84*smooth(1,4,d-this.length)
       const width=9.15-3.2*smooth(-11,2,D)
       return 8*(Math.hypot((X+.12*D)/width,(D+8.32)/12.91)+.048*Math.sin(X*.64+D*.35)-1)
     }

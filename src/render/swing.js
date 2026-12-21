@@ -836,7 +836,10 @@ function deliverFace(p,impact,index,t,angle,yaw,turf,velocity){
   // the entire path about the ball would dig the toe into the grass.
   const open=turf?smooth(0,.16,angle)*(.83-.70*smooth(.33,.94,velocity)):0
   const weight=((1-blend)*leading+blend*(.42-.12*smooth(.04,.19,angle)))*(1-open)
-  p.grip.add(delta.lerp(correction,weight))
+  // Guide the low bank shot through the grass on the shallower
+  // grip arc, preserving the angle and point of strike.
+  const shallow=turf?smooth(-.14,-.20,angle)*(1-smooth(.02,.5,Math.abs(t))):0
+  p.grip.add(delta.lerp(correction,weight*(1-.32*shallow)))
   const extendShoulder=smooth(.015,.12,Math.hypot(yaw,angle))
   const armEase=Math.max(p.armEase??0,.0037*smooth(0,.07,Math.abs(angle)),.012*smooth(0,.19,Math.abs(yaw)))
   return {...p,clubQ:q,shaft:axis,shaftLength:span.length(),extendShoulder,armEase}
@@ -982,7 +985,7 @@ export function swingPose(time, club, type, power=1, height=.054, tapIn=false, s
   const turf=club.index===9&&type==='Full'&&loft!==undefined&&height<=.039
   if((tee||turf)&&Math.abs(t)<4.1){
     const wedge=turf?smooth(.02,.12,velocity):0
-    const shift=clamp(loft-standardLoft[club.index]*rad,-10*rad,14*rad)
+    const shift=clamp(loft-standardLoft[club.index]*rad,(turf?-12:-10)*rad,14*rad)
     const through=(1-smooth(.16,2.5,Math.abs(t)))*(turf?wedge:smooth(.4,.9,velocity))
     const angle=shift*through
     const turn=yaw*(1-smooth(.13,turf?2.65:4.1,Math.abs(t)))*(turf?wedge:smooth(.10,.4,velocity))

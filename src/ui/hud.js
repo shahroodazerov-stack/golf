@@ -112,7 +112,7 @@ export class HUD {
     const offset=filmedTee&&r.scout?-.87:r.replay?.index===34&&!r.scout?8:r.replay?.index===29&&!r.scout?12.6:r.replay?.index===1&&!r.scout ? 1.8+2.9*smooth(1050,1130,frame) : 0
     u.pin.style.left=approach?approach.pinColumn/6.4+'%':clamp((hole===14||hole===15||hole===18&&r.tapIn)&&r.putt&&r.replay?50:marker.x+offset,10,86)+'%'
     const surveying=filmedTee&&r.scout
-    const top=r.replay?.index===33?17:surveying?marker.y-8.7-3.84*smooth(393,414,frame)+2.67*smooth(417,441,frame):r.scout ? marker.y-7 : hole===18?(r.putt?(r.tapIn?16.4:r.strokes===2?22.8+2.1*smooth(40155,40210,frame):19.1):r.strokes?28:31):hole===17?29.8:hole===16?(r.putt?17:chip?29:r.strokes?27:46): hole===15?(r.putt?18:chip?25:r.strokes?29:39):hole===14?(r.putt?18:r.type==='Pitch'?21:34): hole===13?(r.putt?19:r.strokes?26:39):hole===12?35:r.putt?20:chip?22+8*smooth(.89,.98,filmedPower):
+    const top=r.replay?.index===33?17:surveying?marker.y-8.7-3.84*smooth(393,414,frame)+2.67*smooth(417,441,frame):r.scout ? marker.y-7 : hole===18?(r.putt?(r.tapIn?16.4:r.strokes===2?22.8+2.1*smooth(40155,40210,frame):19.1):r.strokes?28:31):hole===17?29.8:hole===16?(r.putt?17:chip?29:r.strokes?27:46): hole===15?(r.putt?18:chip?25:r.strokes?29:39):hole===14?(r.putt?18:r.type==='Pitch'?21:34): hole===13?(r.putt?19:r.strokes?26:39):hole===12?35:hole===9&&r.club.index===9?28:r.putt?20:chip?22+8*smooth(.89,.98,filmedPower):
       r.replay?.index===1?22+4*smooth(1050,1130,frame):marker.y-(r.strokes?19:6)
     u.pin.style.top=approach?approach.pinRow/3.6+'%':clamp(top,surveying?3:11,surveying?55:hole===16?46:39)+'%'
     u.pin.lastElementChild.innerHTML=r.tapIn?Math.round(r.target*12)+' <small>IN</small>':range(r.distance)
@@ -139,7 +139,8 @@ export class HUD {
     if(ball)u.distance.lastElementChild.innerHTML=r.type==='Splash'&&ball.distance<FOOT?
       Math.round(ball.distance*12/FOOT)+' <small>IN</small>':range(ball.distance)
     u.meter.hidden=r.state==='result'||r.state==='complete'||(ball&&ball.time>(r.replay?.index===37?8.14:5.7))
-    if(r.replay?.index===25&&ball)u.meter.hidden=frame>=16458
+    const meterOut=r.replay?.index===25?16458:r.replay?.index===30?19285:0
+    if(meterOut&&ball)u.meter.hidden=frame>=meterOut
     if(hole===18&&r.replay&&ball)u.meter.hidden=frame>=[39274,39928,40454,40820,40913][r.strokes-1]
     if(hole===17&&r.replay&&ball)u.meter.hidden=frame>=37640
     if(hole===16&&r.replay&&ball&&!r.putt)u.meter.hidden=ball.time>(chip?6.88:r.strokes===1?7.3:6.51)
@@ -152,7 +153,7 @@ export class HUD {
     const meterPower=report?.power??r.power*100
     if(!u.meter.hidden)updateMeter(u.meter,r,report,filmedPower)
     u.feedback.hidden=!ball||ball.time<.36||u.meter.hidden
-    u.feedback.style.opacity=r.replay?.index===25&&ball?1-smooth(16447,16458,frame):1
+    u.feedback.style.opacity=meterOut&&ball?1-smooth(meterOut-11,meterOut,frame):1
     if(!u.feedback.hidden){
       const fields=u.feedback.querySelectorAll('strong')
       const face=report?.face??r.face,path=report?.path??r.path
@@ -231,7 +232,7 @@ export class HUD {
         field.hidden||=!!cue?.name
         field.style.opacity=r.hole===17?smooth(37222,37235,frame):r.replay.index===13?smooth(8634,8648,frame):cue?.aim??smooth(292,305,frame)
       }
-      if(r.replay.index===25&&ball)u.meter.style.opacity=u.feedback.style.opacity
+      if(meterOut&&ball)u.meter.style.opacity=u.feedback.style.opacity
       if(r.tapIn&&ball)u.feedback.hidden=u.distance.hidden=u.result.hidden=true
       if(cue?.name)u.result.hidden=u.feedback.hidden=u.distance.hidden=true
       if(frame>=24143&&frame<24422||frame>=31018&&frame<31296)u.help.hidden=u.meter.hidden=u.bag.hidden=u.pin.hidden=u.target.hidden=true

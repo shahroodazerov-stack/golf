@@ -19,6 +19,7 @@ export const teeAim=Object.freeze({
 export const thirdTeeLoft=7.29245
 export const raisedWoodLoft=1.43645386
 export const uphillFiveLoft=1.44960907
+export const lowWedgeLoft=-10.055258626442
 export const lowNineLoft=-7.3650376122
 const lieFactor={'Tee Box':1,Fairway:1,'Light Rough':.93,Rough:.78,Fringe:.97,Green:1,Bunker:.72,Path:1}
 const horizontal=(p,q)=>Math.hypot(q.x-p.x,q.z-p.z)
@@ -150,6 +151,9 @@ export class Round {
     let index=clubs.slice(0,-1).findLastIndex(club=>club.yards>=yards/(lieFactor[this.lie]||1))
     if(!this.strokes||this.teed)index=c.club
     else if(this.hole===1 && yards>108 && yards<117)index=11
+    // The delofted pitching wedge can reach from the rough on
+    // the downhill side of the ninth, even on a partial swing.
+    else if(this.hole===9&&this.lie==='Rough'&&c.pin.y<p.y&&yards>=124&&yards<=145)index=9
     // The approach from the bank climbs about 21 m. Carry the
     // bluff with the measured five instead of relying on the slope
     // to kick a shorter club up onto the green.
@@ -205,6 +209,7 @@ export class Round {
       if(this.lie==='Tee Box'&&this.hole===3&&this.club.index===2)preset=thirdTeeLoft
       if(this.lie==='Tee Box'&&this.hole===8&&this.club.index===1)preset=raisedWoodLoft
       if(this.lie==='Fairway'&&this.hole===6&&this.club.index===4)preset=uphillFiveLoft
+      if(this.lie==='Rough'&&this.hole===9&&this.club.index===9)preset=lowWedgeLoft
       if(this.lie==='Tee Box'&&this.hole===17&&this.club.index===8)preset=lowNineLoft
       if(this.hole===1&&this.strokes===1&&this.club.index===11)preset=CHECK_LOFT
     }
@@ -303,7 +308,7 @@ export class Round {
     this.power=clamp(this.power+power,.002,1)
     if(!this.putt){
       this.shape=clamp(this.shape+shape,-36,36)
-      this.loft=clamp(this.loft+loft,-8,12)
+      this.loft=clamp(this.loft+loft,Math.min(-8,this.profileLoft),12)
     }
     this.predict()
   }

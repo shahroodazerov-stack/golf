@@ -204,3 +204,97 @@ test('the ninth lens swings past the flag while the approach checks and trickles
     }
   }
 })
+
+function fromBank(){
+  const r=new Round(9)
+  r.aim=drive.aim
+  r.fire(drive.power)
+  r.tick(30)
+  assert.equal(r.state,'result')
+  r.advance()
+  assert.equal(r.lie,'Rough')
+  assert.equal(r.club.name,'PW')
+  return r
+}
+
+test('the low wedge checks left of the ninth pin and rolls back off the bank',()=>{
+  const r=fromBank(),wedge=shots[30]
+  const loft=r.loft
+  r.adjust(0,wedge.power-r.power)
+  assert.equal(r.loft,loft)
+  assert.equal(r.loft,wedge.loft)
+  const b=r.predicted
+  near(b.launchSpeed,45.29,.02)
+  near(b.launchLoft*180/Math.PI,25.41,.02)
+  near(b.launchYaw*180/Math.PI,-3.47,.02)
+  near(r.shot().spin*30/Math.PI,7584,2)
+  r.fire()
+  r.tick(r.windup)
+  const peaks=[]
+  let furthest=0
+  while(r.state==='flight'){
+    const previous=r.ball.bounces
+    r.tick(DT)
+    const {bounces,position:p,velocity:v,rim,distance}=r.ball
+    if(!bounces)continue
+    if(!previous){
+      const n=r.course.normal(b.landing.x,b.landing.z)
+      near(v.clone().projectOnPlane(n).length(),4.84,.04)
+      assert.ok(rim.dot(v)>0)
+    }
+    if(previous===1&&bounces===2){
+      assert.ok(p.x<r.course.pin.x-.17)
+      assert.ok(rim.dot(v)<0)
+    }
+    if(distance>furthest)furthest=distance
+    const height=p.y-r.course.height(p.x,p.z)-RADIUS
+    assert.ok(height>=-1e-8)
+    peaks[bounces-1]=Math.max(peaks[bounces-1]??0,height)
+  }
+  // Changes of direction and shadow separations on the green.
+  const observed=[19229.9,19259,19271,19277.4,19281]
+  const touches=r.events.filter(e=>e.type==='bounce'&&e.position.z< -400)
+  assert.equal(r.ball.bounces,5)
+  for(const [i,f] of observed.entries())near(wedge.contact+30*touches[i].time,f,.38)
+  for(const [i,h] of [1.136,.198,.054,.018,0].entries())near(peaks[i],h,.004)
+  near(furthest-b.distance,.49,.015)
+  assert.equal(r.ball.phase,'rest')
+  assert.ok(r.current.distanceTo(b.position)<1e-8)
+  assert.ok(b.position.distanceTo(new Vector3(21.13409,-19.624484,-449.150298))<.0001)
+  r.advance()
+  assert.equal(r.type,'Putt')
+})
+
+test('the live ninth wedge traces the fade and lets the ball rise against the flag',()=>{
+  const r=fromBank(),wedge=shots[30]
+  r.fire(wedge.power)
+  near(cutTime(r)*30+wedge.contact,wedge.cut,.01)
+  const lens=new PerspectiveCamera(36,16/9,.04,3000)
+  const pin=r.course.pin.clone()
+  pin.y+=2.275
+  const project=p=>{
+    const u=p.clone().project(lens)
+    return [320*(u.x+1),180*(1-u.y)]
+  }
+  let prev=0
+  for(const [frame,x,y,fx,fy] of [
+    [19080,300,98],[19103,318,109],[19178,322,143],
+    [19193,321,232,355,192],[19230,322,203,331,102],[19245,324,152,334,82],
+    [19259,325,214,334,96],[19275,325,233,333,109],[19320,324,258,304,140]
+  ]){
+    const time=r.windup+(frame-wedge.contact)/30
+    r.tick(time-prev)
+    prev=time
+    cameraPose(lens,r)
+    const [bx,by]=project(r.current)
+    assert.ok(Math.hypot(bx-x,by-y)<3,'ball at '+frame)
+    if(frame===19103){
+      const [u,v]=r.trail.map(project).reduce((a,b)=>a[1]<b[1]?a:b)
+      assert.ok(Math.hypot(u-318,v-109)<2)
+    }
+    if(fx){
+      const [u,v]=project(pin)
+      assert.ok(Math.hypot(u-fx,v-fy)<3,'flag at '+frame)
+    }
+  }
+})
