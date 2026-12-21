@@ -2,7 +2,7 @@ import * as T from 'three'
 import { texture } from './common.js'
 import { canopy } from './canopy.js'
 import { greenPoint, bankTrees, galleryTrees } from './woodland.js'
-import { teeTrees } from './teeTrees.js'
+import { teeTrees, layeredPine } from './teeTrees.js'
 import { firstHouses } from './firstHouses.js'
 import { smooth } from '../game/physics.js'
 import { random,secondPoint } from '../game/course.js'
@@ -134,16 +134,16 @@ export function foreground(scene,c,model){
     tree(-13.7,c.length+19.8,5.21,-.47)
   }
   if((!c.coast&&c.number!==11&&c.number!==12&&c.number!==13&&c.number!==14&&c.number!==15&&c.number!==16)||c.number===4){
-    if(c.number!==1){
+    if(c.number!==1&&c.number!==3){
       tree(10.9,11,13.5,-1.19)
       tree(14.1,19,14.7,-.4)
       tree(9.3,32,10.6,2.45)
       tree(-19.9,34,9.3,.86)
     }
     if(c.number===3){
-      tree(-6.7,12.8,8.67,1.49)
-      tree(-65.9,259,8.42,-.74)
-      tree(-65.8,256,7.69,.93)
+      tree(14.9,13.6,11.71,-.41)
+      tree(17.2,21,7.89,1.36)
+      tree(13.5,35,6.7,.82)
       tree(c.turn+21,c.length+6.2,10.14,-1.93)
       tree(c.turn+24,c.length+8.2,9.29,-.31)
     }
@@ -229,6 +229,43 @@ export function foreground(scene,c,model){
     })
     leaves.castShadow=true
     scene.add(leaves)
+  }
+  if(c.number===3){
+    const pos=(x,d)=>new T.Vector3(x,c.height(x,-d),-d)
+    const corner=canopy(33104)
+    // The low limbs of the mature pine are pruned above head height
+    // so the golfer can play from the rough beneath the crown.
+    corner.pine(pos(-31.96,151),35.4,29.25,{light:.78,density:49,clear:.216})
+    corner.oak(pos(-31.66,185),13.4,17.8,{light:.89,tint:1.15,density:41})
+    corner.sycamore(pos(-39.11,195.7),17.1,20.91)
+    corner.sycamore(pos(-45.44,199),15.3,17.27)
+    corner.oak(pos(-49.6,201.3),10.35,15.7,{light:.64,tint:1.08,density:34})
+    corner.oak(pos(-26.97,177.4),10.75,15.82,{light:.66,tint:1.16,density:25})
+    corner.sycamore(pos(-70.1,229.9),7.4,12.2)
+    corner.sycamore(pos(-72.5,235.1),7.1,11.7)
+    corner.pine(pos(-77.4,243.1),11.8,16.6,{light:.74,density:27})
+    const {wood,crown}=corner.finish(scene,{clip:.25,shadow:false})
+    wood.material.color.setRGB(1.27,1.51,1.92)
+    // Open the shadow side to cool skylight under the sunlit tips.
+    crown.material.color.setRGB(.67,.74,1.11)
+    const leaf=new T.Color()
+    for(let i=0;i<crown.count;i++){
+      crown.getColorAt(i,leaf)
+      leaf.r+=.047
+      leaf.g+=.061
+      leaf.b+=.018
+      crown.setColorAt(i,leaf)
+    }
+    const tee=canopy(202031),rng=random(7115)
+    layeredPine(pos(-7.66,15.75),9.88,10.71,.087,tee,rng,-1)
+    tee.oak(pos(-6.21,23.6),3.31,5.61,{light:.72,density:36})
+    tee.oak(pos(-6.57,32.34),3.67,5.36,{light:.75,density:38})
+    for(let d=14.81;d<37;d+=.4){
+      const root=pos(-5.86-rng()*.47,d)
+      root.y+=.315+rng()*.16
+      tee.spray(root,.86,.47,56,.41+.27*rng(),1.24)
+    }
+    tee.finish(scene,{clip:.28,shadow:false})
   }
   if(c.number===1){
     teeTrees(scene,c)

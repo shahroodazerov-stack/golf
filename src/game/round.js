@@ -162,6 +162,40 @@ export class Round {
     this.selectProfile()
     this.setAim()
     this.suggest(true)
+    if(this.type==='Full'&&this.lie==='Bunker')this.checkLip()
+  }
+
+  // Full shots from a sloping bunker can hit the lip in the first
+  // metre. Compare higher-lofted clubs at full power, then fit pace
+  // only once for the best escape. Manual changes retain their club.
+  checkLip(){
+    const minimum=Math.min(12,.18*this.distance)
+    if(this.plannedDistance>=minimum)return
+    const start=this.club
+    // Prefer a clean launch to a glancing strike off the lip when
+    // the two predicted finishes differ by less than a yard.
+    let best=start
+    let miss=this.predicted.phase==='penalty'?Infinity:this.predicted.position.distanceTo(this.course.pin)+YARD
+    for(let i=start.index+1;i<clubs.length-1;i++){
+      this.club=clubs[i]
+      this.selectProfile()
+      const shot=simulate(this.origin,this.shot(1),this.course)
+      if(shot.carry<minimum||shot.phase==='penalty')continue
+      const distance=shot.position.distanceTo(this.course.pin)
+      if(distance<miss){
+        best=this.club
+        miss=distance
+      }
+      if(miss<YARD||shot.distance<this.distance-miss)break
+    }
+    this.club=best
+    this.selectProfile()
+    if(best===start)return
+    this.suggest()
+    if(this.plannedDistance<minimum||this.predicted.phase==='penalty'||this.predicted.position.distanceTo(this.course.pin)>miss){
+      this.power=1
+      this.predict()
+    }
   }
 
   selectProfile() {

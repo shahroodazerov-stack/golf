@@ -201,12 +201,12 @@ export function canopy(seed){
     }
   }
 
-  function pine(root,h,w,{light=1,tint=.98,density=42}={}){
+  function pine(root,h,w,{light=1,tint=.98,density=42,clear=0}={}){
     const twist=tau*rng(),lean=w*(rng()-.5)*.12
     const stem=t=>v(root.x+t*lean,root.y+t*h,root.z+.023*w*Math.sin(t*6))
     let previous=stem(-.026)
     for(let j=0;j<10;j++){
-      const t=.056+j*.095
+      const t=.056+j*.095+clear*(1-j/9)
       const next=stem(t)
       bough(previous,next,h*(.023-.021*t),.14*light)
       previous=next

@@ -14,7 +14,7 @@ export function surfaceMesh(course) {
   const eighth=course.number===8
   for(let x=-187;x<189;){
     cols.push(x)
-    const dense=Math.abs(x)<9||sixth&&x>-34&&x<-11
+    const dense=Math.abs(x)<9||sixth&&x>-34&&x<-11||course.number===3&&x>34&&x<47
     x+=dense?.34:Math.abs(x)<34?.52:Math.abs(x)<68?1.35:6
   }
   for(let d=-93;d<course.length+138;){
@@ -23,7 +23,7 @@ export function surfaceMesh(course) {
       d=243
     }
     rows.push(d)
-    const dense=d<14||course.number===2&&d>235&&d<311||d>course.length-28||sixth&&d>240&&d<304||eighth&&d>203&&d<339
+    const dense=d<14||course.number===3&&d>242&&d<285||course.number===2&&d>235&&d<311||d>course.length-28||sixth&&d>240&&d<304||eighth&&d>203&&d<339
     if(d<-8||d>course.length+32)d+=course.number===9&&d>0?1.12:3.6
     else d+=dense?.32:.74
   }
@@ -259,17 +259,44 @@ const terrainColor = `
     base=mix(base,vec3(.19,.19,.077),row);
   }
   if(thirdHole>.5){
-    float teeShade=1.-smoothstep(11.,19.,dTee+q.x*.79+noise);
-    float gap=1.-smoothstep(-7.5,-5.8,q.x+dTee*.11);
-    canopy=mix(canopy,.064+.936*gap,teeShade);
-    float open=smoothstep(10.,24.,dTee)*(1.-smoothstep(46.,115.,dTee));
+    float wiggle=noise*.68+5.32*broad+2.27*mottling;
+    float teeShade=1.-smoothstep(13.,21.,dTee-q.x*1.87+wiggle);
+    float gap=1.-smoothstep(-3.9,-3.3,q.x-dTee*.073+wiggle*.61);
+    float pad=max(abs(q.x-2.36)-2.73,abs(dTee-15.71)-3.81);
+    base=mix(base,vec3(.138,.193,.039)*(1.+noise+.9*grain),1.-band(pad,0.));
+    float straw=gap*smoothstep(5.,8.,dTee)*(1.-smoothstep(25.,35.,dTee));
+    base=mix(base,vec3(.58,.449,.144)*(1.+3.9*noise+2.17*grain),straw);
+    canopy=mix(canopy,.104+.896*gap,teeShade);
+    float open=smoothstep(17.,25.,dTee)*(1.-smoothstep(51.,115.,dTee));
     canopy=max(canopy,open);
-    float landing=smoothstep(166.,202.,dTee)*(1.-smoothstep(265.,289.,dTee));
-    float branch=sin(.11*q.x-.23*dTee+1.24*sin(.10*q.x+.048*dTee))+1.4*broad;
-    float split=smoothstep(-.27,.18,branch);
-    float sun=mix(.06,.96,split);
-    float shadow=1.-smoothstep(4.,11.,length(q-vec2(-30.9,-250.46)));
-    canopy=mix(canopy,mix(sun,.06,shadow),landing);
+    float landing=smoothstep(151.,186.,dTee)*(1.-smoothstep(289.,316.,dTee));
+    // Long shadows fall diagonally from the outer traps. A break
+    // between two crowns lights a narrow strip across the wedge stance.
+    float line=dTee-.478*(q.x+30.)+wiggle;
+    float edge=242.+6.9*smoothstep(-35.,-20.,q.x)+.53*sin(.64*q.x);
+    float lit=1.-smoothstep(edge-1.3,edge+1.4,line);
+    float wedge=1.-smoothstep(1.5,3.28,abs(line-257.+.064*q.x+.548*sin(.134*q.x)));
+    float taper=smoothstep(-71.,-51.,q.x)*(1.-smoothstep(-44.,-29.,q.x));
+    float sun=max(lit,wedge*taper);
+    float lower=1.-smoothstep(-28.,-7.,q.x);
+    float strip=dTee+.187*q.x+.37*sin(.517*q.x)+wiggle;
+    float nearest=1.-smoothstep(1.45,4.7,abs(strip-236.7));
+    float far=1.-smoothstep(1.3,4.4,abs(strip-214.));
+    sun*=1.-.93*max(nearest,far)*(1.-lower)*(1.-smoothstep(14.,42.,q.x));
+    float corner=1.-smoothstep(4.2,8.5,length((q-vec2(-17.,-205.))*vec2(.71,1.)));
+    sun*=1.-.98*corner;
+    float sandLight=1.-smoothstep(14.,18.,length((q-vec2(-8.,-248.))*vec2(1.41,1.)));
+    sun=mix(sun,clamp(.068+1.73*sandLight+.52*sun,0.,1.),1.-band(trap,.14));
+    float grass=smoothstep(-27.,-19.,q.x)*(1.-smoothstep(23.,43.,q.x));
+    grass*=smoothstep(157.,169.,dTee)*(1.-smoothstep(188.,209.,dTee));
+    base=mix(base,vec3(.449,.364,.116)*(1.+4.3*noise+2.7*grain),grass*rough);
+    float lane=smoothstep(21.,39.,dTee)*(1.-smoothstep(100.,148.,dTee));
+    base*=1.+.66*lane;
+    base*=mix(vec3(1.),vec3(1.27,1.34,1.31),teeShade*(1.-gap));
+    float shoulder=smoothstep(214.,240.,dTee)*(1.-smoothstep(252.,276.,dTee));
+    base*=1.+.36*rough*shoulder;
+    canopy=mix(canopy,.012+.78*sun,landing);
+    base*=mix(vec3(1.),vec3(.94,1.02,.89),landing);
     float greenShade=1.-smoothstep(14.,28.,length(rel));
     float streak=sin(.61*rel.x+.51*rel.y+.45*sin(rel.y*.63)+broad);
     float clearing=smoothstep(.24,.77,streak+.061*length(rel)-.92);
@@ -625,7 +652,7 @@ export function terrain(scene,c,shade) {
   }
   const {geom,cols,rows}=surfaceMesh(c)
   cullGrid(mesh(scene,geom,mat,0,0,0,false),cols,rows)
-  if(c.number===1)teeRough(scene,c)
+  if(c.number===1||c.number===3)teeRough(scene,c)
   return state
 }
 

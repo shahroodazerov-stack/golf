@@ -86,6 +86,15 @@ export function lighting(scene,c) {
         float disk=${first?'(1.-smoothstep(.001,.016,r))*.30':'(1.-smoothstep(.006,.011,r))*1.3'};
         col+=vec3(1.,.82,.5)*(.012/(.088+r)+exp(-r*29.)*.055+disk);
         ${c.number===2 ? 'if(onBank)col=morningDaylight(dir,r);' : ''}
+        ${c.number===3 ? `
+        float toward=smoothstep(-.59,.68,dir.z);
+        vec3 dome=mix(vec3(.646,.789,.842),vec3(.083,.217,.382),pow(smoothstep(-.076,.53,dir.y),.49));
+        vec2 stratus=vec2(.655+.16*atan(dir.x,dir.z),.62+.86*asin(dir.y));
+        float veil=smoothstep(.26,.72,texture2D(env,stratus).r)*(1.-smoothstep(.071,.31,dir.y));
+        vec3 front=mix(col,vec3(.892,.913,.904),.43+.36*cloud);
+        front+=.23*(1.-smoothstep(.022,.186,dir.y));
+        col=mix(front,dome+.138*veil+.074*(1.-smoothstep(.08,.31,dir.y)),toward);
+        ` : ''}
         gl_FragColor=vec4(col,1.);
         #include <colorspace_fragment>
       }`
@@ -222,6 +231,10 @@ export function updateLight(light,c,origin,round){
     const blend=smooth(60,27,origin.distanceTo(c.pin))
     direction.lerp(new T.Vector3(.721,.15,.671).applyAxisAngle(new T.Vector3(0,1,0),-GREEN_TURN),blend).normalize()
     light.intensity=6.7+2.7*blend
+  }
+  if(c.number===3){
+    direction.set(.72,.236,-.714).normalize()
+    light.intensity=6.54
   }
   if(c.number===4){
     const blend=smooth(36,11,origin.distanceTo(c.pin))
@@ -382,8 +395,9 @@ export function forest(scene,c,shade) {
     let shadeFactor=1
     if(c.number===3){
       const u=x-c.turn,v=d-c.length
-      if(d<119 && x<0 && x>-30)return
+      if(d<119 && x<14 && x>-30)return
       if(d>170 && d<c.length && x<c.center(d) && x>c.center(d)-86)return
+      if(d>=281&&d<340&&x>-62&&x<26)return
       if(v>-90 && Math.abs(u)<65){
         if(Math.abs(v)<54)return
         h*=.54
@@ -445,6 +459,18 @@ export function forest(scene,c,shade) {
       tree.h=h
       tree.w=w
       tree.light*=1-.874*shoulder
+    }
+    if(c.number===3&&d>70&&d<281){
+      // Low crowns beyond the two trees at the corner. Leave the
+      // landing shoulder open all the way to the gallery.
+      if(d>125&&d<229&&x>4&&x<41||d>193&&x> -39&&x<44||d>255&&x> -70&&x<30)return
+      const view=smooth(70,142,d)*smooth(281,249,d)
+      const range=Math.hypot(x+23,d-259)
+      const ceiling=4.57+(.142-.032*smooth(-49,-86,x))*range+1.78*Math.sin(.47*x-.14*d)-tree.y
+      const scale=1+view*(Math.min(1,Math.max(3.7,ceiling)/h)-1)
+      tree.h=h*=scale
+      tree.w=w*=Math.sqrt(scale)
+      tree.light*=1-.36*view
     }
     forest.push(tree)
     if(c.number===1){
@@ -756,10 +782,29 @@ export function forest(scene,c,shade) {
       plant(-23,254,10,11,2)
     }
     if(c.number===3){
-      plant(-6.37,12.8,8.9,9.1,0)
+      plant(17.72,19.4,10.9,9.1,0)
       for(let i=0;i<35;i++){
         const d=66+rng()*105,x=-17-rng()*64
         plant(x,d,5.5+rng()*4,10+rng()*6,i%3)
+      }
+      const grove=random(22753)
+      for(let i=0;i<89;i++){
+        const x=-21+1.28*i,d=143+24*grove()
+        if(x<39)continue
+        const h=10.2+3.4*grove()
+        forest.push({x,d,h,w:h*(.83+.57*grove()),type:i%3,y:c.height(x,-d),light:.53+.33*grove()})
+      }
+      for(let i=0;i<58;i++){
+        const x=-27-1.61*i,d=177+18*grove(),h=7.5+3.7*grove()
+        forest.push({x,d,h,w:h*(.94+.53*grove()),type:i%3,y:c.height(x,-d),light:.47+.62*grove()})
+      }
+      for(let i=0;i<38;i++){
+        const x=-63+4.11*i,d=-42-22*grove(),h=42+7*grove()
+        forest.push({x,d,h,w:h*(.79+.46*grove()),type:i%3,y:c.height(x,-d),light:1.01+.16*grove()})
+      }
+      for(let i=0;i<23;i++){
+        const x=-43+3.71*i,d=339-.42*x+5*grove(),h=14.1+5.2*grove()
+        forest.push({x,d,h,w:h*(.79+.46*grove()),type:i%3,y:c.height(x,-d),light:.45+.16*grove()})
       }
       plant(-65,265,13.4,13,1)
       plant(-68,258,9,10,0)

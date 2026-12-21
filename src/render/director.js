@@ -1194,6 +1194,19 @@ export function cameraPose(camera,round) {
   const pan=(wedge?.055:.012)*smooth(.1,1.1,t)
   const ironPan=c.number===17?.086*smooth(.33,1.38,t)-.049*smooth(1.6,3.81,t):0
   camera.rotation.set(pitch+ironPan+(c.number===7?.028:c.number===8&&!r.putt?.007:0),-axis-.02165+pan,0)
+  if(c.number===3&&r.lie==='Tee Box'){
+    // Looking across the lower tee markers, the horizon is just
+    // below centre. Hold the ball at the same height in frame.
+    tee.addScaledVector(forward,-.168)
+    tee.y=height+1.013
+    camera.position.copy(tee)
+    camera.rotation.x+=.081-.033*smooth(.2,1.18,t)
+  }
+  if(c.number===3&&r.lie==='Fairway'&&wedge){
+    tee.y=height+1.026
+    camera.position.copy(tee)
+    camera.rotation.x+=.078-.019*smooth(.2,1.18,t)
+  }
   if(c.number===8&&r.lie==='Tee Box'&&r.club.index===1&&t>0&&t<cutTime(r)){
     camera.rotation.x+=.012*(smooth(.02,.6,t)-smooth(.6,1.15,t))-.024*smooth(2.7,4.75,t)
     camera.rotation.y+=.010*smooth(.02,.46,t)
@@ -1458,6 +1471,9 @@ export function cameraPose(camera,round) {
       framing(at(c.pin,-36,-1.4,17.1),at(c.pin,4.4,-1.4,0),38.7)
     }else if(r.replay?.index===19){
       framing(at(center,-43,0,21.6),at(center,9,0,0),39)
+    }else if(c.number===3&&r.lie==='Tee Box'){
+      const span=clamp(r.plannedDistance*.25,12,53.356)
+      framing(at(center,-span,0,.52268*span),at(center,.2661*span,0,0),39.749)
     }else if(r.replay?.index===13){
       framing(at(center,-42,0,25),at(center,6,.18,0),40)
     }else if(r.replay?.index===5){

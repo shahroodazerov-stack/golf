@@ -68,12 +68,13 @@ export const teeColor=`
 // two-sided batch gives the grass a silhouette against the lower bank.
 export function teeRough(scene,course){
   const rng=random(1381),positions=[],colors=[]
+  const dryBank=course.number===3
   for(let i=0;i<4200;i++){
     const d=-2.4+rng()*7.7,x=(i%2===0?-1:1)*(2.53+rng()*1.68)
     const edge=course.teeEdge(x,d)
     if(edge<.025||edge>.87)continue
     const tuft=.026+.062*smooth(.02,.24,edge)*smooth(.98,.5,edge)
-    const light=x<0?.33+.61*smooth(-3.99,-3.52,x+.09*d):.27+.53*smooth(3.87,3.24,x)
+    const light=dryBank?.39:x<0?.33+.61*smooth(-3.99,-3.52,x+.09*d):.27+.53*smooth(3.87,3.24,x)
     const y=course.height(x,-d)-.021
     const lean=.017*(rng()-.2)
     for(let blade=0;blade<9;blade++){
@@ -85,6 +86,22 @@ export function teeRough(scene,course){
       for(const k of [.34,.53,1.16]){
         const c=255*k*sun
         colors.push(c*(.055+.043*dry),c*(.091+.049*dry),c*(.009+.019*dry))
+      }
+    }
+  }
+  if(dryBank)for(let i=0;i<3470;i++){
+    const d=6.2+9.42*rng(),x=-3.26-.057*d-4.38*rng()
+    const y=course.height(x,-d)-.012
+    const stem=.14+.16*rng()+.05*Math.sin(x*4.6+d*2.1)
+    const shade=.57+.34*smooth(6.1,8.2,d)
+    for(let blade=0;blade<7;blade++){
+      const u=x+.136*(rng()-.5),v=d+.12*(rng()-.5)
+      const h=stem*(.61+.54*rng()),width=.005+.013*rng()
+      positions.push(u-width,y,-v,u+width,y,-v,u+.08*(rng()-.37),y+h,-v+.071*(rng()-.5))
+      const yellow=rng(),light=shade*(.67+.38*rng())
+      for(const k of [.33,.58,1.13]){
+        const a=255*k*light
+        colors.push(a*(.49+.26*yellow),a*(.427+.131*yellow),a*(.092+.113*yellow))
       }
     }
   }

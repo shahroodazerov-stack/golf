@@ -123,3 +123,39 @@ test('live reverse views keep off-line shots visible over the shoulders and bunk
     if(!aim)assert.ok(high-low>.2)
   }
 })
+
+test('the third scout sees the inner bunker and the chain beyond first contact',()=>{
+  const r=new Round(3),replay=new Replay(r),lens=new PerspectiveCamera(36,16/9,.04,3000)
+  replay.seek(6588)
+  assert.equal(cameraPose(lens,r),false)
+  const c=r.course
+  for(const [x,d,u,v] of [[-19,203,298,344],[-47,289,231,96],[-16,260,354,143],[4,255,468,152]]){
+    const height=c.height(x,-d)
+    assert.equal(c.surface(x,-d),'Bunker')
+    assert.ok(c.sand(x,d)<-2)
+    const p=new Vector3(x,height,-d).project(lens)
+    near(320*(1+p.x),u,4)
+    near(180*(1-p.y),v,4)
+  }
+  for(const [x,d] of [[-19,222],[-31,250],[-26,241]]){
+    assert.equal(c.surface(x,-d),'Fairway')
+  }
+  for(let d=194;d<300;d+=.5){
+    assert.ok(c.sand(c.path(d),d)>c.pathRadius(d)+1)
+  }
+})
+
+test('a short third-hole iron can plug in the inside trap before the stock carry',()=>{
+  const r=new Round(3)
+  r.fire(.92)
+  const b=r.predicted
+  assert.equal(b.phase,'rest')
+  assert.equal(b.lie,'Bunker')
+  assert.equal(b.bounces,1)
+  assert.ok(b.position.distanceTo(b.landing)<.01)
+  const lens=new PerspectiveCamera(36,16/9,.04,3000)
+  r.tick(r.windup+b.firstBounce+DT)
+  assert.equal(cameraPose(lens,r),false)
+  const p=r.current.clone().project(lens)
+  assert.ok(Math.abs(p.x)<.8&&Math.abs(p.y)<.8)
+})

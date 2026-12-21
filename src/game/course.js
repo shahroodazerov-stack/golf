@@ -31,7 +31,7 @@ const holes = [
 const drives = [
   [[230,-18.47,8.8,9],[271,-21.81,3.73,6.04]],
   [[220,18,8,8],[246,19,6,7],[268,-38,8,7],[325,20,5,12]],
-  [[160,21,6,9],[182,17,8,10],[202,20,5,11],[217,16,6,9]],
+  [],
   [[164,-9,9,6],[185,18,5,14],[222,-17,9,7]],
   [],
   [],
@@ -163,6 +163,19 @@ const secondTraps=sections([
    [-11.1,-10.7,3.26],[-7,-11.75,3.06],[-6.6,-15.7,2.5]],
   [[9.8,6.2,3.52],[11.9,3.9,3.28],[9.74,1.6,3.4],[10.59,-2.1,4.1],[12.67,-6.2,3.8]],
   [[6.75,-12.38,2.1],[9.37,-14.62,2.33],[13.55,-16.7,2.9]]
+])
+
+// From the third survey, in world metres. The kidney-shaped trap
+// guards the inside corner. The others wrap around the outside bank.
+const thirdBank=sections([
+  [[-23.55,205.29,2.98],[-21.6,202.7,3.23],[-19.47,202.01,3.23],[-16.8,204,3.29],[-15.92,206.17,3.27]],
+  [[-47.68,289.6,3.48],[-42.64,286.12,3.19],[-38.56,283.6,4.27],[-36.28,279.76,2.62],
+   [-31.84,272.8,2.04],[-28.12,271.36,3.19],[-26.2,268.36,2.38]],
+  [[-27.4,278.8,2.78],[-27.16,275.32,2.33],[-28.12,271.36,3.19]],
+  [[-19.84,275.8,3.12],[-16.48,272.08,4.63],[-13.36,266.32,5.16],[-15.4,260.2,4.41]],
+  [[-13.36,266.32,4.12],[-9.4,268.96,2.33]],
+  [[-3.88,256.24,2.16],[1.32,255.42,3.21],[4.28,255.4,5.85],[10.16,253.72,3.77],[12.8,253.24,1.89]],
+  [[2.6,264.76,2.21],[2.96,261.16,3.36],[4.28,255.4,5.85],[7.16,250.6,3]]
 ])
 
 // Shoreline bunkers traced from the fourth scout. These stations are
@@ -643,6 +656,9 @@ export class Course {
     if(this.number===2&&d>252&&d<301&&x>-15&&x<6){
       best=contourSand(secondBank,x,d,.067)
     }
+    if(this.number===3&&(d>194&&d<216&&x>-33&&x< -8||d>241&&d<300&&x>-57&&x<20)){
+      best=contourSand(thirdBank,x,d,.087)
+    }
     if(this.number===4 && d>229 && d<336 && x>-23 && x<46){
       best=contourSand(fourthTraps,x,d)
     }
@@ -686,6 +702,7 @@ export class Course {
 
   teeEdge(x,d) {
     if(this.number===1)return teeMargin(x,d)
+    if(this.number===3)return Math.hypot(x,.72*(d-1.26))-3.51
     return Math.max(Math.abs(x)-3.9, Math.abs(d-1.15)-4.85)
   }
 
@@ -701,11 +718,12 @@ export class Course {
       const right=centre+width+(rim-centre-width)*shoulder
       edge=Math.max(centre-width+(left-centre+width)*room-x,x-right)
     }
-    if(this.number===3&&d>214&&d<310){
+    if(this.number===3&&d>156&&d<310){
       // The outer edge opens below the corner before turning left
       // toward the green. Keep the path outside the wider fairway.
       const right=this.center(d)+this.width(d)+15*smooth(214,256,d)*smooth(310,265,d)
-      edge=Math.max(this.center(d)-this.width(d)-x,x-right)
+      const left=this.center(d)-this.width(d)+11.5*smooth(156,200,d)*smooth(260,215,d)
+      edge=Math.max(left-x,x-right)
     }
     if(this.number===8&&d>125&&d<305){
       const left=-20.4+1.26*Math.sin(.044*d)+7.3*smooth(207,260,d)
@@ -753,7 +771,10 @@ export class Course {
     if(this.number===7)return -9.48-3*smooth(15,39,d)-12*smooth(35,74,d)
     if(this.number===6)return this.center(d)-42-31*smooth(95,260,d)
     if(this.number===4)return this.center(d)-6.08-28*smooth(8,68,d)+1.4*Math.sin(.067*d)
-    if(this.number===3)return this.center(d)+6+23*smooth(2,68,d)+1.05*Math.sin(.108*d)+18*smooth(164,225,d)*smooth(340,290,d)
+    if(this.number===3){
+      const walk=7.47+.057*d+19.3*smooth(29,82,d)
+      return this.center(d)+walk+64*smooth(154,242,d)*smooth(340,290,d)
+    }
     if(this.number===2)return this.center(d)-5.76-24*smooth(7,66,d)-22*smooth(149,205,d)*smooth(374,289,d)-.24*Math.sin(.17*d)
     if(this.number===1){
       const back=4.73+3.37*smooth(10,-.2,d)+.21*smooth(9,18,d)
@@ -1152,7 +1173,24 @@ export class Course {
     if(this.number===3){
       ground+=fairwayBank(x+30.918366215319,d-250.46114354034,
         -.18828749362,.00645733756989,.0851006822967,.0999195473241,-.213064855124)
-      ground-=1.3*smooth(251,259,d)*smooth(288,266,d)*smooth(-34,-24,x)*smooth(-3,-12,x)
+      // The shoulder on the outside carries a chain of three traps.
+      // Keep its slope separate from the runout of the opening iron.
+      const outer=smooth(191,220,d)*smooth(322,301,d)*smooth(0,10,x+23+.81*(d-249))
+      const verge=3.34+.023*(d-241)+.17*grain+.26*smooth(4,21,x)
+      ground+=outer*(verge-ground)
+      const shoulder=smooth(194,225,d)*smooth(276,263,d)
+      const lip=2.76-.013*(d-241)+.21*grain+.77*smooth(-12,8,x)
+      const bank=smooth(0,6,x+18.05+.24*(d-223))*smooth(13,-6,x)
+      ground+=shoulder*bank*(lip-ground)
+      const runout=smooth(251,258,d)*smooth(272,262,d)*smooth(-38,-29,x)*smooth(-11,-18,x)
+      ground+=runout*(2.59+.21*grain-ground)
+      const wooded=smooth(112,171,d)*smooth(214,181,d)*smooth(-37,-11,x)*smooth(101,76,x)
+      const ridge=5.42+.35*grain+.045*x
+      ground+=wooded*(ridge-ground)
+      const opening=smooth(118,149,d)*smooth(227,205,d)*smooth(-3,9,x)*smooth(45,30,x)
+      ground+=opening*(2.51+.19*grain-ground)
+      const seats=smooth(194,217,d)*smooth(258,245,d)*smooth(-47,-54,x)*smooth(-96,-79,x)
+      ground+=seats*(1.86-.019*(d-221)+.11*grain-ground)
     }
     if(this.number===4)ground+=fairwayBank(x-14.861756890668,d-278.6560304202,
       .364556149656,.0591372826981,-.0589894809806,-.0181697988915,.0420484416608)
@@ -1171,6 +1209,9 @@ export class Course {
     }
     if(this.number===2&&d>252&&d<301&&x>-15&&x<6&&bunker<2){
       return ground-.19*smooth(.7,-1.12,bunker)+.067*smooth(.76,.06,Math.abs(bunker))
+    }
+    if(this.number===3&&d>194&&d<300&&bunker<2){
+      return ground-.43*smooth(.96,-1.75,bunker)+.12*smooth(1.52,.12,Math.abs(bunker))
     }
     if(this.number===6&&u< -4&&v> -20&&v<8&&bunker<2){
       const shelf=smooth(-8,-14,u)

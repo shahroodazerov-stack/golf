@@ -103,7 +103,7 @@ function oakBranches(root,stand,rng){
   }
 }
 
-function pine(root,h,w,lower,stand,rng){
+export function layeredPine(root,h,w,lower,stand,rng,sideLight=1){
   const trunk=t=>root.clone().add(v(w*(.042*t+.008*Math.sin(9*t)),t*h,.01*w*Math.sin(3.7*t)))
   const high=lower>.38
   let previous=trunk(-.016)
@@ -120,18 +120,19 @@ function pine(root,h,w,lower,stand,rng){
       const side=v(Math.sin(a),0,-Math.cos(a))
       const arm=v(Math.cos(a),.03+.19*rng(),Math.sin(a))
       const start=trunk(t+.026*rng())
-      const len=w*(.25+.13*rng())*(1-.75*q)
+      const len=w*(.25+.13*rng())*(1-(sideLight<0?.36:.75)*q)
       const end=start.clone().addScaledVector(arm,len)
       const elbow=start.clone().lerp(end,.57)
       elbow.y-=.024*h
       stand.bough(start,elbow,.0091*h*(1-q),.57)
       stand.bough(elbow,end,.0058*h*(1-q),.33)
       const light=high?.37+.43*q:.061+.19*q
-      const glow=light*(1.01-.52*arm.x+.32*arm.z+.29*rng())
+      const glow=light*(1.01-.52*sideLight*arm.x+.32*arm.z+.29*rng())*(sideLight<0?2.56:1)
       for(let s of [-1,0,1]){
         const tip=elbow.clone().lerp(end,s===0?1.13:.58).addScaledVector(side,.24*s*len)
         tip.y+=h*(.003+.029*rng())
-        stand.spray(tip,w*(.117-.037*q),h*.066,18,glow,1.12)
+        const open=sideLight<0
+        stand.spray(tip,w*(.117-.037*q),h*(open?.043:.066),open?13:18,glow,open?1.04:1.12)
       }
     }
   }
@@ -159,7 +160,7 @@ export function teeTrees(scene,c){
   oakBranches(root,stand,rng)
   for(const [type,x,d,h,w,param] of teeStand){
     const base=pos(x,d)
-    if(type==='pine')pine(base,h,w,param,stand,rng)
+    if(type==='pine')layeredPine(base,h,w,param,stand,rng)
     else if(type==='sycamore')stand.sycamore(base,h,w)
     else stand.oak(base,h,w,{light:param,density:34})
   }

@@ -125,3 +125,40 @@ test('a small pace change on the seventh keeps the four-foot putt on its shelf',
   assert.equal(r.predicted.lie,'Bunker')
   assert.ok(r.plannedDistance>10*FOOT)
 })
+
+test('a buried fairway shot gets an iron over the lip without overriding a manual wood',()=>{
+  for(const [power,loft] of [[.92,0],[.98,-4]]){
+    const r=new Round(3)
+    r.loft+=loft
+    r.fire(power)
+    r.tick(20)
+    r.advance()
+    assert.equal(r.lie,'Bunker')
+    assert.equal(r.type,'Full')
+    assert.ok(r.club.index>=2&&r.club.index<=8)
+    assert.ok(r.predicted.carry>125)
+    assert.equal(r.predicted.lie,'Green')
+    assert.ok(r.predicted.position.distanceTo(r.course.pin)<7)
+    const aim=r.aim
+    r.changeClub(1-r.club.index)
+    assert.equal(r.aim,aim)
+    assert.equal(r.club.name,'3 Wood')
+    assert.ok(r.plannedDistance<2)
+    assert.ok(r.predicted.distance<60)
+  }
+})
+
+test('the second bank favours a clean carry over a glancing strike with similar rollout',()=>{
+  const r=new Round(2)
+  const x=11.37891,d=250.93
+  r.origin.set(x,r.course.height(x,-d)+RADIUS,-d)
+  r.strokes=1
+  r.prepare()
+  assert.equal(r.lie,'Bunker')
+  assert.ok(r.predicted.carry>145)
+  const clean=r.predicted.position.distanceTo(r.course.pin)
+  r.changeClub(-r.club.index)
+  assert.equal(r.club.index,0)
+  assert.ok(r.predicted.carry<.1)
+  assert.ok(Math.abs(clean-r.predicted.position.distanceTo(r.course.pin))<YARD)
+})

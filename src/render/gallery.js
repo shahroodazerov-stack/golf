@@ -420,7 +420,8 @@ export function gallery(scene,c,models,shade){
     if(c.number===5 && (x>0 || d<33 || d>c.length-36 && x>-19 && d<c.length+5))return
     if(c.number===4 && (x>0&&d<135||d>c.length-10||d>170&&x>c.center(d)-28))return
     if(c.number===2 && d<121 && x>0)return
-    if(c.number===3 && (d<115 && x<0 || d>115 && d<285 && x>-60))return
+    if(c.number===3 && (d<115 && x<0 || d>115 && d<285 && x>-60 &&
+      !(x< -48&&d>=213&&d<254||x>20&&d<192)))return
     const target=d<31?near:far
     target.push({x,y,z:-d,yaw,style,exposure})
     shade.shadow(x,-d,1.62,.45)
@@ -432,8 +433,9 @@ export function gallery(scene,c,models,shade){
     for(let j=0;j<2;j++){
       for(let d=11.7;d<111;d+=.63+rng()*.34){
         if(c.number===7&&d>33||c.number===17&&side===-1||side===1&&d<28||rng()<.23||d>58&&d<72)continue
-        const margin=c.number===3?3.2:c.number===2?4.66:6.4
-        const row=c.number===3?d*.018:Math.min(1,d/81)*14.5
+        if(c.number===3)continue
+        const margin=c.number===2?4.66:6.4
+        const row=Math.min(1,d/81)*14.5
         const x=side*(margin+row+j*.69+rng()*.28)
         fan(x,d,-side*.86)
       }
@@ -467,7 +469,24 @@ export function gallery(scene,c,models,shade){
       }
     }
   }else if(c.number===3){
-    for(let i=0;i<115;i++)fan(-86+i*.39,206+i*.18+rng()*2,.84)
+    const corner=random(16540)
+    for(let row=0;row<2;row++)for(let i=0;i<34;i++){
+      const d=9.02+i*.79+corner()*.17
+      const x=6.99+.039*d+.72*row+corner()*.12
+      if(corner()>.11)fan(x,d,-.89+.47*corner(),undefined,.48)
+    }
+    for(let row=0;row<2;row++)for(let i=0;i<57;i++){
+      const d=218+i*.59+.23*corner(),x=-49.36-.535*(d-218)-.689*row+.54*Math.sin(.41*d)
+      if(corner()>.17&&c.cut(x,d)>1.6)fan(x,d,1.11+corner()*.44,undefined,1.37)
+    }
+    for(let i=0;i<108;i++){
+      const x=24+.56*i,d=172+corner()*2
+      if(corner()>.22)fan(x,d,-2.65,undefined,1.04)
+    }
+    for(let i=0;i<87;i++){
+      const x=-21+i*.62,d=314-.36*x+corner()
+      if(corner()>.26)fan(x,d,.15,undefined,.87)
+    }
     // The dogleg brings the gallery around the outside, well away from
     // the fairway landing camera. Continue the rope down the left of the green.
     for(let j=0;j<3;j++){
@@ -1261,16 +1280,18 @@ function thirdGallery(scene,c,cube){
   const structures=new T.Group()
   const cream=0xfffbed,dark=0x26333a,gray=0x888b87
   const banner=tournamentBanner()
-  const board=mesh(scene,new T.PlaneGeometry(4.12,1.05),banner,-3.71,.487,-1.68)
-  board.rotation.y=1.09
-  board.rotation.x=-.1
-  banner.color.setScalar(.29)
+  const board=mesh(scene,new T.PlaneGeometry(3.16,1.19),banner,-3.12,.572,-2.78)
+  board.rotation.set(.41,1.51,0,'YXZ')
+  board.receiveShadow=false
+  banner.color.setScalar(.41)
+  banner.emissiveMap=banner.map
+  banner.emissive.setScalar(.34)
   for(let i=0;i<11;i++){
-    const d=4.6+i*2.56,x=3.0+d*.02,y=c.height(x,-d)
+    const d=7.9+i*2.56,x=6.21+d*.039,y=c.height(x,-d)
     box(structures,gray,x,y+.44,-d,.083,.88,.083)
     for(let h of [.087,.81])box(structures,gray,x,y+h,-d-1.27,.062,.063,2.56)
   }
-  for(const x of [-1.81,.77])box(scene,cube,x,.09,-11.4,.18,.18,.18)
+  for(const x of [.76,4.42])box(scene,cube,x,.107,-16.3,.212,.214,.212)
   function tent(x,d,w){
     const y=c.height(x,-d)
     box(structures,cream,x,y+1.6,-d,w,4,w)
@@ -1278,9 +1299,15 @@ function thirdGallery(scene,c,cube){
     roof.rotation.y=Math.PI*.25
     box(structures,gray,x,y+1.4,-d+w*.504,.28*w,2.8,.09)
   }
-  for(let i=0;i<5;i++)tent(-8+6*i,195,6)
+  for(let i=0;i<5;i++)tent(32+9.3*i,289,9.2)
+  for(let i=0;i<5;i++)tent(19.5+6.15*i,216.5,6.11)
   for(let i=0;i<4;i++)tent(c.turn-21-i*6.2,c.length-22,6.1)
-  for(let i=0;i<5;i++)tent(c.turn+51+i*8,c.length-27,8)
+  for(let i=0;i<2;i++){
+    const x=-53+i*17,d=333+i*5.5,y=c.height(x,-d)
+    box(structures,0x7e807b,x,y+1.91,-d,13,4.62,9)
+    box(structures,0x3a4144,x,y+4.29,-d,14,.21,9.57)
+    for(let j=-2;j<=2;j++)box(structures,dark,x+j*2.47,y+2.33,-d+4.52,1.56,1.61,.05)
+  }
   function stand(x,d,angle){
     const stage=new T.Group()
     structures.add(stage)
@@ -1292,10 +1319,15 @@ function thirdGallery(scene,c,cube){
       box(stage,gray,0,level+.053,-i,13.9,.091,1)
       for(let s of [-1,1])box(stage,gray,6.92*s,level+.52,-i,.041,1,.041)
     }
-    box(stage,dark,0,4.74,-6.47,14,.064,.064)
-    for(let i=-6;i<=6;i++)box(stage,gray,i,4.42,-6.47,.036,.72,.036)
+    box(stage,dark,0,5.47,-6.47,14,.064,.064)
+    for(let side of [-1,1]){
+      box(stage,gray,6.92*side,5.47,-6.03,.057,.081,.92)
+      const rail=box(stage,gray,6.92*side,3.66,-2.51,.057,.086,6.96)
+      rail.rotation.x=.494
+    }
+    for(let i=-6;i<=6;i++)box(stage,gray,i,5.03,-6.47,.036,.92,.036)
   }
-  stand(-66,229,2.94)
+  stand(-59.9,220.17,-1.905)
   stand(c.turn-28,c.length-32,1.7)
   const x=c.turn+27,d=c.length+11,y=c.height(x,-d)
   box(structures,0xc9cabe,x,y+1.34,-d,11,3.5,25)

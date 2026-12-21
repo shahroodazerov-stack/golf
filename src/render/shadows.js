@@ -39,7 +39,13 @@ export function courseLight(light,r,cue,player){
       light.position.copy(direction).multiplyScalar(72).add(light.target.position)
     }
   }
-  const bank=hole===2&&!player&&!!r.ball&&r.lie==='Tee Box'&&r.club.index===0
+  if(hole===3&&player&&r.lie==='Tee Box'){
+    // The front rail is in open shade under the trees beside the tee.
+    direction.set(-.74,.321,-.622).normalize()
+    light.intensity=4.86
+    light.position.copy(direction).multiplyScalar(72).add(light.target.position)
+  }
+  const bank=(hole===2||hole===3)&&!player&&!!r.ball&&r.lie==='Tee Box'&&r.club.index===c.club
   if(light.userData.veil){
     // The reverse sky includes the halo. Scatter over the foreground
     // alone so the disc stays distinct against the clouds.
@@ -48,8 +54,10 @@ export function courseLight(light,r,cue,player){
   }
   if(bank){
     // At the cut the low disc sits just above the right canopy.
-    direction.set(-.221,.181,.958).normalize()
-    light.intensity=9.38
+    if(hole===2){
+      direction.set(-.221,.181,.958).normalize()
+      light.intensity=9.38
+    }
     light.target.position.copy(r.predicted.position)
     light.position.copy(direction).multiplyScalar(72).add(light.target.position)
   }
