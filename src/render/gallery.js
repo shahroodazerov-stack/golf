@@ -498,12 +498,24 @@ export function gallery(scene,c,models,shade){
         const x=-13.12-10.6*smooth(224,252,d)+12.4*smooth(281,298,d)-row*.82-rng()*.29
         fan(x,d,1.18+rng()*.6,undefined,1.31)
       }
-      for(let i=0;i<100;i++){
-        const v=-44+i*.58,x=c.turn-16.8-row*.63+rng()*.43+6.5*Math.min(1,Math.max(0,(v-5)/8))
-        const d=c.length+v
-        if(c.sand(x,d)<.5||c.green(x,d)<2||rng()<.18)continue
-        far.push({x,y:c.height(x,-d),z:-d,yaw:1.21})
-        shade.shadow(x,-d,1.66,.48)
+      // Follow the edge of the greenside trap, turning the
+      // spectators towards the chip as they reach the first cut.
+      const rope=[[-30,-47],[-24.64,-28],[-17.29,-21],[-16.89,-11],[-15.84,-4],
+        [-13.34,1.47],[-10.18,6.58],[-7.73,9.56],[-5.26,11.45]]
+      for(let k=1;k<rope.length;k++){
+        const [x0,v0]=rope[k-1],dx=rope[k][0]-x0,dv=rope[k][1]-v0
+        const n=Math.ceil(Math.hypot(dx,dv)/.68)
+        for(let i=0;i<n;i++){
+          if(rng()<(row===0?.048:.21))continue
+          const t=(i+rng()*.25)/n
+          const x=c.turn+x0+t*dx-.73*row-.31*rng()
+          const d=c.length+v0+t*dv+.21*row
+          if(c.sand(x,d)<.44||c.green(x,d)<2.1)continue
+          const yaw=Math.atan2(c.turn-x,d-c.length)+.41*(rng()-.5)
+          const target=d>c.length+3?near:far
+          target.push({x,y:c.height(x,-d),z:-d,yaw})
+          shade.shadow(x,-d,1.66,.48)
+        }
       }
     }
   }else if(c.number===5){
@@ -1456,6 +1468,30 @@ function sixthGallery(scene,c,cube){
     const bar=box(pieces,frost,c.turn-3.46+side*.75,base+1.226,z+3.27,.048,.048,5.82)
     bar.rotation.x=.165
   }
+  // White tent and clubhouse across the valley.
+  const remote=new T.Group()
+  const tx=c.turn-30,td=c.length-69,ty=c.height(tx,-td)+2.57
+  remote.position.set(tx,ty,-td)
+  remote.rotation.y=2.99
+  // Facing up the fairway, with a glazed rail under the eaves.
+  box(remote,0xdadfe5,0,-1.32,0,12.36,6.42,7.42)
+  box(remote,0x303b45,0,1.19,3.73,11.58,1.07,.06)
+  for(let i=-3;i<=3;i++)box(remote,frost,i*1.91,1.16,3.815,.091,1.29,.17)
+  box(remote,frost,0,.686,3.85,12.2,.16,.31)
+  for(const side of [-1,1]){
+    const top=box(remote,0xe1e7e9,0,2.53,side*2.11,12.58,.167,4.61)
+    top.rotation.x=side*.32
+    box(remote,rail,side*5.21,1.16,-.64,.35,.48,6.4)
+    box(remote,frost,side*6.18,-.086,1.23,.21,4.12,.17)
+  }
+  for(let i=0;i<3;i++)box(remote,rail,6.21,1.38,-2.67+.76*i,.22,.31,.47)
+  for(let i=0;i<4;i++)box(remote,rail,-4.85+1.8*i,2.03,-1.29,.16,1.13,.16)
+  pieces.add(remote)
+  const hut=new T.Group()
+  hut.position.set(c.turn-64,c.height(c.turn-64,-c.length+56)-.74,-c.length+56)
+  hut.rotation.y=2.26
+  hospitality(hut,{height:()=>0},0,0,8.1)
+  pieces.add(hut)
   mergeStructures(scene,pieces)
   hospitality(scene,c,c.turn-22,c.length+18.25,12,2)
 }

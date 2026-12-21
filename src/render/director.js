@@ -938,7 +938,8 @@ export function cameraPose(camera,round) {
   const pitchShot=r.type==='Pitch'
   const chip=r.type==='Chip',wedge=r.club.index===11||r.type==='Full'&&r.club.index===12
   const distance=r.putt?4.5:chip||wedge?4.55:4.34
-  const fov=36
+  const shortSix=c.number===6&&chip&&r.distance<9
+  const fov=shortSix?2*Math.atan(180/407)*180/Math.PI:36
   const pitch=-.045+smooth(0,1.04,t)*(r.putt?.017:wedge||pitchShot?.161:chip?.056:.071)+.008*smooth(1,4,t)
   const height=c.height(p.x,p.z)
   const at=(point,along,across,up)=>point.clone().addScaledVector(forward,along).addScaledVector(right,across).add(v(0,up,0))
@@ -1020,6 +1021,17 @@ export function cameraPose(camera,round) {
     const move=short?0:smooth(.75,3.95,t)
     camera.position.copy(at(p,(-4.48+4.78*move)*portrait,-.088,.56+1.02*move))
     camera.rotation.set(.116+.077*pan-.111*move-.027*smooth(3.93,6.34,elapsed),-axis-.019+.021*move,0)
+    tee.copy(camera.position)
+  }
+  if(shortSix){
+    // Set the lens from the ball, cup and flag. Follow the aim
+    // adjustment before the takeaway and lift on the first hop.
+    const line=r.replay?smooth(13192,13232,r.replay.frame):.27
+    const follow=smooth(.03,.65,elapsed)-.78*smooth(1.4,2.61,elapsed)
+    const shift=-.006+.022*line
+    camera.position.copy(at(p,-3.55*portrait,-.076,.966))
+    camera.position.sub(p).applyAxisAngle(v(0,1,0),-shift).add(p)
+    camera.rotation.set(.054+.027*follow,-axis-shift-.02165+.011*smooth(1.18,2.74,elapsed),0)
     tee.copy(camera.position)
   }
   camera.fov=fov

@@ -54,7 +54,7 @@ const traps = [
   [[-15,-8,6,10],[15,6,5,9],[-5,17,10,4]],
   [],
   [],
-  [[-16,-6,6,9],[17,2,5,12],[-2,19,10,5]],
+  [[17,2,5,12],[-2,19,10,5]],
   [],
   [[-15,-6,6,8],[15,-4,5,8],[9,14,6,5],[-9,14,6,4]],
   [[-9,-36,5,7]],
@@ -89,6 +89,13 @@ const sixthBank=sections([
   [[7.86,285.59,0.32],[8.84,286.93,1.21],[10.81,288.31,0.29],[11.24,293.34,0.45],[11.51,296.11,0.45]],
   [[7.16,289.48,1.0],[9.93,287.56,0.96]],
   [[7.4,294.34,0.94],[9.09,294.65,0.29],[9.57,296.22,0.37],[9.58,300.62,0.71],[11.56,298.92,0.29]]
+])
+
+// The sand beside the sixth green narrows towards both ends.
+// Surveyed from the iron landing and side view of the chip.
+const sixthGreenSand=sections([
+  [[-12.07,-14.81,.76],[-12.98,-11.5,1.74],[-12.67,-6.4,1.86],
+    [-11.38,-2.72,1.79],[-10.38,-.62,1.08],[-9.84,.68,.59]]
 ])
 
 // Survey the three eleventh greenside bunkers from the scout and
@@ -499,7 +506,8 @@ export class Course {
       // comes to rest in the narrow first cut just beyond it.
       const front=(Math.hypot((across-.45)/8.81,(along+9.63)/13.47)+.051*Math.sin(.46*along)*Math.sin(.28*across)-1)*9.6
       const back=(Math.hypot((X-3.45)/11.86,(D+6.93)/12.78)-1)*19.1
-      return front+(back-front)*smooth(-17,0,D)
+      const lobe=1.72*smooth(-1,-5.6,X)*smooth(-5,.4,D)*smooth(5.7,2.1,D)
+      return front+(back-front)*smooth(-17,0,D)-lobe
     }
     if(this.number===8){
       const X=x-this.turn,D=d-this.length
@@ -561,6 +569,9 @@ export class Course {
     }
     if(this.number===6&&d>240&&d<304&&x>-11&&x<16){
       best=contourSand(sixthBank,x,d,.092)
+    }
+    if(this.number===6&&d>this.length-20&&d<this.length+8&&x>this.turn-21&&x<this.turn-4){
+      best=contourSand(sixthGreenSand,x-this.turn,d-this.length,.076)
     }
     if(this.number===7 && Math.abs(d-this.length)<26 && x>-23 && x<12){
       best=contourSand(seventhTraps,x,this.length-d)
@@ -777,6 +788,14 @@ export class Course {
       const edge=smooth(45,19,Math.hypot(u,v))
       const crown=16.04+.19*Math.sin(.21*u+.16*v)+.126*Math.sin(.24*v)
       surround+=(crown-surround)*edge
+      // The gallery stands on an open shelf above the trap. The
+      // next fairway drops away before the far tree line.
+      if(u< -6&&v> -118){
+        const terrace=16.16+.093*grain+.027*(-u-14)+.011*(-v-3)
+        const hollow=16.72+.41*grain+.43*Math.cos(.26*v)
+        const plateau=terrace+(hollow-terrace)*smooth(-23,-43,u)
+        surround+=(plateau-surround)*smooth(-6,-16,u)*smooth(-114,-56,v)
+      }
     }
     if(this.number===8){
       surround-=smooth(0,8,-d)*2.28
@@ -1009,6 +1028,13 @@ export class Course {
       const shelf=smooth(251,261,d)*smooth(286,281,d)*smooth(5,9,x)*smooth(24,20,x)
       const depth=.76-.64*shelf
       return ground-depth*smooth(1.9,-1.7,bunker)+(.10-.082*shelf)*smooth(1.6,.25,Math.abs(bunker))
+    }
+    if(this.number===6&&u< -4&&v> -20&&v<8&&bunker<2){
+      const shelf=smooth(-8,-14,u)
+      const lip=.24+.26*shelf
+      const bench=.21-.265*shelf-.135*smooth(-10,-3,v)
+      return ground+bench*smooth(1.94,.55,bunker)-lip*smooth(1.28,-1.86,bunker)
+        +.07*smooth(1.41,.01,Math.abs(bunker))
     }
     if(this.number===6&&d>240&&d<304&&bunker<2){
       // The traps follow the slope. Leave a shallow face below a

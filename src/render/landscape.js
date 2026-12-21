@@ -193,8 +193,9 @@ export function updateLight(light,c,origin,round){
   }
   if(c.number===6){
     const tee=smooth(110,40,-origin.z)
-    light.intensity=6.7-3.16*tee
-    direction.set(.86,.24+.11*tee,-.42).normalize()
+    const back=smooth(375,450,-origin.z)
+    light.intensity=6.7-3.16*tee+1.28*back
+    direction.set(.86+.14*back,.24+.11*tee-.064*back,-.42+.34*back).normalize()
   }
   if(c.number===1){
     // The lens stops down on the upswing, recovers while the golfer
@@ -607,6 +608,33 @@ export function forest(scene,c,shade) {
       const x=-153+1.65*i,d=187-.30*x+rng()*21,h=9+rng()*7
       forest.push({x,d,h,w:h*1.12,type:i%3,y:c.height(x,-d),light:.87})
     }
+    // Outer slope beyond the gallery. Smaller groups of oak
+    // crowns fill the view back up the right side of the course.
+    for(let row=0;row<3;row++)for(let j=0;j<74;j++){
+      const t=j/73
+      const u=-25-106*smooth(0,.83,t)-row*6-rng()*3
+      const v=-79+122*t*t-9*row+rng()*4
+      const x=c.turn+u,d=c.length+v
+      const h=9.21+6.1*Math.sin(3.61*t)-.007*v+rng()*2.47
+      forest.push({x,d,h,w:h*(.78+.35*rng()),type:j%3,y:c.height(x,-d)-.92,light:1.02+rng()*.45})
+    }
+    // The wooded ridge across the inlet sits well beyond the tee.
+    // Keep the gap between the cliff and the far bank open to play.
+    const ridge=(x,z)=>c.sea-6+(56-c.sea-16*smooth(20,450,x))*smooth(-80,40,z)+2.12*Math.sin(.025*x)
+    const heights=new T.PlaneGeometry(1020,160,48,4)
+    heights.rotateX(-Math.PI/2)
+    for(let i=0;i<heights.attributes.position.count;i++){
+      const x=heights.attributes.position.getX(i),z=heights.attributes.position.getZ(i)
+      heights.attributes.position.setY(i,ridge(x,z))
+    }
+    heights.computeVertexNormals()
+    mesh(scene,heights,new T.MeshBasicMaterial({color:0x43532c,fog:false}),0,0,164,false)
+    for(let row=0;row<6;row++)for(let j=0;j<87;j++){
+      const x=-392+10.1*j+rng()*9, d=-115-20*row-rng()*9
+      const y=ridge(x,-d-164)-1
+      const h=20+2.11*row+Math.sin(.015*x)*1.68+rng()*8.7+13*smooth(243,-229,x)
+      forest.push({x,d,h,w:h*.79,type:j%3,y,distant:true,light:.87+rng()*.42})
+    }
   }
   if(!c.coast)for(let j=0;j<240;j++){
     const h=12+rng()*15
@@ -789,14 +817,16 @@ export function treeBatches(scene,forest,sun){
     const items=forest.filter((t,j)=>!t.replaced && t.type===i && Math.floor(j/5)%3===variant)
     const light=sun.z<-.79?-170:sun.z>.7?-25:-105
     const map=foliage(names[i],variant,light)
-    const mat=new T.MeshBasicMaterial({map,alphaTest:.33,side:T.DoubleSide,fog:!items.some(t=>t.warm)})
+    const mat=new T.MeshBasicMaterial({map,alphaTest:.33,side:T.DoubleSide,fog:!items.some(t=>t.warm||t.distant)})
     const geo=new T.PlaneGeometry(1,1)
     const trees=new T.InstancedMesh(geo,mat,items.length)
     const matrix=new T.Matrix4(),color=new T.Color()
     items.forEach((t,j)=>{
       matrix.makeScale(t.w*1.38,t.h*1.38,1).setPosition(t.x,t.y+t.h*.48,-t.d)
       trees.setMatrixAt(j,matrix)
-      trees.setColorAt(j,color.setRGB((t.warm?2.13:1.95)*t.light,1.94*t.light,(t.warm?.78:1.48)*t.light))
+      color.setRGB(t.warm?2.13:1.95,1.94,t.warm?.78:1.48)
+      if(t.distant)color.setRGB(1.49,1.87,1.54)
+      trees.setColorAt(j,color.multiplyScalar(t.light))
     })
     mat.onBeforeCompile=shader=>{
       shader.vertexShader=shader.vertexShader.replace('#include <project_vertex>',`

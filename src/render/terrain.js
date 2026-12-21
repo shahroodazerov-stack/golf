@@ -83,6 +83,7 @@ uniform float fifteenthHole;
 uniform float sixteenthHole;
 uniform float eighteenthHole;
 uniform float sixthHole;
+uniform float pinShade;
 uniform float seventhHole;
 uniform float eighthHole;
 uniform float peninsula;
@@ -405,7 +406,27 @@ const terrainColor = `
     base=mix(base,vec3(.155,.195,.048),secondPad);
     float sunlit=1.-smoothstep(9.,18.,abs(q.x-.14*dTee));
     canopy=max(canopy,sunlit*(1.-sideShade)*.82);
-    base*=1.-.44*putting;
+    float back=smoothstep(419.,450.,dTee);
+    // The slender pole is less than two shadow texels across.
+    // Widen its penumbra as the ray travels across the green.
+    if(pinShade>.5){
+      vec2 shadeAxis=-normalize(lightDir.xz);
+      float a=dot(rel,shadeAxis);
+      float b=dot(rel,vec2(-shadeAxis.y,shadeAxis.x));
+      float blur=.011+max(.0,a)*.021+.62*fwidth(b);
+      float span=2.31*length(lightDir.xz)/max(.08,lightDir.y);
+      float weight=smoothstep(-.01,.01,a)*(1.-smoothstep(span-.13,span+.13,a));
+      float shade=weight*(1.-smoothstep(.0,blur+.011,abs(b)));
+      canopy*=1.-shade*min(.65,.012/blur);
+    }
+    float greenLight=1.-.23*putting;
+    base*=mix(vec3(1.),vec3(1.003,1.18,.98)*greenLight,back);
+    float paleSand=back*(1.-band(trap,0.));
+    base*=mix(vec3(1.),vec3(1.32,1.26,1.19),paleSand);
+    float endShade=smoothstep(12.5,13.52,rel.y+.024*rel.x+2.3*noise);
+    canopy*=1.-.967*endShade*paleSand;
+    float rim=back*apron;
+    base*=mix(vec3(1.),vec3(.93,1.,.84),rim);
     float slope=smoothstep(210.,246.,dTee)*(1.-smoothstep(321.,371.,dTee));
     float fringe=slope*smoothstep(13.,23.,cut+grain*1.5+1.4*broad)*(1.-smoothstep(285.,316.,dTee));
     float stalks=clamp(1.+1.8*grain+1.5*noise+1.28*broad+2.87*mottling,.12,2.13);
@@ -527,7 +548,8 @@ const terrainColor = `
       vec2 crosshair=abs(fract(line-.5)-.5);
       float dots=1.-smoothstep(.015,.032+length(fwidth(line))*.3,
         min(length(vec2(shift.x,crosshair.y)),length(vec2(shift.y,crosshair.x))));
-      base=mix(base,ink,showGrid*(1.-smoothstep(0.,1.5,green))*(lines*.16+dots*(.45-.34*thirteenthHole-.34*fourteenthHole-.34*fifteenthHole-.34*sixteenthHole-.28*eighteenthHole)));
+      float fade=1.-sixthHole*smoothstep(8.,21.,dist);
+      base=mix(base,ink,showGrid*fade*(1.-smoothstep(0.,1.5,green))*(lines*.16+dots*(.45-.34*sixthHole-.34*thirteenthHole-.34*fourteenthHole-.34*fifteenthHole-.34*sixteenthHole-.28*eighteenthHole)));
     }
   }
   diffuseColor.rgb=base;
@@ -540,7 +562,7 @@ export function terrain(scene,c,shade) {
     rocks:{value:texture('rock.webp',false)},shade:{value:shade.map},
     shadeSize:{value:shade.size},shadeOffset:{value:shade.offset},
     fourthHole:{value:Number(c.number===4)},fifthHole:{value:Number(c.number===5)},ninthHole:{value:Number(c.number===9)},tenthHole:{value:Number(c.number===10)},
-    sixthHole:{value:Number(c.number===6)},seventhHole:{value:Number(c.number===7)},eighthHole:{value:Number(c.number===8)},peninsula:{value:Number(c.number===17)},aerial:{value:Number(!!c.aerial)},
+    pinShade:{value:0},sixthHole:{value:Number(c.number===6)},seventhHole:{value:Number(c.number===7)},eighthHole:{value:Number(c.number===8)},peninsula:{value:Number(c.number===17)},aerial:{value:Number(!!c.aerial)},
     thirdHole:{value:Number(c.number===3)},eleventhHole:{value:Number(c.number===11)},twelfthHole:{value:Number(c.number===12)},thirteenthHole:{value:Number(c.number===13)},fourteenthHole:{value:Number(c.number===14)},
     fifteenthHole:{value:Number(c.number===15)},sixteenthHole:{value:Number(c.number===16)},eighteenthHole:{value:Number(c.number===18)},
     firstHole:{value:Number(c.number===1)},secondHole:{value:Number(c.number===2)},lightDir:{value:c.sun.clone()},

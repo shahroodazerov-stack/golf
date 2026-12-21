@@ -111,3 +111,64 @@ test('the two green tripods follow the skips and the zoom into the cup',()=>{
     }
   }
 })
+
+test('misses can plug in the sixth greenside trap or skip off its shoulder',()=>{
+  const r=uphill(),c=r.course
+  for(const [offset,power,first,run] of [
+    [-.066,.93571,'Bunker',0],[-.075,.95171,'Bunker',0],[-.081,.95771,'Bunker',0],
+    [-.084,.93571,'Rough',1.56],[-.072,.92571,'Light Rough',2.94]
+  ]){
+    const bearing=r.aim
+    r.aim+=iron.offset+offset
+    const ball=simulate(r.origin,r.shot(power),c)
+    r.aim=bearing
+    const p=ball.landing
+    assert.equal(c.surface(p.x,p.z),first)
+    assert.equal(ball.bounces,run?2:1)
+    near(p.distanceTo(ball.position),run,run?.03:.005)
+    assert.equal(ball.phase,'rest')
+    assert.equal(ball.lie,'Bunker')
+    assert.ok(c.green(ball.position.x,-ball.position.z)>1)
+  }
+})
+
+test('the greenside lip leaves a playable strip of grass between sand and green',()=>{
+  const r=new Round(),rep=new Replay(r),lens=new PerspectiveCamera(36,16/9,.04,3000)
+  for(const [frame,samples] of [
+    [13075,[[247,188,'Bunker'],[297,190,'Bunker'],[355,196,'Bunker'],
+      [337,209,'Green'],[322,251,'Light Rough']]],
+    [13620,[[364,154,'Bunker'],[454,164,'Bunker'],[436,187,'Green'],[424,270,'Light Rough']]],
+    [13740,[[391,128,'Bunker'],[567,156,'Bunker'],[621,159,'Bunker']]]
+  ]){
+    rep.seek(frame)
+    const view=rep.view,c=view.course
+    cameraPose(lens,view)
+    for(const [x,y,lie] of samples){
+      const p=lens.position.clone()
+      const ray=p.clone().set(x/320-1,1-y/180,.1).unproject(lens).sub(p).normalize()
+      for(let i=0;i<3000&&p.y>c.height(p.x,p.z);i++)p.addScaledVector(ray,.02)
+      assert.ok(p.y<=c.height(p.x,p.z))
+      assert.equal(c.surface(p.x,p.z),lie,'frame '+frame+' near '+x+','+y)
+    }
+  }
+})
+
+test('the address camera lowers for the short chip and tracks the first skip',()=>{
+  const r=new Round(),rep=new Replay(r),lens=new PerspectiveCamera(36,16/9,.04,3000)
+  for(const [frame,x,y] of [[13197,319,250],[13242,313,249],[13282,313,257],[13305,313,261],[13350,318,252]]){
+    rep.seek(frame)
+    const view=rep.view
+    cameraPose(lens,view)
+    const cup=view.course.pin.clone().project(lens)
+    near(320*(1+cup.x),x,1)
+    near(180*(1-cup.y),y,2.5)
+    if(frame<=13242){
+      const ball=view.current.clone().project(lens)
+      near(320*(1+ball.x),320,1)
+      near(180*(1-ball.y),314,1)
+      const cap=view.course.pin.clone()
+      cap.y+=2.31
+      near(180*(1-cap.project(lens).y),148,2)
+    }
+  }
+})

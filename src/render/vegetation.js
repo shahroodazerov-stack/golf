@@ -4,6 +4,7 @@ import { canopy } from './canopy.js'
 import { greenPoint, bankTrees, galleryTrees } from './woodland.js'
 import { teeTrees } from './teeTrees.js'
 import { firstHouses } from './firstHouses.js'
+import { smooth } from '../game/physics.js'
 import { random,secondPoint } from '../game/course.js'
 
 // Three-dimensional foreground trunks and leaf clusters complement distant
@@ -297,7 +298,11 @@ export function greenRough(scene,course){
     const nx=(course.height(x+.04,z)-h)*25,nz=(course.height(x,z+.04)-h)*25
     const green=course.green(x,-z)
     if(green<(front?.28:1.25)||course.sand(x,-z)<.1)continue
-    const length=Math.min(1,front?(green-.28)*1.88:(green-1.25)/1.1)*(.067+.031*rng())
+    // Feather the sides of the rough around the sixth chip.
+    // The iron camera can see both ends of this patch at once.
+    const fringe=course.number===6 ?
+      smooth(3.9,1.9,Math.abs(x-course.pin.x+.3))*smooth(4.66,2.9,Math.abs(z-course.pin.z+9.2)) : 1
+    const length=fringe*Math.min(1,front?(green-.28)*1.88:(green-1.25)/1.1)*(.067+.031*rng())
     const azimuth=rng()*6.283
     for(let j=0;j<15;j++){
       const a=rng()*6.283,r=Math.sqrt(rng())*.103
@@ -322,6 +327,7 @@ export function greenRough(scene,course){
   for(let j=1;j<normals.length;j+=3)normals[j]=1
   geometry.setAttribute('normal',new T.BufferAttribute(normals,3))
   const grass=new T.Mesh(geometry,new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}))
+  if(course.number===6)grass.material.emissive.setRGB(.015,.019,.004)
   grass.receiveShadow=true
   scene.add(grass)
 }

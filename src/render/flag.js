@@ -82,9 +82,10 @@ export class PinFlag {
     const cloth=new T.PlaneGeometry(width,height,across,down)
     cloth.attributes.position.setUsage(T.DynamicDrawUsage)
     this.flag=mesh(this.root,cloth,fabric(),0,2.275,0)
+    if(c.number===6)for(const part of this.root.children)part.castShadow=false
     this.flag.frustumCulled=false
     this.breeze=c.wind.length()
-    this.bearing=c.number===2?-.49:c.number===4?-.68:c.number===9||c.number===10?-.31:Math.atan2(-c.wind.z,c.wind.x)
+    this.bearing=c.number===2?-.49:c.number===4?-.68:c.number===6?.33:c.number===9||c.number===10?-.31:Math.atan2(-c.wind.z,c.wind.x)
   }
   update(time,visible,chip=false){
     this.root.visible=visible
