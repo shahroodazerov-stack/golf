@@ -710,7 +710,7 @@ export function gallery(scene,c,models,shade){
       marker.rotation.y=yaw
     }
   }else for(const x of [-1.72,1.665]){
-    const marker=box(scene,cube,x,.094,0,.188,.188,.188)
+    const marker=box(scene,cube,x,c.height(x,0)+.094,0,.188,.188,.188)
     marker.rotation.y=x<0?.53:-.47
   }
   if(c.number===18){
@@ -1592,22 +1592,23 @@ export function grandstand(scene,fans,rng,x,y,z,yaw,width,rows,board){
 }
 
 function eighthGallery(scene,c,cube,sign){
-  const board=mesh(scene,new T.PlaneGeometry(3.14,1.03),tournamentBanner(),3.01,.504,.04)
+  const ground=c.height(0,0)
+  const board=mesh(scene,new T.PlaneGeometry(3.14,1.03),tournamentBanner(),3.01,ground+.504,.04)
   board.rotation.set(-.15,-1.33,0,'YXZ')
-  const panel=mesh(scene,new T.PlaneGeometry(.89,1.71),sign,2.73,.852,2.51)
+  const panel=mesh(scene,new T.PlaneGeometry(.89,1.71),sign,2.73,ground+.852,2.51)
   panel.rotation.y=-2.48
   const pieces=new T.Group()
-  box(pieces,0x133947,2.81,.848,2.63,.88,1.67,.19).rotation.y=-2.48
+  box(pieces,0x133947,2.81,ground+.848,2.63,.88,1.67,.19).rotation.y=-2.48
   for(const x of [-1.61,1.61])box(scene,cube,x,c.height(x,-19)+.092,-19,.18,.18,.18)
   const dark=0x222324,cream=0xe9e7dd
-  box(pieces,dark,-18.56,2.08,-20.2,13.5,5.53,11.32)
-  box(pieces,0x3f494d,-18.56,6.22,-20.2,12.1,3.7,9.22)
+  box(pieces,dark,-18.56,ground+2.08,-20.2,13.5,5.53,11.32)
+  box(pieces,0x3f494d,-18.56,ground+6.22,-20.2,12.1,3.7,9.22)
   for(let j=0;j<8;j++){
-    box(pieces,cream,-25.04+1.85*j,6.59,-14.55,.089,3.89,.11)
-    box(pieces,cream,-11.87,6.59,-14.55-j*1.57,.11,3.89,.089)
+    box(pieces,cream,-25.04+1.85*j,ground+6.59,-14.55,.089,3.89,.11)
+    box(pieces,cream,-11.87,ground+6.59,-14.55-j*1.57,.11,3.89,.089)
   }
   for(const side of [-1,1]){
-    box(pieces,cream,-18.56+3.42*side,9.04,-20.2,7.06,.18,11.86).rotation.z=-.21*side
+    box(pieces,cream,-18.56+3.42*side,ground+9.04,-20.2,7.06,.18,11.86).rotation.z=-.21*side
   }
   scoringTower(scene,c,c.turn+3.54,c.length+20.68,-.09,8,1.26)
   for(let j=0;j<3;j++){

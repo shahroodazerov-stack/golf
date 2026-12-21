@@ -358,15 +358,91 @@ function seventhWedge(camera,r){
   camera.rotation.set(pitch,-yaw,0)
 }
 
-const eighthDrive=[
-  [16384,.114,-.673,43.44,320,180],[16395,.119,-.724,34.22,320,185],
-  [16410,.107,-.841,22.44,320,197],[16418,.093,-.856,16.73,321,204],
-  [16425,.076,-.662,13.85,323,194],[16440,.052,-.316,11.13,325,194],
-  [16455,.038,-.242,9.52,326,202],[16470,.029,-.217,8.3,327,213],
-  [16485,.023,-.206,7.72,327,224],[16500,.017,-.196,7.25,327,231],
-  [16515,.014,-.19,6.83,327,237],[16530,.011,-.186,6.45,327,241],
-  [16560,.009,-.177,6.12,324,247],[16590,.008,-.175,5.98,320,247]
+// Move over the eighth fairway with the landing line. The lens is
+// fitted to turf motion and the far stand as well as the ball. Frame
+// offset from first contact, right, height above grade, back, yaw, pitch.
+const ledge=[
+  [-35,-2.297145,29.729037,24.691844,0.093293,-0.498635],
+  [-32,-2.207509,27.811153,24.365791,0.087571,-0.530855],
+  [-28,-1.98823,25.686113,23.610937,0.081302,-0.555617],
+  [-24,-1.764636,23.816909,22.517704,0.075277,-0.564886],
+  [-19,-1.458083,21.409938,20.890726,0.06768,-0.566297],
+  [-14,-1.159787,18.742805,19.206943,0.058636,-0.565233],
+  [-9,-0.874511,16.043478,17.615129,0.048407,-0.565347],
+  [-5,-0.682187,13.954562,16.681557,0.040138,-0.560574],
+  [-2,-0.57727,12.244897,16.328579,0.034369,-0.559194],
+  [0,-0.521443,11.208426,15.999118,0.030891,-0.552195],
+  [2,-0.478998,10.207346,15.566602,0.027727,-0.544445],
+  [5,-0.419764,8.940329,14.666988,0.023564,-0.525872],
+  [10,-0.360479,7.123664,13.096602,0.017404,-0.492638],
+  [15,-0.305713,5.656371,11.645256,0.012513,-0.453166],
+  [20,-0.265338,4.615948,10.559137,0.007985,-0.409067],
+  [25,-0.21873,3.911035,9.876566,0.00283,-0.363123],
+  [30,-0.175776,3.452323,9.493619,-0.002728,-0.322622],
+  [35,-0.132008,3.152647,9.235866,-0.007681,-0.29134],
+  [38,-0.110082,3.018943,9.080951,-0.010008,-0.277093],
+  [43,-0.08801,2.83982,8.795028,-0.012592,-0.260061],
+  [50,-0.073125,2.639723,8.36371,-0.014033,-0.243905],
+  [56,-0.077074,2.508544,8.17584,-0.013359,-0.234137],
+  [65,-0.074273,2.429481,8.057239,-0.01089,-0.224298],
+  [76,-0.058551,2.317674,7.693014,-0.010302,-0.218376],
+  [89,-0.038647,2.253878,7.412945,-0.010652,-0.213969],
+  [99,-0.02295,2.183934,7.192715,-0.011642,-0.208754],
+  [111,-0.013919,2.189903,6.925572,-0.010661,-0.207205],
+  [125,-0.015108,2.225183,6.523041,-0.008246,-0.209648],
+  [139,-0.05253,2.176514,6.049976,-0.00086,-0.204735],
+  [153,-0.075422,2.162626,5.566414,0.005213,-0.206657],
+  [165,-0.065134,2.219225,5.299393,0.007039,-0.211635],
+  [175,-0.036451,2.244667,5.135359,0.005799,-0.214164],
+  [185,-0.023526,2.245994,5.054094,0.00507,-0.214705],
+  [195,-0.017349,2.257156,5.039353,0.004458,-0.215854],
+  [201,-0.016254,2.255525,5.034864,0.004247,-0.215682]
 ]
+
+function ledgeCamera(camera,r,elapsed){
+  const {firstBounce,landing}=r.predicted
+  if(!landing||r.course.surface(landing.x,landing.z)!=='Fairway')return false
+  const frame=30*(elapsed-firstBounce)+.121
+  const [,right,height,back,yaw,pitch]=samplePath(ledge,clamp(frame,ledge[0][0],ledge.at(-1)[0]))
+  // Smooth the horizontal velocity through each impact. Leave height
+  // entirely to the camera path so the ball arcs freely in the frame.
+  const {line,course}=r
+  let x=0,z=0
+  for(let j=-3;j<=3;j++){
+    const u=clamp(elapsed*20+j,0,line.length-1)
+    const i=Math.min(line.length-2,Math.floor(u))
+    const weight=(4-Math.abs(j))/16
+    x+=weight*(line[i].x+(line[i+1].x-line[i].x)*(u-i))
+    z+=weight*(line[i].z+(line[i+1].z-line[i].z)*(u-i))
+  }
+  // Swing over the water on a long miss so the cliff face cannot
+  // hide the ball or force the camera straight up as it goes over.
+  let turn=0
+  if(r.predicted.phase==='penalty'){
+    const edge=line.findIndex(p=>course.shore(p.x,-p.z)<3)
+    if(edge>0)turn=smooth(2.33,.12,edge*.05-elapsed)
+  }
+  const aim=r.aim+2.4*turn
+  const ground=course.height(x,z)
+  const sine=Math.sin(aim),cosine=Math.cos(aim)
+  const eye=camera.position
+  eye.set(x+right*cosine-back*sine,ground+height+turn*(landing.y-ground+2),z+right*sine+back*cosine)
+  // A long miss can run past the crown and fall into the inlet.
+  // Raise the eye above the intervening lip and keep the ball in view.
+  const ball=r.current
+  const dx=ball.x-eye.x,dz=ball.z-eye.z
+  eye.y=Math.max(eye.y,course.height(eye.x,eye.z)+.86)
+  for(let j=1;j<16;j++){
+    const t=j/16
+    const shelf=course.height(eye.x+t*dx,eye.z+t*dz)
+    eye.y=Math.max(eye.y,(shelf+.018-ball.y*t)/(1-t))
+  }
+  const tilt=Math.atan2(ball.y-eye.y,Math.hypot(dx,dz))
+  camera.fov=2*Math.atan(180/478.5414)*180/Math.PI
+  camera.rotation.set(clamp(pitch,tilt-.274,tilt+.274),-aim-yaw,0)
+  return true
+}
+
 const eighthPan=[
   [17050,3.382,.767],[17055,3.365,.756],[17070,3.3,.695],
   [17085,3.193,.543],[17096,3.064,.328],[17100,3.034,.174],
@@ -852,7 +928,7 @@ function chase(camera,r,elapsed){
   if(shot===35)return landingCamera(camera,r,tenthWedge)
   if(shot===29)return landingCamera(camera,r,ninthDrive)
   if(shot===30)return landingCamera(camera,r,ninthWedge)
-  if(shot===25)return landingCamera(camera,r,eighthDrive)
+  if(r.hole===8&&r.club.index===1&&r.lie==='Tee Box'&&ledgeCamera(camera,r,elapsed))return
   if(shot===26)return eighthIron(camera,r)
   const wedge=r.ball.high>.5||r.ball.check>.5
   const path=wedge?approach:follow
@@ -955,6 +1031,10 @@ export function cameraPose(camera,round) {
   const pan=(wedge?.055:.012)*smooth(.1,1.1,t)
   const ironPan=c.number===17?.086*smooth(.33,1.38,t)-.049*smooth(1.6,3.81,t):0
   camera.rotation.set(pitch+ironPan+(c.number===7?.028:c.number===8&&!r.putt?.007:0),-axis-.02165+pan,0)
+  if(c.number===8&&r.lie==='Tee Box'&&r.club.index===1&&t>0&&t<cutTime(r)){
+    camera.rotation.x+=.012*(smooth(.02,.6,t)-smooth(.6,1.15,t))-.024*smooth(2.7,4.75,t)
+    camera.rotation.y+=.010*smooth(.02,.46,t)
+  }
   if(c.number===1&&r.lie==='Tee Box'&&r.club.index===1&&t>0&&t<cutTime(r)){
     const [,pan,tilt,lift,push]=samplePath(firstDrive,t*30)
     camera.rotation.set(-.045+tilt,-axis-.02165+pan,0)
@@ -1115,7 +1195,7 @@ export function cameraPose(camera,round) {
     showPlayer=false
   }else if(r.replay?.frame>=15739&&r.replay.frame<16053){
     const t=smooth(15747,16078,r.replay.frame)
-    camera.position.set(2.47+1.64*t,1.11+.42*t,-5.86-4.59*t)
+    camera.position.set(2.47+1.64*t,height+1.11+.42*t,-5.86-4.59*t)
     camera.rotation.set(-.042,2.744+.029*t,0)
     camera.fov=2*Math.atan(180/1050)*180/Math.PI
   }else if(r.replay?.frame>=17209&&r.replay.frame<17365){

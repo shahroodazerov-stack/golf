@@ -1,4 +1,4 @@
-import { Round, CONTACT, driverTeeLoft, highNineLoft, uphillFiveLoft } from './round.js'
+import { Round, CONTACT, driverTeeLoft, highNineLoft, raisedWoodLoft, uphillFiveLoft } from './round.js'
 import { CHECK_LOFT, clamp, clubs, smooth } from './physics.js'
 
 // Absolute frame numbers from the 30 Hz reference. Meter readings describe
@@ -73,7 +73,7 @@ export const shots=[
 
   // Eighth. Lay up before the ravine, fly a 7 iron over the water,
   // leave the first putt six inches short, tap in for four.
-  {start:15435,scout:[16082,16199],contact:16241.5,cut:16384,power:.94,aim:.000934003,loft:1.43645386,club:1,
+  {start:15435,scout:[16082,16199],contact:16241.5,cut:16384,power:.94,aim:0.001224478673,loft:raisedWoodLoft,club:1,
     target:222,addressPower:94,adjust:[16155,16202,234,99],
     meter:{face:3.35,path:0,power:94,transition:'PERFECT'}},
   {start:16621,scout:[16652,16824],contact:16876.5,cut:17050,power:.99,offset:.0115943,loft:11.76485286,club:6,

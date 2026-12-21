@@ -264,7 +264,7 @@ export class Course {
       // The long, springy release is visible between the two
       // left-hand bunkers. Speeds and rolling losses are in SI units.
       this.fairwayContact={
-        restitution:0.9286510,floor:0.3679035,knee:5.0826168,
+        restitution:0.9286510,floor:0.3679035,knee:5.0826168,support:2.35,
         mark:.03571189816,scuff:0.064866742,friction:2.1188706
       }
     }
@@ -272,7 +272,15 @@ export class Course {
       this.wind.set(.04,0,1.29)
       this.sun.set(.625,.189,.76).normalize()
     }
-    if (number===8) this.wind.set(.01,0,-.32)
+    if (number===8){
+      this.wind.set(.01,0,-.32)
+      // The ledge above the inlet returns a similar first skip to
+      // the sixth bank. Its lower hops die away at a smaller speed.
+      this.fairwayContact={
+        restitution:0.944870825,floor:0.473701620,knee:2.803341303,support:1.70924745,
+        mark:0.0495578155322,scuff:0.0427683334,friction:1.7181014813
+      }
+    }
     if (number===9){
       this.wind.set(-.07,0,-.97)
       this.sun.set(.19,.148,.975).normalize()
@@ -1019,6 +1027,9 @@ export class Course {
       return putting*(1-g)+g*surround-lip-floor
     }
     let ground=tee*(putting*(1-g)+g*surround)
+    // On eight the tee is near the height of the landing ledge,
+    // well above the green across the ravine.
+    if(this.number===8)ground+=9*smooth(163,35,d)
     if(this.number===1&&d>198){
       const across=.844*u-.537*v,along=.537*u+.844*v
       ground=firstApproach(across,along,putting,ground,green)

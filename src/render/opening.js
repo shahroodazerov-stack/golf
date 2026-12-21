@@ -28,7 +28,7 @@ export function openingCamera(camera,f){
 // until they join on the club. All poses are functions of absolute time.
 export function walkIn(r,f,caddie=false){
   if(r.course.number===1)return caddie?firstCaddie(r,f):firstPlayer(r,f)
-  const p=swingPose(-1,r.club,r.type,r.power,r.origin.y)
+  const p=swingPose(-1,r.club,r.type,r.power,r.origin.y-r.course.height(r.origin.x,r.origin.z))
   const ready=caddie?0:smooth(108,149,f)
   const turn=caddie?0:smooth(106,133,f)
   const carry=caddie?smooth(21,48,f)*(1-smooth(57,78,f)):0
@@ -294,6 +294,7 @@ export function eighthWalk(r,frame,caddie=false){
     }
     p.scale.x=mix(.89,1,ready)
   }
+  p.origin.y=r.course.height(p.origin.x,p.origin.z)
   return p
 }
 

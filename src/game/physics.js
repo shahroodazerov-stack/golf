@@ -89,7 +89,7 @@ const flights={
   lowLob:{center:28,width:14,drag:[.46129,.16],lift:[.5,-.5,.3],rpm:9755,max:1.5},
   longDrive:{center:45,width:30,drag:[.281552,-.074587],lift:[.064577,-.012521,.135097],rpm:2290,max:1.5},
   pitchingWedge:{center:34,width:21,drag:[.373552,-.051484],lift:[.357336,.247089,.235404],rpm:7735,max:1.5},
-  raisedWood:{center:45,width:30,drag:[.314171,-.058052],lift:[.23005,-.49051,.29678],rpm:3044,max:1.5},
+  raisedWood:{center:45,width:30,drag:[0.3102245732,-0.1181072382],lift:[0.2638401273,-0.2363527055,-0.1558024189],rpm:3044,max:1.5},
   sevenIron:{center:34,width:21,drag:[.38604,-.15],lift:[.270678,-.171567,-.023074],rpm:6355,max:1.5},
   lobWedge:{center:28,width:14,drag:[.392116,.16],lift:[.223878,-.378682,.30],rpm:9900,max:1.5},
   highDrive:{center:45,width:30,drag:[0.22622265776,-0.016100551124],lift:[0.21731025656,0.012931304424,-0.20607646852],rpm:2166,max:1.5},
@@ -117,7 +117,7 @@ function blendFlight(a,b,t){
 function calibratedFlight(index,loft){
   if(!loft)return null
   if(index===1&&loft>0){
-    const raised={curve:flights.raisedWood,mix:smooth(0,1.32,loft),velocity:1.545823,fairway:0.01913765054}
+    const raised={curve:flights.raisedWood,mix:smooth(0,1.32,loft),velocity:0.6468017103}
     if(loft<=1.5)return raised
     const wood={curve:flights.fairwayWood,mix:1,velocity:1.07629525832,fairway:-0.03465993795}
     if(loft<=3.35)return blendFlight(raised,wood,smooth(1.5,3.35,loft))
@@ -305,7 +305,7 @@ function normalExit(speed,lie,chip,short){
   return speed*smooth(.52,.68,speed)
 }
 
-// The two measured surfaces on six carry a signed spin vector
+// Fitted fairways and greens carry a signed spin vector
 // between contacts. Keep its decay in sync with the scalar speed.
 function signedSkip(course,lie){
   return lie==='Fairway'&&course.fairwayContact || lie==='Green'&&course.greenContact?.knee
@@ -540,7 +540,7 @@ export class BallFlight {
       // the ball. Coefficients come from successive contact times.
       const elastic=1/(1+(impact/firm.knee)**3)
       const restitution=firm.floor+(firm.restitution-firm.floor)*elastic
-      rebound=impact*restitution*smooth(.78,2.35,impact)
+      rebound=impact*restitution*smooth(.78,firm.support,impact)
     }else if(firmGreen){
       // The sixth green recovers more energy on each shallower
       // contact. Fade out as the turf supports the whole ball.
@@ -566,7 +566,12 @@ export class BallFlight {
       // still carries through the subsequent lower skips.
       this.rim??=v.clone().setLength(this.spin*RADIUS)
       const mark=smooth(6.2,18,impact)
-      const loss=firm.scuff*(1-smooth(1.1,6,impact))+firm.mark*mark
+      const skip=firm.scuff*(1-smooth(1.1,6,impact))
+      // A fast, grazing strike still shears grass even when it cannot
+      // dig a pitch mark. Blend into the ordinary fairway loss so a
+      // low punch cannot skim over the full landing area unbraked.
+      const slide=smooth(8,16,v.length())
+      const loss=firm.mark*mark+(1-mark)*(skip+(0.048-skip)*slide)
       v.multiplyScalar(Math.exp(-load*impact*loss))
     }
     if(this.wedge&&firstGreen){
@@ -640,8 +645,11 @@ export class BallFlight {
     const friction=resistance??surfaces[this.lie][1]
     v.addScaledVector(slope, dt*5/7)
     if(this.rim){
-      this.grip(n,surfaces[this.lie][2]*.44*GRAVITY*dt)
-      return
+      // A sliding ball is in continuous contact now. On measured
+      // fairways apply the grass drag even before the rim grips.
+      const turf=this.lie==='Fairway'&&this.course.fairwayContact
+      this.grip(n,surfaces[this.lie][2]*(turf?1:.44)*GRAVITY*dt)
+      if(!turf)return
     }
     const speed=v.length()
     // On a steep shelf, gravity can exceed rolling resistance. A ball

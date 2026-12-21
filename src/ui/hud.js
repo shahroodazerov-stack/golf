@@ -139,6 +139,7 @@ export class HUD {
     if(ball)u.distance.lastElementChild.innerHTML=r.type==='Splash'&&ball.distance<FOOT?
       Math.round(ball.distance*12/FOOT)+' <small>IN</small>':range(ball.distance)
     u.meter.hidden=r.state==='result'||r.state==='complete'||(ball&&ball.time>(r.replay?.index===37?8.14:5.7))
+    if(r.replay?.index===25&&ball)u.meter.hidden=frame>=16458
     if(hole===18&&r.replay&&ball)u.meter.hidden=frame>=[39274,39928,40454,40820,40913][r.strokes-1]
     if(hole===17&&r.replay&&ball)u.meter.hidden=frame>=37640
     if(hole===16&&r.replay&&ball&&!r.putt)u.meter.hidden=ball.time>(chip?6.88:r.strokes===1?7.3:6.51)
@@ -151,6 +152,7 @@ export class HUD {
     const meterPower=report?.power??r.power*100
     if(!u.meter.hidden)updateMeter(u.meter,r,report,filmedPower)
     u.feedback.hidden=!ball||ball.time<.36||u.meter.hidden
+    u.feedback.style.opacity=r.replay?.index===25&&ball?1-smooth(16447,16458,frame):1
     if(!u.feedback.hidden){
       const fields=u.feedback.querySelectorAll('strong')
       const face=report?.face??r.face,path=report?.path??r.path
@@ -229,6 +231,7 @@ export class HUD {
         field.hidden||=!!cue?.name
         field.style.opacity=r.hole===17?smooth(37222,37235,frame):r.replay.index===13?smooth(8634,8648,frame):cue?.aim??smooth(292,305,frame)
       }
+      if(r.replay.index===25&&ball)u.meter.style.opacity=u.feedback.style.opacity
       if(r.tapIn&&ball)u.feedback.hidden=u.distance.hidden=u.result.hidden=true
       if(cue?.name)u.result.hidden=u.feedback.hidden=u.distance.hidden=true
       if(frame>=24143&&frame<24422||frame>=31018&&frame<31296)u.help.hidden=u.meter.hidden=u.bag.hidden=u.pin.hidden=u.target.hidden=true
