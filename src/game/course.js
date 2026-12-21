@@ -368,7 +368,7 @@ export class Course {
       // the cup. The turf supports the ball on the final landing.
       this.greenContact={
         restitution:.70376757347939,floor:.24239505255451,knee:2.9928311573177,
-        scuff:.022872871016227,mark:.039029495849928,support:.65,recovery:.98,collar:.29
+        scuff:.0091522483587959,mark:.057146082262851,support:.65,recovery:.98,collar:.29
       }
       // Short grass on the dry right bank carries a succession of
       // low skips. The shallow hollow and the verge absorb them.
@@ -535,7 +535,7 @@ export class Course {
       return beach+smooth(380,426,d)*(corner-beach)
     }
     if (this.number===9){
-      const rim=35.63+41*smooth(303,73,d)-4*smooth(371,439,d)-9*smooth(440,472,d)+46*smooth(468,548,d)
+      const rim=35.63+41*smooth(303,73,d)-4*smooth(371,439,d)-9*smooth(440,472,d)+28*smooth(464,526,d)+12*smooth(513,555,d)+17*smooth(546,612,d)
       const bluff=31*smooth(131,244,d)*smooth(321,293,d)
       const point=12.9*smooth(330,360,d)*smooth(456,431,d)+5.63*smooth(435,465,d)
       return rim+bluff+point-x+.52*ripple
@@ -1058,12 +1058,21 @@ export class Course {
       surround+=1.75*smooth(326,361,d)*smooth(404,366,d)*smooth(-8,8,x)*smooth(43,30,x)
       const finger=smooth(312,328,d)*smooth(389,337,d)*smooth(30.68,32.4,x)*smooth(39,33,x)
       surround+=.19*finger
-      const down=smooth(473,529,d)*smooth(23,48,x)
-      surround+=down*(this.sea+2.4+.29*grain-surround)
+
       const apron=smooth(44,19,Math.hypot(u,v))
       surround+=(this.rise+.15+.21*grain-surround)*apron
       const bluffShelf=smooth(451,457,d)*smooth(536,501,d)*smooth(-27,-9,x)*smooth(46,31,x)
       surround+=bluffShelf*(this.rise+.78-.046*(d-457)+.22*grain-surround)
+      const overlook=smooth(444,454,d)*smooth(473,461,d)*smooth(13,7,x)
+      surround+=overlook*(.92+.15*grain)
+      // From the back of the gallery the next fairway slopes down
+      // toward the bay. The beach below has its own lower gradient.
+      const next=smooth(457,484,d)
+      const roll=.41*Math.sin(.106*d+.048*x)+.27*grain
+      const plateau=this.rise+1.58-.004*(d-485)-.035*x+roll
+        +1.06*smooth(458,475,d)*smooth(509,481,d)*smooth(37,12,x)
+      surround+=next*(plateau-surround)
+      surround+=smooth(593,638,d)*(this.sea-2-surround)
       const gallery=smooth(385,412,d)*smooth(442,419,d)*smooth(4,-6,x)*smooth(-25,-12,x)
       surround+=gallery*(-17.99+.13*grain-surround)
       const ridge=smooth(414,428,d)*smooth(452,439,d)*smooth(19,10,x)*smooth(-6,3,x)
@@ -1211,6 +1220,18 @@ export class Course {
       const fall=shoulder<-.09?0:shoulder>.09?shoulder:(shoulder+.09)**2/.36
       putting+=.011*fall*smooth(.32,3.28,-v)
         +.00205*smooth(3.55,6.1,-v)*smooth(.7,.32,u)
+      // Crossfall left of the pin and a rounded high spot at the
+      // top of the shoulder. A ball climbing onto it can break
+      // left and hold, or run back down the face toward the pin.
+      if(u<-.14&&v<2.1){
+        const left=u<-.24?-u-.19:(u+.14)**2/.2
+        putting+=.0050884960344364*left*smooth(2.1,-.64,v)
+      }
+      if(v>3.46){
+        const across=u-.21,up=v-3.46
+        const crest=.0016712341774614-.0031068251590252*up+.02879429276861*across
+        putting+=smooth(0,.47,up)*crest*Math.exp(-across*across)
+      }
     }
     if(this.number===8 && g<1){
       putting=this.rise+.012*v-.006*u
@@ -1339,12 +1360,21 @@ export class Course {
     }
     const grass = ground - .76*smooth(1.9,-1.7,bunker) + .10*smooth(1.6,.25,Math.abs(bunker))
     if(this.number===1&&d<52&&edge>2)return firstTeeGrade(this,x,d,grass,teeDistance)
-    if(edge>2)return grass
+    const bluff=this.number===9?smooth(449,466,d)*smooth(555,520,d):0
+    if(edge>2+2*bluff)return grass
     if(this.number===4||this.number===5||this.number===9||this.number===10){
-      const face=smooth(1.4,-4.8,edge)
-      const beach=this.sea+1.22+(this.number===9?.057*Math.sin(.29*x+.161*d):.11*Math.sin(1.11*x+.27*d))-(this.number===9?.075:.176)*(-edge-4.8)
+      const face=smooth(1.4+2.6*bluff,-4.8-1.8*bluff,edge)
+      let beach=this.sea+1.22+.11*Math.sin(1.11*x+.27*d)-.176*(-edge-4.8)
+      if(this.number===9){
+        // The rocky cliff is more irregular than the waterline. Grade
+        // the last part of the beach to a continuous, gently curved bay.
+        const shore=64+.142*(d-461)+16*smooth(483,569,d)+1.46*Math.sin(.053*d)
+        const cove=smooth(376,451,d)*smooth(644,604,d)*smooth(-7,-15,edge)
+        const strand=this.sea+1.22+.057*Math.sin(.29*x+.161*d)-.075*(-edge-4.8)
+        beach=strand+cove*(this.sea+.036*(shore-x)+.011*Math.sin(.216*d)-strand)
+      }
       const texture=Math.sin(1.61*d+Math.sin(x))*.68+.28*Math.sin(5.6*d+3*x)
-      return grass+(beach-grass)*face+texture*face*(1-face)*3
+      return grass+(beach-grass)*face+texture*face*(1-face)*(3+1.43*bluff)
     }
     if(this.number===6||this.number===7){
       const face=smooth(2,-8,edge)

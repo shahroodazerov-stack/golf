@@ -1,6 +1,6 @@
 // The tournament mark appears on the tee wall and the grandstand skirt.
 // Draw it once in local, normalised units.
-function tournamentSeal(g,x,y,rx,ry){
+export function tournamentSeal(g,x,y,rx,ry){
   g.save()
   g.translate(x,y)
   g.scale(rx/100,ry/100)

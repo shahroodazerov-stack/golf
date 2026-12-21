@@ -127,6 +127,9 @@ export function lighting(scene,c) {
         float cloudMask=smoothstep(.24,.63,texture2D(env,stratus,4.17).r);
         float toward=smoothstep(.18,.86,-dir.z);
         col=mix(col,col+.017+.109*cloudMask,toward*(1.-smoothstep(.059,.34,dir.y)));
+        float lowBluff=smoothstep(312.,416.,-cameraPosition.z)*toward;
+        vec3 clear=mix(vec3(.719,.776,.791),vec3(.104,.266,.431),smoothstep(.0,.423,dir.y));
+        col=mix(col,clear+vec3(.064,.063,.052)*cloudMask,.885*lowBluff);
         vec2 backUv=vec2(.166-.219*atan(dir.x,dir.z),.473+1.31*asin(dir.y));
         float billow=smoothstep(.31,.61,texture2D(env,backUv,2.71).r);
         float back=smoothstep(.38,.89,dir.z)*smoothstep(.89,.99,sun.z);
@@ -357,7 +360,7 @@ export function ocean(scene,c,sun=c.sun) {
         float tide=smoothstep(.052,.18,eye.y);
         float deep=smoothstep(.157,.414,eye.y);
         vec3 surf=mix(vec3(.16,.217,.197),vec3(.193,.334,.432),tide);
-        surf=mix(surf,vec3(.012,.037,.072),deep);
+        surf=mix(surf,vec3(.023,.066,.116),deep);
         float reflection=smoothstep(.14,.34,eye.y);
         surf+=vec3(.039,.047,.047)*(1.-reflection)*smoothstep(.033,.13,eye.y);
         surf*=clamp(1.+slope*4.5+coarse*1.8,.41,1.54);
@@ -441,7 +444,7 @@ export function forest(scene,c,shade) {
     if(c.number===9){
       if(x>0 && d<264||d>216 && x>-26 && d<c.length+64)return
       if(x> -84&&d>239&&d<396)return
-      if(x> -39&&d>452&&d<546)return
+      if(x> -39&&d>452&&d<595)return
       if(d>c.length+64){h*=.45;w*=.65}
     }
     if(c.number===6 && (d>242||d>172&&x>c.center(d)-65))return
@@ -556,16 +559,16 @@ export function forest(scene,c,shade) {
   if(c.number===9){
     const grove=random(91331)
     for(let i=0;i<122;i++){
-      const x=-93+grove()*151,d=567+grove()*18+.16*x,h=4.4+grove()*5.71
+      const x=-93+grove()*173,d=577+grove()*18+.09*x,h=7.6+grove()*6.93
       if(c.shore(x,d)<5.3||c.height(x,-d)<c.sea+4.)continue
       forest.push({x,d,h,w:h*(.81+.72*grove()),type:i%3,y:c.height(x,-d)-1,light:.51+.22*grove()})
     }
     for(let i=0;i<245;i++){
-      const x=-274+grove()*321,d=573+grove()*26,h=7.3+grove()*7.4
-      forest.push({x,d,h,w:h*(.94+.57*grove()),type:i%3,y:-20+grove()*1.2,light:.52+.34*grove()})
+      const x=-274+grove()*340,d=588+grove()*15,h=4.2+grove()*5.1
+      forest.push({x,d,h,w:h*(.94+.57*grove()),type:i%3,y:c.height(x,-d)-.82,light:.52+.34*grove()})
     }
     for(let i=0;i<75;i++){
-      const x=-24+grove()*77,d=535+grove()*26+.22*x,h=3.81+grove()*4.3
+      const x=-58+grove()*66,d=524+grove()*21+.21*x,h=5.4+grove()*6.34
       if(c.shore(x,d)<8||c.height(x,-d)<c.sea+4.6)continue
       forest.push({x,d,h,w:h*(.83+.47*grove()),type:i%3,y:c.height(x,-d)-1,light:.48+.29*grove()})
     }

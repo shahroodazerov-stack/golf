@@ -55,6 +55,29 @@ export function coast(scene,c,model){
       else reef(-34+r*Math.sin(a),c.length+36+r*Math.cos(a),.27+rng()*.27,.32+rng()*.53,a)
     }
   }
+  if(c.number===9){
+    // Talus at the foot of the bluff. Fit loose blocks to the ground
+    // below the cliff, leaving clear space on the beach at low tide.
+    const scatter=random(924301)
+    const stone=new T.IcosahedronGeometry(1)
+    const rubble=new T.InstancedMesh(stone,new T.MeshLambertMaterial(),620)
+    const color=new T.Color()
+    for(let i=0;i<rubble.count;i++){
+      const d=444+scatter()*142
+      const inset=1.4+scatter()*6.53
+      let x=38
+      for(let j=0;j<4;j++)x+=c.shore(x,d)+inset
+      const radius=.29+scatter()**2*1.03
+      obj.position.set(x,c.height(x,-d)-.18*radius,-d)
+      obj.scale.set(radius*(.67+.81*scatter()),radius*.71,radius)
+      obj.rotation.set(scatter()*.7,scatter()*6.28,scatter()*.81)
+      obj.updateMatrix()
+      rubble.setMatrixAt(i,obj.matrix)
+      rubble.setColorAt(i,color.setRGB(.196,.157,.113).multiplyScalar(.57+1.23*scatter()))
+    }
+    cullInstances(rubble)
+    scene.add(rubble)
+  }
   const outcrops=new T.InstancedMesh(geo,stones,transforms.length)
   transforms.forEach((m,i)=>outcrops.setMatrixAt(i,m))
   cullInstances(outcrops)
@@ -119,7 +142,7 @@ function ninthHills(scene,rng){
     const x=p.getX(i)*1690-101
     const distance=(p.getY(i)+.5)*800
     const d=551+distance
-    const water=smooth(39,113,x)*smooth(798,641,d)
+    const water=Math.max(smooth(36,95,x)*smooth(804,716,d),smooth(19,54,x)*smooth(732,637,d))
     const bay=smooth(-207,89,x)
     const ridge=smooth(0,192,distance)*smooth(627,384,distance)
     const far=smooth(214,507,distance)
@@ -128,7 +151,7 @@ function ninthHills(scene,rng){
     const low=(1-bay)*shoulder+bay*(10+4*Math.sin(.023*x+.006*d))
     const river=5*smooth(417,162,x)*smooth(-586,-84,x)
     let y=-25+ridge*(low+4-river)+far*(13+swell+river)
-    y+=1.84*rng()+.47*Math.sin(.148*x+.26*d)
+    y+=1.84*rng()+.47*Math.sin(.148*x+.26*d)-13.1*bay*smooth(97,371,distance)
     y-=smooth(657,788,distance)*80+water*33
     p.setXYZ(i,x,y,-d)
     const grain=.93+.14*rng()+.075*Math.sin(.062*x+.032*d)
@@ -168,7 +191,7 @@ function cove(scene,c){
   }
   function top(a){
     if(c.number===10)return -.12+1.87*Math.sin(a*9.2)
-    if(c.number===9)return -8.9+.52*Math.sin(a*12.4)
+    if(c.number===9)return -8.6+1.82*Math.sin(a*12.4)+.7*Math.sin(a*43)
     return 3.2+1.4*Math.sin(5.6*a)+.43*Math.cos(33*a)
   }
   const cols=433,rows=53
@@ -199,11 +222,11 @@ function cove(scene,c){
         const beach=smooth(0,3,row)*(1-smooth(14,16,row))
         r-=5*beach
         y+=beach*(c.sea-base.y+1.17+.18*row-y)
-        color.lerp(new T.Color(.69,.63,.48),beach)
+        color.lerp(new T.Color(.69,.66,.57),beach)
         if(row>=16&&row<26){
           const ash=.11+.23*rng()
           color.setRGB(.035,.065,.019).multiplyScalar(.35+1.12*rng())
-          y+=ash*10.2+2.3+1.32*Math.sin(8*a)+.77*Math.sin(22*a)
+          y+=ash*8.1+1.9+1.79*Math.sin(8*a)+1.26*Math.sin(22*a)+.66*Math.sin(84*a)
           if(row===16)y-=2.2
         }
       }
@@ -319,9 +342,9 @@ function verge(scene,c){
       if(c.cut(u,d)<1.47||d<326&&u<31.6)continue
       clump(u,d,.61,.21+.43*rng())
     }
-    for(let j=0;j<417;j++){
-      const d=450.7+13*rng(),u=24.6+7.2*rng()
-      if(c.shore(u,d)>1.17&&c.green(u,d)>2.3)clump(u,d,.46,.16+.34*rng())
+    for(let j=0;j<889;j++){
+      const d=448.7+11.23*rng(),u=26.64+7.2*rng()-.016*(d-453)
+      if(c.shore(u,d)>1.17&&c.green(u,d)>2.3)clump(u,d,.5,.12+.26*rng())
     }
     for(let j=0;j<386;j++){
       const d=318.49+rng()*23

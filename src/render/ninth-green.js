@@ -56,21 +56,26 @@ const finish=[
 ]
 
 const ray=new Vector3()
-const lens=553.983
+
 export function ninthPuttCamera(camera,r){
   const {frame,index,shot}=r.replay
+  // The last two putts look up at the tower with a wider lens.
+  // Preserve the pan and tilt in image space when changing lenses.
+  const lens=index===31?553.983:421
   const reading=frame<shot.contact
   const path=index===31?(reading?downhill:follow):index===32?uphill:finish
   const pose=samplePath(path,clamp(frame,path[0][0],path.at(-1)[0]))
-  const [,pan,tilt]=pose
+  const [,slidePan,slideTilt]=pose
+  const zoom=553.983/lens
+  const pan=slidePan*zoom,tilt=slideTilt*zoom
   const ball=r.origin,pin=r.course.pin
   const bearing=Math.atan2(pin.x-ball.x,ball.z-pin.z)
-  const axis=bearing+(index===31?.019756:index===32?-.019771:0)
-  const pitch=index===31?-.032931:index===32?.01207:-.047572
+  const axis=bearing+(index===31?.019756:index===32?-.0274:-.01895)
+  const pitch=index===31?-.032931:index===32?.03502:.0034
   camera.fov=Math.atan(180/lens)*360/Math.PI
   camera.rotation.set(pitch+(reading?tilt:0),-axis-(reading?pan:0),0,'YXZ')
   ray.set(0,-136.2/lens,-1).applyQuaternion(camera.quaternion)
-  camera.position.copy(ball).addScaledVector(ray,-4.54)
+  camera.position.copy(ball).addScaledVector(ray,index===31?-4.54:-3.546)
   // Travel along the original read, even as the lens tracks the break.
   if(!reading){
     const [slide=0,rise=0,push=0]=index===32?

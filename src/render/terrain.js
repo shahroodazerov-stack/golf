@@ -20,14 +20,14 @@ export function surfaceMesh(course) {
     const dense=Math.abs(x)<9||sixth&&x>-34&&x<-11||course.number===3&&x>34&&x<47
     x+=dense?.34:Math.abs(x)<34?.52:Math.abs(x)<68?1.35:6
   }
-  for(let d=-93;d<course.length+138;){
+  for(let d=-93;d<course.length+(course.number===9?198:138);){
     if(eighth&&d>=241.8&&d<242.8){
       for(let i=-8;i<=8;i++)rows.push(242.3+.058*i)
       d=243
     }
     rows.push(d)
     const dense=d<14||course.number===3&&d>242&&d<285||course.number===2&&d>235&&d<311||d>course.length-28||sixth&&d>240&&d<304||eighth&&d>203&&d<339
-    if(d<-8||d>course.length+32)d+=course.number===9&&d>0?1.12:3.6
+    if(d<-8||d>course.length+32)d+=course.number===9&&d>0?(d<600?1.12:2.7):3.6
     else d+=dense?.32:.74
   }
   const n=cols.length*rows.length, xyz=new Float32Array(n*3), cut=new Float32Array(n*4)
@@ -464,19 +464,41 @@ const terrainColor = `
     // scorer tower shades a drier shelf on the bluff.
     float end=smoothstep(409.,432.,dTee)*(1.-smoothstep(465.,483.,dTee));
     float collar=(1.-smoothstep(.42,.44,green))*band(green,0.);
-    vec3 puttingGreen=vec3(.122,.161,.027)*(1.+.96*noise+.39*broad+.68*grain+.58*mottling);
+    vec3 puttingGreen=vec3(.128,.164,.033)*(1.+.96*noise+.39*broad+.68*grain+.58*mottling);
     base=mix(base,puttingGreen,end*putting);
     base=mix(base,puttingGreen*vec3(.61,.68,.48)*(1.+2.1*grain),end*collar);
-    float shelf=smoothstep(455.2,455.48,dTee+.33*q.x-6.2+noise)*(1.-smoothstep(458.,460.,dTee+2.*noise));
-    base=mix(base,vec3(.399,.314,.135)*(1.+1.11*grain+1.56*noise+.86*mottling),shelf*smoothstep(1.,4.,vShore.x));
+    float bluff=smoothstep(391.,427.,dTee);
+    float shelf=smoothstep(456.1,457.2,dTee+.23*q.x-4.3+noise)*(1.-smoothstep(472.,475.,dTee+.16*q.x+2.*noise));
+    base=mix(base,vec3(.34,.255,.121)*(1.+2.73*grain+1.46*noise+1.61*mottling),shelf*smoothstep(1.,4.,vShore.x));
     float bankShadow=1.-smoothstep(454.7,455.42,dTee+.29*broad);
     float turf=end*band(green,.42)*band(trap,0.)*smoothstep(1.,4.,vShore.x)*(1.-shelf);
-    vec3 longer=mix(vec3(.046,.063,.007),vec3(.033,.044,.005),band(green,1.2));
-    base=mix(base,longer*(1.+2.9*grain+1.91*noise+1.13*blade),turf*bankShadow);
+    vec3 longer=mix(vec3(.063,.076,.01),vec3(.045,.059,.008),band(green,1.2));
+    base=mix(base,longer*(1.+3.1*grain+2.51*noise+1.39*blade+1.73*mottling),turf*bankShadow);
     float tower=smoothstep(454.,457.,dTee)*(1.-smoothstep(462.,465.,dTee));
     canopy*=1.-.88*tower*(1.-smoothstep(1.34,1.5,abs(q.x-15.3+.081*(dTee-457.))));
-    float horizon=smoothstep(459.,465.,dTee)*smoothstep(2.,6.,vShore.x);
-    base=mix(base,vec3(.135,.185,.034)*(1.+.85*noise+.71*broad),horizon);
+    float horizon=smoothstep(471.,475.,dTee+.16*q.x)*smoothstep(2.,6.,vShore.x);
+    // The adjacent fairway, twin traps and cart path are beyond the play area.
+    float nearCut=length(vec2((q.x-6.-.31*(dTee-505.))/19.,(dTee-552.)/46.));
+    float mown=1.-smoothstep(.994,1.,nearCut+noise*.043+.091*cos(.13*dTee+.13*q.x));
+    vec3 course=mix(vec3(.113,.138,.026),vec3(.148,.181,.036),mown);
+    float path=1.-smoothstep(.78,.89,abs(q.x+13.-.31*(dTee-495.)+1.23*cos(dTee*.142)+.31*noise));
+    course=mix(course,vec3(.173,.151,.073),path);
+    vec2 outer=vec2(q.x-6.-.21*(dTee-537.),dTee-552.);
+    float traps=min(length((outer-vec2(3.,7.))*vec2(.19,.32)),length((outer-vec2(-9.,9.))*vec2(.23,.21)));
+    course=mix(course,vec3(.524,.494,.421),1.-smoothstep(.78,.93,traps+.16*cos(outer.x)+.19*noise));
+    base=mix(base,course*(1.+1.87*noise+1.74*broad+1.26*mottling),horizon);
+    // Edge distance separates grass, fractured rock and the toe of
+    // the cliff. Water height determines the wet sand and wash.
+    float boulder=1.-smoothstep(-6.54,-4.97,vShore.x+1.75*noise);
+    float cliff=1.-smoothstep(-1.2,1.67,vShore.x-8.1*noise-2.6*mottling);
+    vec3 rock=vec3(.232,.188,.133)*(1.+5.41*(stone.g-.35)+2.32*grain);
+    vec3 lip=vec3(.139,.139,.047)*(1.+2.72*grain+1.93*noise+1.31*mottling);
+    vec3 sand=mix(vec3(.319,.287,.255),vec3(.531,.516,.464),smoothstep(.09,.53,vTerrain.y+31.+noise*1.91+1.48*mottling));
+    sand*=1.+1.32*grain+.87*noise;
+    float wash=vTerrain.y+31.-.049+.021*sin(clock*1.73+dTee*.152)+.017*sin(q.x*.27+dTee*.174)+.08*mottling;
+    float swash=min(abs(wash),abs(wash-.11+.024*sin(clock*1.32+dTee*.211)));
+    sand+=vec3(.094,.099,.124)*(1.-smoothstep(.002,.014,swash))*(1.+grain*2.79);
+    base=mix(base,mix(lip,mix(rock,sand,boulder),cliff),bluff*(1.-smoothstep(1.75,7.1,vShore.x+noise)));
   }
   if(fifthHole>.5){
     float standShadow=smoothstep(2.4,3.2,-rel.y+.63*rel.x+.62*noise);

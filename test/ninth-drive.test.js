@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { PerspectiveCamera, Scene, Vector3 } from 'three'
-import { BallFlight, DT, RADIUS } from '../src/game/physics.js'
+import { BallFlight, DT, RADIUS, YARD } from '../src/game/physics.js'
 import { Round } from '../src/game/round.js'
 import { Replay, shots } from '../src/game/replay.js'
 import { cameraPose, cutTime } from '../src/render/director.js'
@@ -163,8 +163,8 @@ test('the ninth flyovers rise past the two towers and reveal the fairway bunkers
   }
   for(const [f,x,d,h,u,v] of [
     [18189,-12,230,0,110,248],[18210,.5,356,0,293,111],
-    [18210,15.13,r.course.length+10.41,3.6,377,50],
-    [18890,15.13,r.course.length+10.41,3.6,296,193],
+    [18210,14.895,r.course.length+11.68,3.6,377,50],
+    [18890,14.895,r.course.length+11.68,3.6,296,193],
     [18920,21,r.course.length,0,329,214]
   ]){
     replay.seek(f)
@@ -205,6 +205,45 @@ test('the ninth lens swings past the flag while the approach checks and trickles
   }
 })
 
+test('the ninth headland holds steady through the check and rollback',()=>{
+  const r=new Round(9),replay=new Replay(r)
+  const lens=new PerspectiveCamera(36,16/9,.04,3000)
+  const tower=new Vector3(14.895,0,-r.course.length-11.68)
+  tower.y=r.course.height(tower.x,tower.z)
+  const project=p=>{
+    const point=p.clone().project(lens)
+    return new Vector3(320*(1+point.x),180*(1-point.y),0)
+  }
+  const anchors=[new Vector3(21,-14,-582),new Vector3(63.5,-22,-567)]
+  let start
+  for(let f=19325;f<=19605;f+=5){
+    replay.seek(f)
+    cameraPose(lens,r)
+    start??=anchors.map(project)
+    for(const [j,p] of anchors.entries())assert.ok(project(p).distanceTo(start[j])<18)
+  }
+  // Base of the scorer's tower on approach, on the return putt and tap-in.
+  for(const [f,x,y] of [[19193,299,159],[19259,170,104],[20225,218,186],[20584,177,192]]){
+    replay.seek(f)
+    cameraPose(lens,r)
+    assert.ok(project(tower).distanceTo(new Vector3(x,y,0))<23,'tower at '+f)
+  }
+})
+
+test('the ninth green falls smoothly across the shoulder and the uphill return line',()=>{
+  const c=new Round(9).course
+  for(const u of [-1,-.5,-.23,-.14,0,.2,.55,1]){
+    for(let i=-102;i<=94;i++){
+      const x=c.pin.x+u,z=c.pin.z-i*.05
+      const n=c.normal(x,z)
+      // The normal should rotate less than .15 degrees over 5 mm.
+      assert.ok(n.z>0&&n.z/n.y<.13)
+      assert.ok(n.angleTo(c.normal(x+.005,z))<Math.PI/1200)
+      assert.ok(n.angleTo(c.normal(x,z+.005))<Math.PI/1200)
+    }
+  }
+})
+
 function fromBank(){
   const r=new Round(9)
   r.aim=drive.aim
@@ -230,8 +269,8 @@ test('the low wedge checks left of the ninth pin and rolls back off the bank',()
   near(r.shot().spin*30/Math.PI,7584,2)
   r.fire()
   r.tick(r.windup)
-  const peaks=[]
-  let furthest=0
+  const peaks=[],crossings=[]
+  let furthest=0,reading=0
   while(r.state==='flight'){
     const previous=r.ball.bounces
     r.tick(DT)
@@ -239,13 +278,16 @@ test('the low wedge checks left of the ninth pin and rolls back off the bank',()
     if(!bounces)continue
     if(!previous){
       const n=r.course.normal(b.landing.x,b.landing.z)
-      near(v.clone().projectOnPlane(n).length(),4.84,.04)
+      near(v.clone().projectOnPlane(n).length(),4.584,.04)
       assert.ok(rim.dot(v)>0)
     }
     if(previous===1&&bounces===2){
       assert.ok(p.x<r.course.pin.x-.17)
       assert.ok(rim.dot(v)<0)
     }
+    const yards=Math.round(distance/YARD)
+    if(yards!==reading)crossings.push([yards,wedge.contact+30*r.ball.time])
+    reading=yards
     if(distance>furthest)furthest=distance
     const height=p.y-r.course.height(p.x,p.z)-RADIUS
     assert.ok(height>=-1e-8)
@@ -257,7 +299,14 @@ test('the low wedge checks left of the ninth pin and rolls back off the bank',()
   assert.equal(r.ball.bounces,5)
   for(const [i,f] of observed.entries())near(wedge.contact+30*touches[i].time,f,.38)
   for(const [i,h] of [1.136,.198,.054,.018,0].entries())near(peaks[i],h,.004)
-  near(furthest-b.distance,.49,.015)
+  near(furthest-b.distance,.538,.015)
+  // Yard transitions in the corner of the screen give a second
+  // timing reference independent of zoom and the moving camera.
+  const end=crossings.slice(-6)
+  for(const [i,f] of [19263,19274,19288,19304,19330,19436].entries()){
+    assert.equal(end[i][0],[141,142,143,144,145,144][i])
+    near(end[i][1],f,2)
+  }
   assert.equal(r.ball.phase,'rest')
   assert.ok(r.current.distanceTo(b.position)<1e-8)
   assert.ok(b.position.distanceTo(new Vector3(21.13409,-19.624484,-449.150298))<.0001)

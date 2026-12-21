@@ -16,7 +16,7 @@ import { spectatorGeometry } from './spectatorGeometry.js'
 import { spectatorMotion } from './spectatorMotion.js'
 import { dressSpectators } from './spectatorMaterial.js'
 import { lowerSeats } from './spectatorChairs.js'
-import { drawTeeWall, drawTeeMat, drawSaluteBoard } from './teeSigns.js'
+import { tournamentSeal, drawTeeWall, drawTeeMat, drawSaluteBoard } from './teeSigns.js'
 import { backBank, seatedStand, teeSeats, fifteenthSeats } from './spectatorStands.js'
 
 const clothes=[0x132f57,0x244069,0xffffff,0xe7ecf3,0xb5cede,0x202028,0xc8443a,0xe9b5a4,0x1d795f,0x2382ad,0x808aa4,0x652746,0xddd6b1,0xf1f1ec]
@@ -413,7 +413,7 @@ export function gallery(scene,c,models,shade){
       if(d>c.length-21 && d<c.length+3 && x>c.turn-33)return
     }
     if(c.number===10&&d>c.length-74&&x>c.turn-23)return
-    if(c.number===9&&(d<41&&x>0||d>211&&d<423))return
+    if(c.number===9&&(d<41&&x>0||d>211))return
     if(c.number===7||c.number===8&&(x>0&&d<124||d>142&&d<378))return
     const y=c.height(x,-d)
     if(c.shore(x,d)<1.2||c.sand(x,d)<.45||c.green(x,d)<2.1)return
@@ -577,11 +577,27 @@ export function gallery(scene,c,models,shade){
       }
     }
   }else if(c.number===9){
-    for(let j=0;j<3;j++){
-      for(let i=0;i<28;i++){
-        const d=c.length+16-i*.62
-        fan(c.turn-10.6-j*.74-.06*(c.length-d)-rng()*.37,d,1.36)
+    // The rope bends around the narrow shoulder of the ninth. Keep a
+    // clear gap for the scorer and the path behind the back row.
+    const rope=new T.SplineCurve([
+      [-5.1,429.1],[-3.4,434.74],[-.92,440.36],[.9,445.4],[2.39,449.73],[5.51,453.2],[9.98,458.28]
+    ].map(([x,d])=>new T.Vector2(x,d)))
+    const gallery=[],row=random(91393)
+    for(let j=0;j<9;j++){
+      for(let m=0;m<=42;m++){
+        const t=(m+.36*row())/42.41
+        const p=rope.getPointAt(t),n=rope.getTangentAt(t)
+        const depth=j*.79+.19*row()
+        const x=p.x-depth*n.y,d=p.y+depth*n.x
+        if(row()<.049+.032*j||d>462.3||d<429.1+.25*j)continue
+        if(gallery.some(v=>(v.x-x)**2+(v.z+d)**2<.596**2))continue
+        const yaw=Math.atan2(c.turn-x,d-c.length)
+        gallery.push({x,y:c.height(x,-d),z:-d,yaw,exposure:.61+.34*row()})
       }
+    }
+    for(const p of gallery){
+      far.push(p)
+      shade.shadow(p.x,p.z,1.64,.41)
     }
     const side=random(9331)
     for(let j=0;j<3;j++){
@@ -962,7 +978,7 @@ export function gallery(scene,c,models,shade){
     return {time,cheer}
   }
   if(c.number===9){
-    scoringTower(scene,c,c.turn-5.87,c.length+10.41,.11,9)
+    scoringTower(scene,c,14.895,c.length+11.68,.208,9,1.321)
     scoringTower(scene,c,11.36,27.56,-.25,0,.76)
     for(const d of [13.2,23.32])for(const x of [-1.5,1.53]){
       box(scene,cube,x,c.height(x,-d)+.09,-d,.18,.18,.18)
@@ -1225,9 +1241,10 @@ function scoringTower(scene,c,x,d,angle,number,scale=1){
   const tower=new T.Group()
   tower.rotation.y=angle
   tower.scale.y=scale
+  if(number===9)tower.scale.x=tower.scale.z=1.184
   tower.position.set(x,c.height(x,-d)-.08,-d)
   scene.add(tower)
-  const offWhite=0xdad6cc,rail=0x414347
+  const offWhite=number===9?0xbec6d2:0xdad6cc,rail=0x414347
   box(tower,offWhite,0,2.96,0,2.75,5.99,2.75)
   if(number){
     const board=signage(384,768,(g,w,h)=>{
@@ -1236,6 +1253,10 @@ function scoringTower(scene,c,x,d,angle,number,scale=1){
       g.font='bold 150px Arial'
       g.fillStyle=number>=12&&number<=16?'#185ba2':'#59a5b0'
       g.fillText(String(number),290,143)
+      if(number===9){
+        tournamentSeal(g,192,398,117,110)
+        return
+      }
       g.beginPath()
       g.arc(192,395,117,0,Math.PI*2)
       g.clip()
@@ -1253,8 +1274,9 @@ function scoringTower(scene,c,x,d,angle,number,scale=1){
         g.fill()
       }
     })
-    board.color.setScalar(.53)
-    const face=mesh(tower,new T.PlaneGeometry(2.76,5.64),board,0,3.07,1.381)
+    if(number===9)board.color.setRGB(.341,.392,.512)
+    else board.color.setScalar(.53)
+    const face=mesh(tower,new T.PlaneGeometry(2.76,number===9?5.98:5.64),board,0,number===9?2.97:3.07,1.381)
     face.castShadow=false
   }
   box(tower,rail,0,5.99,0,2.91,.11,2.83)
@@ -1266,6 +1288,12 @@ function scoringTower(scene,c,x,d,angle,number,scale=1){
   }
   for(const h of [6.31,6.73])box(tower,rail,0,h,1.32,2.66,.041,.041)
   box(tower,rail,1.47,7.1,1.47,.03,2.54,.03)
+  if(number===9){
+    box(tower,rail,0,6.46,.59,.11,.9,.11)
+    box(tower,0x232527,0,6.89,.56,.36,.32,.58)
+    box(tower,0x444444,0,6.97,1.03,.42,.35,.37)
+    box(tower,0x1d2b27,0,6.97,1.23,.36,.27,.06)
+  }
   if(c.number===12||c.number===13||c.number===14||c.number===15||c.number===16){
     // The distant tower shadow is included in the baked turf shade.
     tower.traverse(piece=>{

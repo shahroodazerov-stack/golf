@@ -2,7 +2,7 @@ import { Vector3 } from 'three'
 import { smooth } from '../game/physics.js'
 import { updateLight } from './landscape.js'
 
-const flagSunNinth=new Vector3(.213,.303,.926).normalize()
+const flagSunNinth=new Vector3(.184,.296,.926).normalize()
 const approachSun=new Vector3(-.905,.269,.329).normalize()
 const chipSun=new Vector3(-.794,.296,.531).normalize()
 const flagSun=new Vector3(-.902,.285,.323).normalize()
