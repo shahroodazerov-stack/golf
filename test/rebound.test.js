@@ -159,3 +159,85 @@ test('the live nine iron follows the four contacts measured on the seventeenth g
   assert.ok(Math.abs(37423.5+30*b.sinkTime-37683.5)<.5)
   assert.deepEqual(r.predicted.events,b.events)
 })
+
+test('a rolling ball follows a gentle slope and releases from a steep crown without another impulse',()=>{
+  for(const k of [.16,.45,2.6]){
+    // y = -k d² at 3 m/s needs 18 k m/s² of downward acceleration.
+    const c={
+      surface:()=> 'Fairway',
+      height:(x,z)=>-k*z*z,
+      normal:(x,z,n)=>n.set(0,1,2*k*z).normalize(),
+      pin:new Vector3(0,0,-200)
+    }
+    const shot=launch({club:clubs[4]})
+    const b=new BallFlight(new Vector3(0,RADIUS,0),shot,c)
+    b.phase='roll'
+    b.bounces=3
+    b.velocity.set(0,0,-3)
+    for(let i=0;i<16;i++){
+      const v=b.velocity.clone()
+      b.step()
+      if(k<.5){
+        assert.equal(b.phase,'roll')
+        assert.ok(Math.abs(b.position.y-RADIUS-c.height(0,b.position.z))<1e-10)
+        assert.ok(Math.abs(b.spin*RADIUS-b.velocity.length())<1e-10)
+      }else{
+        assert.equal(b.phase,'flight')
+        assert.ok(Math.abs(b.velocity.z-v.z)<.002)
+        assert.ok(Math.abs(b.velocity.y-v.y+9.80665*DT)<.001)
+        assert.ok(b.rim.dot(b.velocity)<0)
+      }
+    }
+    assert.equal(b.bounces,3)
+    assert.equal(b.events.length,0)
+  }
+})
+
+test('rolling off a fairway lip into a bunker keeps the carry and absorbs speed in sand',()=>{
+  for(const [hole,aim,power] of [[2,.08,.825],[4,-.08,.625],[18,.08,.95]]){
+    const r=new Round(hole)
+    r.aim+=aim
+    const b=new BallFlight(r.origin,r.shot(power),r.course)
+    let release,entry,contacts
+    while(!b.done){
+      const prev=b.phase
+      const n=b.bounces
+      const speed=b.velocity.length()
+      b.step()
+      if(prev==='roll'&&b.phase==='flight'){
+        assert.equal(b.lie,'Fairway')
+        assert.equal(release,undefined)
+        release=b.time
+        contacts=n
+        entry=b.carry
+      }
+      if(release&&b.bounces!==n){
+        assert.equal(b.lie,'Bunker')
+        assert.ok(b.time-release>.25)
+        assert.ok(b.velocity.length()<.82*speed)
+      }
+    }
+    assert.equal(b.bounces,contacts+1)
+    assert.equal(b.carry,entry)
+    assert.equal(b.phase,'rest')
+    assert.equal(b.spin,0)
+  }
+})
+
+test('an airborne strike meets the water plane between physics ticks before reaching the seabed',()=>{
+  const shot=launch({club:clubs[5]})
+  shot.v.set(1,-10,-9)
+  const sea=-12
+  const c={sea,surface:()=> 'Water',height:()=>sea-2}
+  const b=new BallFlight(new Vector3(0,sea+RADIUS+.02,0),shot,c)
+  b.step()
+  assert.equal(b.phase,'penalty')
+  assert.equal(b.bounces,0)
+  assert.equal(b.events.length,1)
+  const [e]=b.events
+  assert.equal(e.type,'splash')
+  assert.ok(e.time>0&&e.time<DT)
+  assert.equal(e.position.y,sea+RADIUS)
+  assert.ok(Math.abs(e.position.z+.018)<.0002)
+  assert.ok(e.speed>13)
+})

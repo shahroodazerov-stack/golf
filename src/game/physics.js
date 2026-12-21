@@ -341,6 +341,7 @@ export class BallFlight {
     this.phase = shot.putt ? 'roll' : 'flight'
     this.time = 0
     this.bounces = 0
+    this.crestBounces=0
     this.lastTakeoff=undefined
     this.skipVelocity=null
     this.apex = origin.y
@@ -383,6 +384,24 @@ export class BallFlight {
     // real-time hops. Integrate position, velocity and spin on one
     // physical clock. Events and the camera stay on the 240 Hz timeline.
     const dt = this.bounces ? DT : DT*(1-.13078763*this.check)
+    // A convex slope can drop away faster than gravity. The roll
+    // velocity is tangent at the previous step. On a quadratic hill
+    // the next height differs from that extrapolation by 3*a*dt²/2.
+    // Release only when following the curve would pull the ball down.
+    if(this.phase==='roll'&&this.bounces&&v.lengthSq()>1){
+      const ahead=c.height(p.x+v.x*dt,p.z+v.z*dt)+RADIUS
+      // Require at least 1.5 mm of clearance after 33 ms. Small errors
+      // in the sampled normal should not start a new series of hops.
+      const look=8*dt
+      if(p.y+v.y*dt-ahead>1.5*GRAVITY*dt*dt&&
+          p.y+v.y*look-.5*GRAVITY*look*look-c.height(p.x+v.x*look,p.z+v.z*look)>RADIUS+.0015){
+        this.phase='flight'
+        this.rim??=v.clone().negate()
+        this.spin=this.rim.length()/RADIUS
+        this.crestBounces=this.bounces
+      }
+    }
+    const startY=p.y
     const rolling = this.phase === 'roll'
     const skipping=this.phase==='flight'&&this.bounces>0&&!this.lip
     // The measured carry curves use end-of-step velocities. On the
@@ -397,7 +416,20 @@ export class BallFlight {
     if(skipping)p.addScaledVector(before,.5*dt).addScaledVector(v,.5*dt)
     else p.addScaledVector(v,dt)
     this.apex = Math.max(this.apex, p.y)
-    const y = c.height(p.x, p.z) + RADIUS
+    // The ocean plane is above the seabed. Stop at the instant
+    // the underside of the ball touches the water.
+    const y=c.height(p.x,p.z)+RADIUS
+    if(!rolling&&c.coast!==0&&p.y<=c.sea+RADIUS&&y<=c.sea+RADIUS&&
+        (c.surface(p.x,p.z)==='Water'||c.surface(p.x,p.z)==='Rocks')){
+      const rewind=dt*clamp((c.sea+RADIUS-p.y)/Math.max(1e-8,startY-p.y))
+      if(skipping)p.addScaledVector(before,-.5*rewind).addScaledVector(v,-.5*rewind)
+      else p.addScaledVector(v,-rewind)
+      p.y=c.sea+RADIUS
+      this.lie='Water'
+      this.phase='penalty'
+      this.event('splash',v.length(),this.time-rewind*DT/dt)
+      return
+    }
     if (p.y <= y || this.phase === 'roll') {
       let residual=0
       if(skipping||approach&&signedSkip(c,c.surface(p.x,p.z))){
@@ -415,9 +447,12 @@ export class BallFlight {
         v.addScaledVector(a,-residual)
         const rewind=Math.exp(residual/23)
         this.spin*=rewind
-        if(this.rim&&signedSkip(c,this.lie))this.rim.multiplyScalar(rewind)
+        if(this.rim&&(this.crestBounces||signedSkip(c,this.lie)))this.rim.multiplyScalar(rewind)
       }
       this.lie = c.surface(p.x,p.z)
+      // The contour marking the nominal coast includes dry beach
+      // and exposed rock. A strike above water cannot splash.
+      if(this.lie==='Water'&&c.coast&&y>c.sea+RADIUS)this.lie='Rocks'
       if (this.lie === 'Water' || this.lie === 'Rocks' || c.out?.(p.x,p.z)) {
         this.phase = 'penalty'
         this.event(this.lie === 'Water' ? 'splash' : 'out')
@@ -483,7 +518,7 @@ export class BallFlight {
     const dx = a.x / horizontal, dz = a.z / horizontal
     // Spin picked up in the skip is forward roll. Its Magnus force
     // bends the next arc down. Carry the signed rim speed to touchdown.
-    if(this.rim&&this.bounces&&signedSkip(this.course,this.lie)){
+    if(this.rim&&this.bounces&&(this.crestBounces||signedSkip(this.course,this.lie))){
       this.rim.multiplyScalar(Math.exp(-dt/23))
       lift*=clamp(this.rim.dot(a)/Math.max(.001,this.rim.length()*speed),-1,1)
     }
@@ -555,7 +590,7 @@ export class BallFlight {
     // The ball is supported once the return arc lasts less than a
     // simulation tick (flight time about twice normal speed over g).
     const exit=firm||firmGreen?rebound:normalExit(rebound,this.lie,this.chip,this.pitchOrSplash)
-    const hop=exit>.5*GRAVITY*DT&&this.bounces<9
+    const hop=exit>.5*GRAVITY*DT&&this.bounces-this.crestBounces<9
     // Closely spaced skips share one compression of the turf. Scale
     // the second traction impulse by the time the ball was unsupported.
     const load=this.lastTakeoff===undefined?1:smooth(0,firm||firmGreen ? .062 : .013,time-this.lastTakeoff)
@@ -595,14 +630,12 @@ export class BallFlight {
       this.rim??=v.clone().setLength(this.spin*RADIUS)
       this.grip(n,load*mu*(impact+rebound),!hop)
       const loss=response.scuff+response.mark*smooth(6.2,16,impact)
-      const scale=Math.exp(-load*impact*loss)
-      v.multiplyScalar(scale)
-      if(this.rim){
-        this.rim.multiplyScalar(scale)
-        this.spin=this.rim.length()/RADIUS
-      }
+      this.dampContact(Math.exp(-load*impact*loss))
     }else if(this.rim){
       this.grip(n,load*mu*(.76+.13479*this.check)*(impact+rebound),!hop)
+      // A detached rolling ball can land on a different surface.
+      // Preserve the rotation but still lose speed to the new turf.
+      if(this.crestBounces&&!firm)this.dampContact(Math.exp(-load*impact*turfLoss))
     }else{
       const speed = v.length()
       // In the displaced sand the ball cannot bite and spin back
@@ -621,6 +654,14 @@ export class BallFlight {
     }
     if (hop) v.addScaledVector(n,exit)
     else this.phase = 'roll'
+  }
+
+  dampContact(factor){
+    this.velocity.multiplyScalar(factor)
+    if(this.rim){
+      this.rim.multiplyScalar(factor)
+      this.spin=this.rim.length()/RADIUS
+    }
   }
 
   grip(n,limit,release=true){
@@ -755,7 +796,10 @@ export class BallFlight {
         return
       }
     }
+    if(!this.rim)this.spin=speed/RADIUS
     if (speed===0) {
+      this.rim=null
+      this.spin=0
       this.phase='rest'
       this.event('rest')
     }

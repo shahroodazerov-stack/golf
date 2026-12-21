@@ -1,10 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { PerspectiveCamera, Vector3 } from 'three'
+import { PerspectiveCamera, Scene, Vector3 } from 'three'
 import { BallFlight, DT, RADIUS, YARD, simulate } from '../src/game/physics.js'
 import { Round } from '../src/game/round.js'
 import { Replay, shots } from '../src/game/replay.js'
 import { cameraPose, cutTime } from '../src/render/director.js'
+import { WaterImpact } from '../src/render/water-impact.js'
 
 const drive=shots[25]
 const near=(a,b,t)=>assert.ok(Math.abs(a-b)<t,a+' vs '+b)
@@ -122,4 +123,61 @@ test('the live camera sees the full release on the ledge and over the lip',()=>{
     assert.ok(high-low>.25)
     assert.equal(r.ball.phase,power>=1?'penalty':'rest')
   }
+})
+
+test('an overhit tee shot leaves the ledge in one arc, splashes once and re-tees',()=>{
+  const r=new Round(8),lens=camera()
+  const preferred=r.predicted.position
+  r.fire(1)
+  r.tick(r.windup)
+  const b=r.ball
+  let release,carry,bounces
+  while(r.state==='flight'){
+    const rolling=b.phase==='roll'
+    const v=b.velocity.clone()
+    r.tick(DT)
+    if(rolling&&b.phase==='flight'){
+      assert.equal(release,undefined)
+      release=b.time
+      carry=b.carry
+      bounces=b.bounces
+      assert.ok(v.length()>3)
+      assert.ok(v.distanceTo(b.velocity)<.043)
+      assert.ok(b.rim.dot(v)<0)
+    }
+    if(release&&r.state==='flight'){
+      assert.equal(b.phase,'flight')
+      assert.ok(b.velocity.y<0)
+      assert.ok(b.position.y>r.course.sea+RADIUS)
+    }
+  }
+  assert.equal(b.phase,'penalty')
+  assert.equal(r.strokes,2)
+  assert.equal(b.bounces,bounces)
+  assert.equal(b.carry,carry)
+  assert.equal(b.lie,'Water')
+  near(b.time-release,2.42,.04)
+  const [splash]=r.events.filter(e=>e.type==='splash')
+  assert.equal(r.events.filter(e=>e.time>release).length,1)
+  assert.ok(splash.time>b.time-DT&&splash.time<=b.time)
+  assert.ok(splash.speed>20)
+  assert.equal(splash.position.y,r.course.sea+RADIUS)
+  assert.ok(splash.position.equals(r.current))
+  assert.deepEqual(r.current,r.predicted.position)
+  cameraPose(lens,r)
+  const p=r.current.clone().project(lens)
+  assert.ok(Math.max(Math.abs(p.x),Math.abs(p.y))<.16)
+  assert.ok(lens.position.distanceTo(r.current)<10)
+  const spray=new WaterImpact(new Scene())
+  spray.update(b,.2,360)
+  assert.ok(spray.root.visible)
+  assert.equal(spray.root.position.y,r.course.sea)
+  near(spray.root.position.distanceTo(r.current),RADIUS,1e-8)
+  spray.update(b,1.9,360)
+  assert.equal(spray.root.visible,false)
+  r.advance()
+  spray.update(r.ball,0,360)
+  assert.equal(spray.root.visible,false)
+  assert.ok(r.origin.equals(r.course.tee))
+  assert.ok(r.predicted.position.equals(preferred))
 })

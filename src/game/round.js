@@ -94,6 +94,7 @@ export class Round {
   get hole(){return this.course.number}
   get score(){return this.scores.reduce((n,v,i)=>n+(v?v-scorecard[i].par:0),0)}
   get distance(){return horizontal(this.origin,this.course.pin)}
+  get teed(){return this.lie==='Tee Box'&&this.origin.equals(this.course.tee)}
   get putt(){return this.type==='Putt'}
   get tapIn(){return this.putt&&this.distance<FOOT}
   get target(){return this.putt?this.distance/FOOT:this.distance/YARD}
@@ -143,7 +144,7 @@ export class Round {
     this.type=this.lie==='Green' || (this.lie==='Fringe' && yards<11)?'Putt':
       this.lie==='Bunker' && yards<35?'Splash':yards<21?'Chip':yards<62?'Pitch':'Full'
     let index=clubs.slice(0,-1).findLastIndex(club=>club.yards>=yards/(lieFactor[this.lie]||1))
-    if(!this.strokes || this.hole===8&&this.lie==='Tee Box')index=c.club
+    if(!this.strokes||this.teed)index=c.club
     else if(this.hole===1 && yards>108 && yards<117)index=11
     // The approach from the bank climbs about 21 m. Carry the
     // bluff with the measured five instead of relying on the slope
@@ -153,7 +154,7 @@ export class Round {
     this.club=clubs[Math.max(0,index)]
     // The opening three-wood starts left of its landing line and fades
     // through the apex. The spin-axis tilt is in degrees.
-    if(this.hole===1&&!this.strokes)this.shape=2.12137901
+    if(this.hole===1&&this.teed)this.shape=2.12137901
     this.selectProfile()
     this.setAim()
     this.suggest(true)
@@ -176,7 +177,7 @@ export class Round {
     const c=this.course
     const d=Math.min(c.length,-this.origin.z+this.range*.93)
     const point=this.type==='Full'&&this.distance>this.range*1.12 ? new Vector3(c.center(d),0,-d) : c.pin
-    this.aim=!this.strokes&&this.hole===1 ? 0.011909291215 : bearing(this.origin,point)
+    this.aim=this.teed&&this.hole===1 ? 0.011909291215 : bearing(this.origin,point)
   }
 
   shot(power=this.power,face=this.face,path=this.path) {
@@ -190,7 +191,7 @@ export class Round {
     this.power=1
     // Leave room for rollout before the edge, including on a re-tee.
     if(this.hole===8&&this.lie==='Tee Box'&&this.club.index===1)this.power=.94
-    else if(!this.strokes&&this.hole===1) this.power=.97
+    else if(this.teed&&this.hole===1) this.power=.97
     else if(this.hole===1&&this.strokes===1&&this.club.index===11)this.power=1
     else if(this.type!=='Full'||this.distance<this.range*1.16){
       // Estimate pace across an uninterrupted green. A putt should roll
@@ -333,8 +334,12 @@ export class Round {
         if(this.hole===18)this.setState('complete')
         else this.load(this.hole+1)
       }else{
-        if(this.ball.phase!=='penalty')this.origin=this.ball.position.clone()
-        this.origin.y=this.course.height(this.origin.x,this.origin.z)+RADIUS
+        // Stroke and distance means replaying from exactly the same
+        // spot, including the tee height and its setup.
+        if(this.ball.phase!=='penalty'){
+          this.origin=this.ball.position.clone()
+          this.origin.y=this.course.height(this.origin.x,this.origin.z)+RADIUS
+        }
         this.prepare()
       }
     }else if(this.state==='flight')this.fast=true

@@ -422,11 +422,14 @@ function ledgeCamera(camera,r,elapsed){
     const edge=line.findIndex(p=>course.shore(p.x,-p.z)<3)
     if(edge>0)turn=smooth(2.33,.12,edge*.05-elapsed)
   }
+  const plunge=r.predicted.lie==='Water'?turn*smooth(2.4,-.13,r.predicted.time-elapsed)**2:0
   const aim=r.aim+2.4*turn
   const ground=course.height(x,z)
   const sine=Math.sin(aim),cosine=Math.cos(aim)
   const eye=camera.position
-  eye.set(x+right*cosine-back*sine,ground+height+turn*(landing.y-ground+2),z+right*sine+back*cosine)
+  const distance=back+3.2*plunge
+  eye.set(x+right*cosine-distance*sine,ground+height+turn*(landing.y-ground+2),z+right*sine+distance*cosine)
+  eye.y+=plunge*(course.sea+4.7-eye.y)
   // A long miss can run past the crown and fall into the inlet.
   // Raise the eye above the intervening lip and keep the ball in view.
   const ball=r.current
@@ -439,7 +442,8 @@ function ledgeCamera(camera,r,elapsed){
   }
   const tilt=Math.atan2(ball.y-eye.y,Math.hypot(dx,dz))
   camera.fov=2*Math.atan(180/478.5414)*180/Math.PI
-  camera.rotation.set(clamp(pitch,tilt-.274,tilt+.274),-aim-yaw,0)
+  const limit=.274-.231*turn*smooth(.8,1.9,elapsed-firstBounce)
+  camera.rotation.set(clamp(pitch,tilt-limit,tilt+limit),-aim-yaw,0)
   return true
 }
 

@@ -20,6 +20,7 @@ import { aceSalute, finishWalk, turnPose, fistPump, salute, pitchReaction } from
 import { firstReaction, isFirstReaction } from './render/first-reactions.js'
 import { eagleWalk } from './render/highlight.js'
 import { Tracer } from './render/guide.js'
+import { WaterImpact } from './render/water-impact.js'
 import { SandSpray } from './render/sand.js'
 import { cameraPose } from './render/director.js'
 import { coast } from './render/coast.js'
@@ -70,7 +71,7 @@ if(playback){
   }
 }
 const input=controls(game)
-let golfer,ground,waves,light,ball,tracer,sandSpray,course,flag,shade
+let golfer,ground,waves,light,ball,tracer,sandSpray,splash,course,flag,shade
 const [asset,fans,trunk,rocks]=await Promise.all([loadPlayer(),loadFans(),fetch(import.meta.env.BASE_URL+'assets/trunk.json').then(r=>r.json()),fetch(import.meta.env.BASE_URL+'assets/outcrop.json').then(r=>r.json())])
 let crowd,caddie,insert
 
@@ -95,6 +96,7 @@ function build(){
   coast(scene,c,rocks)
   tracer=new Tracer(scene)
   sandSpray=new SandSpray(scene)
+  splash=undefined
   ball=mesh(scene,new T.SphereGeometry(RADIUS,32,20),0xfffef9)
 
   flag=new PinFlag(scene,c)
@@ -249,7 +251,10 @@ function renderView(showOverlay){
   }
   ground.lightDir.value.copy(light.userData.direction)
   ball.position.copy(r.current)
-  ball.visible=!exchange&&!openingReaction&&r.ball?.phase!=='holed'
+  const wet=r.ball?.phase==='penalty'&&r.ball.lie==='Water'
+  ball.visible=!wet&&!exchange&&!openingReaction&&r.ball?.phase!=='holed'
+  if(wet)splash??=new WaterImpact(scene)
+  if(splash)splash.update(wet?r.ball:null,r.elapsed,renderer.domElement.height)
   if(pose?.retrieved){
     ball.visible=true
     const hand=golfer.bones[pose.ballHand??'handR']
