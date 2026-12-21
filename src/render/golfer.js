@@ -82,7 +82,9 @@ function trimSkin(geo,rig){
       if(!wrist)continue
       const p=V().fromBufferAttribute(position,i)
       const depth=p.clone().sub(end).dot(axis)
-      p.lerp(end,T.MathUtils.smoothstep(depth,-.041,-.009))
+      if(depth>-.05&&depth<-.029){
+        p.sub(end).projectOnPlane(axis).setLength(.02555).addScaledVector(axis,-.036).add(end)
+      }else p.lerp(end,T.MathUtils.smoothstep(depth,-.036,-.009))
       position.setXYZ(i,p.x,p.y,p.z)
     }
   }
@@ -138,6 +140,18 @@ export function buildPlayer(rig,data,skinMap){
     if(name==='polo')shoulderTargets(g)
     if(name==='skin'){
       smoothSkin(g)
+      const {position,normal}=g.attributes
+      for(const side of ['L','R']){
+        const end=V(...rig.pivots[rig.names.indexOf('hand'+side)])
+        const axis=end.clone().sub(V(...rig.pivots[rig.names.indexOf('lower'+side)])).normalize()
+        const v=V()
+        for(let i=0;i<position.count;i++){
+          v.fromBufferAttribute(position,i).sub(end)
+          if(v.lengthSq()>.06**2||Math.abs(v.dot(axis)+.036)>.000001)continue
+          v.projectOnPlane(axis).normalize().addScaledVector(axis,.035).normalize()
+          normal.setXYZ(i,v.x,v.y,v.z)
+        }
+      }
       facialTargets(g)
     }
     geometry[name]=g
@@ -322,6 +336,7 @@ export class Golfer {
       }
     }
     if(handAxis!==shaft)handQ=qBetween(shaft.clone(),handAxis.clone()).multiply(clubQ)
+    if(pose.hinge&&this.equipment.blade)handQ.multiply(new T.Quaternion().setFromAxisAngle(up,pose.hinge))
     const raised=this.materials.polo.userData.raised
     const torsoUp=raised&&up.clone().applyQuaternion(torsoQ)
     // Some of the turn comes from the hip as the feet stay planted.
@@ -362,11 +377,19 @@ export class Golfer {
       }
       const wrist=palm.clone().lerp(shoulder,.139)
       pose.wrist?.(sign,wrist)
+      place(hand,palm,handQ)
+      pose.hand?.(sign,b[hand].quaternion)
+      const guide=wrist.clone()
+      this.hands[side].seat(wrist,handGrip,handAxis,club.index,pose,shoulder)
       const pole=V(sign*.38,-.68,-.6).applyQuaternion(torsoQ)
       if(!left)pole.lerp(V(-.2,-1,-.28),pose.back).lerp(V(.8,-.9,.41),pose.follow)
       else pole.lerp(V(-.175,-.48,-1),pose.follow)
       pose.pole?.(sign,pole)
-      const elbow=jointBetween(shoulder,wrist,pole,.291,.303,pose.bends?.[left?0:1],pose.armEase)
+      // Keep the fitted elbow path near impact, then let the back of
+      // the hand guide the forearm as the wrist hinges.
+      const load=.16+.84*T.MathUtils.smoothstep(Math.abs(time)*30,.8,2.46)
+      guide.lerp(wrist,load)
+      const elbow=jointBetween(shoulder,guide,pole,.291,.303,pose.bends?.[left?0:1],pose.armEase??(club.index===13?0:.003*this.hands[side].hold*load))
       if(raised){
         const direction=elbow.clone().sub(shoulder).normalize()
         const lift=direction.dot(torsoUp)
@@ -379,9 +402,7 @@ export class Golfer {
       }
       segment(upper,lower,shoulder,elbow,torsoQ)
       segment(lower,hand,elbow,wrist,b[upper].quaternion)
-      place(hand,palm,handQ)
-      pose.hand?.(sign,b[hand].quaternion)
-      this.hands[side].fit(elbow,from(lower,hand),handGrip,club.index===13,pose)
+      this.hands[side].fit(elbow,from(lower,hand),handGrip,club.index,pose)
     }
   }
 }

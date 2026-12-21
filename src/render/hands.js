@@ -107,7 +107,19 @@ function grip(side,stage=0){
     [[27,-10,17],[20,8,33],[10,21,40],[-7,30,38],[-21,34,33]]
   ][stage]
   parts.push(digit(path.map(finger),12.8-release*.25,side))
-  return mergeGeometries(parts)
+  const shape=mergeGeometries(parts)
+  if(!stage){
+    // Compress the pads around the rubber. Keep the tighter steel
+    // grip and open-hand morphs independent of the rubber diameter.
+    const {position}=shape.attributes
+    for(let i=0;i<position.count;i++){
+      const x=position.getX(i),z=position.getZ(i)
+      const r=Math.hypot(x,z)
+      if(r<.0133&&r>0)position.setXYZ(i,.0133*x/r,position.getY(i),.0133*z/r)
+    }
+    shape.computeVertexNormals()
+  }
+  return shape
 }
 
 // The bare left hand cradles the retrieved ball between thumb and middle
@@ -164,17 +176,9 @@ const circle=Array.from({length:sides+1},(_,i)=>{
 })
 
 function wrist(glove){
-  const geo=panel(sides,rings,(_,v)=>{
-    const seam=glove?1-.27*(Math.abs(v-.38)<.024)-.08*(v<.38):1
-    return [0,v,0,seam]
-  })
-  const radius=[]
-  for(let i=0;i<=rings;i++){
-    const v=i/rings
-    const r=.024+.004*fade(v,.47,.85)-.009*(1-fade(v,0,.21))-.016*fade(v,.81,1)
-    const cuff=glove?.005*fade(v,.15,.29)*(1-fade(v,.37,.52)):0
-    radius.push(r+cuff)
-  }
+  const geo=panel(sides,rings,(_,v)=>[0,v,0])
+  const radius=[23.8,25.5,25.6,25.3,25,24.6,24.2,23.8,23.4,23.5,24.1,25,26.8,26.1,22.7,17.8,11.5]
+    .map((mm,i)=>.001*(mm+(glove&&i===8?3.2:glove&&(i===9||i===10)?2:0)))
   geo.userData.radius=radius
   for(const key of ['position','normal'])geo.attributes[key].setUsage(T.DynamicDrawUsage)
   return tile(geo,3)
@@ -183,17 +187,21 @@ function wrist(glove){
 // A small cubic transition fills the bend from the two arm bones into
 // the sculpted palm. Transport one frame down the centre line, so the
 // wrist turns smoothly even as the elbow crosses the line of the club.
-function bendWrist(part,start,arm,target,back,across){
+function bendWrist(part,start,arm,target,back,across,handle,hold,putter){
+  const shaft=across.clone(),delta=V()
+  // Include the rig's vertical scale and the flatter, wider paddle.
+  const butt=putter?-.148:-.146,gripRadius=putter?.0185:.017
+  const taper=putter?.176:.155
   const {geometry}=part
   const {position,normal}=geometry.attributes
   const {radius}=geometry.userData
   const length=start.distanceTo(target)
   const a=start.clone().addScaledVector(arm,Math.min(.043,length*.46))
-  const b=target.clone().addScaledVector(back,Math.min(.029,length*.29))
+  const b=target.clone().addScaledVector(back,Math.min(.038,length*.36))
   // Ease extreme bends into the centre line to keep the cuff from
   // folding through itself at the top of the backswing.
   const middle=start.clone().lerp(target,.5)
-  a.lerp(middle,.12)
+  a.lerp(middle,.026)
   const angle=back.dot(start.clone().sub(target))/Math.max(length,.001)
   b.lerp(middle,.17+.21*(1-fade(angle,.55,.84)))
   const d1=a.clone().sub(start),d2=b.clone().sub(a),d3=target.clone().sub(b)
@@ -209,13 +217,22 @@ function bendWrist(part,start,arm,target,back,across){
     if(axis.lengthSq()<1.e-7)axis.crossVectors(tangent,Math.abs(tangent.x)<.9?V(1,0,0):up)
     axis.normalize()
     across.crossVectors(axis,tangent).normalize()
-    const spread=fade(v,.44,.88)
-    const width=1+.21*spread,depth=.89-.18*spread
+    const spread=fade(v,.15,.83)
+    const width=1+.18*spread,depth=1-.33*spread
     const slope=(radius[Math.min(rings,j+1)]-radius[Math.max(0,j-1)])*rings/(2*speed)
     for(let i=0;i<=sides;i++){
       const [x,z,ripple]=circle[i],index=j*(sides+1)+i
-      const r=radius[j]+.00068*ripple
+      const r=radius[j]+.00068*ripple*spread
       surface.copy(center).addScaledVector(axis,depth*r*x).addScaledVector(across,width*r*z)
+      // The inner side of a bent wrist can brush the butt cap. Let
+      // the skin yield against the rubber while both hands are seated.
+      if(hold){
+        const h=delta.copy(surface).sub(handle).dot(shaft)
+        delta.addScaledVector(shaft,-Math.max(butt,h))
+        const limit=gripRadius-(gripRadius-.009)*fade(h,taper,taper+.012)
+        const d=delta.lengthSq()
+        if(d<limit*limit&&d>0)surface.addScaledVector(delta,hold*(limit/Math.sqrt(d)-1))
+      }
       position.setXYZ(index,surface.x,surface.y,surface.z)
       n.copy(axis).multiplyScalar(x/depth).addScaledVector(across,z/width).addScaledVector(tangent,-slope).normalize()
       normal.setXYZ(index,n.x,n.y,n.z)
@@ -235,8 +252,14 @@ export function handMaterial(caddie=false,glove=false,skinMap=null){
     float zone=floor(cut.x*.5);
     vec2 handUV=cut-vec2(2.*zone,0.);
     float digit=step(.5,zone)*(1.-step(2.5,zone));
+    float wrist=1.-step(.25,abs(zone-3.));
+    float arm=0.;
   `
   const palm=surface(material,glove?'golfer-glove':'golfer-palm',tags+(glove?`
+    arm=wrist*(1.-smoothstep(.455,.478,cut.y));
+    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.231,.084,.038),arm);
+    float seam=1.-smoothstep(.005,.024,abs(cut.y-.5));
+    diffuseColor.rgb*=1.-.39*seam*wrist;
     vec2 tile=handUV*vec2(21.,15.);
     vec2 vent=fract(tile+.5)-.5;
     float field=smoothstep(.13,.2,tile.y/15.)*(1.-smoothstep(.65,.71,tile.y/15.));
@@ -256,7 +279,14 @@ export function handMaterial(caddie=false,glove=false,skinMap=null){
     float rim=1.-smoothstep(.01,.135,abs(nail-1.));
     diffuseColor.rgb*=1.-.18*flex*closeup-.12*rim*digit*closeup;
     diffuseColor.rgb+=vec3(.055,.04,.031)*plate*digit*closeup;
-  `))
+    arm=wrist*(1.-smoothstep(.19,.67,cut.y));
+    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.231,.084,.038)*(1.+grain*.06),arm);
+  `),`
+    #if NUM_DIR_LIGHTS > 0
+      float wrap=1.-smoothstep(.0,.43,abs(dot(normal,directionalLights[0].direction)+.06));
+      outgoingLight+=(diffuseColor.rgb*vec3(.19,.10,.054)*wrap-.12*totalSpecular)*arm;
+    #endif
+  `)
   if(material.map){
     // Wrap a patch from the arm's original atlas around the wrist. The
     // cyclic coordinate brings the two sides of the seam back together.
@@ -302,7 +332,40 @@ export class Hand {
     }
   }
 
-  fit(elbow,end,handle,putter,pose){
+  // Seat the closed hands on the physical shaft before solving the
+  // elbows. A slide or one-handed carry retains its own palm targets.
+  seat(wrist,handle,axis,index,pose,shoulder){
+    this.hold=0
+    if(pose.origin||!pose.grasp)return
+    const putter=index===13
+    const offset=this.bone.position.clone().sub(handle).dot(axis)
+    const distance=(this.left?-1:1)*.038
+    this.hold=pose.grasp*(1-fade(Math.abs(offset-distance),.018,.034))
+    if(!this.hold||putter)return
+    this.fixed=index<2?(this.left?.68:2.38):(this.left?-2.46:-.46)
+    const back=V(cos(this.fixed),0,-sin(this.fixed)).applyQuaternion(this.bone.quaternion)
+    const palm=handle.clone().addScaledVector(axis,distance)
+    // Keep the wrist behind the knuckles. As the shaft comes into
+    // line with the forearm, leave room for its end beside the wrist.
+    const fore=shoulder.clone().sub(palm)
+    const length=fore.length()
+    fore.normalize()
+    const cosine=fore.dot(back)
+    const along=fore.clone().addScaledVector(back,-cosine)
+    const spread=fade(Math.abs(fore.dot(axis)),.54,.91)
+    const pressure=fade(-fore.dot(axis),.61,.88)*(1-fade(cosine,.21,.65))
+    const reach=.097+.018*fade(length,.594,.68)+.016*pressure
+    const base=(this.left?.049:.056)+.012*spread+(this.left?.019:.04)*pressure
+    const depth=Math.max(base,cosine*reach)
+    const slope=Math.sqrt(Math.max(0,reach*reach-depth*depth))
+    const wanted=palm.addScaledVector(back,depth).addScaledVector(along.normalize(),slope)
+    wrist.lerp(wanted,this.hold)
+    const excess=shoulder.distanceTo(wrist)-.589
+    if(excess>0)wrist.lerp(shoulder,.58*excess/(.589+excess)*this.hold)
+  }
+
+  fit(elbow,end,handle,index,pose){
+    const putter=index===13
     const {position:palm,quaternion}=this.bone
     const bare=putter||!this.glove
     if(this.glove){
@@ -338,8 +401,11 @@ export class Hand {
         }
       }
     }
+    const hold=this.hold
+    const offset=socket.y-(this.left?.038:-.038)
     socket.y=0
     socket.multiplyScalar(1-fade(socket.length(),.018,.045))
+    socket.y=offset*hold
     this.closed.position.copy(socket).multiplyScalar(1-open)
     const forearm=end.clone().sub(palm).applyQuaternion(inverse).sub(socket)
     // The trailing hand rolls past the back of the shaft during release.
@@ -350,7 +416,11 @@ export class Hand {
     if(pose.gripLock&&(!pose.palm||pose.carryByShaft===0)){
       // Both hands turn with the grip. The projected wrist vector can
       // vanish when the forearm passes almost parallel to the shaft.
-      yaw=this.left?-1.98:-.88
+      yaw=this.left?-2.46:-.46
+    }
+    if(hold&&!putter&&!pose.gripLock){
+      const fixed=this.fixed
+      yaw=fixed+(1-hold)*Math.atan2(sin(yaw-fixed),cos(yaw-fixed))
     }
     const twist=this.left?pose.leftGripRoll??0:0
     this.closed.rotation.set(0,yaw*(1-roll)+twist,roll*.5*PI,'YXZ')
@@ -362,16 +432,16 @@ export class Hand {
     }
     if(this.left&&open)this.closed.position.add(V(.031*open,0,0).applyQuaternion(this.closed.quaternion))
     const arm=end.clone().sub(elbow).normalize()
-    const start=end.clone().addScaledVector(arm,-.042)
+    const start=end.clone().addScaledVector(arm,-.047)
     const target=palm.clone()
     const q=quaternion.clone().multiply(this.closed.quaternion)
     const back=V(1-open,0,this.left?open:-open).normalize().applyQuaternion(q)
     if(twist)back.applyAxisAngle(up.clone().applyQuaternion(quaternion),-twist)
     const across=up.clone().applyQuaternion(q)
     if(this.closed.visible){
-      target.add(V(.018*(1-open),0,0).applyQuaternion(q))
+      target.add(V((.018+.009*hold)*(1-open),0,0).applyQuaternion(q))
       target.add(this.closed.position.clone().applyQuaternion(quaternion))
     }else back.copy(start).sub(target).normalize()
-    bendWrist(bare?this.bareWrist:this.band,start,arm,target,back,across)
+    bendWrist(bare?this.bareWrist:this.band,start,arm,target,back,across,handle,hold*(1-open),putter)
   }
 }

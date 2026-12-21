@@ -100,6 +100,8 @@ export function complexion(map){
       float fold=(1.-smoothstep(.3,3.4,groove))*smoothstep(-39.,-24.,p.y)*(1.-smoothstep(-15.,4.,p.y));
       diffuseColor.rgb*=1.-.78*brow-.118*beard-.155*fold*front;
     }
+    float wrist=smoothstep(448.,493.,x)*smoothstep(47.,124.,p.z);
+    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.231,.084,.038),wrist);
     diffuseColor.rgb*=1.+grain*(.062+hair*.24);
   `,`
     // A little warm wrap softens the hard terminator on skin. It follows

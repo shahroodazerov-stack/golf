@@ -199,5 +199,8 @@ export function iron(holder,index,pose,height){
   shaft(holder,grip,heel,joint)
   mesh(holder,body,steel('back',index))
   mesh(holder,face,steel('face',index))
-  return fitClub(holder,pose,grip,heel)
+  const fit=fitClub(holder,pose,grip,heel)
+  const bounds=new T.Box3().setFromBufferAttribute(body.attributes.position)
+  fit.blade=bounds.getCenter(V()).sub(grip).applyQuaternion(fit.alignment.clone().invert()).normalize()
+  return fit
 }

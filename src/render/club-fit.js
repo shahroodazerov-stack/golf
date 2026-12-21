@@ -51,6 +51,7 @@ export function setDelivery(fit,pose){
 
 export function holdClub(holder,fit,pose,scale){
   const motion=frame(pose,scale).multiply(fit.inverse)
+  if(pose.hinge&&fit.blade)motion.multiply(new T.Quaternion().setFromAxisAngle(fit.blade,pose.hinge))
   const axis=up.clone().applyQuaternion(motion)
   const carry=pose.carryByShaft??(pose.deliveryType&&pose.palm?1:0)
   if(carry){

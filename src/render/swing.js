@@ -103,7 +103,7 @@ function splashPose(t,height,power){
   const neckQ=torsoQ.clone().slerp(headQ,.51)
   return {pelvis,hipQ,torsoQ,headQ,neckQ,grip,shaft,shaftLength,reach,stance:.283,
     heel:.14*follow,release:lower,follow,back:set,chest,relaxed:lower>.6,
-    delivery,deliveryType:'Splash',
+    delivery,deliveryType:'Splash',grasp:1-smooth(25,44,f),
     clubQ:new Quaternion().setFromUnitVectors(vector(0,0,1),shaft)
       .multiply(rotation(90,twist-47*lower,0)),
     step(sign,ankle,q){
@@ -179,7 +179,7 @@ function wedgePose(t,height,raised,amount){
   const outward=smooth(115.75,128.75,t)*(1-smooth(128.75,144.75,t))
   return {pelvis:vector(x,y,z),hipQ:rotation(7,hip,0),torsoQ,headQ,
     neckQ:torsoQ.clone().slerp(headQ,.51),bends,grip,shaft,clubQ,shaftLength,reach,
-    stance:.245,heel:smooth(.75,11.75,t),chest,release,
+    hinge:hinge(t,true)*rad,stance:.245,heel:smooth(.75,11.75,t),chest,release,grasp:1-smooth(54,75,t),
     back:smooth(-.25,-8.25,t)*smooth(-20.25,-12.25,t),
     follow:smooth(-.25,10.75,t),relaxed:release>.65,
     ...ironSlide(t,shaft,.75,true),
@@ -245,7 +245,7 @@ function chipPose(t,height,power,speed,through){
   grip.addScaledVector(shaft,-slide)
   return {pelvis:vector(x,y,z),hipQ:rotation(17-11*smooth(25,88,t),hip,0),torsoQ,headQ,neckQ,
     bends:[el,er,kl,kr],grip,shaft,shaftLength,reach,stance:.158,chest,release,
-    carryByShaft:smooth(58,63,t),leftRelaxAmount:.23*loose,relaxAmount:.18*loose+release,
+    grasp:1-smooth(29,54,t),carryByShaft:smooth(58,63,t),leftRelaxAmount:.23*loose,relaxAmount:.18*loose+release,
     heel:.048*smooth(.1,11,t)+.055*smooth(69,95,t)+.41*smooth(90,107,t),
     back:smooth(-17,-5,t)*(1-smooth(-5,0,t))*(.54+.46*drive)*(1-soft),
     follow:smooth(0,8,t)*(1-soft),relaxed:release>.65,
@@ -340,9 +340,8 @@ function woodPose(t,power,height,driver=false){
     stance:.305,bends:[el,er,kl,kr],heel:.58*smooth(-4,0,f)+.42*smooth(0,10,f),
     follow:smooth(0,11,f),back:smooth(0,-9,f)*smooth(-25,-14,f),chest:ty,
     release,relaxed:release>.65,
-    // The hands turn as a pair through impact. Spread pronation over
-    // the downswing so the lead wrist cannot flip around the handle.
-    leftGripRoll:-.69*smooth(-2.65,-.98,f)+1.33*smooth(-.98,.12,f)-.64*smooth(.12,2.15,f),
+    // Keep the hands paired until the golfer starts to lower the club.
+    grasp:1-smooth(86,120,f),
     leftRelaxAmount:.26*loose,relaxAmount:release+.21*loose*(1-release),
     palm(sign,point,axis=shaft){
       point.addScaledVector(axis,slide*(sign>0?1:1-release))
@@ -404,6 +403,17 @@ const wedgeRoll=[
   [-3.5,99],[-3,113],[-2.5,119],[-2,104],[-1.5,70],[-1,29],[-.5,5],[-.18,0],[0,0]
 ]
 
+// Backswing roll in degrees around the grip-to-blade line. The hands
+// and head turn together. Fade out before the fitted delivery begins.
+const hingeKeys=[
+  [-17,0,0],[-16.5,0,0],[-15,14,10],[-13,54,41],[-11,105,82],[-9,155,116],
+  [-7,187,141],[-5,179,134],[-3.5,163,113],[-2.5,121,37],[-1.75,72,37],[-1.4,40,32],[-.9,8,9],[-.6,0,0],
+  [-.4,0,0]
+]
+function hinge(f,wedge){
+  if(f>=-.6||f<=-16.5)return 0
+  return interpolate(f,hingeKeys)[wedge?2:1]*(1-smooth(-1.05,-.6,f))
+}
 function ironStroke(t,index,height,power,firstBounce){
   const [length,reach,offset,speed]=ironSet[index-2]
   const scale=.906
@@ -534,6 +544,8 @@ function ironStroke(t,index,height,power,firstBounce){
   if(pitching){
     bends[2]+=.04*crouch
     bends[3]-=.13*crouch
+    // Bring the trail elbow around the butt cap on a closed miss.
+    bends[1]-=.615*smooth(-.58,1.35,f)*(1-smooth(1.9,4.92,f))
   }
   pelvis.y-=(pitching?.026:.021)*crouch
   pelvis.z-=(pitching?.031:.043)*crouch
@@ -572,7 +584,7 @@ function ironStroke(t,index,height,power,firstBounce){
       ankle.sub(toe.applyQuaternion(q))
       ankle.z+=.026*this.heel
     },
-    relaxAmount:release*(1-.089*stand),leftGripRoll:.52*hold,
+    hinge:hinge(f,false)*rad,grasp:1-smooth(24,46,f),relaxAmount:release*(1-.089*stand),leftGripRoll:.52*hold,
     ...(early?{
       carryByShaft:oneHand,clubRoll:.1*hold+rollHead,
       leftRelaxAmount:.18*smooth(66,75,f)*(1-smooth(86,90,f))
@@ -717,6 +729,7 @@ function lobPose(t,type,height,power,loft,yaw){
   // Menu and reaction shots reuse the skeleton without addressing a ball.
   if(!height)return p
   p.gripLock=true
+  p.grasp=1-smooth(32,51,f)
   p.extendShoulder=loft===undefined?Math.max(through,wind):1
   p.grip.y-=still*(.0054+.024*smooth(.022,.054,height))
   const carry=smooth(80,123,f)
@@ -736,7 +749,8 @@ function lobPose(t,type,height,power,loft,yaw){
   const lag=long*smooth(-3.25,-.95,f)*(1-smooth(-.62,1.42,f))
   p.bends=[
     .761*still+.836*through+1.14*wind-.38*inside+.72*tuck-.112*lag,
-    -.887*still-.494*through+.37*wind+.69*inside-.31*tuck-.55*lag,
+    -.887*still-.494*through+.37*wind+.69*inside-.31*tuck-.55*lag
+      +.35*long*smooth(-10.4,-6.7,t)*(1-smooth(-4.52,-2.6,t)),
     .41*still+.66*tuck-.25*weight,
     -.38*still-.22*tuck+.31*weight
   ]
@@ -808,7 +822,7 @@ function puttingPose(t,club,power,height,tap){
   const headQ=rotation(53-9*looking,27*looking,0)
   const neckQ=torsoQ.clone().slerp(headQ,.51)
   return {pelvis,hipQ,torsoQ,neckQ,headQ,grip,shaft,shaftLength,reach,
-    stance:.79*.245,heel:0,release:0,chest,follow:follow*.21,back:0,
+    grasp:1-smooth(21,34,t),stance:.79*.245,heel:0,release:0,chest,follow:follow*.21,back:0,
     // Keep the forearms close together in the view down the line. A
     // one-handed carry supplies its own arm targets after the stroke.
     get bends(){
@@ -894,7 +908,7 @@ function takeBack(p,rest,w,checkSole){
 
   for(const k of ['pelvis','grip'])p[k].lerp(rest[k],w)
   for(const k of ['torsoQ','hipQ','neckQ','headQ'])p[k].slerp(rest[k],w)
-  for(const k of ['back','heel','chest','leftGripRoll'])if(k in p)p[k]+=(rest[k]-p[k])*w
+  for(const k of ['back','heel','chest','leftGripRoll','hinge'])if(k in p)p[k]+=(rest[k]-p[k])*w
   if(p.bends)p.bends=p.bends.map((b,i)=>b+(rest.bends[i]-b)*w)
   if(p.gripLock){
     // Even a tiny tap begins with the shoulders and hands at address.
@@ -1117,6 +1131,7 @@ export function swingPose(time, club, type, power=1, height=.054, tapIn=false, s
   }
   const [phase,raised]=high&&f<-.15?highTime(f,power,speed,high):[frame]
   const p=raised?wedgePose(phase,height,raised,high):strokePose(phase,club,type,power,height,firstBounce,loft,yaw)
+  if(raised)p.hinge+=high*(hinge(f,true)*rad-p.hinge)
   p.grip.x-=drawBack
   p.heel*=smooth(.07,.51,velocity)
   // A fairway wood sits only a millimetre above short grass. Turn
