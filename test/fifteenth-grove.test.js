@@ -42,14 +42,15 @@ test('pale trunks frame the player on both sides of the pitch reaction',()=>{
 test('houses and the platform on fifteen share one opaque draw',()=>{
   const scene=new Scene()
   fifteenthHouses(scene,new Course(15))
-  assert.equal(scene.children.length,1)
-  const [{geometry,material}]=scene.children
-  const {position,color}=geometry.attributes
-  assert.equal(position.count,color.count)
-  assert.equal(position.count%3,0)
-  assert.ok(position.array.every(Number.isFinite))
-  assert.ok(color.array.every(Number.isFinite))
-  assert.equal(material.transparent,false)
-  geometry.dispose()
-  material.dispose()
+  assert.equal(scene.children.length,2,'the homes share one draw and the rest another')
+  for(const {geometry,material} of scene.children){
+    const {position,color,normal}=geometry.attributes
+    assert.equal(position.count,color.count)
+    assert.equal(position.count%3,0)
+    assert.ok(position.count<240000)
+    for(const {array} of [position,color,normal])assert.ok(array.every(Number.isFinite))
+    assert.equal(material.transparent,false)
+    geometry.dispose()
+    material.dispose()
+  }
 })

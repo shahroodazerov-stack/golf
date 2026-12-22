@@ -46,19 +46,20 @@ test('the wedge camera clears the right crowns and can see the flag',()=>{
   assert.ok(marks.every(([x])=>x>525))
 })
 
-test('the bank and the neighbouring hole share one opaque housing draw',()=>{
+test('the bank and the neighbouring hole are drawn in two opaque batches',()=>{
   const {course}=new Round(),scene=new Scene()
   firstHouses(scene,course)
-  assert.equal(scene.children.length,1)
-  const [{geometry,material}]=scene.children
-  const {position,color}=geometry.attributes
-  assert.equal(position.count,color.count)
-  assert.equal(position.count%3,0)
-  assert.ok(position.array.every(Number.isFinite))
-  assert.ok(color.array.every(Number.isFinite))
-  assert.equal(material.transparent,false)
-  geometry.dispose()
-  material.dispose()
+  assert.equal(scene.children.length,2,'the homes share one draw and the rest another')
+  for(const {geometry,material} of scene.children){
+    const {position,color,normal}=geometry.attributes
+    assert.equal(position.count,color.count)
+    assert.equal(position.count%3,0)
+    assert.ok(position.count<240000)
+    for(const {array} of [position,color,normal])assert.ok(array.every(Number.isFinite))
+    assert.equal(material.transparent,false)
+    geometry.dispose()
+    material.dispose()
+  }
 })
 
 test('both the rough and the rope leave room for the opening gallery',()=>{

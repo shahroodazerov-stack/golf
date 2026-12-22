@@ -4,12 +4,17 @@
 // derivatives of its position and texture coordinates, so joints, frames and
 // dirt fit every wall without any extra data.
 
+import * as T from 'three'
+
 // Windscreen fabric, laced to the scaffold of a grandstand.
 export const SCRIM=0x21392c
+// Coated cloth of tents: roofs, walls and drapes in single sheets.
+export const CANVAS=0xf3f1ea
 
 // Which kind of surface a flat colour stands for. Bluish dark tones are glass.
 export function finishOf(hex){
   if(hex===SCRIM)return 'SCRIM'
+  if(hex===CANVAS)return 'CANVAS'
   const r=hex>>16&255,g=hex>>8&255,b=hex&255
   const light=.2126*r+.7152*g+.0722*b
   if(light<116&&b>r*1.14&&b>=g)return 'GLASS'
@@ -39,7 +44,7 @@ const measure=/* glsl */`
       // Villas: the frames and bars of their windows are modelled.
       float paint=dot(vColor.rgb,vec3(.2126,.7152,.0722));
       bool isGlass=paint<.024,isPanel=paint>.12;
-    #elif defined(BUILT_PANEL)||defined(BUILT_PRINT)
+    #elif defined(BUILT_PANEL)||defined(BUILT_PRINT)||defined(BUILT_CANVAS)
       const bool isGlass=false,isPanel=true;
     #elif defined(BUILT_RAIL)||defined(BUILT_SCRIM)
       const bool isGlass=false,isPanel=false;
@@ -115,7 +120,7 @@ const measure=/* glsl */`
         float grain=mix(.5,builtNoise(m*38.),near);
         float dirt=0.;
         if(isPanel){
-          #if defined(BUILT_STUCCO)||defined(BUILT_PRINT)
+          #if defined(BUILT_STUCCO)||defined(BUILT_PRINT)||defined(BUILT_CANVAS)
             const float jointed=0.;
           #else
             const float jointed=1.;
@@ -131,6 +136,11 @@ const measure=/* glsl */`
           built.bend=big*(wall*(jointed*(luck-.5)*.022*across+jointed*(fract(luck*9.)-.5)*.014*along
             +.03*mid*(builtNoise(m*vec2(1.3,.8)+luck*31.)-.5)*across)
             +slope*(.07*mid*pull*across+.05*mid*(builtNoise(m*vec2(2.2,.7))-.5)*across));
+          #ifdef BUILT_CANVAS
+            // Creases left from the bag, and widths of cloth welded together.
+            built.bend+=mid*.05*((builtNoise(m*vec2(3.1,1.3)+seed)-.5)*across+(builtNoise(m*vec2(1.7,2.9)+9.)-.5)*along);
+            joint=max(joint,.3*big*wall*builtLine(abs(fract(m.x/1.52+.2)-.5)*1.52,.02,pixel));
+          #endif
           #ifdef BUILT_STUCCO
             // Trowelled plaster.
             built.bend+=mid*wall*.1*((builtNoise(m*17.)-.5)*across+(builtNoise(m*17.+40.)-.5)*along);
@@ -157,6 +167,25 @@ const measure=/* glsl */`
           built.tint*=1.+.35*worn;
           dirt+=.3*smoothstep(.5,.9,broad);
         }
+        #ifdef BUILT_STUCCO
+        if(slope>.5&&big>.5){
+          // Clay pantiles run in channels up the slope; shakes and slates are
+          // laid with broken joints. Each course throws a line of shade.
+          bool clay=vColor.r>vColor.b*2.2;
+          float course=clay?.34:.21,step1=clay?.23:.19;
+          float up1=m.y/course,row=floor(up1),lap=fract(up1);
+          float x1=m.x/step1+(clay?0.:.5*mod(row,2.)+.35*builtHash(vec2(row*7.31,seed.y+3.7)));
+          float own=builtHash(vec2(floor(x1)*7.13+row*3.71,row*11.37-floor(x1)*2.19)+seed),gap=abs(fract(x1)-.5);
+          vec2 span=fwidth(m);
+          float side=1.-smoothstep(.25*step1,.8*step1,span.x),rows=1.-smoothstep(.25*course,.8*course,span.y);
+          float butt=smoothstep(.72,1.,lap)*rows;
+          built.tint*=mix(1.,mix(.72,1.26,own),side*rows);
+          built.tint*=1.-.5*butt-(clay?.45:.38)*side*(clay?1.:rows)*smoothstep(clay?.3:.44,.5,gap);
+          built.bend+=(clay?.55*side*sin(6.2832*x1):.16*side*rows*(own-.5))*across+.22*butt*along;
+          // Lichen on the weather side, soot below the ridge.
+          built.tint=mix(built.tint,vec3(.95,1.02,.72),.3*smoothstep(.55,.85,broad)*fine);
+        }
+        #endif
         built.tint*=1.+.1*(broad-.5)+.07*(fine-.5)*mid+.06*(grain-.5);
         built.tint*=mix(vec3(1.),vec3(.6,.53,.43),clamp(dirt,0.,.85));
         // Ground and eaves hide part of the sky from the foot and head of a wall.
@@ -169,10 +198,15 @@ const measure=/* glsl */`
   #ifdef BUILT_STUCCO
     // Garden shrubs share the mesh of the villa. Leaves catch the light one
     // by one with dark gaps in between.
-    if(vColor.g>vColor.r*1.12||vColor.g>vColor.b*2.2&&vColor.g<.2){
+    // Their greens are the only colours here with next to no blue or red.
+    if(vColor.g>vColor.b*2.2&&vColor.r<vColor.g*1.3&&vColor.g<.2){
       vec3 at=cameraPosition-vViewPosition*mat3(viewMatrix);
-      vec2 a=at.xy*vec2(1.,.8)+at.z*vec2(.7,.3);
+      // Look at the bush from the side it faces, so that leaves never smear.
+      vec3 way=abs(normalize(vNormal*mat3(viewMatrix)));
+      vec2 a=way.y>.7?at.xz:way.x>way.z?at.zy+3.7:at.xy;
       float leaf=builtNoise(a*19.)*.6+builtNoise(a.yx*43.+7.)*.4,clump=builtNoise(a*4.1+3.);
+      // Twigs stand out at the edge with sky between them.
+      if(abs(dot(normalize(vNormal),normalize(vViewPosition)))<.62*(1.-leaf)-.05)discard;
       built.tint=vec3(.35+1.3*leaf*leaf+.5*clump)*mix(vec3(1.),vec3(1.25,1.1,.7),leaf*clump);
       built.bend=(vec3(leaf,builtNoise(a*23.+31.),builtNoise(a.yx*21.+13.))-.5)*1.5;
       built.gloss=0.;built.pane=0.;built.shade=1.;
@@ -194,9 +228,19 @@ const mirror=/* glsl */`
   }
 `
 
+// White coated cloth lets a sixth of the sun through. Under a tent roof the
+// whole sheet glows, and a wall in the shade takes some of that light on.
+const translucent=/* glsl */`
+  #if NUM_DIR_LIGHTS > 0
+    float behind=max(0.,-dot(normal,directionalLights[0].direction));
+    reflectedLight.directDiffuse+=directionalLights[0].color*diffuseColor.rgb*RECIPROCAL_PI*behind*(gl_FrontFacing?.05:.17);
+  #endif
+`
+
 export function built(material,finish=finishOf(material.color.getHex())){
-  const clear=!['PANEL','RAIL','PRINT','SCRIM'].includes(finish)
-  if(material.isMeshStandardMaterial)material.roughness={GLASS:.5,PANEL:.78,STUCCO:.95,MIXED:.82,SCRIM:.94}[finish]??.66
+  const clear=!['PANEL','RAIL','PRINT','SCRIM','CANVAS'].includes(finish)
+  if(finish==='CANVAS')material.side=T.DoubleSide
+  if(material.isMeshStandardMaterial)material.roughness={GLASS:.5,PANEL:.78,STUCCO:.95,MIXED:.82,SCRIM:.94,CANVAS:.72}[finish]??.66
   material.customProgramCacheKey=()=>'built-'+finish
   material.onBeforeCompile=shader=>{
     shader.vertexShader='varying vec2 vFace;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvFace=uv;')
@@ -209,7 +253,7 @@ export function built(material,finish=finishOf(material.color.getHex())){
         normal=normalize(normal+mat3(viewMatrix)*built.bend);`)
       .replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
         totalEmissiveRadiance*=built.tint*built.shade;`)
-      .replace('#include <lights_fragment_end>','#include <lights_fragment_end>\n'+(clear&&material.isMeshStandardMaterial?mirror:''))
+      .replace('#include <lights_fragment_end>','#include <lights_fragment_end>\n'+(finish==='CANVAS'?translucent:clear&&material.isMeshStandardMaterial?mirror:''))
   }
   return material
 }

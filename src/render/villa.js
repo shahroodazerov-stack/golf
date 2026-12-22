@@ -1,77 +1,12 @@
-import * as T from 'three'
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { random } from '../game/course.js'
-import { built } from './built.js'
-import { mesh } from './common.js'
+import { raise } from './house.js'
 
 // Terraces around the eleventh. Keep the houses in course space so that
 // the pan, scout, approach and reverse putt see the same rooflines.
 export function villa(scene,c){
   const rng=random(92341)
-  const wall=0xd1ccbd,clay=0xb36b46,glass=0x222825,wood=0x402f26
-  const stone=0xbeb7a3,bar=0x817a66
-  function house(x,y,z,yaw,build,scale){
-    const parts=[]
-    const add=(geo,color,x,y,z)=>{
-      const geom=geo.index?geo.toNonIndexed():geo
-      if(!geom.attributes.uv)geom.setAttribute('uv',new T.Float32BufferAttribute(2*geom.attributes.position.count,2))
-      geom.translate(x,y,z)
-      const colors=new Float32Array(3*geom.attributes.position.count)
-      const tint=new T.Color(color)
-      for(let i=0;i<colors.length;i+=3)tint.toArray(colors,i)
-      geom.setAttribute('color',new T.BufferAttribute(colors,3))
-      parts.push(geom)
-    }
-    const block=(color,x,y,z,w,h,d)=>add(new T.BoxGeometry(w,h,d),color,x,y,z)
-    function roof(x,y,z,w,d,h){
-      const r=w/2,b=d/2,u=Math.max(.12,r-.8*b)
-      const a=[-r,0,b],e=[r,0,b],f=[r,0,-b],g=[-r,0,-b]
-      const i=[-u,h,0],j=[u,h,0]
-      const geo=new T.BufferGeometry()
-      geo.setAttribute('position',new T.Float32BufferAttribute([a,e,i,e,j,i,e,f,j,f,g,j,g,i,j,g,a,i].flat(),3))
-      geo.computeVertexNormals()
-      add(geo,clay,x,y,z)
-      block(wood,x,y-.107,z,w,.178,d)
-      block(0xc28255,x,y+h,z,u*2+.19,.16,.17)
-      // Individual pantile ridges on the sun-facing side of each hip.
-      for(let k=-r+.09;k<r;k+=.175){
-        const length=Math.min(1,(r-Math.abs(k))/(r-u))
-        const ridge=new T.CylinderGeometry(.049,.067,length*Math.hypot(b,h),5)
-        ridge.rotateX(-Math.atan2(b,h))
-        add(ridge,rng()<.57?0xbf8053:0xa96d52,x+k,y+h*length*.5,z+b*(1-.5*length))
-      }
-    }
-    function pane(x,y,z,w,h,n=2){
-      block(wood,x,y,z,w+.13,h+.14,.093)
-      block(glass,x,y,z+.067,w,h,.047)
-      for(let j=1;j<n;j++)block(bar,x+w*(j/n-.5),y,z+.106,.038,h,.04)
-      for(let j=1;j<4;j++)block(bar,x,y+h*(j/4-.5),z+.104,w,.034,.04)
-      block(stone,x,y-h/2-.1,z,w+.34,.11,.33)
-    }
-    function shrubs(x,z,width){
-      block(wall,x,.02,z,width,1.08,1.18)
-      block(stone,x,.59,z,width+.11,.108,1.28)
-      for(let a=-width*.48;a<width*.49;a+=.33){
-        const size=.32+.49*rng(),shrub=new T.IcosahedronGeometry(size,3)
-        // Clumps of new growth break up the clipped outline.
-        const p=shrub.attributes.position,v=new T.Vector3(),turn=size*40+a*9
-        for(let i=0;i<p.count;i++){
-          v.fromBufferAttribute(p,i)
-          const q=v.clone().multiplyScalar(9)
-          v.multiplyScalar(1+.09*Math.sin(q.x+turn)*Math.sin(q.y*1.3-turn)+.07*Math.sin(q.z*2.1+turn+q.x)*Math.sin(q.y*2.7))
-          p.setXYZ(i,v.x,v.y,v.z)
-        }
-        shrub.computeVertexNormals()
-        shrub.scale(1,.64+.57*rng(),.82)
-        add(shrub,[0x47471e,0x55632b,0x303a16,0x696326][Math.floor(4*rng())],x+a,.64+.15*rng(),z+rng()*.3)
-      }
-    }
-    build({block,roof,pane,shrubs})
-    const building=mesh(scene,mergeGeometries(parts),built(new T.MeshStandardMaterial({vertexColors:true}),'STUCCO'),x,y,z)
-    if(c.number===1)building.material.color.setRGB(.26,.32,.36)
-    building.rotation.y=yaw
-    if(scale)building.scale.set(...scale)
-  }
+  const wall=0xd1ccbd,clay=0xb36b46,wood=0x402f26,stone=0xbeb7a3
+  const house=(x,y,z,yaw,build,scale)=>raise(scene,[x,y,z],yaw,build,{scale,rng,tint:c.number===1&&[.26,.32,.36]})
   if(c.number===1){
     // Low, terracotta-roofed homes set into the bank left of the dogleg.
     for(const [x,d,yaw,width] of [[-19,301,-.22,21],[-3,306,.31,15],[9,315,.42,16]]){

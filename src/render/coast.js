@@ -407,7 +407,7 @@ export function bluffGrass(scene,c){
       const d=i<2168?296+42*rng():265+151*rng()
       const crest=c.center(d)+c.shore(c.center(d),d)
       const x=crest-1.36-10.86*rng()
-      if(c.cut(x,d)<1.01||c.sand(x,d)<1||c.shore(x,d)<1.42||c.green(x,d)<1.72)continue
+      if(c.cut(x,d)<1.16||c.sand(x,d)<1||c.shore(x,d)<1.42||c.green(x,d)<1.72)continue
       const height=.096+(.067+.163*rng())*(1+.73*Math.sin(d*2.7))
       clump(x,d,.51,height)
     }

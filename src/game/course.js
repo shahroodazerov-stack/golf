@@ -321,6 +321,9 @@ function climbingFairway(){
 
 const slope=new Vector3()
 
+// Metres before the pin over which the end of the fairway is rounded off.
+const APRON=17
+
 export class Course {
   constructor(number = 1) {
     this.number = number
@@ -861,8 +864,11 @@ export class Course {
   }
 
   cut(x,d) {
-    let edge=Math.min(this.teeEdge(x,d),Math.max(12-d,d-this.length,
-      Math.abs(x-this.center(d))-this.width(d)))
+    // The mower swings round in front of the green, so the approach ends in a
+    // curve against its shoulders.
+    const across=Math.abs(x-this.center(d)),wide=this.width(d),last=(d-this.length+APRON)/APRON
+    const swath=last>0?wide*(Math.hypot(across/wide,last)-1):across-wide
+    let edge=Math.min(this.teeEdge(x,d),Math.max(12-d,swath))
     if(this.number===13&&d>159&&d<359){
       const off=d-299
       const left=-8.8+.152*off+.014*Math.max(0,off-7)**2

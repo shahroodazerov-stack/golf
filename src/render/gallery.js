@@ -1,3 +1,4 @@
+import {peakedTent,suite} from './marquee.js'
 import {cullInstances} from './visibility.js'
 import { smooth } from '../game/physics.js'
 import * as T from 'three'
@@ -8,6 +9,7 @@ import { built, SCRIM } from './built.js'
 import { random, secondPoint, GREEN_TURN, closingPine } from '../game/course.js'
 import { cornerGallery } from './firstBank.js'
 import { teeSpectators, retainingWall } from './firstTeeGallery.js'
+import { hamlet } from './house.js'
 import { villa } from './villa.js'
 import { cypress } from './trees.js'
 import { mesh, box, texture } from './common.js'
@@ -189,20 +191,16 @@ function signTexture(c,marker=false) {
   })
 }
 
-function hospitality(scene,c,x,d,width,levels=1) {
-  const base=c.height(x,-d)
-  const y=base+levels*3
-  const wall=0xf1eee6
-  box(scene,wall,x,base+levels*1.4-.35,-d,width,levels*3+.7,8)
-  for(let l=0;l<levels;l++){
-    box(scene,0x243743,x,base+1.8+3*l,-d+4.04,width-.4,1.89,.12)
-    box(scene,wall,x,base+.7+3*l,-d+4.74,width+.55,.18,1.91)
-  }
-  for(let j=-width/2;j<=width/2;j+=2.5)box(scene,wall,x+j,base+levels*1.5,-d+4.18,.14,levels*3,.21)
-  for(let side of [-1,1]){
-    const roof=box(scene,wall,x,y+.61,-d+side*2.22,width+.5,.14,4.87)
-    roof.rotation.x=side*.29
-  }
+// Suites leave the places of their guests here until the whole gallery stands.
+let guests=[]
+function hospitality(scene,c,x,d,width,levels=1,yaw=0) {
+  const parts=new T.Group()
+  parts.position.set(x,c.height(x,-d),-d)
+  parts.rotation.y=yaw
+  const places=suite((color,geometry)=>mesh(parts,geometry,color),{width,levels,seed:Math.round(x*37+d*101+width)})
+  mergeStructures(scene,parts)
+  if(scene.isScene)for(const p of places)guests.push({
+    ...p,x:x+Math.cos(yaw)*p.x+Math.sin(yaw)*p.z,y:parts.position.y+p.y,z:Math.cos(yaw)*p.z-Math.sin(yaw)*p.x-d,yaw:p.yaw+yaw})
 }
 
 // Spectators form two ropes behind the green. Limit dynamic shadows to
@@ -341,12 +339,11 @@ function sixteenthGallery(scene,c,far,rng){
     box(coast,rail,x,y+.924,-d,2.91,.071,.35).rotation.y=.406
     box(coast,rail,x,y+.43,-d+.153,.145,1.23,.14)
   }
-  for(const [x,d,w] of [[-18,423,19],[6,429,25],[81,407,28],[91,390,25]]){
-    const y=c.height(x,-d)
-    box(coast,rail,x,y+2,-d,w,5,13)
-    box(coast,wood,x,y+4.53,-d,w+1.12,.53,14)
-    for(let i=1;i<w-1;i+=3)box(coast,wood,x+i-w*.5+.63,y+2.76,6.5-d,1.53,1.82,.28)
+  const homes=hamlet(scene,c)
+  for(const [x,d,width,yaw] of [[-18,423,19,.1],[6,429,25,-.07],[81,407,28,-.16],[91,390,25,-.3]]){
+    homes.cottage(x,d,yaw,{width,depth:11,eave:3.7,style:'mission'})
   }
+  homes.finish()
   const board=standBoard(),point=(u,v)=>[c.turn+.84*u+.543*v,c.length-.543*u+.84*v]
   function fan(u,v){
     const [x,d]=point(u,v)
@@ -480,6 +477,14 @@ export function doglegRope(c,d,row){
 }
 
 export function gallery(scene,c,model,shade){
+  guests=[]
+  const crowd=spectators(scene,c,model,shade)
+  // They draw from their own stream, so nobody else on the course changes.
+  people(scene,guests,model,random(c.number*977+5),crowd.time,crowd.cheer)
+  return crowd
+}
+
+function spectators(scene,c,model,shade){
   const rng=random(c.number*19223)
   const time={value:0},cheer={value:0,target:{value:new T.Vector3()}}
   const far=[],near=[]
@@ -544,6 +549,11 @@ export function gallery(scene,c,model,shade){
   }
   if(c.number===1){
     villa(scene,c)
+    // One suite looks over the gallery at the tee shots. The others stand in a
+    // row down the path.
+    hospitality(scene,c,-15.4,60,12.3,1,Math.PI/2-.06)
+    hospitality(scene,c,-21.3,73.6,7.36,1,.128)
+    for(let j=0;j<5;j++)hospitality(scene,c,-25.83-j*5.21,83.3+j*10.14,8.77,1,.232)
     for(const p of firstApproachGallery(c)){
       const along=.537*(p.x-c.turn)+.844*(p.d-c.length)
       fan(p.x,p.d,p.yaw,p.style,1+.25*smooth(-4,17,along))
@@ -1294,19 +1304,6 @@ export function gallery(scene,c,model,shade){
     const letters=mesh(scene,new T.PlaneGeometry(14.5,2.58),cup,-34.5,c.height(-34.5,-229)+1.42,-229)
     letters.rotation.y=.41
     mesh(scene,retainingWall(),0x637071)
-    // Shaded terrace behind the gallery on the left of the opening tee.
-    const terrace=new T.Group()
-    const dark=0x22272f,awning=0x404148,trim=0x958f80
-    box(terrace,dark,-12.94,.58,-60,4.68,3.32,12.31)
-    box(terrace,awning,-12.53,2.1,-60,6.25,.25,12.54)
-    box(terrace,0xbcbcb6,-13.21,2.14,-55.71,1.87,1.85,3.54)
-    box(terrace,dark,-13.21,2.24,-53.92,1.58,.91,.09)
-    for(let i=0;i<=6;i++){
-      box(terrace,trim,-9.74,.96,-54.11-1.94*i,.087,2.1,.089)
-      box(terrace,trim,-11.46-i*.48,1.14,-53.71,.059,1.88,.067)
-    }
-    box(terrace,trim,-9.74,.93,-59.97,.098,.059,11.75)
-    mergeStructures(scene,terrace)
   }
   if(c.number===2){
     secondGreen(scene,c)
@@ -1596,19 +1593,11 @@ function secondGreen(parent,course){
   const wall=mesh(scene,new T.PlaneGeometry(53,1.82),fence,c.turn-31.6,-6.52,-c.length-2.9)
   wall.rotation.y=Math.PI/2
   // Low houses along the fairway beyond the putting surface.
+  const homes=hamlet(scene,c)
   for(const [u,v,angle] of [[-40,4,1.57],[-46,-7,1.51],[7,-50,-2.53],[-6,-48,-2.83]]){
-    const house=new T.Group()
-    const x=c.turn+u,d=c.length+v
-    house.position.set(x,c.height(x,-d)-.54,-d)
-    house.rotation.y=angle
-    scene.add(house)
-    box(house,0xd1c8af,0,1.82,0,13.9,3.8,8.2)
-    for(const sign of [-1,1]){
-      const roof=box(house,v< -20?0x844e3c:0x414349,0,4.22,sign*2.24,14.8,.26,4.98)
-      roof.rotation.x=.26*sign
-    }
-    for(let i=-2;i<=2;i++)box(house,0x25343a,i*2.6,2.11,4.12,1.71,1.56,.07)
+    homes.cottage(c.turn+u,c.length+v,angle,{width:13.9,depth:8.2,eave:3.1,style:v< -20?'mission':'ranch'})
   }
+  homes.finish()
 }
 
 // The white canvas roofs are visible from the short dogleg and again at
@@ -1665,22 +1654,19 @@ function thirdGallery(scene,c,cube){
     for(let h of [.087,.81])box(structures,gray,x,y+h,-d-1.27,.062,.063,2.56)
   }
   for(const x of [.76,4.42])box(scene,cube,x,.107,-16.3,.212,.214,.212)
-  function tent(x,d,w){
-    const y=c.height(x,-d)
-    box(structures,cream,x,y+1.6,-d,w,4,w)
-    const roof=mesh(structures,new T.ConeGeometry(w*.762,w*.31,4),cream,x,y+3.53+w*.155,-d)
-    roof.rotation.y=Math.PI*.25
-    box(structures,gray,x,y+1.4,-d+w*.504,.28*w,2.8,.09)
+  function tent(x,d,w,yaw=0){
+    const site=new T.Group()
+    site.position.set(x,c.height(x,-d),-d)
+    site.rotation.y=yaw
+    structures.add(site)
+    const seed=Math.round(x*53+d*17)
+    peakedTent((color,geometry)=>mesh(site,geometry,color),{width:w-.12,open:seed%4>0,seed,foot:1})
   }
   for(let i=0;i<5;i++)tent(32+9.3*i,289,9.2)
   for(let i=0;i<5;i++)tent(19.5+6.15*i,216.5,6.11)
   for(let i=0;i<4;i++)tent(c.turn-21-i*6.2,c.length-22,6.1)
-  for(let i=0;i<2;i++){
-    const x=-53+i*17,d=333+i*5.5,y=c.height(x,-d)
-    box(structures,0x7e807b,x,y+1.91,-d,13,4.62,9)
-    box(structures,0x3a4144,x,y+4.29,-d,14,.21,9.57)
-    for(let j=-2;j<=2;j++)box(structures,dark,x+j*2.47,y+2.33,-d+4.52,1.56,1.61,.05)
-  }
+  const homes=hamlet(scene,c)
+  for(let i=0;i<2;i++)homes.cottage(-53+i*17,333+i*5.5,.12-.2*i,{width:13,depth:8.4,eave:3.2,style:'ranch'})
   function stand(x,d,angle){
     const stage=new T.Group()
     structures.add(stage)
@@ -1703,10 +1689,8 @@ function thirdGallery(scene,c,cube){
   }
   stand(-59.9,220.17,-1.905)
   stand(c.turn-28,c.length-32,1.7)
-  const x=c.turn+27,d=c.length+11,y=c.height(x,-d)
-  box(structures,0xc9cabe,x,y+1.34,-d,11,3.5,25)
-  box(structures,dark,x,y+3.24,-d,12.3,.34,26)
-  for(let i=-4;i<=4;i++)box(structures,dark,x-5.51,y+1.56,-d+i*2.6,.081,1.93,1.91)
+  homes.cottage(c.turn+27,c.length+11,-Math.PI/2,{width:25,depth:10,eave:3.1,style:'mission'})
+  homes.finish()
   mergeStructures(scene,structures)
 }
 
@@ -1872,13 +1856,29 @@ function sixthGallery(scene,c,cube){
   // Terrace and access ramp beyond the green, behind the flag.
   const z=-c.length-18.38
   const base=c.rise+.066
+  const watch=random(6113)
   for(const [x,w] of [[-1.19,2.79],[8.21,10.9]]){
-    const wall=box(pieces,0x969ea6,c.turn+x,base+.92,z,w,4.16,3.1)
-    wall.rotation.y=.21
-    for(let j=0;j<w;j++){
-      box(pieces,rail,c.turn+x-w*.5+j,base+3.51,z+.83,.038,1.11,.038)
+    const deck=new T.Group()
+    deck.position.set(c.turn+x,base,z)
+    deck.rotation.y=.21
+    pieces.add(deck)
+    // Scaffold in windscreen cloth, a floor of planks and a white fascia.
+    mesh(deck,new T.PlaneGeometry(w,4.16),SCRIM,0,.92,1.55)
+    for(const side of [-1,1])mesh(deck,new T.PlaneGeometry(3.1,4.16),SCRIM,side*w/2,.92,0).rotation.y=side*Math.PI/2
+    mesh(deck,new T.PlaneGeometry(w,4.16),SCRIM,0,.92,-1.55).rotation.y=Math.PI
+    box(deck,0x84745c,0,2.96,0,w+.1,.1,3.2)
+    for(const side of [-1,1])box(deck,frost,0,2.83,side*1.6,w+.16,.31,.06)
+    for(const side of [-1,1])box(deck,frost,side*(w/2+.05),2.83,0,.06,.31,3.2)
+    const bays=Math.round(w/1.8)
+    for(let j=0;j<=bays;j++)for(const side of [-1,1])box(deck,rail,-w/2+w*j/bays,3.53,side*1.5,.05,1.1,.05)
+    for(const h of [.55,1.08])for(const side of [-1,1]){
+      box(deck,rail,0,3+h,side*1.5,w,.045,.05)
+      box(deck,rail,side*w/2,3+h,0,.05,.045,3)
     }
-    box(pieces,rail,c.turn+x,base+4.04,z+.83,w,.052,.055)
+    for(let u=-w/2+.4+.4*watch();u<w/2-.3;u+=.58+1.1*watch()**2){
+      const back=watch()<.3?-.7:0,at=1.1-.3*watch()+back
+      guests.push({x:c.turn+x+Math.cos(.21)*u+Math.sin(.21)*at,y:base+3.01,z:z+Math.cos(.21)*at-Math.sin(.21)*u,yaw:.21+(watch()-.5)*.6})
+    }
   }
   for(let j=0;j<18;j++){
     const y=base+j*.052,d=z+5.91-j*.312
