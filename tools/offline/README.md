@@ -82,7 +82,7 @@ These replaced the canopy bake above. All sources are listed in [credits](../../
 
 Run order for trees: compile the two C files with `gcc -O3 -march=native -fopenmp … -lm`, run `trees.py`, then `grove.py`, then `wood.py`. `simplify.mjs` needs the `meshoptimizer` package, so start `grove.py` and `wood.py` from a directory where it is installed. `wood.py` keeps the leaf clusters it finds and replaces only the timber, so it can be repeated on its own. The ball strikes this timber too: run `node --test test/grove.test.js test/live-camera.test.js test/live-round.test.js` afterwards.
 
-`drape.mjs` simulates each garment over the rig in the poses the game plays and takes several minutes. Run it again after changing the player mesh, the tailoring or the swing.
+`drape.mjs` simulates each garment over the rig in the poses the game plays and takes several minutes. Run it again after changing the player mesh, the tailoring or the swing. The shirt is cut 5% wider and up to 8% longer than the tailored mesh, so that it blouses over the belt. `leash` limits how far the cloth may hang from that mesh. The three poses taken in full motion (away, down and through) are not left to settle. They get a few smoothing passes instead, as the jagged small wrinkles of cloth at speed catch the light as streaks.
 
 ## Native-resolution comparisons
 

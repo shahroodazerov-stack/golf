@@ -61,16 +61,82 @@ export function smoothSkin({attributes:{position,normal}}){
   }
 }
 
+// Single hairs on six centimetres of forearm, drawn a tenth of a millimetre
+// wide. They lie towards the hand and sweep to the outer side.
+const TILE=512
+let hairs
+function fleece(){
+  if(hairs)return hairs
+  const ink=new Float32Array(TILE*TILE)
+  let seed=11
+  const rng=()=>(seed=(seed*16807)%2147483647)/2147483647
+  for(let n=0;n<620;n++){
+    const long=42+70*rng(),dark=.45+.55*rng(),curl=(rng()-.5)*.9
+    let x=rng()*TILE,y=rng()*TILE,lean=.42+(rng()-.5)*.75
+    for(let k=0;k<long;k++){
+      const u=k/long,weight=dark*Math.min(1,6*(1-u))*(1-.35*u)
+      const fx=x-Math.floor(x),fy=y-Math.floor(y)
+      for(const [i,j,w] of [[0,0,(1-fx)*(1-fy)],[1,0,fx*(1-fy)],[0,1,(1-fx)*fy],[1,1,fx*fy]]){
+        const at=((Math.floor(y)+j+TILE)%TILE)*TILE+(Math.floor(x)+i+TILE)%TILE
+        ink[at]=Math.max(ink[at],weight*w*1.25)
+      }
+      lean+=curl/long
+      x+=Math.sin(lean);y+=Math.cos(lean)
+    }
+  }
+  hairs=new T.DataTexture(Uint8Array.from(ink,v=>255*Math.min(1,v)),TILE,TILE,T.RedFormat)
+  hairs.wrapS=hairs.wrapT=T.RepeatWrapping
+  hairs.minFilter=T.LinearMipmapLinearFilter
+  hairs.magFilter=T.LinearFilter
+  hairs.generateMipmaps=true
+  hairs.anisotropy=8
+  hairs.needsUpdate=true
+  return hairs
+}
+
+// Where a point lies on the forearm in the bind pose: metres down from the
+// elbow, and across from the middle of its hairy back.
+const forearm=/* glsl */`
+  uniform sampler2D fleece;
+  const vec3 ALONG=vec3(.50254,-.48111,.71832),BACK=vec3(.5962,.7946,.1151),AROUND=vec3(-.6261,.3705,.6861);
+  // Height of a vein or the edge of a muscle at a distance, and its slope.
+  vec2 ridge(float d,float high,float wide){
+    float h=high*exp(-d*d/(wide*wide));
+    return vec2(h,-2.*d/(wide*wide)*h);
+  }
+`
+
 // The caddie's fairer skin, as a ratio to the player's.
 export const fair=Object.freeze([1.36,1.72,2.15])
 export function complexion(map,tone=null){
   const skin=new T.MeshStandardMaterial({map,roughness:.5})
-  return surface(skin,tone?'caddie-skin':'golfer-skin',`
+  surface(skin,tone?'caddie-skin':'golfer-skin',`
     vec3 p=1000.*(rest-vec3(0.,1.671146,.050523));
     float x=abs(p.x);
     float head=smoothstep(-157.,-123.,p.y);
     float grain=fract(52.9829189*fract(dot(floor(cut*2280.),vec2(.06711,.00584))))-.5;
     diffuseColor.rgb*=mix(vec3(1.07,1.095,1.02),vec3(1.45,1.57,1.27),head);
+    // The photograph has too few pixels for an arm. Take its broad tone
+    // only, and build what is seen up close.
+    vec3 reach=vec3(abs(rest.x),rest.yz)-vec3(.3725,1.2572,.016);
+    float down=dot(reach,ALONG),bare=1.-head;
+    vec3 outward=normalize(reach-down*ALONG);
+    float angle=atan(dot(outward,AROUND),dot(outward,BACK)),across=angle*.036;
+    float behindArm=.5+.5*cos(angle);
+    if(bare>.01){
+      vec3 broad=textureLod(map,cut,5.2).rgb*vec3(1.07,1.095,1.02);
+      vec4 blood=bumps(rest*34.),mottle=bumps(rest*150.);
+      vec3 arm=mix(vec3(.262,.106,.055),broad,.4);
+      // The sun reaches the back of the arm and stops at the sleeve.
+      arm*=mix(vec3(1.2,1.24,1.27),vec3(.93,.91,.9),smoothstep(.2,.8,behindArm));
+      arm*=mix(vec3(1.08,1.1,1.12),vec3(1.),smoothstep(-.09,.02,down));
+      arm*=1.+vec3(.05,.09,.1)*blood.x+.05*mottle.x;
+      arm*=1.-.16*smoothstep(.3,.5,bumps(rest*430.).x);
+      float grown=smoothstep(-.012,.055,down)*(1.-smoothstep(.195,.24,down))*smoothstep(.34,.72,behindArm);
+      float strand=texture2D(fleece,vec2(across,down)/.06).r;
+      arm=mix(arm,vec3(.021,.013,.009),.86*strand*grown);
+      diffuseColor.rgb=mix(diffuseColor.rgb,arm,bare);
+    }
     float hair=0.;
     float ear=0.;
     float stubble=0.;
@@ -119,12 +185,26 @@ export function complexion(map,tone=null){
     // Only the rim and the lobe of an ear are thin enough to glow.
     float soft=1.-hair,thin=.75*ear*smoothstep(77.,87.,x)*(1.-hair);
     outgoingLight-=totalSpecular*(.2+.5*hair);
-  `+flesh,`
+  `+flesh,forearm+`
     // Pores and fine lines that the photograph shows as darker skin.
     float pore(sampler2D skin,vec2 uv){
       return dot(texture2D(skin,uv).rgb-textureLod(skin,uv,3.6).rgb,vec3(.4,.5,.1));
     }
   `,`
+    if(bare>.01){
+      // Veins over the back of the forearm, the groove between its two
+      // muscles, and the tendons that run on to the hand.
+      float s=down/.285,shown=bare*smoothstep(-.02,.06,down)*(1.-smoothstep(.21,.25,down));
+      vec2 h=ridge(across-.021+.012*s-.0035*sin(9.*s),.00062,.0023);
+      h+=ridge(across+.006+.017*(s-.5)+.003*sin(11.*s+1.),.0005,.002)*smoothstep(.2,.4,s);
+      h+=ridge(across-.004-.05*max(0.,s-.45),.00045,.0019)*smoothstep(.42,.6,s);
+      float vein=h.x;
+      h+=ridge(across-.012+.02*s,-.0017,.0075)*(1.-smoothstep(.45,.85,s));
+      h+=ridge(across+.019-.006*s,-.0014,.008)*(1.-smoothstep(.5,.95,s));
+      vec3 rim=cross(ALONG,outward)*vec3(rest.x<0.?-1.:1.,1.,1.);
+      normal=bend(normal,rim*h.y*shown);
+      diffuseColor.rgb*=1.-vec3(.1,.03,.0)*smoothstep(.0002,.0006,vein)*shown;
+    }
     float fine=1.-smoothstep(.0005,.0032,grainSize());
     if(fine>0.){
       vec2 ax=dFdx(cut),ay=dFdy(cut);
@@ -132,7 +212,7 @@ export function complexion(map,tone=null){
       vec3 rs=cross(dt,normal),rt=cross(normal,ds);
       float det=dot(ds,rs),here=pore(map,cut);
       vec2 rise=vec2(pore(map,cut+ax),pore(map,cut+ay))-here;
-      vec3 tilt=sign(det)*(rise.x*rs+rise.y*rt)*.0042*fine*(1.+2.*hair);
+      vec3 tilt=sign(det)*(rise.x*rs+rise.y*rt)*.0042*fine*(1.+2.*hair)*head;
       if(abs(det)>1.e-12)normal=normalize(normal-tilt/max(abs(det),2.*length(tilt)));
       vec4 pores=bumps(rest*1150.),lines=bumps(rest*vec3(340.,520.,340.));
       normal=bend(normal,(pores.yzw*.085+lines.yzw*.05)*fine);
@@ -156,6 +236,12 @@ export function complexion(map,tone=null){
     roughnessFactor-=.11*max(brow,nose)+.15*lip;
     roughnessFactor=mix(roughnessFactor,.78,hair);
   `)
+  const compile=skin.onBeforeCompile
+  skin.onBeforeCompile=shader=>{
+    compile(shader)
+    shader.uniforms.fleece={value:fleece()}
+  }
+  return skin
 }
 
 // The iris, pupil, limbal ring and corneal reflection all sit behind the

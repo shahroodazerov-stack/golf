@@ -15,6 +15,7 @@ import { underCanopy } from './shade.js'
 import { hangShirt, tailor, shoulderTargets } from './tailor.js'
 import { swingPose, jointBetween } from './swing.js'
 import { describe, wearing, recordedShapes } from './drape.js'
+import { Sway, swayShapes } from './sway.js'
 
 const V=(...a)=>new T.Vector3(...a)
 const up=V(0,1,0)
@@ -208,6 +209,7 @@ export function buildPlayer(rig,data,skinMap,drape=null,shapes=null){
   }
   clearSleeves(geometry.skin,geometry.polo,rig)
   if(shapes)recordedShapes(geometry,drape,shapes)
+  swayShapes(geometry,rig)
   return {rig,geometry,skinMap,drape}
 }
 
@@ -236,6 +238,7 @@ export class Golfer {
     const leather=mat(0x0f0f10,.6),trim=mat(0x9a9ca0,.3,1),glove=mat(0xefefed)
     const skin=complexion(asset.skinMap,caddie?fair:null)
     this.materials={polo:red,pants:slacks,skin}
+    const loose=[]
     for(const [name,g] of Object.entries(geometry)){
       const material=this.materials[name]
       material.side=T.DoubleSide
@@ -243,11 +246,13 @@ export class Golfer {
       m.bind(skeleton,new T.Matrix4())
       if(name==='polo')this.yoke=m.morphTargetInfluences
       if(name!=='skin'&&drape)(this.drapes??=[]).push({material,shape:m.morphTargetInfluences,first:name==='polo'?2:0})
-      if(name==='skin')this.expression=new Expression(this.bones.head,m)
+      if(name!=='skin')loose.push(m)
+      else this.expression=new Expression(this.bones.head,m)
       m.frustumCulled=false
       m.castShadow=m.receiveShadow=true
       this.root.add(m)
     }
+    this.sway=new Sway(this,loose)
     const {head,torso,pelvis}=this.bones
     cap(head,caddie)
     if(caddie){

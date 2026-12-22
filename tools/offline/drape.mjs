@@ -51,8 +51,13 @@ function scene(frame,make){
 const address=swing(-1.2)
 const routine=[
   {name:'address',from:rest,to:address,travel:1.1,settle:1.3},
-  {name:'top',steps:[-1,-.9,-.8,-.7,-.6,-.5,-.42].map(t=>swing(t)),travel:.8,settle:.45},
-  {name:'finish',steps:[-.3,-.2,-.1,0,.05,.1,.16,.24,.34,.5,.8,1.4].map(t=>swing(t)),travel:1.3,settle:1.1},
+  // The swing at its own pace. Nothing settles on the way through, so these
+  // keep the drag of the cloth behind the turning chest.
+  {name:'away',steps:[-1,-.9,-.8,-.7].map(t=>swing(t)),travel:.4,settle:0},
+  {name:'top',steps:[-.6,-.5,-.42].map(t=>swing(t)),travel:.35,settle:.45},
+  {name:'down',steps:[-.3,-.25,-.2,-.15,-.1,-.05].map(t=>swing(t)),travel:.32,settle:0},
+  {name:'through',steps:[0,.03,.06,.1,.14,.18].map(t=>swing(t)),travel:.22,settle:0},
+  {name:'finish',steps:[.24,.34,.5,.8,1.4].map(t=>swing(t)),travel:1.1,settle:1.1},
   {name:'stand',from:rest,to:scene(96,walkIn),travel:1.1,settle:1.3},
   {name:'raised',to:scene(37800,aceSalute),travel:.9,settle:1.1}
 ]
@@ -148,6 +153,7 @@ function normals(x,faces,out){
 
 const garments={
   polo:{
+    stiff:.08,
     // Room between the cloth and the body, metres. Close on the shoulders
     // and chest, generous over the small of the back and above the belt.
     ease:([x,y,z])=>{
@@ -157,15 +163,21 @@ const garments={
       return torso*(1-arm)+.0032*arm
     },
     // Extra length above the belt lets the shirt blouse over it.
-    length:y=>1+.075*smooth(1.33,1.2,y)*smooth(1.05,1.075,y)-.012*smooth(1.2,1.4,y),
-    width:y=>1+.018*smooth(1.4,1.2,y),
+    length:y=>1+.085*smooth(1.33,1.2,y)*smooth(1.05,1.075,y)+.01*smooth(1.2,1.4,y),
+    // A polo is cut five centimetres wider than the chest and falls almost
+    // straight from there, so there is more of it at the waist.
+    width:y=>1+.05*smooth(1.47,1.38,y)+.045*smooth(1.36,1.2,y)*smooth(1.05,1.1,y)-.03*smooth(1.1,1.05,y),
+    // How far it may hang from where the tailored shirt would be, metres.
+    leash:([x,y])=>.03+.055*smooth(1.42,1.3,y)*smooth(1.06,1.14,y)*smooth(.24,.18,Math.abs(x)),
     pin:([x,y])=>y<1.07||y>1.518&&Math.abs(x)<.1,
     drag:([x,y])=>smooth(1.1,1.07,y)
   },
   pants:{
+    stiff:.1,
     ease:([,y])=>.0045+.0085*smooth(.93,.72,y)+.005*smooth(.45,.2,y),
     length:y=>1+.035*smooth(.34,.2,y)*smooth(.09,.13,y)+.02*smooth(.66,.58,y)*smooth(.44,.5,y),
     width:()=>1.012,
+    leash:()=>.03,
     pin:([,y])=>y>.985,
     drag:([,y])=>smooth(.95,.985,y)
   }
@@ -178,9 +190,10 @@ function build(name){
   first.map.forEach((j,i)=>{first.normal[j]=[normal.getX(i),normal.getY(i),normal.getZ(i)]})
   relax(first,9)
   let m=first
-  for(let i=0;i<+levels;i++)m=subdivide(m)
+  const frames=[]
+  for(let i=0;i<+levels;i++){frames.push(m.faces);m=subdivide(m)}
   relax(m,3)
-  return {...m,coarse:first,map:first.map}
+  return {...m,frames,coarse:first,map:first.map}
 }
 
 function simulate(name){
@@ -216,6 +229,18 @@ function simulate(name){
     ends.set([a,b,far[0],far[1]??-1],4*i)
     span[2*i]=measure(a,b)
     span[2*i+1]=far.length>1?measure(far[0],far[1]):0
+  })
+  const leash=m.points.map(p=>spec.leash(p))
+  // Knit bends in broad folds. The points of the coarser meshes, which are the
+  // first ones here, carry stiffness over two and four times the distance.
+  const stays=[]
+  m.frames.forEach((faces,level)=>{
+    const seen=new Map(),N=1e6
+    for(const f of faces)for(let k=0;k<3;k++){
+      const a=f[k],b=f[(k+1)%3],c=f[(k+2)%3],id=Math.min(a,b)*N+Math.max(a,b)
+      if(seen.has(id))stays.push([seen.get(id),c,measure(seen.get(id),c),spec.stiff*(level?1:.6)])
+      else seen.set(id,c)
+    }
   })
   const held=m.points.map(p=>spec.pin(p)?1:0),pull=m.points.map(p=>spec.drag(p))
   const x=base.slice(),was=base.slice(),v=new Float64Array(3*n)
@@ -286,6 +311,26 @@ function simulate(name){
       touch[i]=j
     }
   }
+  // The arms press on the cloth of the trunk.
+  const arms=name==='polo'?['L','R'].flatMap(side=>[['upper','lower',.053],['lower','hand',.043]].map(([a,b,r])=>
+    ({from:rig.names.indexOf(a+side),to:rig.names.indexOf(b+side),r,start:a==='upper'?.38:0,a:new Vector3(),b:new Vector3()}))):[]
+  const chest=rig.names.indexOf('torso'),trunk=m.bones.map(w=>w[chest]+w[0]>.92)
+  function reach(a,b,t){
+    for(const arm of arms){
+      arm.a.lerpVectors(a.bones[arm.from].p,b.bones[arm.from].p,t)
+      arm.b.lerpVectors(a.bones[arm.to].p,b.bones[arm.to].p,t)
+    }
+  }
+  function press(k){
+    for(const {a,b,r,start} of arms){
+      const dx=b.x-a.x,dy=b.y-a.y,dz=b.z-a.z,px=x[k]-a.x,py=x[k+1]-a.y,pz=x[k+2]-a.z
+      const t=Math.max(start,Math.min(1,(px*dx+py*dy+pz*dz)/(dx*dx+dy*dy+dz*dz)))
+      const ox=px-t*dx,oy=py-t*dy,oz=pz-t*dz,d=Math.sqrt(ox*ox+oy*oy+oz*oz)
+      if(d>r||d<1e-5)continue
+      const g=.6*(r-d)/d
+      x[k]+=g*ox;x[k+1]+=g*oy;x[k+2]+=g*oz
+    }
+  }
   const SUB=14,FPS=90,dt=1/(FPS*SUB)
   function frame(calm){
     const damp=Math.exp(-calm*dt)
@@ -319,9 +364,21 @@ function simulate(name){
         x[3*c]+=wc*g*dx;x[3*c+1]+=wc*g*dy;x[3*c+2]+=wc*g*dz
         x[3*e]-=we*g*dx;x[3*e+1]-=we*g*dy;x[3*e+2]-=we*g*dz
       }
+      for(const [c,e,l,k] of stays){
+        const wc=1-held[c],we=1-held[e]
+        if(!(wc+we))continue
+        const dx=x[3*e]-x[3*c],dy=x[3*e+1]-x[3*c+1],dz=x[3*e+2]-x[3*c+2]
+        const d=Math.sqrt(dx*dx+dy*dy+dz*dz)+1e-12
+        if(d>l)continue
+        const g=k*(d-l)/d/(wc+we)
+        x[3*c]+=wc*g*dx;x[3*c+1]+=wc*g*dy;x[3*c+2]+=wc*g*dz
+        x[3*e]-=we*g*dx;x[3*e+1]-=we*g*dy;x[3*e+2]-=we*g*dz
+      }
       for(let i=0;i<n;i++){
         if(held[i])continue
-        const k=3*i,j=3*touch[i],nx=bodyN[j],ny=bodyN[j+1],nz=bodyN[j+2]
+        const k=3*i
+        if(trunk[i])press(k)
+        const j=3*touch[i],nx=bodyN[j],ny=bodyN[j+1],nz=bodyN[j+2]
         const depth=(x[k]-body[j])*nx+(x[k+1]-body[j+1])*ny+(x[k+2]-body[j+2])*nz
         if(depth<0){
           x[k]-=depth*nx;x[k+1]-=depth*ny;x[k+2]-=depth*nz
@@ -331,8 +388,9 @@ function simulate(name){
         }
         // Nothing strays far from where the tailored garment would be.
         const ex=x[k]-target[k],ey=x[k+1]-target[k+1],ez=x[k+2]-target[k+2],far=Math.sqrt(ex*ex+ey*ey+ez*ez)
-        if(far>.03){
-          const g=Math.min(1,(far-.03)/.03)*(far-.03)/far*.5
+        const free=leash[i]
+        if(far>free){
+          const g=Math.min(1,(far-free)/.03)*(far-free)/far*.5
           x[k]-=g*ex;x[k+1]-=g*ey;x[k+2]-=g*ez
         }
         const w=pull[i]*.2
@@ -345,6 +403,7 @@ function simulate(name){
   function advance(a,b,t,calm){
     before.set(body)
     dress(pose(a,b,t))
+    reach(a,b,t)
     for(let i=0;i<n;i++){const j=3*touch[i];for(let r=0;r<3;r++)drift[3*i+r]=body[j+r]-before[j+r]}
     track()
     frame(calm)
@@ -367,6 +426,15 @@ function simulate(name){
     for(let f=0;f<calm;f++)advance(now,now,0,3+14*f/calm)
     // Carry the settled cloth back through the skin into the bind pose.
     const N=new Float64Array(3*n),shape=new Float32Array(3*n),bent=new Float32Array(3*n)
+    // Caught in flight, the cloth still shivers at the scale of its mesh.
+    if(!act.settle)for(let pass=0;pass<4;pass++){
+      const was=x.slice()
+      for(let i=0;i<n;i++)for(let r=0;r<3;r++){
+        let sum=0
+        for(const j of neighbours[i])sum+=was[3*j+r]
+        x[3*i+r]=.4*was[3*i+r]+.6*sum/neighbours[i].length
+      }
+    }
     normals(x,faces,N)
     const yoke=now.yoke,M=new Matrix4(),pt=new Vector3(),nn=new Vector3()
     for(let i=0;i<n;i++){

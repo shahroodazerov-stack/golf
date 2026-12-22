@@ -179,6 +179,11 @@ function draw(){
   renderView(true)
 }
 
+let felt,feel
+const windOf=day=>{
+  if(felt!==day){felt=day;feel=(point,time,out)=>day.at(point,time,out)}
+  return feel
+}
 const staff=new T.Vector3(),air=new T.Vector3(),breeze=new T.Vector2()
 function renderView(showOverlay){
   const cue=broadcastAt(round.replay?.frame)
@@ -259,6 +264,9 @@ function renderView(showOverlay){
     enliven(pose,r,{live:!r.replay,ball:stroke&&r.ball?r.current:null,root:golfer.root})
     if(!r.replay&&!moment)feet.update(pose,r,height,2.2)
     golfer.update(r.origin,r.aim,r.club,r.type,time,r.power,height,pose,c)
+    // Clothes that move need a clock that only runs forward.
+    if(r.replay)golfer.sway.rest()
+    else golfer.sway.update(r.time,r.day?windOf(r.day):null)
     swoosh.update(r,golfer,played,height,stroke,camera,hand.clock)
   }else swoosh.mesh.visible=false
   courseLight(light,r,cue,player)

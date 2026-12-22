@@ -457,11 +457,11 @@ test('raising either arm supports its shoulder while the collar and sleeve hem s
     actor.update(new Vector3(),0,club,'Full',0,1,0,{...pose,palm})
   }
   apply(0)
-  assert.deepEqual(actor.yoke,[0,0])
+  assert.deepEqual(actor.yoke.slice(0,2),[0,0])
   const {attributes:{position},morphAttributes:{position:deltas}}=asset.geometry.polo
   for(const side of [1,-1]){
     apply(side)
-    assert.deepEqual(actor.yoke,side>0?[1,0]:[0,1])
+    assert.deepEqual(actor.yoke.slice(0,2),side>0?[1,0]:[0,1])
     const delta=deltas[side>0?0:1]
     let peak=0
     for(let i=0;i<position.count;i++){
@@ -473,7 +473,7 @@ test('raising either arm supports its shoulder while the collar and sleeve hem s
     assert.ok(peak>.035&&peak<.06)
   }
   apply(0)
-  assert.deepEqual(actor.yoke,[0,0])
+  assert.deepEqual(actor.yoke.slice(0,2),[0,0])
 })
 
 test('the putter stays square above the turf and meets the equator of the ball',()=>{
