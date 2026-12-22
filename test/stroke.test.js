@@ -72,3 +72,43 @@ test('the arms are long through the ball and the strike itself is unchanged',()=
     assert.ok(struck.shaft.distanceTo(measured.shaft)<1e-9)
   }
 })
+
+test('both sides of the swing shrink with the shot, and a full swing stays whole',()=>{
+  for(const stroke of [[2,0,'Full'],[5,5,'Full'],[7,12,'Full'],[7,12,'Pitch'],[7,12,'Splash']]){
+    const {r:whole,ground}=set(stroke),full=playedPose(whole,.9,ground)
+    let before=null
+    for(const power of [.3,.5,.7,.85,1]){
+      const {r,hand}=set(stroke),name=`${r.club.name} ${r.type} ${power}`
+      r.power=power
+      r.predict()
+      r.begin()
+      let top=0,finish=0,last=null
+      const see=t=>{
+        const p=hand.pose(r,t,ground)
+        if(last){
+          assert.ok(p.grip.distanceTo(last.grip)<.075,`${name}: hands jump at ${t}`)
+          assert.ok(p.torsoQ.angleTo(last.torsoQ)<.09,`${name}: body jumps at ${t}`)
+        }
+        return last=p
+      }
+      for(let i=0;i<=100;i++){
+        r.draw(i/100)
+        top=Math.max(top,see(r.swingTime).grip.y)
+      }
+      r.swing({tempo:1})
+      while(r.state==='swing'){see(r.swingTime);r.tick(1/240)}
+      // The ball leaves from the measured strike, whatever the length.
+      const struck=hand.pose(r,0,ground),plain=playedPose(r,0,ground)
+      assert.ok(struck.grip.distanceTo(plain.grip)<1e-9&&struck.shaft.distanceTo(plain.shaft)<1e-9,name)
+      for(let t=0;t<1;t+=1/240)finish=Math.max(finish,see(t).grip.y)
+      if(before){
+        assert.ok(top>before.top-.005,`${name}: ${top} m at the top after ${before.top}`)
+        assert.ok(finish>before.finish+.03,`${name}: ${finish} m at the finish after ${before.finish}`)
+      }
+      before={top,finish}
+      // Half a full shot ends with the hands well under the shoulders.
+      if(r.type==='Full'&&power===.5)assert.ok(top<1.3&&finish<1.36,`${name}: ${top} and ${finish}`)
+      if(power===1)assert.ok(hand.pose(r,.9,ground).grip.distanceTo(full.grip)<1e-9,name)
+    }
+  }
+})
