@@ -4,8 +4,12 @@
 // derivatives of its position and texture coordinates, so joints, frames and
 // dirt fit every wall without any extra data.
 
+// Windscreen fabric, laced to the scaffold of a grandstand.
+export const SCRIM=0x21392c
+
 // Which kind of surface a flat colour stands for. Bluish dark tones are glass.
 export function finishOf(hex){
+  if(hex===SCRIM)return 'SCRIM'
   const r=hex>>16&255,g=hex>>8&255,b=hex&255
   const light=.2126*r+.7152*g+.0722*b
   if(light<116&&b>r*1.14&&b>=g)return 'GLASS'
@@ -37,7 +41,7 @@ const measure=/* glsl */`
       bool isGlass=paint<.024,isPanel=paint>.12;
     #elif defined(BUILT_PANEL)||defined(BUILT_PRINT)
       const bool isGlass=false,isPanel=true;
-    #elif defined(BUILT_RAIL)
+    #elif defined(BUILT_RAIL)||defined(BUILT_SCRIM)
       const bool isGlass=false,isPanel=false;
     #else
       // Buildings merged into one mesh carry their colours in the vertices.
@@ -59,6 +63,32 @@ const measure=/* glsl */`
       across=normalize(across);along=normalize(along);
       float near=1.-smoothstep(.01,.06,pixel),mid=1.-smoothstep(.05,.3,pixel);
       vec2 seed=floor(size*13.);
+      #ifdef BUILT_SCRIM
+      {
+        // The scaffold has a standard every two metres and a ledger every
+        // lift. The cloth is tied to them at every half metre, bellies out in
+        // between and shows the tubes against the light behind it.
+        float bays=max(1.,floor(size.x/2.07+.5)),bay=size.x/bays,at1=fract(m.x/bay),post=min(at1,1.-at1)*bay;
+        float lifts=max(1.,floor(size.y/2.+.5)),lift=size.y/lifts,up1=fract(m.y/lift),ledger=min(up1,1.-up1)*lift;
+        float id=floor(min(m.x/bay,bays-.01)),own=builtHash(vec2(id,seed.x));
+        float tie=(fract(m.y/.5)-.5)*.5,reach=length(vec2(post,tie));
+        float belly=cos(3.14159*at1)*(.7+.6*own),sag=cos(3.14159*up1);
+        float crease=sin(atan(tie,post+.02)*7.+own*6.)*exp(-reach*5.5);
+        float drape1=sin(m.x*9.+5.*builtNoise(m*vec2(1.1,.5)+own*9.))*(.35+.65*builtNoise(m*.9+seed));
+        built.bend=mid*(across*(.11*belly+.1*crease+.055*drape1)+along*(.05*sag-.06*crease));
+        float brace=abs(mod(id,2.)<.5?at1-up1:at1-1.+up1)*bay*lift/length(vec2(bay,lift));
+        float tube=max(max(builtLine(post,.05,pixel),builtLine(ledger,.05,pixel)),.6*builtLine(brace,.05,pixel));
+        float seam=builtLine(abs(fract(m.y/1.83+.31)-.5)*1.83,.022,pixel);
+        float eyelet=near*(1.-smoothstep(.009,.009+pixel,length(vec2(post-.03,tie))));
+        float weave=1.+near*(1.-smoothstep(.0015,.004,pixel))*.35*(builtNoise(m*vec2(420.,420.))-.5);
+        // Sun and salt bleach it from the top. The foot takes the mud.
+        float faded=smoothstep(.2,1.,uv.y)*(.6+.8*builtNoise(m*vec2(.7,.25)+seed.yx));
+        built.tint=vec3(weave)*mix(vec3(1.),vec3(1.32,1.24,1.3),.6*faded)*(1.-.26*tube)*(1.-.22*seam)*(.9+.2*own);
+        built.tint=mix(built.tint,vec3(3.,2.1,2.4),.8*eyelet);
+        built.tint=mix(built.tint,vec3(2.6,1.5,1.5),.42*exp(-m.y/.16)*(.4+.8*builtNoise(m*vec2(5.,2.))));
+        built.shade=(1.-.4*exp(-m.y/.3))*(1.-.75*(1.-smoothstep(.03,.05+pixel,m.y-.05*builtNoise(vec2(m.x*1.3,2.)))));
+      }
+      #else
       if(isGlass){
         vec2 count=max(vec2(1.),floor(size/vec2(1.24,2.1)+.5)),grid=uv*count;
         vec2 id=floor(min(grid,count-.001)),in1=fract(grid),part=size/count;
@@ -133,6 +163,7 @@ const measure=/* glsl */`
         built.shade=1.-big*wall*(.34*exp(-m.y/.42)+.14*exp(-(size.y-m.y)/.3));
         built.gloss=.25*(1.-dirt)*(1.-.4*fine);
       }
+      #endif
     }
   }
   #ifdef BUILT_STUCCO
@@ -164,8 +195,8 @@ const mirror=/* glsl */`
 `
 
 export function built(material,finish=finishOf(material.color.getHex())){
-  const clear=finish!=='PANEL'&&finish!=='RAIL'&&finish!=='PRINT'
-  if(material.isMeshStandardMaterial)material.roughness={GLASS:.5,PANEL:.78,STUCCO:.95,MIXED:.82}[finish]??.66
+  const clear=!['PANEL','RAIL','PRINT','SCRIM'].includes(finish)
+  if(material.isMeshStandardMaterial)material.roughness={GLASS:.5,PANEL:.78,STUCCO:.95,MIXED:.82,SCRIM:.94}[finish]??.66
   material.customProgramCacheKey=()=>'built-'+finish
   material.onBeforeCompile=shader=>{
     shader.vertexShader='varying vec2 vFace;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvFace=uv;')

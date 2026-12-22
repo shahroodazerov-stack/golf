@@ -4,7 +4,7 @@ import * as T from 'three'
 import {markerPairs, teeRope, clubhouse} from './peninsula.js'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { built } from './built.js'
+import { built, SCRIM } from './built.js'
 import { random, secondPoint, GREEN_TURN, closingPine } from '../game/course.js'
 import { cornerGallery } from './firstBank.js'
 import { teeSpectators, retainingWall } from './firstTeeGallery.js'
@@ -1414,6 +1414,37 @@ export function peninsula(scene,c,far,rng){
   scene.add(batch)
 }
 
+// What the sides of a tower show: the bay under a pale sky.
+function drawBay(g,w,h,deep){
+  const sky=g.createLinearGradient(0,0,0,h)
+  sky.addColorStop(0,'#fdfdf6')
+  sky.addColorStop(.55,'#f3f7f4')
+  sky.addColorStop(.79,deep?'#a9c9e0':'#bfe2e8')
+  g.fillStyle=sky
+  g.fillRect(0,0,w,h)
+  g.fillStyle=deep?'#1a76bb':'#4fb0c6'
+  g.fillRect(0,.79*h,w,.21*h)
+  const k=w/192
+  for(const [y,a,tone] of [[.825,3,deep?'#2f83c4':'#63bccf'],[.875,4,deep?'#2773b3':'#4ea9c0'],[.935,5,deep?'#2064a0':'#3f97b1']]){
+    g.fillStyle=tone
+    g.beginPath()
+    g.moveTo(0,h)
+    for(let x=0;x<=w;x+=4)g.lineTo(x,y*h+k*(a*Math.sin(x/k*.051+y*31)+.4*a*Math.sin(x/k*.13+y*9)))
+    g.lineTo(w,h)
+    g.fill()
+  }
+  g.fillStyle='#2b4a3f'
+  g.beginPath()
+  g.moveTo(0,.752*h)
+  g.quadraticCurveTo(.22*w,.735*h,.4*w,.782*h)
+  g.lineTo(.46*w,.792*h)
+  g.lineTo(0,.792*h)
+  g.fill()
+}
+function towerPrint(deep){
+  return signage(192,384,(g,w,h)=>drawBay(g,w,h,deep))
+}
+
 function scoringTower(scene,c,x,d,angle,number,scale=1){
   const tower=new T.Group()
   tower.rotation.y=angle
@@ -1425,11 +1456,13 @@ function scoringTower(scene,c,x,d,angle,number,scale=1){
   box(tower,offWhite,0,2.96,0,2.75,5.99,2.75)
   if(number){
     const board=signage(384,768,(g,w,h)=>{
-      g.fillStyle='#fffef7'
-      g.fillRect(0,0,w,h)
+      if(number===9){
+        g.fillStyle='#fffef7'
+        g.fillRect(0,0,w,h)
+      }else drawBay(g,w,h,number>=12&&number<=16)
       g.font='bold 150px Arial'
       g.fillStyle=number>=12&&number<=16?'#185ba2':'#59a5b0'
-      g.fillText(String(number),290,143)
+      g.fillText(String(number),number===9?290:270,143)
       if(number===9){
         tournamentSeal(g,192,398,117,110)
         return
@@ -1456,6 +1489,22 @@ function scoringTower(scene,c,x,d,angle,number,scale=1){
     const face=mesh(tower,new T.PlaneGeometry(2.76,number===9?5.98:5.64),board,0,number===9?2.97:3.07,1.381)
     face.castShadow=false
   }
+  // Printed sheets on the other sides, scaffold tubes at the corners and a
+  // ladder up the back.
+  const print=towerPrint(number>=12&&number<=16)
+  if(number===9)print.color.setRGB(.341,.392,.512)
+  else print.color.setScalar(.53)
+  for(const turn of number?[1,2,3]:[0,1,2,3]){
+    const sheet=mesh(tower,new T.PlaneGeometry(2.7,5.5),print,Math.sin(turn*Math.PI/2)*1.381,3.03,Math.cos(turn*Math.PI/2)*1.381)
+    sheet.rotation.y=turn*Math.PI/2
+    sheet.castShadow=false
+  }
+  for(const sx of [-1,1])for(const sz of [-1,1]){
+    box(tower,0x9aa0a2,sx*1.41,2.98,sz*1.41,.052,6.02,.052)
+    box(tower,0x55595a,sx*1.41,.1,sz*1.41,.3,.05,.3)
+  }
+  for(const sx of [-.23,.23])box(tower,0x9aa0a2,sx,3.3,-1.5,.04,6.5,.04)
+  for(let h=.4;h<6.5;h+=.3)box(tower,0x9aa0a2,0,h,-1.5,.46,.026,.026)
   box(tower,rail,0,5.99,0,2.91,.11,2.83)
   box(tower,offWhite,0,7.42,0,3.14,.12,3.14)
   const roof=mesh(tower,new T.ConeGeometry(2.21,.36,4),offWhite,0,7.65,0)
@@ -1642,6 +1691,7 @@ function thirdGallery(scene,c,cube){
       box(stage,gray,0,level+.053,-i,13.9,.091,1)
       for(let s of [-1,1])box(stage,gray,6.92*s,level+.52,-i,.041,1,.041)
     }
+    wrap(stage,14,.535,-.7,Array.from({length:7},(_,i)=>[-i-.535,1+i*.54]))
     box(stage,dark,0,5.47,-6.47,14,.064,.064)
     for(let side of [-1,1]){
       box(stage,gray,6.92*side,5.47,-6.03,.057,.081,.92)
@@ -1928,6 +1978,29 @@ function seventhGallery(scene,c,cube,sign){
 
 // Steel-framed seating shared by the aerial inserts and greens. The local
 // front of each stand faces +Z. The seats and fan origins use the same rise.
+// The back and the two stepped sides of a stand, wrapped in windscreen. The
+// profile runs from the front row to the last: how far back each row ends and
+// how high it is there.
+function wrap(frame,width,front,foot,profile){
+  const tall=profile.at(-1)[1]-foot,deep=front-profile.at(-1)[0]
+  const back=mesh(frame,new T.PlaneGeometry(width+.06,tall),SCRIM,0,foot+tall/2,front-deep-.025)
+  back.rotation.y=Math.PI
+  for(const side of [-1,1]){
+    let from=front
+    for(const [to,top] of profile){
+      const geo=new T.PlaneGeometry(from-to,top-foot),uv=geo.attributes.uv
+      // One sheet, cut to the steps.
+      for(let i=0;i<4;i++){
+        const u=side>0?front-from+uv.getX(i)*(from-to):to-front+deep+uv.getX(i)*(from-to)
+        uv.setXY(i,u/deep,uv.getY(i)*(top-foot)/tall)
+      }
+      const part=mesh(frame,geo,SCRIM,side*(width/2+.03),foot+(top-foot)/2,(from+to)/2)
+      part.rotation.y=side*Math.PI/2
+      from=to
+    }
+  }
+}
+
 export function grandstand(scene,fans,rng,x,y,z,yaw,width,rows,board){
   const frame=new T.Group(),structure=new T.Group()
   frame.position.set(x,y,z)
@@ -1949,6 +2022,7 @@ export function grandstand(scene,fans,rng,x,y,z,yaw,width,rows,board){
       fans.push({x:x+Math.cos(yaw)*s+Math.sin(yaw)*back,y:y+top,z:z+Math.cos(yaw)*back-Math.sin(yaw)*s,yaw:yaw+rng()*.21-.1})
     }
   }
+  wrap(frame,width,.44,-1.1,Array.from({length:rows},(_,j)=>[-depth*j-.44,1.66+rise*j]))
   for(let k=0;k<2;k++){
     const d=k?depth*(.5-rows):.46,top=k?1.76+rise*(rows-1):1.76
     for(let j=-width/2;j<=width/2;j+=.29)box(frame,steel,j,top+.51,d,.033,1.04,.034)

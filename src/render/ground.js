@@ -88,7 +88,20 @@ const features={
 const aerial=`
     pad=max(pad,1.-smoothstep(8.7,9.3,max(abs(rel.x+11.-.135*rel.y),abs(rel.y+25.)*1.3)));`
 
+// Where the field has played from this week: how far the drives finish, how
+// wide they spread, how often a second shot is laid up, and whether irons are
+// hit from the tee.
+export function wearOf(c){
+  if(c.par===3)return new Vector4(0,1,0,1)
+  // Drives are laid up short of a cliff or a bunker that crosses the hole.
+  const mown=d=>c.surface(c.center(d),-d)==='Fairway'
+  let drive=Math.min(258,c.length-72)
+  while(drive>200&&![-20,-10,0,10,20].every(d=>mown(drive+d)))drive-=5
+  return new Vector4(drive,c.par===5?42:34,c.par===5?.85:.3,0)
+}
+
 export const groundUniforms=c=>({
+  wear:{value:wearOf(c)},
   turf:{value:texture('turf.webp',false)},shortTurf:material('short'),longTurf:material('long'),
   sandGrain:material('sand'),stoneGrain:material('stone'),litterGrain:material('litter'),
   cup:{value:c.pin},tide:{value:c.sea??-99},coastal:{value:Number(!!c.coast||[11,14,16].includes(c.number))},
@@ -96,9 +109,66 @@ export const groundUniforms=c=>({
   scars:{value:Array.from({length:SCARS},()=>new Vector4(0,0,0,0))}
 })
 
-export const groundCode=c=>/* glsl */`
-  uniform sampler2D turf,shortTurf,longTurf,sandGrain,stoneGrain,litterGrain;
+// Divots of the field in mown turf. The ground paints them and the single
+// blades leave them open, so both ask here.
+export const divots=/* glsl */`
+  uniform sampler2D turf;
   uniform vec3 cup;
+  uniform vec4 wear;
+  vec3 lots(vec2 p){
+    vec3 h=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));
+    h+=dot(h,h.yxz+33.33);
+    return fract((h.xxy+h.yzz)*h.zyx);
+  }
+  // Share of square metres with a divot in them.
+  float struck(vec2 q){
+    float r=distance(q,cup.xz),d=(-q.y-wear.x)/wear.y,l=(r-86.)/24.;
+    float often=.05+.8*exp(-d*d)+wear.z*.55*exp(-l*l)+.2*smoothstep(44.,24.,r);
+    // On a short hole they lie in rows behind and before today's markers.
+    if(wear.w>.5)often=.05*smoothstep(60.,30.,r)+.95*smoothstep(1.5,2.4,length(q))*smoothstep(9.,5.,abs(q.y))*smoothstep(4.4,2.6,abs(q.x));
+    float herd=textureLod(turf,q*.043+.21,1.).g-.378;
+    return often*mix(.22,1.,max(smoothstep(-.04,.05,herd),.4*wear.w));
+  }
+  // Share of an interval that a pixel sees, so a far divot fades to its mean
+  // and does not flicker.
+  float seenOf(float at,float half1,float wide){
+    return clamp((min(at+wide,half1)-max(at-wide,-half1))/(2.*wide),0.,1.);
+  }
+  // x: how much of the place is a divot. y: its age, z: a seed, w: how far
+  // along it. a and b span the pixel.
+  vec4 divotAt(vec2 q,vec2 a,vec2 b){
+    float reach=max(length(a),length(b));
+    if(reach>.42)return vec4(0.);
+    float often=struck(q);
+    if(often<.012)return vec4(0.);
+    vec4 best=vec4(0.);
+    vec2 base=floor(q-.5);
+    for(int j=0;j<2;j++)for(int i=0;i<2;i++){
+      vec2 cell=base+vec2(float(i),float(j));
+      vec3 h=lots(cell+113.);
+      if(h.z>often)continue;
+      vec3 k=lots(cell-59.);
+      vec2 d=q-cell-.5-(h.xy-.5)*.86;
+      if(dot(d,d)>.05+reach*reach)continue;
+      vec2 along=normalize(cup.xz-cell);
+      float turn=(k.x-.5)*.5;
+      along=mat2(cos(turn),sin(turn),-sin(turn),cos(turn))*along;
+      vec2 side=vec2(-along.y,along.x);
+      float size=mix(.72,1.2,k.y),u=dot(d,along),v=dot(d,side);
+      float ragged=(textureLod(turf,q*5.3,0.).g-.378)*.05+(textureLod(turf,q*17.,0.).g-.378)*.022;
+      float eu=.5*(abs(dot(a,along))+abs(dot(b,along)))+.0025,ev=.5*(abs(dot(a,side))+abs(dot(b,side)))+.0025;
+      float s=u/(.088*size),lie=(k.z*31.-floor(k.z*31.)-.5)*.022,blunt=s<0.?1.-.35*s*s*s*s:1.-.62*s*s;
+      float whole=seenOf(u+.5*ragged,.088*size+ragged,eu)*seenOf(v+lie*s*s,.024*size*mix(blunt,.85,smoothstep(.02,.08,eu))+ragged,ev);
+      if(whole>best.x)best=vec4(whole,fract(k.z*7.13),k.z,s);
+    }
+    best.x*=1.-smoothstep(.24,.42,reach);
+    return best;
+  }
+`
+
+export const groundCode=c=>/* glsl */`
+  uniform sampler2D shortTurf,longTurf,sandGrain,stoneGrain,litterGrain;
+  ${divots}
   uniform float tide,coastal,passes;
   uniform vec4 scars[${SCARS}];
 
@@ -145,11 +215,6 @@ export const groundCode=c=>/* glsl */`
   // Poa annua spreads in round clones. Each one has its own shade of green,
   // and where many have met the turf looks quilted. Returns that shade
   // around zero, and fades before a clone is smaller than a pixel.
-  vec3 dice(vec2 p){
-    vec3 h=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));
-    h+=dot(h,h.yxz+33.33);
-    return fract((h.xxy+h.yzz)*h.zyx);
-  }
   float clones(vec2 q,float size,float ragged){
     // Runners set out in all directions, so no patch stays a disc.
     vec2 stray=texture2D(turf,q*.31/size+.57).rg-vec2(.431,.378)+.5*(texture2D(turf,q*.83/size).rg-vec2(.431,.378));
@@ -160,7 +225,7 @@ export const groundCode=c=>/* glsl */`
     float sum=0.,over=.35;
     for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){
       vec2 o=vec2(float(i),float(j));
-      vec3 h=dice(cell+o);
+      vec3 h=lots(cell+o);
       float own=fract(h.z*7.31),d=length(o+h.xy-f)/(.34+.5*h.z*h.z)+ragged;
       float w=1.-smoothstep(.62,1.02,d);
       sum+=w*(own*own*1.7-.5);
@@ -182,7 +247,7 @@ export const groundCode=c=>/* glsl */`
     float high=0.,own=.5;
     for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){
       vec2 o=vec2(float(i),float(j));
-      vec3 h=dice(cell+o+7.);
+      vec3 h=lots(cell+o+7.);
       vec2 d=f-o-.15-.7*h.xy;
       float wide=.52+.36*h.z,r=length(d)/wide,y=(1.-r*r)*(.62+.38*fract(h.z*9.7));
       if(y>high){
@@ -209,7 +274,7 @@ export const groundCode=c=>/* glsl */`
     g.albedo*=mix(vec3(1.),vec3(1.075,1.045,.99),trodden*share);
     g.lean*=1.-.55*trodden;
     vec2 spot=floor(rel/1.7),within=rel-(spot+.5)*1.7;
-    vec3 h=dice(spot+41.);
+    vec3 h=lots(spot+41.);
     vec2 d=within-(h.xy-.5)*1.2;
     float r=length(d);
     if(h.z>.86&&away>2.2){
@@ -222,6 +287,34 @@ export const groundCode=c=>/* glsl */`
       g.albedo=mix(g.albedo,healed,share*mark*.62);
       g.bump+=d/.014*mark*share*.22;
     }
+  }
+
+  // Divots of the days before. Most are filled with sand and seed, which
+  // greens over from the edge. Some got their turf back, and it died, and a
+  // few were left open.
+  void replaced(inout Ground g,vec2 q,float share){
+    #ifndef SURVEY
+    if(share<.02)return;
+    vec4 d=divotAt(q,dFdx(q),dFdy(q));
+    float cover=d.x*share;
+    if(cover<.004)return;
+    vec3 crumb=texture2D(sandGrain,q*5.7).rgb;
+    float grit=4.*crumb.b*crumb.b,sprout=texture2D(turf,q*9.7).g-.378;
+    float filled=step(d.z,.66),open=step(.9,d.z);
+    vec3 sand=vec3(.288,.236,.118)*mix(.66,1.12,fract(d.z*17.))*mix(.55,1.,grit);
+    // Seedlings come through, thickest at the rim.
+    sand=mix(sand,g.albedo*vec3(1.02,1.16,.9),clamp(d.y*1.15-.22+3.4*sprout,0.,.92));
+    vec3 dead=mix(vec3(.142,.117,.052),g.albedo,.3+.45*d.y)*mix(.7,1.1,grit);
+    vec3 soil=mix(vec3(.078,.05,.028),vec3(.15,.105,.06),grit*.7);
+    vec3 fill=mix(mix(dead,soil,open),sand,filled);
+    g.albedo=mix(g.albedo,fill,cover)*(1.-.42*smoothstep(0.,.5,cover)*smoothstep(1.,.5,cover));
+    g.bump=mix(g.bump,(crumb.xy*2.-1.)*1.1,cover*max(filled,open));
+    g.hollow*=1.-.24*cover*open;
+    g.grass*=1.-.85*cover*max(filled*(1.-.7*d.y),open);
+    g.lean*=1.-cover;
+    g.tall*=1.-cover;
+    g.gloss=mix(g.gloss,.95,cover);
+    #endif
   }
 
   // Divots and pitch marks. x and y place a mark, z is its heading. A
@@ -342,7 +435,7 @@ export const groundCode=c=>/* glsl */`
       float edge=1.7*fine+1.1*noise;
       float quilt=mix(clones(q,1.15,edge)*.6+clones(q+17.3,.43,edge)*.45,
         clones(q,.62,edge)*.8+clones(q+9.7,.235,edge)*.75+clones(q-31.,2.4,edge*.5)*.35,putting);
-      tone*=1.+quilt*mowing*mix(vec3(.3,.19,.04),vec3(.48,.31,.13),putting);
+      tone*=1.+quilt*mowing*mix(vec3(.46,.3,.06),vec3(.48,.31,.13),putting);
     }
     vec2 down=normalize(vec2(lane.y,-1.)),acrossGreen=vec2(cos(passes),sin(passes)),upGreen=vec2(-acrossGreen.y,acrossGreen.x);
     vec2 lean=down*mown(lane.x+1.55,3.1)*(1.-rough);
@@ -422,7 +515,7 @@ export const groundCode=c=>/* glsl */`
       float tine=cos(comb*6.2831853)*(1.-smoothstep(.12,.45,step1));
       float ridge=(fract(pass)-.5)*2.;
       ridge=ridge*ridge*ridge*(1.-smoothstep(.2,.6,step2));
-      float stroke=(dice(vec2(floor(pass),3.)).x-.5)*(1.-smoothstep(.3,.9,step2));
+      float stroke=(lots(vec2(floor(pass),3.)).x-.5)*(1.-smoothstep(.3,.9,step2));
       vec3 dryGrain=vec3(.468,.412,.318)*mix(1.,grit.z,.8)*mix(1.,drift.z,.45)*(1.+.5*ripple.x);
       float damp=smoothstep(.0,-1.1,trap+.6*ripple.y)*.1;
       g.albedo=mix(g.albedo,dryGrain*(1.-damp)*(1.-.07*tine+.05*stroke),sandy);
@@ -481,6 +574,7 @@ export const groundCode=c=>/* glsl */`
       }
     }
     played(g,rel,fine,putting*(1.-sandy));
+    replaced(g,q,g.grass*(1.-sandy)*(1.-native)*(1.-putting)*(1.-collar)*(1.-smoothstep(.0,.4,rough))*mix(1.-tee,1.,wear.w));
     scarred(g,q,sandy);
     return g;
   }

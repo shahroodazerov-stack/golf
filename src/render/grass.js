@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { random } from '../game/course.js'
 import { RADIUS, smooth } from '../game/physics.js'
-import { turfLight, underfoot } from './ground.js'
+import { divots, turfLight, underfoot } from './ground.js'
 import { SCARS } from './debris.js'
 import { insideTriangles } from './shade.js'
 
@@ -62,6 +62,7 @@ const vertexHead=/* glsl */`
   uniform vec3 ring;
   uniform vec4 thicket;
   ${underfoot}
+  ${divots}
   uniform float clock,pixel;
   uniform vec3 ball;
   uniform vec2 breeze;
@@ -124,6 +125,11 @@ const vertexBody=/* glsl */`
         tall*=1.-step(-.05,u)*step(u,1.04)*(1.-smoothstep(.019,.03,abs(dot(d,vec2(-along.y,along.x)))));
       }
     }
+    // Nor in the divots of the field, though some are half grown over.
+    if(shape.y>.0078&&shape.y<.02&&tall>.0013){
+      vec4 d=divotAt(spot,vec2(.004,0.),vec2(0.,.004));
+      tall*=1.-d.x*step(d.y*.8-.1,dice.w);
+    }
     if(tall>.0013){
       float a=dice.y*6.2831853,wide=mix(.00105,.0036,smoothstep(.004,.06,shape.y))*(.7+.6*dice.z);
       wide=max(wide*ring.y,range*pixel*.72)*step(shape.y*.02,tall);
@@ -173,6 +179,7 @@ export class GrassField{
       fieldTone:{value:this.target.textures[0]},fieldForm:{value:this.target.textures[1]},fieldFit:{value:new T.Vector4()},
       clock:{value:0},pixel:{value:.001},ball:{value:new T.Vector3()},ballSize:{value:RADIUS},breeze:{value:new T.Vector2(.3,.2)},
       lightDir:{value:new T.Vector3()},scars:{value:Array.from({length:SCARS},()=>new T.Vector4(0,0,0,0))},
+      turf:{value:null},cup:{value:new T.Vector3()},wear:{value:new T.Vector4()},
       soles:{value:[]},thicket:{value:new T.Vector4(0,0,1,0)}
     }
     this.frustum=new T.Frustum()
@@ -262,6 +269,7 @@ export class GrassField{
           varying vec4 vAreas;varying vec2 vShore;varying vec2 vLane;varying vec3 vTerrain;varying vec3 vRise;
           void main(){vAreas=zones;vShore=bank;vLane=lane;vTerrain=position;vRise=normal;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
         fragmentShader:mapHead+`
+          #define SURVEY
           varying vec4 vAreas;varying vec2 vShore;varying vec2 vLane;varying vec3 vTerrain;varying vec3 vRise;
           uniform sampler2D shade;
           uniform vec2 shadeSize,shadeOffset;
@@ -317,6 +325,7 @@ export class GrassField{
     u.ballSize.value=ground.state.ballSize.value
     u.scars.value=ground.state.scars.value
     u.soles.value=ground.state.soles.value
+    for(const key of ['turf','cup','wear'])u[key].value=ground.state[key].value
     // Plant thickly around the player's feet, if they are close enough for
     // a blade to matter, and otherwise around a ball at rest.
     const [left,right]=u.soles.value,feet=u.thicket.value,close=rings.at(-1)
