@@ -150,7 +150,8 @@ function pass(p,q,w){
   const length=size(p.shaft)*p.shaftLength
   takeBack(p,q,w,false)
   p.shaft.copy(shaft)
-  p.clubQ=clubQ
+  // The woods work this turn out on reading, and would refuse a new one.
+  Object.defineProperty(p,'clubQ',{value:clubQ,writable:true,enumerable:true,configurable:true})
   p.shaftLength=length/size(shaft)
   for(const k of ['shoulder','palm','pole','hand','wrist'])p[k]=blendHook(p,q,k,w)
   for(const k of ['release','follow','relaxAmount','leftRelaxAmount','clubRoll','gripOffset','armEase']){
