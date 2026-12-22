@@ -106,6 +106,36 @@ function trimSkin(geo,rig){
   }
 }
 
+// The arm and the sleeve around it are nearly the same width just above the
+// hem, and specks of skin show through the cloth. Slim what is hidden and
+// let the cuff stand a little way off.
+function clearSleeves(skin,polo,rig){
+  const p=V(),{position}=skin.attributes,cloth=polo.attributes.position
+  for(const side of ['L','R']){
+    const from=V(...rig.pivots[rig.names.indexOf('upper'+side)])
+    const axis=V(...rig.pivots[rig.names.indexOf('lower'+side)]).sub(from).normalize()
+    let hem=0
+    for(let i=0;i<cloth.count;i++){
+      const depth=p.fromBufferAttribute(cloth,i).sub(from).dot(axis)
+      if(p.addScaledVector(axis,-depth).length()<.075)hem=Math.max(hem,depth)
+    }
+    for(let i=0;i<cloth.count;i++){
+      const depth=p.fromBufferAttribute(cloth,i).sub(from).dot(axis)
+      p.addScaledVector(axis,-depth)
+      if(depth<hem-.08||p.length()>.075)continue
+      p.multiplyScalar(1+.09*T.MathUtils.smoothstep(depth,hem-.08,hem-.01)).addScaledVector(axis,depth).add(from)
+      cloth.setXYZ(i,p.x,p.y,p.z)
+    }
+    for(let i=0;i<position.count;i++){
+      const depth=p.fromBufferAttribute(position,i).sub(from).dot(axis)
+      p.addScaledVector(axis,-depth)
+      if(depth<.09||depth>hem||p.length()>.075)continue
+      p.multiplyScalar(1-.17*T.MathUtils.smoothstep(hem-depth,-.004,.02)).addScaledVector(axis,depth).add(from)
+      position.setXYZ(i,p.x,p.y,p.z)
+    }
+  }
+}
+
 export function buildPlayer(rig,data,skinMap,drape=null,shapes=null){
   let offset=0
   function read(type,count,n) {
@@ -173,6 +203,7 @@ export function buildPlayer(rig,data,skinMap,drape=null,shapes=null){
     }
     geometry[name]=g
   }
+  clearSleeves(geometry.skin,geometry.polo,rig)
   if(shapes)recordedShapes(geometry,drape,shapes)
   return {rig,geometry,skinMap,drape}
 }

@@ -196,6 +196,14 @@ export class GroundLight{
 // Let every lit material in a scene see the tree map. The lights of a shader
 // library material are compiled in, so the test goes in front of them.
 let patched=false
+// Multisampling shades a pixel at its middle even where the triangle covers
+// only a corner of it. On a limb seen edge-on the values there are guesses
+// from far around the back, which dots every outline with dark and bright
+// pixels. Centroid inputs are taken from a point inside the triangle.
+export function insideTriangles(shader){
+  shader.vertexShader='#undef varying\n#define varying centroid out\n'+shader.vertexShader
+  shader.fragmentShader='#undef varying\n#define varying centroid in\n'+shader.fragmentShader
+}
 export function underCanopy(scene){
   if(!patched){
     patched=true
@@ -208,6 +216,14 @@ export function underCanopy(scene){
         #ifdef UNDER_CANOPY
           directLight.color*=canopyOpen;
         #endif`)
+    // Front and back of a limb meet along its outline. There a sample of the
+    // back can win, and turned to face the lens it takes the light of the
+    // opposite side. Only surfaces truly seen from behind are turned.
+    T.ShaderChunk.normal_fragment_begin=T.ShaderChunk.normal_fragment_begin.replace(
+      'float faceDirection = gl_FrontFacing ? 1.0 : - 1.0;',`$&
+      #if defined( DOUBLE_SIDED ) && ! defined( FLAT_SHADED )
+        if(!gl_FrontFacing&&dot(normalize(vNormal),normalize(vViewPosition))>-.3)faceDirection=1.;
+      #endif`)
   }
   const seen=new Set()
   scene.traverse(object=>{
@@ -223,6 +239,7 @@ export function underCanopy(scene){
         compile.call(this,shader,renderer)
         Object.assign(shader.uniforms,canopyUniforms)
         shader.fragmentShader='#define UNDER_CANOPY\n#define CANOPY_TAPS 6\n'+shader.fragmentShader.replace('#include <common>','#include <common>\n'+canopyShade)
+        insideTriangles(shader)
       }
       material.customProgramCacheKey=function(){return key.call(this)+'|canopy'}
       material.needsUpdate=true

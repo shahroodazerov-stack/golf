@@ -166,8 +166,11 @@ const surface=/* glsl */`
     // Whitecaps where steep crests meet on a windy bay.
     float cap=smoothstep(.30,.48,(a.a+.6*b.a)*sqrt(wind)*gust*.9-.05)*smoothstep(1.5,2.6,wind)*(1.-smoothstep(300.,1500.,range));
     cover=max(cover,cap*.9);
-    float white=smoothstep(1.02-cover,1.36-cover*.9,strands+.28)*step(.02,cover);
-    white=mix(white,cover*.42,smoothstep(.25,1.6,pixel));
+    // From the air a pixel holds many strands. The average of the lace is
+    // grey, so soften the threshold before it snaps to scattered dots.
+    float blend=.42*smoothstep(.04,.4,pixel);
+    float white=smoothstep(1.02-cover-blend,1.36-cover*.9+blend,strands+.28)*step(.02,cover);
+    white=mix(white,cover*cover*.62,smoothstep(.16,1.1,pixel));
     slope*=1.-.6*white;
 
     vec3 n=normalize(vec3(-slope.x,1.,-slope.y));

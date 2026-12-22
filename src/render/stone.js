@@ -89,7 +89,13 @@ export function weathered(material,sea,{scale=.55,grain=1,relief=1.1,key=''}={})
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.022,.026,.010)*face.w,(1.-smoothstep(-.1,.55,splash))*.72*smoothstep(-.2,.6,faceUp.y));`)
       .replace('#include <roughnessmap_fragment>','float roughnessFactor=mix(.9,.34,wet);')
       .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
-        normal=normalize(normal+mat3(viewMatrix)*face.xyz*${relief.toFixed(2)});`)
+        normal=normalize(normal+mat3(viewMatrix)*face.xyz*${relief.toFixed(2)});
+        #ifdef STANDARD
+          // Facets finer than a pixel scatter the light of the wet face.
+          // Without this each boulder sparkles from the air.
+          vec3 acrossX=dFdx(normal),acrossY=dFdy(normal);
+          roughnessFactor=min(1.,sqrt(roughnessFactor*roughnessFactor+min(.7,.6*(dot(acrossX,acrossX)+dot(acrossY,acrossY)))));
+        #endif`)
   }
   return material
 }

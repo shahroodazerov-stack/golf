@@ -303,7 +303,11 @@ function renderView(showOverlay){
     const hand=golfer.bones[pose.ballHand??'handR']
     hand.localToWorld(finish?ball.position.set(-.032,.021,.041):ball.position.set(0,pose.relaxed?-.025:.036,.026))
   }
-  ball.scale.setScalar(clamp(camera.position.distanceTo(ball.position)*.086,1,4))
+  // Draw a distant ball larger than it is. Live cameras see wider than the
+  // film, so keep it at .65% of the frame until it nears the cup.
+  const wide=r.replay?0:clamp((Math.hypot(ball.position.x-r.course.pin.x,ball.position.z-r.course.pin.z)-4)/12)
+  const enlarge=.086+wide*Math.max(0,.0065*Math.tan(camera.fov*Math.PI/360)/RADIUS-.086)
+  ball.scale.setScalar(clamp(camera.position.distanceTo(ball.position)*enlarge,1,4+1.5*wide))
   ground.ball.value.copy(ball.position)
   // The ground draws the shadow of the ball itself. Without a ball in the
   // picture there must be none.

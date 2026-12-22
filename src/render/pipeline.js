@@ -79,7 +79,9 @@ const occlusion=/* glsl */`
     open/=float(SLICES);
     float sunlit=1.;
     float reach=.16+.012*-p.z;
-    if(-p.z<34.){
+    // A side turned from the sun has no direct light to lose.
+    float lit=smoothstep(-.06,.12,dot(n,sunView));
+    if(-p.z<34.&&lit>0.){
       float bias=.0012*-p.z;
       for(int j=0;j<CONTACT;j++){
         float s=(float(j)+.35+.65*jitter)/float(CONTACT);
@@ -90,7 +92,7 @@ const occlusion=/* glsl */`
         float gap=pointAt(uv).z-q.z;
         if(gap>bias&&gap<.045+.008*-p.z){sunlit=s*.55;break;}
       }
-      sunlit=mix(sunlit,1.,smoothstep(16.,34.,-p.z));
+      sunlit=mix(1.,sunlit,lit*(1.-smoothstep(16.,34.,-p.z)));
     }
     gl_FragColor=vec4(clamp(open,0.,1.),sunlit,0.,1.);
   }`
@@ -362,11 +364,16 @@ const finish=/* glsl */`
       float nw=texture2D(picture,at+vec2(-pixel.x,pixel.y)).a,se=texture2D(picture,at+vec2(pixel.x,-pixel.y)).a;
       vec2 dir=vec2(-((nw+ne)-(sw+se))-2.*(n-s),((nw+sw)-(ne+se))+2.*(w-e));
       dir*=1./(min(abs(dir.x),abs(dir.y))+max((nw+ne+sw+se)*.03125,.0078));
-      dir=clamp(dir,-6.,6.)*pixel;
-      vec3 a=.5*(texture2D(picture,at+dir*-.1667).rgb+texture2D(picture,at+dir*.1667).rgb);
+      dir=clamp(dir,-4.,4.)*pixel;
+      vec4 back=texture2D(picture,at-dir*.1667),fore=texture2D(picture,at+dir*.1667);
+      vec3 a=.5*(back.rgb+fore.rgb);
       vec3 b=a*.5+.25*(texture2D(picture,at-dir*.5).rgb+texture2D(picture,at+dir*.5).rgb);
       float lb=dot(b,vec3(.299,.587,.114));
-      col=lb<lo||lb>hi?a:b;
+      // An edge runs on in at least one direction. Where the light falls off
+      // both ways there is only a point, such as a gap in the leaves, and
+      // smoothing its sides would leave a cross.
+      float point=max(0.,m.a-max(back.a,fore.a))/(hi-lo);
+      col=mix(lb<lo||lb>hi?a:b,col,smoothstep(.06,.24,point));
     }
     gl_FragColor=vec4(col,1.);
   }`

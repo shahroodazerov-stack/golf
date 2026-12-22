@@ -16,6 +16,12 @@
 | Live camera | `standClear` and `stepAside` in `director.js`, `clearSight` in `trees.js` | Only touch live play. Lifts over lips, walks around trunks and clears leaves on the line of sight. |
 | Quality | `governor.js`, tiers in `pipeline.js` | The governor runs only with Graphics on Auto. |
 
+Three things about outlines and small bright points, since each took a while to find:
+
+* `insideTriangles` in `shade.js` makes every lit material take its inputs from inside the triangle, and `normal_fragment_begin` is patched there so the far side of a limb keeps its outward normal along the outline. Without the second, multisampling dots each outline with dark and bright pixels.
+* The contact shadow in `pipeline.js` applies only to surfaces that face the sun. The others have no direct light to lose.
+* The last pass smooths edges but leaves single bright points alone. Anything drawn finer than a pixel has to fade to its average, as the print on the ball, the foam from the air and the facets of wet rock now do.
+
 Checks: `npm test` and `npm run build`. A sweep of the replay with one frame after the first strike of each hole at low quality, and a selection of other frames at high quality, without page errors. One awkward live lie on each hole at medium quality. A real-time shot on the seventh, and one shot on the first played with real mouse and key events together with the settings, photo mode and a reload. `node tools/offline/rounds.mjs` scores whole live rounds by error-prone players. Over four seeds crisp swings took 72–74 strokes, good ones 75–85 and average ones 90–96, without trees in the way.
 
 All rendering was judged in SwiftShader. Nobody has yet measured frame rates, the governor's steps or the feel of the swing on a real graphics card or a phone. Start there.

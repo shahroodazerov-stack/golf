@@ -1,7 +1,9 @@
 import * as T from 'three'
 import { random } from '../game/course.js'
+import { RADIUS } from '../game/physics.js'
 import { turfLight } from './ground.js'
 import { SCARS } from './debris.js'
+import { insideTriangles } from './shade.js'
 
 // Single blades of grass around the lens. The ground is drawn once from
 // above into a small map (height, blade length, colour, sunlight) and three
@@ -142,7 +144,7 @@ export class GrassField{
     this.center=new T.Vector2(1e9,0)
     this.uniforms={
       fieldTone:{value:this.target.textures[0]},fieldForm:{value:this.target.textures[1]},fieldFit:{value:new T.Vector4()},
-      clock:{value:0},pixel:{value:.001},ball:{value:new T.Vector3()},breeze:{value:new T.Vector2(.3,.2)},
+      clock:{value:0},pixel:{value:.001},ball:{value:new T.Vector3()},ballSize:{value:RADIUS},breeze:{value:new T.Vector2(.3,.2)},
       lightDir:{value:new T.Vector3()},scars:{value:Array.from({length:SCARS},()=>new T.Vector4(0,0,0,0))}
     }
     this.frustum=new T.Frustum()
@@ -175,7 +177,8 @@ export class GrassField{
         varying vec4 vLeaf;
         varying vec3 vAt;
         varying vec2 vLean;
-        uniform vec3 lightDir;
+        uniform vec3 lightDir,ball;
+        uniform float ballSize;
         ${turfLight}`)
         .replace('#include <map_fragment>','diffuseColor.rgb=vTone*mix(1.,mix(.5,1.5,vLeaf.x),vLeaf.z*.85+.15);')
         .replace('#include <normal_fragment_begin>','float faceDirection=1.;vec3 normal=normalize(vNormal);vec3 nonPerturbedNormal=normal;')
@@ -183,7 +186,17 @@ export class GrassField{
           #include <lights_fragment_end>
           vec3 toEye=normalize(cameraPosition-vAt);
           vec3 beam=directLight.color*vLeaf.y;
+          // The ball lies among the leaves and shades those behind it.
+          vec3 gap=ball-vAt;
+          float travel=dot(gap,lightDir),blur=.0026+.011*travel;
+          if(travel>0.&&travel<.6)beam*=smoothstep(ballSize-blur,ballSize+blur,length(gap-lightDir*travel));
           vec3 leafUp=normalize(normal*mat3(viewMatrix));
+          // A leaf is thin. The side away from the sun shows the light that
+          // comes through, yellower than what the other side sends back.
+          vec2 sunward=normalize(lightDir.xz);
+          float turned=min(0.,dot(leafUp.xz,sunward));
+          leafUp.xz-=2.*turned*sunward;
+          diffuseColor.rgb*=mix(vec3(1.),vec3(1.12,1.04,.6),smoothstep(0.,.3,-turned));
           // A mown sward lights as one surface. Taller leaves turn on their own.
           vec3 n=normalize(mix(vec3(0.,1.,0.),leafUp,.2+.8*vLeaf.z));
           vec3 sward=turfRadiance(diffuseColor.rgb,n,vec3(0.,1.,0.),toEye,lightDir,vLean,1.);
@@ -192,6 +205,7 @@ export class GrassField{
             vec3(.9,1.,.8)*pow(max(0.,dot(normalize(lightDir+toEye),leafUp)),34.)*.035);
           reflectedLight.directDiffuse=beam*sward*mix(1.,mix(.6,1.,vLeaf.x),vLeaf.z);
           reflectedLight.indirectDiffuse*=mix(1.,mix(.5,1.05,vLeaf.x),.25+.75*vLeaf.z);`)
+      insideTriangles(shader)
     }
     const mesh=new T.Mesh(geometry,material)
     mesh.frustumCulled=false
@@ -271,6 +285,7 @@ export class GrassField{
     u.clock.value=time
     u.pixel.value=2*Math.tan(camera.fov*Math.PI/360)/height
     u.ball.value.copy(ball)
+    u.ballSize.value=ground.state.ballSize.value
     u.scars.value=ground.state.scars.value
     u.lightDir.value.copy(direction)
     if(wind)u.breeze.value.copy(wind)
