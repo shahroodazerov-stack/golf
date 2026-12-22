@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { clamp, smooth } from '../game/physics.js'
-import { shotPose } from './swing.js'
+import { playedPose } from './swing.js'
 
 // Near the ball the head of a driver covers half a metre while the shutter
 // is open. Fill the arc between its last position and this one, as thin as
@@ -51,7 +51,7 @@ export class Swoosh{
     return this.local=this.box.getCenter(new T.Vector3())
   }
 
-  update(r,golfer,time,ground,shown,camera){
+  update(r,golfer,time,ground,shown,camera,clock=t=>t){
     this.mesh.visible=false
     if(!shown||r.putt||time<-.24||time>.42)return
     const root=golfer.root
@@ -59,7 +59,7 @@ export class Swoosh{
     const head=this.head.copy(this.center(golfer)).applyMatrix4(golfer.club.matrixWorld)
     this.hand.setFromMatrixPosition(golfer.club.matrixWorld)
     const place=t=>{
-      const p=shotPose(r,t,ground)
+      const p=playedPose(r,clock(t),ground)
       const reach=Math.hypot(...p.shaft.toArray())||1
       const length=(p.shaftLength??1)/reach
       const at=p.shaft.clone().multiplyScalar(length).add(p.grip)

@@ -417,6 +417,11 @@ export class Golfer {
         const travel=.5*(extra+Math.hypot(extra,.018))
         shoulder.lerp(palm,pose.extendShoulder*Math.min(.045,travel)/Math.max(.1,d))
       }
+      if(pose.slide){
+        // The blade slides back over the ribs until the arm is long.
+        const d=palm.distanceTo(shoulder),room=Math.max(0,.685-d),most=pose.slide[left?0:1]
+        if(most>0&&room>0)shoulder.addScaledVector(shoulder.clone().sub(palm),room/(1+(room/most)**3)**(1/3)/d)
+      }
       const wrist=palm.clone().lerp(shoulder,.139)
       pose.wrist?.(sign,wrist)
       place(hand,palm,handQ)

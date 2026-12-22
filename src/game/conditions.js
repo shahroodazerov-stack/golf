@@ -14,10 +14,14 @@ export const winds=Object.freeze({
   breezy:{label:'Breezy',scale:1.3,add:2.6},
   strong:{label:'Strong',scale:1.6,add:6.2}
 })
+// Dent is how far a pitch mark leans against the ball, in radians for a
+// 13 m/s landing, and scuff the pace lost in the turf, in s/m of impact.
+// On a medium green a long iron releases about 25 feet, a middle iron 10,
+// and a sand wedge holds. Give scales the pace a fairway takes at a touch.
 export const grounds=Object.freeze({
-  soft:{label:'Soft',spring:.78,drag:1.17,plug:.5},
-  normal:{label:'Medium',spring:1,drag:1,plug:.2},
-  firm:{label:'Firm',spring:1.17,drag:.87,plug:.06}
+  soft:{label:'Soft',spring:.78,drag:1.17,plug:.5,dent:.18,scuff:.068,give:1.6},
+  normal:{label:'Medium',spring:1,drag:1,plug:.2,dent:.12,scuff:.05,give:1},
+  firm:{label:'Firm',spring:1.17,drag:.87,plug:.06,dent:.07,scuff:.038,give:.86}
 })
 export const greens=Object.freeze({
   slow:{label:'Slow',drag:1.2},

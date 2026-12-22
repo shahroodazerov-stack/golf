@@ -154,3 +154,38 @@ test('the flagstick saves a firm chip and rejects a hot one',()=>{
   assert.ok(roll(2.4,true).struck>5)
   assert.equal(roll(5,true).holed,0)
 })
+
+test('live greens hold wedges, release long irons and answer to firmness',()=>{
+  // A level green, so only the club and the ground decide.
+  const level={number:1,coast:0,sea:-50,wind:new Vector3(),pin:new Vector3(0,0,-900),
+    height:()=>0,normal:(x,z,n=new Vector3())=>n.set(0,1,0),surface:(x,z)=>z>-20?'Fairway':'Green'}
+  const release=(index,ground)=>{
+    const day=new Day(level,{wind:'calm',ground,seed:1})
+    day.wind.set(0,0,0)
+    day.speed=0
+    const ball=play(new Vector3(0,RADIUS,0),launch({club:clubs[index]}),{course:level,day,cup:false})
+    return (-ball.position.z-ball.carry)/.3048
+  }
+  for(const index of [2,4,6,9,11,12]){
+    const [soft,normal,firm]=['soft','normal','firm'].map(ground=>release(index,ground))
+    assert.ok(soft<normal&&normal<firm,`${clubs[index].name}: ${[soft,normal,firm].map(x=>x.toFixed(1))}`)
+  }
+  const [three,seven,lob]=[2,6,12].map(i=>release(i,'normal'))
+  assert.ok(three>25&&three<50,`3 iron ${three}`)
+  assert.ok(seven>5&&seven<18,`7 iron ${seven}`)
+  assert.ok(Math.abs(lob)<4,`60° ${lob}`)
+  // Backspin draws a full lob wedge back from its mark on a wet green.
+  assert.ok(release(12,'soft')<0)
+})
+
+test('a live ball that comes down inside the rim drops straight in',()=>{
+  const day=new Day(course,{wind:'calm',seed:1})
+  const land=(across,options)=>{
+    const v=new Vector3(0,-6.4,-4.8),origin=course.pin.clone().add(new Vector3(across,RADIUS,0)).addScaledVector(v,-.05)
+    return play(origin,{v,spin:300,tilt:0,wind:new Vector3()},{day,...options})
+  }
+  assert.equal(land(0).phase,'holed')
+  assert.equal(land(.04).bounces,0)
+  assert.equal(land(.2).phase,'rest')
+  assert.ok(land(0,{cup:false}).bounces>0)
+})

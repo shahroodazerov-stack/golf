@@ -12,7 +12,8 @@
 | Gallery | `gallery.js`, `spectatorMaterial.js`, `spectatorGeometry.js`, `spectatorLOD.js` | Up to 44 people taller than a sixth of the frame get a full face and fingers. Folds and hair are drawn in the shader. |
 | Structures | `built.js` | Panels, glass, seats and planks of the stands and suites. |
 | Impacts | `debris.js`, `sand.js`, `swoosh.js`, `ball.js` | All are functions of the ball's event log and clock, so seeking backwards works. |
-| Live physics | `src/game/conditions.js`, `physics.js`, `round.js` | Pass conditions to `Round` for a live round. Without them the solver is the measured one and the replay is exact. |
+| Live physics | `src/game/conditions.js`, `physics.js`, `round.js` | Pass conditions to `Round` for a live round. Without them the solver is the measured one and the replay is exact. On greens and fringes a live ball lands through `pitchMark`, on all 18 holes alike. `stayDry` checks the caddie's tee shot against the sea. |
+| Live stroke | `stroke.js`, `lengthen` in `swing.js` | `LiveStroke` maps the draw on the meter to the measured backswing and starts the downswing from the pose where the club was let go. `lengthen` corrects the arms along the line of play, which the film could not show. `shotPose` stays the measured pose for tests. |
 | Live camera | `standClear` and `stepAside` in `director.js`, `clearSight` in `trees.js` | Only touch live play. Lifts over lips, walks around trunks and clears leaves on the line of sight. |
 | Quality | `governor.js`, tiers in `pipeline.js` | The governor runs only with Graphics on Auto. |
 
@@ -22,7 +23,9 @@ Three things about outlines and small bright points, since each took a while to 
 * The contact shadow in `pipeline.js` applies only to surfaces that face the sun. The others have no direct light to lose.
 * The last pass smooths edges but leaves single bright points alone. Anything drawn finer than a pixel has to fade to its average, as the print on the ball, the foam from the air and the facets of wet rock now do.
 
-Checks: `npm test` and `npm run build`. A sweep of the replay with one frame after the first strike of each hole at low quality, and a selection of other frames at high quality, without page errors. One awkward live lie on each hole at medium quality. A real-time shot on the seventh, and one shot on the first played with real mouse and key events together with the settings, photo mode and a reload. `node tools/offline/rounds.mjs` scores whole live rounds by error-prone players. Over four seeds crisp swings took 72–74 strokes, good ones 75–85 and average ones 90–96, without trees in the way.
+On a level medium green a 3 iron now releases about 37 feet, a 7 iron 10 and a lob wedge 2, against 58, 24 and 11 before. On soft ground a lob wedge draws back a foot, and on firm ground it runs 8. Soft greens used to run farther than firm ones, and firmness did not change the run of a drive on plain fairway. These figures are set by judgement within the range of the three greens fitted to the film. No published table of release by club was found to check them against. Driver flight still follows the film, with a lower peak (26 yards) than the tour average of 32 to 35.
+
+Checks: `npm test` and `npm run build`. A sweep of the replay with one frame after the first strike of each hole at low quality, and a selection of other frames at high quality, without page errors. One awkward live lie on each hole at medium quality. A real-time shot on the seventh, and one shot on the first played with real mouse and key events together with the settings, photo mode and a reload. `node tools/offline/rounds.mjs` scores whole live rounds by error-prone players. Over four seeds crisp swings took 71–73 strokes, good ones 80–88 and average ones 90–96, without trees in the way.
 
 All rendering was judged in SwiftShader. Nobody has yet measured frame rates, the governor's steps or the feel of the swing on a real graphics card or a phone. Start there.
 

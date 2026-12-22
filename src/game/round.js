@@ -138,6 +138,14 @@ export class Round {
     if(this.day&&this.state==='charge')return DRAW*clamp(this.charge)-WINDUP
     return -1
   }
+  // Real players take a quarter of a second from the top to the ball,
+  // whatever the length of the swing. A putter falls a little slower.
+  get downswing(){return this.type==='Putt'?.3:this.type==='Full'?WINDUP-DRAW:.26}
+  // How far the club has been drawn back. The hold key eases it away.
+  get drawShare(){
+    const c=clamp(this.charge)
+    return this.stick?c:c*c*(3-2*c)
+  }
   get resultName(){return this.strokes===1?'Hole in One':scoreName(this.strokes-this.course.par)}
   get address(){return this.state==='aim'||this.state==='charge'}
   get current(){return this.ball?.position??this.origin}
@@ -344,6 +352,40 @@ export class Round {
       }
     }
     this.predict()
+    if(automatic&&this.day&&!this.putt&&!this.safe(this.predicted))this.stayDry()
+  }
+
+  // Has the ball stopped on land, with room to spare before the water?
+  safe(ball){
+    if(ball.phase==='penalty')return false
+    const p=ball.position,wet=(x,z)=>{
+      const lie=this.course.surface(x,z)
+      return lie==='Water'||lie==='Rocks'||this.course.out(x,z)
+    }
+    const margin=this.teed?7:2.5
+    for(let i=0;i<8;i++)if(wet(p.x+margin*Math.cos(i*Math.PI/4),p.z+margin*Math.sin(i*Math.PI/4)))return false
+    return true
+  }
+
+  // The stock tee shots suit medium turf and light air. On a firm or windy
+  // day a caddie takes something off, or starts the ball upwind, before
+  // letting it run into the sea. The player can still take the risk.
+  stayDry(){
+    const {aim,power}=this,pin=this.course.pin
+    const calm=simulate(this.origin,this.shot(),this.course,{cup:false})
+    const drift=clamp(bearing(this.origin,calm.position)-bearing(this.origin,this.predicted.position),-.3,.3)
+    const cost={Fairway:0,Green:0,Fringe:0,'Light Rough':12,Rough:26,Bunker:32}
+    let best=null
+    for(const turn of Math.abs(drift)>.015?[0,.6*drift,drift,1.5*drift]:[0,-.04,.04,-.09,.09])for(const share of [1,.93,.86,.79,.72]){
+      this.aim=aim+turn
+      const ball=simulate(this.origin,this.shot(power*share),this.course,{day:this.day,cup:false})
+      if(!this.safe(ball))continue
+      const score=horizontal(ball.position,pin)/YARD+(cost[ball.lie]??40)
+      if(!best||score<best.score)best={score,aim:this.aim,power:power*share}
+    }
+    this.aim=best?.aim??aim
+    this.power=best?.power??power
+    this.predict()
   }
 
   // The ball as it will really be struck, gusts and lie included. The dice
@@ -445,6 +487,8 @@ export class Round {
   fire(power=this.power,face=0,path=0) {
     if(!this.address)return
     this.scout=false
+    this.drawn=this.day&&this.state==='charge'?{share:this.drawShare,power:this.power,predicted:this.predicted}:null
+    const pace=this.transition==='FAST'?.88:this.transition==='SLOW'?1.2:1
     this.power=clamp(power,.001,1.075)
     this.face=clamp(face,-12,12)
     this.path=clamp(path,-18,18)
@@ -454,7 +498,7 @@ export class Round {
         !this.predicted.origin.equals(this.origin) || !this.predicted.wind.equals(this.course.wind)){
       this.predict()
     }
-    this.windup=this.day&&this.state==='charge'?-this.swingTime:WINDUP
+    this.windup=this.drawn?this.downswing*pace:WINDUP
     // The cameras choose their places before the club comes down.
     this.contact=this.time+this.windup
     if(this.day)this.predict(this.strike(this.contact),false)

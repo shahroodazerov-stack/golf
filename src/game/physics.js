@@ -386,8 +386,8 @@ function longGrass(lie){
 
 // Deep grass, fitted fairways and greens carry a signed spin vector
 // between contacts. Keep its decay in sync with the scalar speed.
-function signedSkip(course,lie){
-  return longGrass(lie)||lie==='Fairway'&&course.fairwayContact || lie==='Green'&&course.greenContact
+function signedSkip({course,day},lie){
+  return longGrass(lie)||day&&(lie==='Green'||lie==='Fringe')||lie==='Fairway'&&course.fairwayContact || lie==='Green'&&course.greenContact
 }
 
 // On a sloping landing area a few millimetres across a mowing line
@@ -560,7 +560,7 @@ export class BallFlight {
     }
     if (p.y <= y || this.phase === 'roll') {
       let residual=0
-      if(skipping||approach&&signedSkip(c,c.surface(p.x,p.z))){
+      if(skipping||approach&&signedSkip(this,c.surface(p.x,p.z))){
         // Resolve the crossing inside this tick. Measured backwards
         // from its endpoint, the normal clearance above the tangent
         // plane is -depth + down*t + dot(a,n)*t²/2. Rewind to the
@@ -575,7 +575,7 @@ export class BallFlight {
         v.addScaledVector(a,-residual)
         const rewind=Math.exp(residual/23)
         this.spin*=rewind
-        if(this.rim&&(this.crestBounces||signedSkip(c,this.lie)))this.rim.multiplyScalar(rewind)
+        if(this.rim&&(this.crestBounces||signedSkip(this,this.lie)))this.rim.multiplyScalar(rewind)
       }
       this.lie = c.surface(p.x,p.z)
       // The contour marking the nominal coast includes dry beach
@@ -587,6 +587,18 @@ export class BallFlight {
         return
       }
       p.y=residual?c.height(p.x,p.z)+RADIUS:y
+      // There is no turf over the hole. A live ball that comes down inside
+      // the rim goes straight in.
+      if(this.day&&this.cupEnabled&&this.phase==='flight'&&this.lie==='Green'&&
+          Math.hypot(p.x-c.pin.x,p.z-c.pin.z)<CUP-.3*RADIUS){
+        if(!this.bounces){
+          this.carry=Math.hypot(p.x-this.origin.x,p.z-this.origin.z)
+          this.landing=p.clone()
+        }
+        this.rim=null
+        this.sink()
+        return
+      }
       // The rewind above uses physical time. The outgoing hop and
       // its timestamp use the remaining fraction of the display tick.
       if(residual>0&&dt!==DT)residual*=DT/dt
@@ -673,7 +685,7 @@ export class BallFlight {
     const dx = a.x / horizontal, dz = a.z / horizontal
     // Spin picked up in the skip is forward roll. Its Magnus force
     // bends the next arc down. Carry the signed rim speed to touchdown.
-    if(this.rim&&this.bounces&&(this.crestBounces||signedSkip(this.course,this.lie))){
+    if(this.rim&&this.bounces&&(this.crestBounces||signedSkip(this,this.lie))){
       this.rim.multiplyScalar(Math.exp(-dt/23))
       lift*=clamp(this.rim.dot(a)/Math.max(.001,this.rim.length()*speed),-1,1)
     }
@@ -715,6 +727,10 @@ export class BallFlight {
     this.bounces++
     this.entry=impact/Math.max(.001,v.length())
     if (impact > .6) this.event('bounce',impact,time)
+    if(this.day&&(this.lie==='Green'||this.lie==='Fringe')){
+      this.pitchMark(n,impact)
+      return
+    }
     const [e,,mu,turfLoss=mu*.52,compression=.095]=surfaces[this.lie]
     const green=this.lie==='Green'
     const firstGreen=this.bounces===1&&green
@@ -723,6 +739,8 @@ export class BallFlight {
     const firm=turf?.at?.(p.x,-p.z)??turf
     const brush=border?.light??0
     const response=green&&this.course.greenContact
+    // Wet fairways take more of a drive's pace at each touch than dry ones.
+    const give=this.day&&this.lie==='Fairway'?this.day.ground.give:1
     const spring = firstGreen ? 1+.02593855*this.check+((this.flight?.rebound??1)-1)*(this.flight?.mix??0) : 1
     const sand=this.lie==='Bunker'
     // A steep entry displaces loose sand instead of compressing an
@@ -795,7 +813,7 @@ export class BallFlight {
       // low punch cannot skim over the full landing area unbraked.
       const slide=smooth(8,16,v.length())
       const loss=firm.mark*mark+(1-mark)*(skip+(0.048-skip)*slide)
-      v.multiplyScalar(Math.exp(-load*impact*loss*(1-brush)))
+      v.multiplyScalar(Math.exp(-load*impact*loss*give*(1-brush)))
       if(this.shear)this.rim.multiplyScalar(Math.exp(-this.shear*load*impact*.072*(1-brush)))
     }
     if(this.wedge&&firstGreen){
@@ -845,7 +863,7 @@ export class BallFlight {
       const fairwayLoss=(this.wood?woodLoss:.048)+(this.flight?.fairway||0)*mix
       const mark=(this.flight?.green||0)*mix
       const loss=green?0.05366518118+mark:this.lie==='Fairway'?fairwayLoss:turfLoss
-      const turf=Math.exp(-load*impact*loss*(this.chip?1.79600156683:1))
+      const turf=Math.exp(-load*impact*loss*give*(this.chip?1.79600156683:1))
       v.multiplyScalar((speed-grip) * turf / Math.max(.001,speed))
       this.spin=Math.max(0,this.spin-2.5*grip/RADIUS)*.66*(1-buried)
     }
@@ -858,6 +876,38 @@ export class BallFlight {
       // at impact it is still unsupported for this fraction of a tick.
       if((firm||rough||response)&&exit>0)this.unloaded=2*exit/GRAVITY
     }
+  }
+
+  // A live ball on putting turf. A hard landing dents the green and meets
+  // the front wall of its own pitch mark, so the turf pushes back along a
+  // line that leans against the shot. Backspin outlives the first hop when
+  // the ball skids and drags the next one to a stop, or back. See Penner,
+  // "The run of a golf ball" (2001), for the leaning contact.
+  pitchMark(n,impact){
+    const v=this.velocity,speed=Math.max(.001,v.length())
+    const [e,,mu]=surfaces[this.lie]
+    const {dent,scuff}=this.day.ground
+    const flat=(this.flat??=new Vector3()).copy(v).addScaledVector(n,impact)
+    const along=flat.length()
+    if(!this.rim)this.rim=along>.001?flat.clone().setLength(this.spin*RADIUS):new Vector3()
+    const lean=dent*Math.min(1.8,impact/13)*2*impact*along/(speed*speed)
+    const wall=(this.wall??=new Vector3()).copy(n).multiplyScalar(Math.cos(lean))
+    if(along>.001)wall.addScaledVector(flat,-Math.sin(lean)/along)
+    const down=-wall.dot(v)
+    const back=normalExit(down*e*this.day.spring(this.lie)/(1+.095*down),this.lie,this.chip,this.pitchOrSplash)
+    v.addScaledVector(wall,down)
+    const pace=this.rim.length()
+    this.rim.addScaledVector(wall,-this.rim.dot(wall)).setLength(pace)
+    this.grip(wall,1.3*mu*(down+back),false)
+    this.dampContact(Math.exp(-impact*scuff))
+    v.addScaledVector(wall,back)
+    const left=this.rim.length()
+    this.rim.addScaledVector(n,-this.rim.dot(n)).setLength(left)
+    // Shorter than a tick, the hop never leaves the grass.
+    const up=v.dot(n)
+    if(up>.5*GRAVITY*DT)return
+    v.addScaledVector(n,-up)
+    this.phase='roll'
   }
 
   // Leaves and timber rub off spin. A solid knock ends the measured flight,
@@ -948,7 +998,7 @@ export class BallFlight {
       // Grass drag slows the centre before the rim has gripped, even
       // when the slide carries a ball across a change of cut.
       const grass=longGrass(this.lie)||this.lie==='Fairway'||
-        this.lie==='Green'&&this.course.greenContact
+        this.lie==='Green'&&(this.day||this.course.greenContact)||this.day&&this.lie==='Fringe'
       const grip=border?surfaces.Fairway[2]*(1-border.light)+border.traction*border.light:surfaces[this.lie][2]
       this.grip(n,grip*(grass?1:.44)*GRAVITY*dt)
       if(!grass)return

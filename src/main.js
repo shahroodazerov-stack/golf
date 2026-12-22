@@ -5,7 +5,7 @@ import { broadcastAt } from './game/broadcast.js'
 import {Clubhouse,createMenuArt} from './render/clubhouse.js'
 import { Broadcast } from './render/broadcast.js'
 import { Replay } from './game/replay.js'
-import { RADIUS,clamp } from './game/physics.js'
+import { RADIUS,clamp, smooth } from './game/physics.js'
 import { controls } from './game/input.js'
 import { terrain, shadeMap } from './render/terrain.js'
 import { lighting, forest, ocean } from './render/landscape.js'
@@ -14,7 +14,7 @@ import { PinFlag } from './render/flag.js'
 import { disposeScene } from './render/common.js'
 import { loadPlayer, Golfer } from './render/golfer.js'
 import { walkIn, fourthWalk, seventeenthWalk, eighthWalk, handoff, Caddie } from './render/opening.js'
-import { swingPose, shotPose, woodAddress } from './render/swing.js'
+import { lengthen, playedPose, swingPose, woodAddress } from './render/swing.js'
 import { watchPutt } from './render/putt-reaction.js'
 import { aceSalute, finishWalk, turnPose, fistPump, salute, pitchReaction } from './render/turn.js'
 import { firstReaction, isFirstReaction } from './render/first-reactions.js'
@@ -26,6 +26,7 @@ import { Debris } from './render/debris.js'
 import { golfBall } from './render/ball.js'
 import { enliven } from './render/life.js'
 import { Swoosh } from './render/swoosh.js'
+import { LiveStroke } from './render/stroke.js'
 import { cameraPose } from './render/director.js'
 import { coast } from './render/coast.js'
 import { foreground } from './render/vegetation.js'
@@ -116,6 +117,7 @@ const input=controls(game)
 let golfer,ground,waves,light,ball,tracer,sandSpray,debris,swoosh,splash,course,flag,shade
 const [asset,fans,rocks]=await Promise.all([loadPlayer(),loadFans(),fetch(import.meta.env.BASE_URL+'assets/outcrop.json').then(r=>r.json()),loadGrove()])
 let crowd,caddie,insert
+const hand=new LiveStroke()
 preloadSkies()
 preloadGround()
 
@@ -217,6 +219,8 @@ function renderView(showOverlay){
   caddie?.update(r,frame)
   const exchange=frame>=17209&&frame<17365
   let pose
+  // Three walks end at the ball without a cut. Ease into the address there.
+  const settled=[178,8486,15952].reduce((w,f)=>frame>=f&&frame<f+20?smooth(0,20,frame-f):w,1)
   const finish=frame>=36372&&frame<36605
   const openingReaction=isFirstReaction(frame)
   const inShade=openingReaction&&frame<2273
@@ -234,18 +238,20 @@ function renderView(showOverlay){
   else if(frame>=19978&&frame<20066)pose=watchPutt(r,frame)
   else if(exchange)pose=handoff(r,frame)
   else if(frame>=15739&&frame<15952)pose=eighthWalk(r,frame)
-  else if(r.tapIn)pose=swingPose(r.swingTime,r.club,r.type,r.power,r.origin.y-height,true)
+  else if(r.tapIn&&(r.replay||r.state==='aim'))pose=swingPose(r.swingTime,r.club,r.type,r.power,r.origin.y-height,true)
   else if(clip?.scene==='walk')pose=eagleWalk(r,clip.age)
   else if(frame<178)pose=walkIn(r,frame)
-  else if(frame>=178&&frame<343||frame>=451&&frame<473)pose=woodAddress(frame,r.club,r.power,r.origin.y-height)
+  else if(frame>=178&&frame<343||frame>=451&&frame<473)pose=lengthen(woodAddress(frame,r.club,r.power,r.origin.y-height),-1,r.club,r.type,settled)
   else if(frame>=8312&&frame<8486)pose=fourthWalk(r,frame)
-  const time=r.swingTime+(r.type==='Splash'&&r.state==='result'?r.elapsed:0)
+  const played=r.swingTime+(r.type==='Splash'&&r.state==='result'?r.elapsed:0)
   if(player){
     const stroke=!pose
-    pose??=shotPose(r,time,height)
+    if(stroke&&!r.replay)pose=hand.pose(r,played,height)
+    pose??=playedPose(r,played,height,settled)
+    const time=hand.clock(played)
     enliven(pose,r,{live:!r.replay,ball:stroke&&r.ball?r.current:null,root:golfer.root})
     golfer.update(r.origin,r.aim,r.club,r.type,time,r.power,height,pose,c)
-    swoosh.update(r,golfer,time,height,stroke,camera)
+    swoosh.update(r,golfer,played,height,stroke,camera,hand.clock)
   }else swoosh.mesh.visible=false
   courseLight(light,r,cue,player)
   if(c.number===1){

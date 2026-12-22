@@ -887,7 +887,7 @@ function swingTime(t,club,type,power,speed){
   return {f:f+(t-f)*measured,compact:compact*(1-measured),velocity}
 }
 
-function takeBack(p,rest,w,checkSole){
+export function takeBack(p,rest,w,checkSole){
   const scale=vector(1,.906,1)
   const length=p.shaft.clone().multiply(scale).length()*p.shaftLength
   // Sweep through the same side of the stance even when the wrists
@@ -1002,6 +1002,28 @@ export function shotPose(r,time,ground){
   return swingPose(time,r.club,r.type,r.power,r.origin.y-ground,false,
     flight?.launchSpeed,flight?.launchLoft,flight?.launchYaw,flight?.firstBounce)
 }
+
+// The film looks down the line, so how far the hands stand along it, and how
+// the shoulder blades slide to meet them, were never measured. From the front
+// a good swing shows a long lead arm from address until the ball has gone,
+// both arms stretched after it, and a trail elbow folded under the top.
+export function lengthen(p,t,club,type,share=1){
+  if(type==='Putt')return p
+  const gone=smooth(.075,.15,t),ready=1-smooth(-.7,-.5,t),through=smooth(-.08,-.01,t)*(1-gone)
+  p.slide=[(1-gone)*(.055-.022*ready)*share,(.03*through+.012*ready)*share]
+  // What bend is left points the lead elbow at the hip, not up the line.
+  if(p.bends)p.bends=p.bends.map((bend,i)=>i?bend:bend-(.75*ready+.6*through)*share)
+  const size=type==='Full'?1:type==='Pitch'?.6:0
+  if(size)p.grip.x+=.12*size*smooth(-.004,.05,t)*(1-smooth(.065,.17,t))
+  if(club.index<2&&type==='Full'){
+    const top=smooth(-.52,-.38,t)*(1-smooth(-.2,-.1,t))
+    p.grip.x+=.055*top
+    p.grip.y+=.05*top
+  }
+  return p
+}
+
+export const playedPose=(r,time,ground,share)=>lengthen(shotPose(r,time,ground),time,r.club,r.type,share)
 
 // At the shorter setting the club starts three frames later
 // and skips the pause at the top. Interpolate the poses so that

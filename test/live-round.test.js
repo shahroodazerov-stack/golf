@@ -146,3 +146,11 @@ test('idle motion is small, repeats for a clock and keeps the hands on the club'
   for(let t=0;t<60;t+=.02)shut+=blinkAt(t)>.5
   assert.ok(shut*.02>1&&shut*.02<6)
 })
+
+test('the caddie keeps the suggested tee shot out of the sea',()=>{
+  for(const ground of ['normal','firm'])for(const wind of ['course','strong'])for(const hole of [6,8,10,18]){
+    const round=new Round(hole,{wind,ground,green:'normal',seed:7})
+    assert.ok(round.safe(round.predicted),`${hole} ${wind} ${ground}: ${round.predicted.lie}`)
+    assert.ok(round.plannedDistance>120)
+  }
+})
