@@ -47,6 +47,7 @@ button:focus-visible{outline:2px solid #5dd9ff;outline-offset:3px}
 #bag{width:12.2em;display:grid;grid-template-columns:4.54em 1fr;grid-template-rows:4.5em 2.29em 2.1em;gap:.12em}
 #bag>*,#distance,#help,#feedback div{background:linear-gradient(110deg,#0e131863,#1a2228c4);backdrop-filter:blur(.35em)}
 #bag .ball{background:radial-gradient(circle at 60% 24%,#eef5ff,#98a7b9 30%,#546078 51%,transparent 52%),linear-gradient(#fff4,#0b172885);box-shadow:inset 0 0 .3em #fff3}
+#bag .ball canvas{display:block;width:100%;height:100%;object-fit:cover}
 #bag .range,#distance{display:flex;flex-direction:column;align-items:center;justify-content:space-evenly}
 #lie,#distance{font-size:.8em;font-weight:500}
 #bag #yards,#distance span{font-size:1.64em;font-weight:bold}

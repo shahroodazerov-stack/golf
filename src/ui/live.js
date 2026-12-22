@@ -2,6 +2,7 @@ import { Vector3 } from 'three'
 import { choices } from '../game/settings.js'
 import { MPH, playsLike } from '../game/conditions.js'
 import { FOOT, YARD, clamp } from '../game/physics.js'
+import { drawLie } from './lie-view.js'
 
 // Readings that only live play has: the wind as it blows now, the lie and
 // the stance before the shot, and what the launch monitor saw after it.
@@ -38,6 +39,8 @@ export class LiveHud {
     this.stance=add('section','stance',foot+'<p><b></b><span></span></p>')
     this.report=add('section','report','<h3>Shot data</h3><dl>'+['Ball speed','Launch','Spin','Apex','Carry','Landing','Offline'].map(n=>'<dt>'+n+'</dt><dd></dd>').join('')+'</dl>')
     this.note=add('div','note','')
+    this.lie=document.createElement('canvas')
+    document.querySelector('#bag .ball').append(this.lie)
     this.at=new Vector3()
     this.breeze=new Vector3()
     const form=document.createElement('form')
@@ -68,6 +71,13 @@ export class LiveHud {
   update(r,camera){
     if(!r.day||r.state==='complete'){this.hide();return}
     const aiming=r.address||r.state==='swing'
+    if(aiming){
+      const seed=1+Math.abs(Math.round(r.origin.x*97+r.origin.z*389)),key=[r.hole,r.strokes,r.lie,seed,r.lay?.deep].join()
+      if(this.drawn!==key){
+        this.drawn=key
+        drawLie(this.lie,{lie:r.lie,deep:r.lay?.deep??0,teed:r.teed&&!r.putt,seed})
+      }
+    }
     this.wind.hidden=r.state==='result'&&!!r.scores[r.hole-1]
     if(!this.wind.hidden){
       this.at.copy(r.current)
