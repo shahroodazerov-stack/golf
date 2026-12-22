@@ -545,7 +545,7 @@ export class Hand {
   // elbows. A slide or one-handed carry retains its own palm targets.
   seat(wrist,handle,axis,index,pose,shoulder){
     this.hold=0
-    if(pose.origin||!pose.grasp)return
+    if(pose.origin&&!pose.afoot||!pose.grasp)return
     const putter=index===13
     const offset=this.bone.position.clone().sub(handle).dot(axis)
     const distance=(this.left?-1:1)*.038

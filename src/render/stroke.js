@@ -105,6 +105,53 @@ function ease(p,rest,w){
   return p
 }
 
+// The film joins the address to the swing on a cut, where an elbow may turn.
+// Nothing is cut here, so the arms leave the address as they stood there.
+function drawnAt(r,share,t,ground){
+  const p=strokeAt(r,t,ground),w=1-smooth(0,.2,share)
+  if(!w||!p.bends||r.type==='Putt')return p
+  const rest=strokeAt(r,-1,ground)
+  if(rest.bends)p.bends=p.bends.map((b,i)=>b+((rest.bends[i]??0)-b)*w)
+  if(p.slide&&rest.slide)p.slide=p.slide.map((v,i)=>v+(rest.slide[i]-v)*w)
+  return p
+}
+
+// Lay one whole figure over another. Each may move its arms by hooks of its
+// own, so both have their say.
+const blendHook=(p,q,k,w)=>{
+  const a=p[k],b=q[k]
+  return a||b?(sign,value,...rest)=>{
+    const other=value.clone()
+    a?.call(p,sign,value,...rest)
+    b?.call(q,sign,other,...rest)
+    if(value.isQuaternion)value.slerp(other,w)
+    else value.lerp(other,w)
+  }:undefined
+}
+// A club that hangs from the hand is laid along its shaft.
+const hung=p=>Number(p.carryByShaft??(p.deliveryType&&p.palm?1:0))
+function pass(p,q,w){
+  const carry=hung(p)+(hung(q)-hung(p))*w
+  takeBack(p,q,w,false)
+  for(const k of ['shoulder','palm','pole','hand','wrist'])p[k]=blendHook(p,q,k,w)
+  for(const k of ['release','follow','relaxAmount','leftRelaxAmount','clubRoll','gripOffset','armEase']){
+    if(p[k]!==undefined||q[k]!==undefined)p[k]=(p[k]??0)+((q[k]??0)-(p[k]??0))*w
+  }
+  p.carryByShaft=carry
+  p.relaxed=w>.5?q.relaxed:p.relaxed
+  return p
+}
+
+// When the finish has been held long enough the club comes down.
+export const HELD=2.05
+const letDown=(share,time)=>{
+  const age=time-HELD
+  // From over the shoulder it follows the film all the way. A club that
+  // stopped at the hip goes straight to where the film leaves it.
+  const start=2+2.1*smooth(.86,.5,share)
+  return Math.min(4.4,start+.9*Math.max(0,age))
+}
+
 export class LiveStroke{
   // The clock is the time that the measured pose stands for.
   constructor(){this.clock=t=>t}
@@ -151,7 +198,7 @@ export class LiveStroke{
     if(r.state==='charge'){
       this.clock=t=>t
       const s=setup(r)
-      return strokeAt(s,this.span(s,ground,r.downswing)(r.drawShare),ground)
+      return drawnAt(s,r.drawShare,this.span(s,ground,r.downswing)(r.drawShare),ground)
     }
     if(!r.drawn||r.state==='aim'){
       this.clock=t=>t
@@ -164,10 +211,18 @@ export class LiveStroke{
       // The body turns on to face the target.
       const body=strokeAt(this.after,settle(time,2.2*this.limit),ground)
       for(const k of ['pelvis','hipQ','torsoQ','neckQ','headQ','stance','heel','step'])p[k]=body[k]
+      // A short swing leaves more of the trailing shoe on the ground.
+      const share=sizes[r.type]?.[1](r.power)??1
+      p.heel*=.3+.7*smooth(.2,.9,share)
+      const down=smooth(HELD,HELD+.95,time)
+      if(down&&r.type!=='Splash'&&p.clubQ){
+        const late=strokeAt(this.after,letDown(share,time),ground)
+        if(late.clubQ)pass(p,late,down)
+      }
     }
     const hold=1-smooth(0,.72,1+time/r.windup)
     if(time>=0||hold<=0)return p
-    const rest=strokeAt(this.before,this.held,ground)
+    const rest=drawnAt(this.before,r.drawn.share,this.held,ground)
     if(p.slide)p.slide=p.slide.map((v,i)=>v+(rest.slide[i]-v)*hold)
     return p.clubQ?takeBack(p,rest,hold,false):ease(p,rest,hold)
   }

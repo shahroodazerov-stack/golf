@@ -27,6 +27,8 @@ import { golfBall } from './render/ball.js'
 import { enliven } from './render/life.js'
 import { Swoosh } from './render/swoosh.js'
 import { LiveStroke } from './render/stroke.js'
+import { Footwork } from './render/footwork.js'
+import { Moments } from './render/moments.js'
 import { cameraPose } from './render/director.js'
 import { coast } from './render/coast.js'
 import { foreground } from './render/vegetation.js'
@@ -117,7 +119,7 @@ const input=controls(game)
 let golfer,ground,waves,light,ball,tracer,sandSpray,debris,swoosh,splash,course,flag,shade
 const [asset,fans,rocks]=await Promise.all([loadPlayer(),loadFans(),fetch(import.meta.env.BASE_URL+'assets/outcrop.json').then(r=>r.json()),loadGrove()])
 let crowd,caddie,insert
-const hand=new LiveStroke()
+const hand=new LiveStroke(),feet=new Footwork(),moments=new Moments()
 preloadSkies()
 preloadGround()
 
@@ -199,7 +201,9 @@ function renderView(showOverlay){
   }
   const r=game.replay?.view??round,c=course
   const clip=r.replay?.highlight
-  const player=cameraPose(camera,r)
+  let player=cameraPose(camera,r)
+  const moment=moments.update(r,camera,light.userData.direction)
+  if(moment)player=true
   game.eye?.(camera,c)
   clearSight(game.photo?.on?null:r)
   if(crowd.teeStand){
@@ -226,7 +230,8 @@ function renderView(showOverlay){
   const inShade=openingReaction&&frame<2273
   const afterPitch=frame>=33444&&frame<33656
   const ace=frame>=37694&&frame<37922
-  if(openingReaction)pose=firstReaction(r,frame)
+  if(moment)pose=moment
+  else if(openingReaction)pose=firstReaction(r,frame)
   else if(ace)pose=aceSalute(r,frame)
   else if(frame>=36959&&frame<37222)pose=seventeenthWalk(r,frame)
   else if(finish)pose=finishWalk(r,frame)
@@ -250,6 +255,7 @@ function renderView(showOverlay){
     pose??=playedPose(r,played,height,settled)
     const time=hand.clock(played)
     enliven(pose,r,{live:!r.replay,ball:stroke&&r.ball?r.current:null,root:golfer.root})
+    if(!r.replay&&!moment)feet.update(pose,r,height,2.2)
     golfer.update(r.origin,r.aim,r.club,r.type,time,r.power,height,pose,c)
     swoosh.update(r,golfer,played,height,stroke,camera,hand.clock)
   }else swoosh.mesh.visible=false
@@ -350,7 +356,7 @@ function renderView(showOverlay){
     breeze.set(air.x,air.z).multiplyScalar(.14)
   }
   pipeline.render(scene,camera,{light,dt:step,time:r.time,wind:r.day?breeze:undefined,
-    focus:game.eye?null:portrait?{object:golfer.bones.head,aperture:openingReaction?3.4:afterPitch?4.2:3.8}:player?{object:golfer.bones.torso,aperture:2.8}:null})
+    focus:game.eye?null:portrait||moment?{object:golfer.bones.head,aperture:openingReaction?3.4:afterPitch?4.2:3.8}:player?{object:golfer.bones.torso,aperture:2.8}:null})
 }
 function sunOf(scene){
   return scene.userData.light??=scene.children.find(o=>o.isDirectionalLight)

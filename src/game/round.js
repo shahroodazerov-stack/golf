@@ -205,6 +205,7 @@ export class Round {
     this.lay=this.day&&!this.teed?this.day.settle(last,p,this.lie):null
     this.read=this.day?readLie(this.lay,this.lie,lieFactor[this.lie]??1):null
     this.dropped=null
+    this.moment=null
     this.transition=undefined
     this.ball=null
     this.fast=false
@@ -583,7 +584,24 @@ export class Round {
       this.scores[this.hole-1]=this.strokes
       this.events.push({type:'score',delta:this.strokes-this.course.par})
     }
+    this.moment=this.day?this.feeling():null
   }
+
+  // How the player takes it: a fist, a wave, a rueful look or nothing.
+  feeling(){
+    const {putt,distance}=this
+    if(this.ball.phase==='holed'){
+      const under=this.course.par-this.strokes
+      if(under<0)return 'rue'
+      return !putt||distance>6||under>0&&distance>1.2?'fist':'wave'
+    }
+    if(this.ball.phase==='penalty'||this.scores[this.hole-1])return 'rue'
+    // A putt that short was meant to go in.
+    return putt&&distance<2.6?'rue':null
+  }
+
+  // How long the result stays up before play moves on by itself.
+  get pause(){return this.scores[this.hole-1]?4.5:this.moment?4.2:2}
 
   advance() {
     if(this.state==='complete'){
@@ -630,6 +648,6 @@ export class Round {
       }
       for(const e of this.ball.events.splice(0))this.events.push(e)
       if(this.ball.done)this.finish()
-    }else if(this.state==='result'&&this.elapsed>(this.scores[this.hole-1]?4.5:2))this.advance()
+    }else if(this.state==='result'&&this.elapsed>this.pause)this.advance()
   }
 }

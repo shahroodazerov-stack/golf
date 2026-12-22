@@ -44,7 +44,7 @@ function upper(side,caddie){
     return [x,y,z,.76+.24*sin(u*PI)]
   },true)
   const leather=hide(new T.MeshStandardMaterial({
-    color:caddie?0x26272b:0x16171b,roughness:.42,vertexColors:true
+    color:caddie?0x29272a:0x1b1917,roughness:.47,vertexColors:true
   }),'golfer-shoe',{size:.09,depth:.5,shade:`
     float q=(rest.z+.081)/.285;
     float panel=abs(cut.x-.5);

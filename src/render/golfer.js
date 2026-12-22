@@ -9,6 +9,7 @@ import { iron } from './iron.js'
 import { putter } from './putter.js'
 import { Hand, handMaterial } from './hands.js'
 import { shoes, plantFoot } from './footwear.js'
+import { footAt } from './footwork.js'
 import { underCanopy } from './shade.js'
 import { hangShirt, tailor, shoulderTargets } from './tailor.js'
 import { swingPose, jointBetween } from './swing.js'
@@ -410,15 +411,11 @@ export class Golfer {
       const hip=from('pelvis',thigh)
       const lift=left?0:heel
       // Pivot about the ball of the trailing foot, keeping its toe planted.
-      const yaw=sign*.125
-      const footQ=new T.Quaternion().setFromEuler(new T.Euler(1.34*lift,yaw+lift*1.5,0,'YXZ'))
-      const toe=V(0,-.075,.207)
-      const ankle=V(sign*stance,.078,.03).add(toe.clone().applyAxisAngle(up,yaw))
-        .sub(toe.applyQuaternion(footQ))
+      const {ankle,rotation:footQ}=footAt(sign,stance,lift)
       const restY=ankle.y
       pose.step?.(sign,ankle,footQ)
-      if(course)plantFoot(course,this.root,ankle,footQ,this.contacts[side],lift,ankle.y>restY)
-      const knee=jointBetween(hip,ankle,V(sign*.12+heel*2.9,0,1-heel*.87),.439,.464,pose.bends?.[left?2:3])
+      if(course)plantFoot(course,this.root,ankle,footQ,this.contacts[side],lift,pose.afoot||ankle.y>restY)
+      const knee=jointBetween(hip,ankle,V(sign*.12+heel*2.9,0,1-heel*.87),.439,.464,pose.bends?.[left?2:3],pose.kneeEase)
       place(foot,ankle,footQ)
       segment(thigh,shin,hip,knee,pivot)
       segment(shin,foot,knee,ankle)

@@ -207,6 +207,9 @@ const surface=/* glsl */`
     float lit=smoothstep(.6,-.2,dot(hit,axis)/r)*(1.-smoothstep(reach*.8,reach*1.2+.004,deep));
     vec3 inside=mix(vec3(.075,.052,.034),vec3(.66,.67,.66),lining);
     if(deep>.106)inside=vec3(.03);
+    // Little of the blue sky gets this far. Most of the light has come off
+    // the turf at the rim and the bright side of the wall.
+    inside*=mix(vec3(1.),vec3(1.38,1.06,.6),smoothstep(.004,.05,deep));
     float inCup=1.-smoothstep(.0525,.0555,hole);
     g.albedo=mix(g.albedo*mix(.75,1.,smoothstep(.0545,.0585,hole)),inside,inCup);
     sun=mix(sun,sun*lit,inCup);
