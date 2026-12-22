@@ -5,6 +5,7 @@ import { RADIUS } from '../game/physics.js'
 import { mesh } from './common.js'
 import { greenGrid, groundCode, groundUniforms, turfLight } from './ground.js'
 import { GroundLight } from './shade.js'
+import { behindCliff } from './cliff.js'
 
 export function surfaceMesh(course) {
   // Dense samples across sand lips, tee boxes and the putting surface.
@@ -15,10 +16,19 @@ export function surfaceMesh(course) {
   // The ninth survey looks obliquely across the woods beyond the stand.
   // Carry that inland slope past the far corner of the water plane.
   if(course.number===9)for(let x=-697;x< -187;x+=17)cols.push(x)
+  // A cliff needs its rim where the turf ends, even far from play.
+  const rim=new Set()
+  if(course.coast)for(let x=-168;x<=168;x+=6)for(let d=-60;d<course.length+110;d+=8){
+    const at=course.center(Math.min(d,course.length))+x
+    if(Math.abs(course.shore(at,d))<5&&course.height(at,-d)>course.sea+3){
+      for(let k=-1;k<2;k++)rim.add(Math.round(x/6)+k)
+      break
+    }
+  }
   for(let x=-187;x<189;){
     cols.push(x)
     const dense=Math.abs(x)<9||sixth&&x>-34&&x<-11||course.number===3&&x>34&&x<47
-    x+=dense?.34:Math.abs(x)<34?.52:Math.abs(x)<68?1.35:6
+    x+=dense?.34:Math.abs(x)<34?.52:Math.abs(x)<68||rim.has(Math.round(x/6))?1.35:6
   }
   for(let d=-93;d<course.length+(course.number===9?198:138);){
     if(eighth&&d>=241.8&&d<242.8){
@@ -58,6 +68,7 @@ export function surfaceMesh(course) {
       cut[i*4+2]=Math.min(2.1,course.sand(x,d))
       cut[i*4+3]=Math.abs(x-course.path(d))-course.pathRadius(d)+Math.max(0,d-course.length+29)
       coast[i*2]=course.shore(x,d)
+      xyz[i*3+1]=behindCliff(course,x,d,xyz[i*3+1],coast[i*2])
       coast[i*2+1]=course.teeEdge(x,d)
       // Across and along the hole, for the mower.
       lane[i*2]=cols[j]

@@ -45,7 +45,7 @@ export function boulder(seed,detail=2){
   return geometry
 }
 
-const triplanar=/* glsl */`
+export const triplanar=/* glsl */`
   vec4 stoneFace(sampler2D map,vec3 at,vec3 up){
     vec3 w=pow(abs(up),vec3(4.));
     w/=w.x+w.y+w.z;

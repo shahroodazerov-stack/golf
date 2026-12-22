@@ -5,9 +5,11 @@ import { random } from '../game/course.js'
 import { mesh, texture } from './common.js'
 import { boulder, fractal, headland, ridgeTrees, weathered } from './stone.js'
 import { plant } from './trees.js'
+import { cliffs } from './cliff.js'
 
 export function coast(scene,c,model){
   if(!c.coast)return
+  cliffs(scene,c)
   if(c.number===4||c.number===5||c.number===9||c.number===10){cove(scene,c);bluffGrass(scene,c)}
   if(c.number===7||c.number===8)bluffGrass(scene,c)
   const rng=random(332*c.number)
