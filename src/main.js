@@ -11,7 +11,7 @@ import { terrain, shadeMap } from './render/terrain.js'
 import { lighting, forest, ocean } from './render/landscape.js'
 import { courseLight, onPeninsulaTee, teeAdaptation } from './render/shadows.js'
 import { PinFlag } from './render/flag.js'
-import { mesh,disposeScene } from './render/common.js'
+import { disposeScene } from './render/common.js'
 import { loadPlayer, Golfer } from './render/golfer.js'
 import { walkIn, fourthWalk, seventeenthWalk, eighthWalk, handoff, Caddie } from './render/opening.js'
 import { swingPose, shotPose, woodAddress } from './render/swing.js'
@@ -22,17 +22,26 @@ import { eagleWalk } from './render/highlight.js'
 import { Tracer } from './render/guide.js'
 import { WaterImpact } from './render/water-impact.js'
 import { SandSpray } from './render/sand.js'
+import { Debris } from './render/debris.js'
+import { golfBall } from './render/ball.js'
+import { enliven } from './render/life.js'
+import { Swoosh } from './render/swoosh.js'
 import { cameraPose } from './render/director.js'
 import { coast } from './render/coast.js'
 import { foreground } from './render/vegetation.js'
 import { gallery,galleryReaction,loadFans } from './render/gallery.js'
 import { Pipeline } from './render/pipeline.js'
 import { preloadSkies, sunlight } from './render/sky.js'
-import { loadGrove, raise } from './render/trees.js'
+import { loadGrove, raise, solids } from './render/trees.js'
 import { World, preloadGround } from './render/world.js'
 import { Dissolve } from './render/dissolve.js'
 import { Sound } from './audio/sound.js'
 import { HUD } from './ui/hud.js'
+import { LiveHud } from './ui/live.js'
+import { Grove } from './game/grove.js'
+import { loadSettings, saveSettings, loadRound, saveRound, recordBest, skills } from './game/settings.js'
+import { PhotoMode } from './render/photo.js'
+import { Governor } from './render/governor.js'
 
 const params=new URLSearchParams(location.search)
 // The pipeline resolves its own multisampled surface before the last pass.
@@ -41,8 +50,17 @@ renderer.info.autoReset=true
 renderer.shadowMap.enabled=true
 renderer.shadowMap.type=T.PCFShadowMap
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(36,16/9,.04,3000)
-const round=new Round(clamp(Math.round(+params.get('hole'))||1,1,18))
-const pipeline=new Pipeline(renderer,params.get('quality')??'high')
+const settings=loadSettings()
+const playback=params.has('replay') || (params.has('frame') && (+params.get('hole')||1)===1)
+// A round played live has its own weather. The recorded one keeps its own.
+const weather=()=>({wind:settings.wind,ground:settings.ground,green:settings.green,seed:Number(params.get('seed'))||1+Math.floor(Math.random()*1e6)})
+const round=new Round(clamp(Math.round(+params.get('hole'))||1,1,18),playback||params.has('frame')?null:weather())
+const saved=!playback&&!params.has('hole')&&!params.has('frame')?loadRound():null
+if(saved)round.restore(saved)
+const quality=params.get('quality')??(settings.quality==='auto'?'high':settings.quality)
+const pipeline=new Pipeline(renderer,quality)
+// Auto follows the machine. Stills and named tiers stay as they are.
+const governor=settings.quality==='auto'&&!params.has('quality')&&!params.has('still')?new Governor():null
 const hud=new HUD()
 const sound=new Sound()
 const game={round,scene,camera,renderer,pipeline,hud,sound,help:false,draw,
@@ -60,7 +78,27 @@ const game={round,scene,camera,renderer,pipeline,hud,sound,help:false,draw,
     if(this.help && round.state==='charge')round.setState('aim')
   }
 }
-const playback=params.has('replay') || (params.has('frame') && round.hole===1)
+if(!playback){
+  game.settings=settings
+  game.photo=new PhotoMode(game)
+  game.live=new LiveHud(settings,{
+    change(key,value){
+      settings[key]=value
+      saveSettings(settings)
+      if(key==='quality'&&!params.has('quality')){keep();location.reload();return}
+      if(key!=='skill'&&key!=='quality'&&round.day)round.setConditions({...round.conditions,[key]:value})
+      keep()
+      draw()
+    },
+    restart(){
+      saveRound(null)
+      location.href=location.pathname
+    }
+  })
+}
+function keep(){
+  if(!playback&&!params.has('hole')&&!params.has('frame'))saveRound(round.save())
+}
 if(playback){
   game.replay=new Replay(round)
   game.dissolve=new Dissolve(renderer.domElement)
@@ -75,7 +113,7 @@ if(playback){
   }
 }
 const input=controls(game)
-let golfer,ground,waves,light,ball,tracer,sandSpray,splash,course,flag,shade
+let golfer,ground,waves,light,ball,tracer,sandSpray,debris,swoosh,splash,course,flag,shade
 const [asset,fans,rocks]=await Promise.all([loadPlayer(),loadFans(),fetch(import.meta.env.BASE_URL+'assets/outcrop.json').then(r=>r.json()),loadGrove()])
 let crowd,caddie,insert
 preloadSkies()
@@ -102,20 +140,21 @@ function build(){
   ground=terrain(scene,c,shade)
   waves=ocean(scene,c,light.userData.direction)
   coast(scene,c,rocks)
-  raise(scene)
+  const stand=raise(scene)
+  if(round.day)round.plant(stand&&solids?new Grove(solids,stand.trees):null)
   tracer=new Tracer(scene)
   sandSpray=new SandSpray(scene)
+  debris=new Debris(scene)
+  swoosh=new Swoosh(scene)
   splash=undefined
-  // The turf traces the shade of the ball itself.
-  ball=mesh(scene,new T.SphereGeometry(RADIUS,32,20),0xfffef9)
-  ball.castShadow=false
+  ball=golfBall(scene)
 
   flag=new PinFlag(scene,c)
   Object.assign(game,{golfer,c})
 }
 
 function resize(){
-  renderer.setPixelRatio(Math.min(devicePixelRatio,1.65,2160/innerWidth))
+  renderer.setPixelRatio(Math.min(devicePixelRatio,pipeline.tier.ratio,2160/innerWidth))
   renderer.setSize(innerWidth,innerHeight)
   camera.aspect=innerWidth/innerHeight
   camera.updateProjectionMatrix()
@@ -134,6 +173,7 @@ function draw(){
   renderView(true)
 }
 
+const staff=new T.Vector3(),air=new T.Vector3(),breeze=new T.Vector2()
 function renderView(showOverlay){
   const cue=broadcastAt(round.replay?.frame)
   if(insert && insert.name!==cue?.name){
@@ -151,7 +191,10 @@ function renderView(showOverlay){
     pipeline.render(insert.scene,camera,{light:sunOf(insert.scene),dt:step,time:round.time,haze:insert.scene.userData.haze??1,automatic:insert.name==='club'?.4:1})
     return
   }
-  if(course!==round.course)build()
+  if(course!==round.course){
+    build()
+    governor?.hold()
+  }
   const r=game.replay?.view??round,c=course
   const clip=r.replay?.highlight
   const player=cameraPose(camera,r)
@@ -197,9 +240,12 @@ function renderView(showOverlay){
   else if(frame>=8312&&frame<8486)pose=fourthWalk(r,frame)
   const time=r.swingTime+(r.type==='Splash'&&r.state==='result'?r.elapsed:0)
   if(player){
+    const stroke=!pose
     pose??=shotPose(r,time,height)
+    enliven(pose,r,{live:!r.replay,ball:stroke&&r.ball?r.current:null,root:golfer.root})
     golfer.update(r.origin,r.aim,r.club,r.type,time,r.power,height,pose,c)
-  }
+    swoosh.update(r,golfer,time,height,stroke,camera)
+  }else swoosh.mesh.visible=false
   courseLight(light,r,cue,player)
   if(c.number===1){
     if(openingReaction){
@@ -246,6 +292,7 @@ function renderView(showOverlay){
   }
   sunlight(light)
   ball.position.copy(r.current)
+  ball.userData.roll(r)
   const wet=r.ball?.phase==='penalty'&&r.ball.lie==='Water'
   ball.visible=!wet&&!exchange&&!openingReaction&&r.ball?.phase!=='holed'
   if(wet)splash??=new WaterImpact(scene)
@@ -264,9 +311,10 @@ function renderView(showOverlay){
   const grid=r.address&&(r.scout&&r.distance<225||r.distance<28)
   const windingUp=r.state==='swing'&&r.distance<28
   ground.gridForward.value.set(c.pin.x-r.origin.x,c.pin.z-r.origin.z).normalize()
-  ground.showGrid.value=!readGreen?0:grid?1:windingUp?clamp(-30*r.swingTime,0,1):0
+  const helped=!r.day||skills[settings.skill].help
+  ground.showGrid.value=!readGreen||!helped?0:grid?1:windingUp?clamp(-30*r.swingTime,0,1):0
   ground.clock.value=r.time
-  flag.update(r.time,!openingReaction&&!exchange&&!r.putt&&cue?.name!=='bluff'&&cue?.name!=='lastGreen'&&(clip?.scene!=='walk'||clip.reverse),c.number===1&&r.type==='Chip')
+  flag.update(r.time,!openingReaction&&!exchange&&!r.putt&&cue?.name!=='bluff'&&cue?.name!=='lastGreen'&&(clip?.scene!=='walk'||clip.reverse),c.number===1&&r.type==='Chip'&&!r.day,r.day?.at(staff.copy(c.pin).setY(c.pin.y+2.2),r.time,air))
   ground.pinShade.value=Number(flag.root.visible)
   if(flag.root.visible)flag.tip(ground.fly.value)
   if(waves)waves.value=r.time
@@ -274,11 +322,18 @@ function renderView(showOverlay){
   crowd.cheer.target.value.copy(r.current)
   crowd.cheer.value=ace||clip?.scene==='walk'?1:galleryReaction(r)
   tracer.update(r,camera)
+  if(r.day&&(r.state==='swing'||r.address&&!helped))tracer.mesh.visible=false
   sandSpray.update(r,renderer.domElement.height)
+  debris.update(r,camera,renderer.domElement.height,ground.scars.value)
   if(exchange||cue?.name||frame>=15739&&frame<16053||clip&&!r.ball)tracer.mesh.visible=false
   if(showOverlay)hud.update(r,camera,cue)
+  if(showOverlay)game.live?.update(r,camera)
   const portrait=openingReaction||afterPitch||ace
-  pipeline.render(scene,camera,{light,dt:step,time:r.time,
+  if(r.day){
+    r.day.at(staff.copy(r.current).setY(r.current.y+1),r.time,air)
+    breeze.set(air.x,air.z).multiplyScalar(.14)
+  }
+  pipeline.render(scene,camera,{light,dt:step,time:r.time,wind:r.day?breeze:undefined,
     focus:game.eye?null:portrait?{object:golfer.bones.head,aperture:openingReaction?3.4:afterPitch?4.2:3.8}:player?{object:golfer.bones.torso,aperture:2.8}:null})
 }
 function sunOf(scene){
@@ -287,16 +342,33 @@ function sunOf(scene){
 
 // Seconds since the last presented frame. Undefined for a seek or a still,
 // which must not carry motion or exposure over from an unrelated view.
-let last,step
+let last,step,stage
 function animate(now) {
-  const dt=last?Math.min(.25,(now-last)/1000):0
+  const span=last?now-last:0,dt=Math.min(.25,span/1000)
   last=now
   step=game.replay?.paused?undefined:dt
-  if(game.help)return
+  if(game.help){
+    governor?.hold()
+    return
+  }
+  const change=governor?.sample(span)
+  if(change)pipeline.adapt(change)
   if(game.replay)game.replay.tick(dt)
   else {
-    round.tick(dt)
+    if(!game.photo.on)round.tick(dt)
     input(dt,now)
+    for(const event of round.events){
+      game.live.announce(event,round.time)
+      if(event.type==='hit'||event.type==='hole'||event.type==='score')keep()
+    }
+    if(round.state!==stage){
+      stage=round.state
+      if(stage==='aim')keep()
+      if(stage==='complete'){
+        saveRound(null)
+        round.best=recordBest(round.score)
+      }
+    }
   }
   game.syncSound()
   sound.tick(round)

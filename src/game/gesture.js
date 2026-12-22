@@ -34,6 +34,49 @@ export class AimDrag {
   }
 }
 
+// A swing drawn on the meter. Pull down to take the club back, then push up
+// through the start. The top of the stroke sets the power, its speed the
+// tempo, and any sideways drift opens the path. Positions are in units of
+// the dial's radius. Times are in seconds, taken from the input device.
+export class SwingStick {
+  constructor(event,radius){
+    this.id=event.pointerId
+    this.radius=radius
+    this.x=event.clientX
+    this.y=event.clientY
+    this.depth=0
+    this.top=null
+    this.drawn=false
+  }
+
+  // Returns the finished stroke once the pointer passes the start.
+  move(event){
+    if(event.pointerId!==this.id)return null
+    const x=(event.clientX-this.x)/this.radius,y=(event.clientY-this.y)/this.radius
+    const time=event.timeStamp/1000
+    if(!this.drawn){
+      if(y<.09)return null
+      this.drawn=true
+    }
+    if(!this.top||y>=this.top.y-.015){
+      // Resting at the top keeps the clock waiting.
+      if(!this.top||y>this.top.y)this.top={x,y,time}
+      else this.top.time=time
+      this.depth=clamp(y/1.55,0,1.075)
+      return null
+    }
+    if(y>.04)return null
+    const rise=this.top.y-y,drift=x-this.top.x
+    if(rise<.2)return null
+    const tempo=clamp((time-this.top.time)/(.15+.09*Math.sqrt(this.top.y)),.2,4)
+    // A straight stroke passes within a finger's width of the start.
+    const degrees=v=>Math.sign(v)*Math.max(0,Math.abs(v)-1.6)
+    const path=degrees(Math.atan2(drift,rise)*180/Math.PI)
+    const face=degrees(Math.atan2(x,this.top.y+.35)*180/Math.PI)*.5
+    return {tempo,path:clamp(path*.62,-18,18),face:clamp(face,-12,12)}
+  }
+}
+
 // Only the key or pointer that started a charge may release it. Measure
 // the interval at the device, including events between rendered frames.
 export class SwingPress {

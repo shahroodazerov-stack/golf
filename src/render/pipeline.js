@@ -420,6 +420,16 @@ export class Pipeline{
     this.black.needsUpdate=true
   }
 
+  // Trade detail for time while running. The shaders stay as compiled.
+  adapt({scale,samples,occlusion,shafts,grass,canopy}){
+    const base=this.base??=this.tier
+    this.tier={...base,scale:base.scale*scale,samples:Math.min(base.samples,samples),
+      occlusion:Math.min(base.occlusion,occlusion),shafts:shafts?base.shafts:0}
+    this.world.samples=canopy
+    this.world.field.thin(grass)
+    this.releaseTargets()
+  }
+
   pass(fragmentShader,uniforms,defines={}){
     const material=new T.ShaderMaterial({uniforms,defines,vertexShader:quad,fragmentShader,depthTest:false,depthWrite:false,toneMapped:false})
     this.passes.push(material)
@@ -465,6 +475,7 @@ export class Pipeline{
       target?.depthTexture?.dispose()
       target?.dispose()
     }
+    this.ao=this.aoSmooth=this.shaft=null
     this.width=0
   }
 

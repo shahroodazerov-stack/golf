@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { random } from '../game/course.js'
 import { turfLight } from './ground.js'
+import { SCARS } from './debris.js'
 
 // Single blades of grass around the lens. The ground is drawn once from
 // above into a small map (height, blade length, colour, sunlight) and three
@@ -57,6 +58,7 @@ const vertexHead=/* glsl */`
   uniform float clock,pixel;
   uniform vec3 ball;
   uniform vec2 breeze;
+  uniform vec4 scars[${SCARS}];
   varying vec3 vTone;
   varying vec4 vLeaf;
   varying vec3 vAt;
@@ -90,6 +92,17 @@ const vertexBody=/* glsl */`
     // Give way to the ball, then lean back over it.
     float aside=distance(spot,ball.xz);
     tall*=mix(1.,smoothstep(.012,.062,aside),step(abs(stand.y-ball.y),.09));
+    // Nothing stands in a divot or under a pitch mark.
+    for(int i=0;i<${SCARS};i++){
+      vec4 s=scars[i];
+      vec2 d=spot-s.xy;
+      if(s.w<0.)tall*=smoothstep(.6,1.2,length(d)/-s.w);
+      else if(s.w>0.){
+        vec2 along=vec2(sin(s.z),-cos(s.z));
+        float u=dot(d,along)/s.w;
+        tall*=1.-step(-.05,u)*step(u,1.04)*(1.-smoothstep(.019,.03,abs(dot(d,vec2(-along.y,along.x)))));
+      }
+    }
     if(tall>.0013){
       float a=dice.y*6.2831853,wide=mix(.00105,.0036,smoothstep(.004,.06,shape.y))*(.7+.6*dice.z);
       wide=max(wide*ring.y,range*pixel*.72)*step(shape.y*.02,tall);
@@ -130,7 +143,7 @@ export class GrassField{
     this.uniforms={
       fieldTone:{value:this.target.textures[0]},fieldForm:{value:this.target.textures[1]},fieldFit:{value:new T.Vector4()},
       clock:{value:0},pixel:{value:.001},ball:{value:new T.Vector3()},breeze:{value:new T.Vector2(.3,.2)},
-      lightDir:{value:new T.Vector3()}
+      lightDir:{value:new T.Vector3()},scars:{value:Array.from({length:SCARS},()=>new T.Vector4(0,0,0,0))}
     }
     this.frustum=new T.Frustum()
     this.projection=new T.Matrix4()
@@ -185,7 +198,15 @@ export class GrassField{
     mesh.receiveShadow=true
     mesh.renderOrder=2
     this.group.add(mesh)
-    return {spec,geometry,cells,mesh}
+    return {spec,geometry,cells,mesh,own,blades,thick}
+  }
+
+  // Plant a share of the blades. The rest grow a little wider to cover.
+  thin(share){
+    for(const {spec,geometry,own,blades,thick} of this.rings??[]){
+      geometry.setDrawRange(0,Math.round(blades*thick*share)*geometry.userData.perBlade)
+      own.ring.value.y=spec.width/Math.sqrt(thick*share)
+    }
   }
 
   // Draw the ground from above in terms of what grows on it.
@@ -250,6 +271,7 @@ export class GrassField{
     u.clock.value=time
     u.pixel.value=2*Math.tan(camera.fov*Math.PI/360)/height
     u.ball.value.copy(ball)
+    u.scars.value=ground.state.scars.value
     u.lightDir.value.copy(direction)
     if(wind)u.breeze.value.copy(wind)
     this.projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)

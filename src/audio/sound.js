@@ -159,6 +159,9 @@ export class Sound {
           break
         case 'lip':this.play('putt',.36,0,.79);break
         case 'splash':this.play('splash',.86);break
+        case 'leaves':this.play('leaves',.25+.6*clamp(event.speed/35),0,variation);break
+        case 'wood':this.play('wood-hit',.3+.8*clamp(event.speed/40),0,variation);break
+        case 'stick':this.play('stick',.3+.7*clamp(event.speed/9),0,variation);break
       }
     }
   }

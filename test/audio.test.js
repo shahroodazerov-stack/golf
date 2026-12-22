@@ -7,7 +7,7 @@ import { Round } from '../src/game/round.js'
 const level=x=>Math.sqrt(x.reduce((sum,v)=>sum+v*v,0)/x.length)
 
 test('procedural sound is finite stereo PCM with a low ambient floor and sharp transients',()=>{
-  for(const name of ['wind','coast','wood','iron','driver','putt','cup','swing','gallery','splash','bounce']){
+  for(const name of ['wind','coast','wood','iron','driver','putt','cup','swing','gallery','splash','bounce','leaves','wood-hit','stick']){
     const [left,right]=synthesize(name)
     assert.equal(left.length,right.length)
     assert.notDeepEqual(left,right,name)

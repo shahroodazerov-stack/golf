@@ -1,6 +1,7 @@
 import { Vector3 } from 'three'
 import { Course, scorecard } from './course.js'
-import { BallFlight, CHECK_LOFT, clubs, launch, simulate, clamp, FOOT, YARD, DT, RADIUS } from './physics.js'
+import { Day, readLie, relief, stance, strike } from './conditions.js'
+import { BallFlight, CHECK_LOFT, clubs, launch, simulate, clamp, smooth, FOOT, YARD, DT, RADIUS } from './physics.js'
 
 export const formatScore = n=>n>0?'+'+n:n<0?String(n):'E'
 export const scoreName = n=>['Albatross','Eagle','Birdie','Par','Bogey','Double Bogey','Triple Bogey'][n+3]??formatScore(n)
@@ -28,6 +29,9 @@ export const uphillFiveLoft=1.44960907
 export const lowWedgeLoft=-10.055258626442
 export const lowNineLoft=-7.3650376122
 const lieFactor={'Tee Box':1,Fairway:1,'Light Rough':.93,Rough:.78,Fringe:.97,Green:1,Bunker:.72,Path:1}
+// The club leaves the ball 25 frames before it returns, and is at the top
+// of the swing 18 of them later.
+const WINDUP=(CONTACT-473)/30,DRAW=.6
 const horizontal=(p,q)=>Math.hypot(q.x-p.x,q.z-p.z)
 const bearing=(p,q)=>Math.atan2(q.x-p.x,p.z-q.z)
 const forecastInputs=['course','club','type','lie','aim','power','face','path','shape','loft','profileLoft']
@@ -85,7 +89,10 @@ function approachPower(goal,rollout){
 }
 
 export class Round {
-  constructor(hole=1) {
+  // A live round adds weather, lies and obstacles. Left out, every shot
+  // flies the same way each time.
+  constructor(hole=1,conditions=null) {
+    this.conditions=conditions
     this.scores=[]
     this.time=0
     this.events=[]
@@ -96,6 +103,7 @@ export class Round {
 
   load(hole) {
     this.course=new Course(hole)
+    this.day=this.conditions?new Day(this.course,this.conditions):null
     this.strokes=0
     this.origin=this.course.tee.clone()
     this.prepare()
@@ -115,7 +123,7 @@ export class Round {
     if(this.putt)p.y=this.course.height(p.x,p.z)+RADIUS
     return p
   }
-  get releaseFactor(){return this.state==='charge'&&this.elapsed>=.2 ? clamp(this.charge,.06,1.075) : 1}
+  get releaseFactor(){return this.state==='charge'&&(this.stick||this.elapsed>=.2) ? clamp(this.charge,.06,1.075) : 1}
   get releasePower(){return clamp(this.power*this.releaseFactor,.001,1.075)}
   get range(){
     if(this.type==='Chip')return 13*YARD
@@ -126,6 +134,8 @@ export class Round {
   get swingTime(){
     if(this.state==='swing')return this.elapsed-this.windup
     if(this.state==='flight'||this.state==='result')return this.ball.time
+    // In live play the club follows the hand on the meter to the top.
+    if(this.day&&this.state==='charge')return DRAW*clamp(this.charge)-WINDUP
     return -1
   }
   get resultName(){return this.strokes===1?'Hole in One':scoreName(this.strokes-this.course.par)}
@@ -137,9 +147,55 @@ export class Round {
     this.elapsed=0
   }
 
+  // Change the weather, and look at the shot again.
+  setConditions(conditions){
+    const grove=this.day?.grove
+    this.conditions=conditions
+    this.day=conditions?new Day(this.course,{...conditions,grove}):null
+    if(this.state!=='aim')return
+    this.read=this.day?readLie(this.lay,this.lie,lieFactor[this.lie]??1):null
+    this.suggest()
+  }
+
+  save(){
+    if(!this.day||this.state==='complete')return null
+    // Once a ball is in the air the stroke counts. Come back to its result.
+    const {hole,strokes,scores,history,conditions,lay}=this
+    const p=this.origin
+    return {hole,strokes,scores:[...scores],history,conditions,lay,origin:[p.x,p.y,p.z]}
+  }
+
+  restore({hole,strokes,scores,history,conditions,lay,origin}){
+    this.conditions=conditions
+    this.scores=[...scores]
+    this.history=[...history]
+    this.load(hole)
+    if(!strokes)return
+    this.strokes=strokes
+    this.origin.fromArray(origin)
+    this.prepare()
+    if(lay&&this.lay){
+      this.lay=lay
+      this.read=readLie(lay,this.lie,lieFactor[this.lie]??1)
+      this.suggest()
+    }
+  }
+
+  // The trees are known once the hole has been drawn.
+  plant(grove){
+    if(!this.day)return
+    this.day.grove=grove
+    if(this.state==='aim')this.suggest()
+  }
+
   prepare() {
     const c=this.course,p=this.origin
+    const last=this.ball
     this.lie=c.surface(p.x,p.z)
+    this.lay=this.day&&!this.teed?this.day.settle(last,p,this.lie):null
+    this.read=this.day?readLie(this.lay,this.lie,lieFactor[this.lie]??1):null
+    this.dropped=null
+    this.transition=undefined
     this.ball=null
     this.fast=false
     this.scout=false
@@ -166,6 +222,12 @@ export class Round {
     if(this.hole===6&&this.lie==='Fairway'&&index===5&&c.pin.y-p.y>15)index=4
     // Lay up below the uphill green with the second three-wood.
     if(this.hole===14&&this.lie==='Fairway'&&yards>260&&yards<320)index=1
+    // Nobody hits a wood out of deep grass, or a long club off a buried ball.
+    if(this.day&&!this.teed&&this.type==='Full'){
+      const deep=this.lay?.deep??0
+      if(this.lie==='Rough'||this.lie==='Bunker')index=Math.max(index,deep>.7?7:deep>.45?5:4)
+      else index=Math.max(index,this.lie==='Light Rough'?2:1)
+    }
     if(this.type!=='Full')index=this.putt?13:12
     this.club=clubs[Math.max(0,index)]
     // The opening three-wood starts left of its landing line and fades
@@ -191,7 +253,7 @@ export class Round {
     for(let i=start.index+1;i<clubs.length-1;i++){
       this.club=clubs[i]
       this.selectProfile()
-      const shot=simulate(this.origin,this.shot(1),this.course)
+      const shot=simulate(this.origin,this.shot(1),this.course,{day:this.day})
       if(shot.carry<minimum||shot.phase==='penalty')continue
       const distance=shot.position.distanceTo(this.course.pin)
       if(distance<miss){
@@ -239,11 +301,17 @@ export class Round {
     else this.aim=bearing(this.origin,point)
   }
 
-  shot(power=this.power,face=this.face,path=this.path) {
-    return launch({
+  // Grade under the feet along the line of play.
+  get slope(){
+    return this.teed?null:stance(this.course,this.origin,this.aim)
+  }
+
+  shot(power=this.power,face=this.face,path=this.path,dice) {
+    const shot=launch({
       aim:this.aim,club:this.club,type:this.type,power,face,path,
       loft:this.loft,profileLoft:this.profileLoft,shape:this.shape,lie: this.putt?1:lieFactor[this.lie]||1,wind:this.course.wind
     })
+    return this.day?strike(shot,{slope:this.slope,read:this.read,dice}):shot
   }
 
   suggest(automatic=false) {
@@ -259,7 +327,7 @@ export class Round {
       // 18 cm past the pin if it misses. Capture and lip contact belong
       // in the final forecast, where they cannot bias the power search.
       const goal=this.distance
-      const rollout=power=>simulate(this.origin,this.shot(power),this.course,{cup:false})
+      const rollout=power=>simulate(this.origin,this.shot(power),this.course,{cup:false,day:this.day})
       if(this.putt)this.power=puttPower(goal+.18,this.range,p=>rollout(p).distance)
       else{
         let plan=approachPower(goal,rollout)
@@ -278,20 +346,29 @@ export class Round {
     this.predict()
   }
 
-  predict(){
+  // The ball as it will really be struck, gusts and lie included. The dice
+  // depend only on the shot, so asking twice gives the same flight.
+  strike(clock){
+    if(!this.day)return new BallFlight(this.origin,this.shot(),this.course)
+    const dice=this.day.dice(this.origin.x,this.origin.z,this.power,this.aim,clock)
+    return new BallFlight(this.origin,this.shot(this.power,this.face,this.path,dice),this.course,
+      {day:this.day,clock,dice,stick:!this.putt})
+  }
+
+  predict(ball=new BallFlight(this.origin,this.shot(),this.course,{day:this.day}),plan=true){
     this.forecast=forecastInputs.map(key=>this[key])
-    const ball=new BallFlight(this.origin,this.shot(),this.course)
     this.line=[this.origin.clone()]
     while(!ball.done){
       for(let i=0;i<12&&!ball.done;i++)ball.step()
       this.line.push(ball.position.clone())
     }
     this.predicted=ball
+    if(!plan)return
     if(this.putt){
       // Read the speed as free rollout. Catching the rim mustn't make
       // the aim marker jump back to the cup or expose the break.
       this.plannedDistance=ball.crossedCup ?
-        simulate(this.origin,this.shot(),this.course,{cup:false}).distance : ball.distance
+        simulate(this.origin,this.shot(),this.course,{cup:false,day:this.day}).distance : ball.distance
       this.targetPoint=this.aimPoint
     }else{
       this.targetPoint=ball.landing??ball.position
@@ -332,12 +409,30 @@ export class Round {
     if(this.state!=='aim')return
     this.scout=false
     this.charge=0
+    this.stick=false
     this.setState('charge')
+  }
+
+  // Draw the club back by hand. One is a full turn for the chosen power.
+  draw(depth){
+    if(this.state==='aim')this.begin()
+    if(this.state!=='charge')return
+    this.stick=true
+    this.charge=clamp(depth,0,1.075)
+  }
+
+  // Tempo of the downswing against an even stroke: under one is rushed.
+  swing({tempo=1,path=0,face=0}={}){
+    if(this.state!=='charge')return
+    const rush=smooth(.78,.4,tempo),lag=smooth(1.5,2.9,tempo)
+    this.transition=rush>.05?'FAST':lag>.05?'SLOW':'PERFECT'
+    const power=clamp(this.power*clamp(this.charge,.06,1.075)*(1+.05*rush-.09*lag),.001,1.075)
+    this.fire(power,face-4.2*rush+3.4*lag,path)
   }
 
   // Input events can supply the exact hold time between rendered frames.
   updateCharge(seconds) {
-    if(this.state!=='charge')return
+    if(this.state!=='charge'||this.stick)return
     this.elapsed=seconds
     this.charge=seconds<.86 ? seconds/.86 : 1+Math.sin((seconds-.86)*5)*.073
   }
@@ -359,14 +454,17 @@ export class Round {
         !this.predicted.origin.equals(this.origin) || !this.predicted.wind.equals(this.course.wind)){
       this.predict()
     }
-    this.windup=(CONTACT-473)/30
+    this.windup=this.day&&this.state==='charge'?-this.swingTime:WINDUP
+    // The cameras choose their places before the club comes down.
+    this.contact=this.time+this.windup
+    if(this.day)this.predict(this.strike(this.contact),false)
     this.setState('swing')
     this.events.push({type:'start'})
   }
 
   impact() {
     this.strokes++
-    this.ball=new BallFlight(this.origin,this.shot(),this.course)
+    this.ball=this.strike(this.contact)
     this.trail=[this.origin.clone()]
     this.setState('flight')
     this.events.push({type:'hit',power:this.power,putt:this.putt,club:this.club.index})
@@ -378,7 +476,11 @@ export class Round {
     this.history.push({hole:this.hole,shot:this.strokes,lie:this.lie,
       club:this.club.name,type:this.type,power:this.power,aim:this.aim,
       yards:this.ball.distance/YARD,outcome:this.ball.phase})
-    if(this.ball.phase==='penalty')this.strokes++
+    if(this.ball.phase==='penalty'){
+      this.strokes++
+      // The sea is a penalty area. Drop where the ball crossed its edge.
+      if(this.day&&this.ball.lie==='Water')this.dropped=relief(this.course,[...this.trail,this.ball.position],this.origin)
+    }
     if(this.ball.phase==='holed'||this.strokes>=this.course.par+6) {
       this.scores[this.hole-1]=this.strokes
       this.events.push({type:'score',delta:this.strokes-this.course.par})
@@ -397,8 +499,8 @@ export class Round {
       }else{
         // Stroke and distance means replaying from exactly the same
         // spot, including the tee height and its setup.
-        if(this.ball.phase!=='penalty'){
-          this.origin=this.ball.position.clone()
+        if(this.ball.phase!=='penalty'||this.dropped){
+          this.origin=(this.dropped??this.ball.position).clone()
           this.origin.y=this.course.height(this.origin.x,this.origin.z)+RADIUS
         }
         this.prepare()

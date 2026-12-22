@@ -73,6 +73,26 @@ function impact(out,rng,name){
     burst(out,rng,0,508,.67,.15,.184)
     burst(out,rng,.018,3180,.6,.21,.093)
     for(let i=0;i<46;i++)ring(out,.32*rng(),617+2120*rng(),.012,.004+rng()*.008)
+  }else if(name==='leaves'){
+    // Dozens of small dry slaps, densest as the ball goes in.
+    for(let i=0;i<34;i++){
+      const t=.3*rng()**1.6
+      burst(out,rng,t,2300+4700*rng(),.8,.005+.012*rng(),.055*(1-2.2*t)*(.4+.6*rng()))
+    }
+  }else if(name==='wood-hit'){
+    // A limb is stiff and damp: a hard knock with two low modes under it.
+    burst(out,rng,0,1720,1.1,.004,.32)
+    ring(out,0,412,.026,.21)
+    ring(out,.0004,869,.015,.13)
+    ring(out,.001,187,.032,.09)
+    burst(out,rng,.012,3900,.7,.03,.028)
+  }else if(name==='stick'){
+    // The staff is a hollow tube held in the cup, so it rattles after.
+    burst(out,rng,0,3100,1.2,.003,.2)
+    ring(out,0,1240,.045,.1)
+    ring(out,.0002,3385,.031,.066)
+    ring(out,.0005,415,.05,.05)
+    for(const t of [.031,.058,.09])ring(out,t,702+90*rng(),.013,.05*(1-7*t))
   }
 }
 

@@ -1,5 +1,7 @@
+import { Vector4 } from 'three'
 import { texture } from './common.js'
 import { material } from './materials.js'
+import { SCARS } from './debris.js'
 
 // What covers the ground at any point of a hole: how it reflects, how long
 // it grows and which way the mower left it. The turf in front of the lens
@@ -88,13 +90,15 @@ export const groundUniforms=c=>({
   turf:{value:texture('turf.webp',false)},shortTurf:material('short'),longTurf:material('long'),
   sandGrain:material('sand'),stoneGrain:material('stone'),litterGrain:material('litter'),
   cup:{value:c.pin},tide:{value:c.sea??-99},coastal:{value:Number(!!c.coast||[11,14,16].includes(c.number))},
-  passes:{value:.31+1.7*((c.number*7)%5)/5}
+  passes:{value:.31+1.7*((c.number*7)%5)/5},
+  scars:{value:Array.from({length:SCARS},()=>new Vector4(0,0,0,0))}
 })
 
 export const groundCode=c=>/* glsl */`
   uniform sampler2D turf,shortTurf,longTurf,sandGrain,stoneGrain,litterGrain;
   uniform vec3 cup;
   uniform float tide,coastal,passes;
+  uniform vec4 scars[${SCARS}];
 
   struct Ground{
     vec3 albedo;
@@ -124,9 +128,59 @@ export const groundCode=c=>/* glsl */`
     b.xy=mat2(.788,-.616,.616,.788)*b.xy;
     return mix(a,b,smoothstep(-.06,.06,mask));
   }
+  // A scan of close turf carries the stains of one lawn. Divide them out
+  // and keep the leaves.
+  float stain(sampler2D map,vec2 p){
+    float s=texture2D(map,p,5.5).b;
+    return 4.*s*s;
+  }
   float mown(float across,float width){
     float u=across/width,s=sin(3.14159265*u),soft=.1+1.6*fwidth(u);
     return s/sqrt(s*s+soft*soft)*(1.-smoothstep(.35,.8,fwidth(u)));
+  }
+
+  // Divots and pitch marks. x and y place a mark, z is its heading. A
+  // positive w is the length of a divot, a negative one the radius of a dent.
+  void scarred(inout Ground g,vec2 q,float sand){
+    for(int i=0;i<${SCARS};i++){
+      vec4 s=scars[i];
+      vec2 d=q-s.xy;
+      float size=abs(s.w);
+      if(size<.001||dot(d,d)>size*size*5.)continue;
+      vec3 crumb=texture2D(sandGrain,q*5.7).rgb;
+      float ragged=(texture2D(turf,q*8.3).g-.378)*.02+(crumb.b-.5)*.006;
+      if(s.w>0.){
+        vec2 along=vec2(sin(s.z),-cos(s.z)),across=vec2(-along.y,along.x);
+        float u=dot(d,along)/size,v=dot(d,across);
+        // The toe of the club enters square and lifts out in a taper.
+        float wide=.026*sqrt(max(0.,min(1.,u*7.)*(1.-u*u)));
+        float inside=wide-abs(v)+ragged;
+        float open=smoothstep(-.0015,.0025,inside)*step(0.,u)*step(u,1.);
+        float wall=(1.-smoothstep(.0,.009,inside))*open;
+        vec3 soil=mix(vec3(.088,.052,.027),vec3(.215,.138,.077),crumb.b*crumb.b*1.7);
+        // Torn roots show pale along the rim.
+        soil=mix(soil,vec3(.17,.155,.07),.55*wall*step(.5,fract(ragged*310.)));
+        float rim=smoothstep(-.012,-.001,inside)*(1.-open)*step(-.08,u)*step(u,1.08);
+        g.albedo=mix(g.albedo*(1.-.3*rim),soil,open);
+        g.bump=mix(g.bump,(crumb.xy*2.-1.)*1.5-across*sign(v)*wall*1.4+along*(smoothstep(.12,0.,u)-.4*smoothstep(.7,1.,u)),open);
+        g.hollow*=1.-.42*open;
+        g.grass*=1.-open;
+        g.tall*=1.-max(open,rim*.6);
+        g.lean*=1.-open;
+        g.gloss=mix(g.gloss,.95,open);
+      }else{
+        float r=length(d)/size+ragged*9.*(1.-sand);
+        vec2 out1=d/max(1e-4,length(d));
+        float pit=1.-smoothstep(.45,1.,r),rim=smoothstep(.55,1.05,r)*(1.-smoothstep(1.1,1.9,r));
+        float torn=pit*smoothstep(.25,.75,r+.35*dot(out1,vec2(sin(s.z),-cos(s.z))))*(1.-sand);
+        g.albedo*=1.-.34*pit*(1.-.4*sand)+.1*rim;
+        g.albedo=mix(g.albedo,vec3(.096,.075,.04)*(.6+.8*crumb.b),torn*.7);
+        g.bump+=out1*(rim*(r-1.05)*(1.3+ragged*60.)-pit*r*1.1);
+        g.hollow*=1.-.36*pit;
+        g.tall*=1.-.8*pit;
+        g.grass*=1.-.6*torn;
+      }
+    }
   }
 
   Ground groundAt(vec3 at,vec3 up,vec4 areas,vec2 bank,vec2 lane){
@@ -173,7 +227,9 @@ export const groundCode=c=>/* glsl */`
 
     // Close mown turf shows its passes. Taller grass shows tufts.
     float shorn=max(putting,max(collar,max(tee,1.-rough)));
-    vec3 a=woven(shortTurf,q*mix(1.32,2.75,max(putting,.6*tee)),mottling);
+    vec2 lawn=q*mix(1.32,2.75,max(putting,.6*tee));
+    vec3 a=woven(shortTurf,lawn,mottling);
+    a.z/=mix(1.,mix(stain(shortTurf,lawn),stain(shortTurf,mat2(.788,.616,-.616,.788)*lawn*.87+.37),smoothstep(-.06,.06,mottling)),.8);
     // Close to the lens the eye picks out leaves from the gaps between them,
     // so a second, finer crop of the scan restores the contrast of single blades.
     float leafy=1.-smoothstep(.0022,.009,length(fwidth(q)));
@@ -300,6 +356,7 @@ export const groundCode=c=>/* glsl */`
         g.lean*=1.-level;
       }
     }
+    scarred(g,q,sandy);
     return g;
   }
 `.replace(/tuftShade\(tuft\.z,rough\)/,'smoothstep(1.,.45,tuft.z)*rough')

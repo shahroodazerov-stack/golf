@@ -4,6 +4,8 @@ export const YARD = 0.9144
 export const FOOT = 0.3048
 export const RADIUS = 0.021335
 export const CUP = 0.053975
+// A flagstick is 22 mm across at the hole and stands 2.31 m tall.
+const STICK = 0.011, STAFF = 2.31
 export const DT = 1 / 240
 export const GRAVITY = 9.80665
 const RAD = Math.PI / 180
@@ -416,13 +418,23 @@ function freeFall(p,v,t){
 // Each step is independent of render rate. Coordinates use Y up and -Z downrange.
 // The terrain supplies the same height and lie queries used to build the mesh.
 export class BallFlight {
-  constructor(origin, shot, course, {cup=true}={}) {
+  // Live rounds pass the day they are played on (see conditions.js). Given a
+  // clock as well, the ball meets gusts, trees and the flagstick. Without
+  // one it flies through the average air, as a player would plan it.
+  constructor(origin, shot, course, {cup=true,day=null,clock,dice,stick=false}={}) {
     this.course = course
     this.cupEnabled = cup
+    this.day = day
+    this.clock = clock
+    this.dice = dice
+    this.stick = stick
+    this.entry = 0
     this.crossedCup = false
     this.position = origin.clone()
     this.origin = origin.clone()
     this.launchSpeed = shot.v.length()
+    this.launchSpin = shot.spin
+    this.launchAngle = Math.atan2(shot.v.y,Math.hypot(shot.v.x,shot.v.z))
     // Resolve the impulse on a stationary ball into a normal push
     // and a tangential component 2 R omega / 5 per unit mass. Spin
     // axis tilt rotates that tangent around the launch direction.
@@ -475,7 +487,10 @@ export class BallFlight {
   }
 
   event(type, speed = 0, time=this.time) {
-    this.events.push({type, speed, time, position:this.position.clone()})
+    const event={type, speed, time, position:this.position.clone()}
+    this.events.push(event)
+    // The queue is emptied as sounds play. Marks and debris need them all.
+    ;(this.log??=[]).push(event)
   }
 
   step() {
@@ -513,6 +528,7 @@ export class BallFlight {
       }
     }
     const startY=p.y
+    const from=this.day&&this.clock!==undefined?(this.from??=new Vector3()).copy(p):null
     const rolling = this.phase === 'roll'
     const skipping=this.phase==='flight'&&this.bounces>0&&!this.lip
     // The measured carry curves use end-of-step velocities. On the
@@ -526,6 +542,7 @@ export class BallFlight {
     else this.roll()
     if(skipping)p.addScaledVector(before,.5*dt).addScaledVector(v,.5*dt)
     else p.addScaledVector(v,dt)
+    if(from&&(this.day.obstruct(this,from)|this.stick&&this.meetStick(from)))before?.copy(v)
     this.apex = Math.max(this.apex, p.y)
     // The ocean plane is above the seabed. Stop at the instant
     // the underside of the ball touches the water.
@@ -605,7 +622,9 @@ export class BallFlight {
   }
 
   air(dt=DT) {
-    const a = this.tmp.copy(this.velocity).sub(this.wind)
+    const wind = this.day ? this.day.at(this.position,
+      this.clock===undefined ? undefined : this.clock+this.time,this.breeze??=new Vector3()) : this.wind
+    const a = this.tmp.copy(this.velocity).sub(wind)
     const speed = a.length()
     const ratio = this.spin * RADIUS / Math.max(1, speed)
     let lift = Math.min(.33, 1.65 * ratio / (1 + 2.15*ratio))
@@ -694,6 +713,7 @@ export class BallFlight {
       this.landing=p.clone()
     }
     this.bounces++
+    this.entry=impact/Math.max(.001,v.length())
     if (impact > .6) this.event('bounce',impact,time)
     const [e,,mu,turfLoss=mu*.52,compression=.095]=surfaces[this.lie]
     const green=this.lie==='Green'
@@ -747,6 +767,7 @@ export class BallFlight {
       const roughExit=normalExit(impact*border.restitution/(1+.095*impact),'Light Rough')
       rebound+=brush*(roughExit-rebound)
     }
+    if(this.day)rebound*=this.day.spring(this.lie)
     // The ball is supported once the return arc lasts less than a
     // simulation tick (flight time about twice normal speed over g).
     const exit=response?.absorbShortHops ? rebound*smooth(.48,.93,rebound) :
@@ -839,6 +860,40 @@ export class BallFlight {
     }
   }
 
+  // Leaves and timber rub off spin. A solid knock ends the measured flight,
+  // and whatever is left of the ball's pace follows the general model.
+  loosen(keep){
+    this.spin*=keep
+    this.tilt*=keep
+    this.rim?.multiplyScalar(keep)
+    if(keep<.5){
+      this.flight=null
+      this.wood=false
+      this.high=this.check=0
+    }
+  }
+
+  // A ball in the air against the staff. Fibreglass gives back a third.
+  meetStick(from){
+    const p=this.position,v=this.velocity,pin=this.course.pin,reach=STICK+RADIUS
+    if(this.phase!=='flight'||p.y>pin.y+STAFF||p.y<pin.y)return false
+    const dx=p.x-from.x,dz=p.z-from.z,x=from.x-pin.x,z=from.z-pin.z
+    const a=dx*dx+dz*dz,b=x*dx+z*dz,c=x*x+z*z-reach*reach
+    const root=b*b-a*c
+    if(a<1e-12||root<0||b>=0)return false
+    const t=(-b-Math.sqrt(root))/a
+    if(t<0||t>1)return false
+    p.lerpVectors(from,p,t)
+    const nx=(p.x-pin.x)/reach,nz=(p.z-pin.z)/reach
+    const into=-(v.x*nx+v.z*nz)
+    v.x+=1.34*into*nx
+    v.z+=1.34*into*nz
+    v.multiplyScalar(.94)
+    this.loosen(.4)
+    this.event('stick',into)
+    return true
+  }
+
   dampContact(factor){
     this.velocity.multiplyScalar(factor)
     if(this.rim){
@@ -887,6 +942,7 @@ export class BallFlight {
       const from=this.course.greenResistance??surfaces.Green[1]
       friction=from+(surfaces.Fringe[1]-from)*smooth(-width,width,edge)
     }
+    if(this.day)friction*=this.day.drag(this.lie)
     v.addScaledVector(slope, dt*5/7)
     if(this.rim){
       // Grass drag slows the centre before the rim has gripped, even
@@ -987,6 +1043,23 @@ export class BallFlight {
         // A shallow graze can cross the opening without a lip strike.
         this.crossedCup=true
         const offset=speed2 ? Math.abs(cross)/(CUP*Math.sqrt(speed2)) : 0
+        if(this.stick&&speed2&&offset*CUP<STICK+RADIUS){
+          // The staff stands in the middle of the hole. A chip that would
+          // have raced across gives up its pace against it and drops.
+          const square=1-(offset*CUP/(STICK+RADIUS))**2
+          const after=speed*Math.sqrt(1-square*(1-.34*.34))
+          this.stick=false
+          this.event('stick',speed*Math.sqrt(square))
+          const back=v.clone().multiplyScalar(-after/speed*Math.sign(square-.2||1))
+          if(after<1.5){
+            v.copy(back)
+            this.sink()
+            return
+          }
+          v.copy(back)
+          this.rim=null
+          return
+        }
         // The calibrated capture speed scales with the available chord.
         // When the centre only clears the edge by half a ball radius or
         // less, taper the energy allowance and resolve marginal lip-outs.

@@ -36,7 +36,7 @@ export class Day {
     this.ground=grounds[ground]??grounds.normal
     this.green=greens[green]??greens.normal
     this.seed=seed
-    const dice=random(1+(seed*7919+course.number*104729)%2147483646)
+    const dice=this.dice(0)
     this.phase=Array.from({length:6},()=>dice()*Math.PI*2)
     const {scale,add}=winds[wind]??winds.course
     const base=course.wind,speed=base.length()
@@ -49,9 +49,12 @@ export class Day {
   }
 
   dice(...salt){
-    let n=this.seed*48271+this.course.number*6121
-    for(const s of salt)n=(n*31+Math.round(s*1000))%2147483629
-    return random(1+Math.abs(n)%2147483646)
+    let n=this.seed*48271+this.course.number*6121|0
+    for(const s of salt){
+      n=Math.imul(n^Math.round(s*1000),0x5bd1e995)
+      n^=n>>>15
+    }
+    return random(n>>>0)
   }
 
   // The wind at a point. Grass slows the lowest air, so a high ball meets

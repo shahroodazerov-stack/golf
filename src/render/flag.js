@@ -110,14 +110,16 @@ export class PinFlag {
     return out.fromBufferAttribute(this.flag.geometry.attributes.position,across)
       .multiply(this.flag.scale).applyQuaternion(this.flag.quaternion).add(this.flag.position).multiply(this.root.scale)
   }
-  update(time,visible,chip=false){
+  // Live play passes the air at the top of the staff, gusts and all.
+  update(time,visible,chip=false,wind=null){
     this.root.visible=visible
     if(!visible)return
     // The close view into the first green shows a short staff and the
     // fly blowing across the hole, nearly perpendicular to the lens.
     this.root.scale.y=chip?1.924/2.275:1
-    const bearing=chip?.072:this.bearing
+    const bearing=wind?Math.atan2(-wind.z,wind.x):chip?.072:this.bearing
+    const breeze=wind?wind.length():this.breeze
     this.flag.rotation.y=bearing+.17*Math.sin(time*1.82)+.081*Math.sin(time*4.16)
-    waveCloth(this.flag.geometry,time,this.breeze)
+    waveCloth(this.flag.geometry,time,breeze)
   }
 }

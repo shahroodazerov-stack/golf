@@ -66,6 +66,7 @@ export class HUD {
         <p>Stroke play · 18 holes</p>
         <dl>
           <dt>Tap the course or press Space</dt><dd>Play the selected shot</dd>
+          <dt>Pull down on the meter, push up</dt><dd>Swing by hand: length, tempo and path</dd>
           <dt>Hold Space or the meter</dt><dd>Release at the desired power</dd>
           <dt>Drag or use arrow keys</dt><dd>Aim and set power</dd>
           <dt>Shift + arrows</dt><dd>Fine adjustment</dd>
@@ -74,6 +75,7 @@ export class HUD {
           <dt>J / L and I / K</dt><dd>Curve and loft</dd>
           <dt>V or tap the pin label</dt><dd>Inspect the landing area</dd>
           <dt>Space during flight</dt><dd>Speed up</dd>
+          <dt>P</dt><dd>Photo mode: drag, wheel, WASD, Enter to save</dd>
           <dt>M</dt><dd>Toggle sound</dd>
         </dl>
         <button id="sound">Sound on</button>
@@ -159,7 +161,7 @@ export class HUD {
     if(!u.feedback.hidden){
       const fields=u.feedback.querySelectorAll('strong')
       const face=report?.face??r.face,path=report?.path??r.path
-      const action=report?.transition??(r.power>1.02?'FAST':'PERFECT')
+      const action=report?.transition??r.transition??(r.power>1.02?'FAST':'PERFECT')
       fields[0].textContent=Math.abs(face)<.01?'PERFECT':Math.abs(face).toFixed(2)+'° | '+(face>0?'OPEN':'CLOSED')
       fields[1].textContent=Math.round(meterPower)+'% | '+action
       fields[2].textContent=Math.abs(path)<.03?'PERFECT':Math.abs(path).toFixed(2)+'° | '+(path>0?'PUSH':'PULL')
@@ -170,7 +172,7 @@ export class HUD {
       }
     }
     u.result.hidden=r.state!=='result'||(!scored&&ball?.phase!=='penalty')
-    if(!u.result.hidden)u.result.textContent=scored?r.resultName:'Penalty · Stroke and distance'
+    if(!u.result.hidden)u.result.textContent=scored?r.resultName:r.dropped?'Penalty · Drop where it crossed':'Penalty · Stroke and distance'
     const walk=frame>=8312&&frame<8634||frame>=15739&&frame<16053||frame>=36959&&frame<37222
     if(frame<292||walk){
       u.meter.hidden=u.pin.hidden=u.target.hidden=u.bag.hidden=true
@@ -280,7 +282,7 @@ export class HUD {
     highlightOverlay(u,r.replay?.highlight,r.replay)
     u.roundEnd.hidden=r.state!=='complete'
     if(!u.roundEnd.hidden&&!u.roundEnd.childElementCount) {
-      u.roundEnd.innerHTML='<div><h2>Round results</h2><p>Pebble Beach Golf Links</p><strong>'+formatScore(r.score)+'</strong>'+
+      u.roundEnd.innerHTML='<div><h2>Round results</h2><p>Pebble Beach Golf Links'+(r.best?r.best.record?' · Your best round here':' · Best '+formatScore(r.best.best):'')+'</p><strong>'+formatScore(r.score)+'</strong>'+
         [0,9].map(s=>'<table>'+['Hole','Par','Throneful'].map((label,k)=>'<tr><th>'+label+'</th>'+scorecard.slice(s,s+9).map(h=>'<td>'+[h.number,h.par,r.scores[h.number-1]??'–'][k]+'</td>').join('')+'</tr>').join('')+'</table>').join('')+'<p>Tap to play again</p></div>'
     }else if(u.roundEnd.hidden&&u.roundEnd.childElementCount)u.roundEnd.replaceChildren()
   }

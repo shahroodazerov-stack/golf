@@ -1,5 +1,6 @@
 import { lastFrame, highlightRange } from './replay.js'
-import { AimDrag, SwingPress } from './gesture.js'
+import { AimDrag, SwingPress, SwingStick } from './gesture.js'
+import { skills } from './settings.js'
 export function controls(game) {
   const r=game.round
   document.getElementById('sound').addEventListener('click',()=>game.toggleSound())
@@ -88,8 +89,8 @@ export function controls(game) {
     document.getElementById('resume').textContent='Return to replay'
     return ()=>{}
   }
-  const keys=new Set(),press=new SwingPress(r)
-  let drag=null
+  const keys=new Set(),press=new SwingPress(r),photo=game.photo
+  let drag=null,stick=null
   function start(source,time) {
     if(game.help||drag||press.source)return
     game.sound?.resume()
@@ -99,6 +100,8 @@ export function controls(game) {
   function reset() {
     keys.clear()
     drag=null
+    if(stick?.drawn&&r.state==='charge')r.setState('aim')
+    stick=null
     press.cancel()
   }
   function help(){
@@ -110,6 +113,12 @@ export function controls(game) {
     if(e.code==='Enter'&&e.target instanceof HTMLButtonElement&&e.target.id!=='meter')return
     if(e.code==='Space'||e.code==='Enter'||e.code.startsWith('Arrow'))e.preventDefault()
     if(e.repeat)return
+    if(!game.help&&(e.code==='KeyP'||photo.on&&e.code==='Escape')){
+      reset()
+      photo.toggle()
+      return
+    }
+    if(photo.key(e,true))return
     if(['Escape','KeyH','Slash'].includes(e.code)){help();return}
     if(game.help){
       if(e.code==='Space'||e.code==='Enter')help()
@@ -128,6 +137,7 @@ export function controls(game) {
     }
   })
   window.addEventListener('keyup',e=>{
+    photo.key(e,false)
     keys.delete(e.code)
     if(e.code==='Space'||e.code==='Enter')press.end(e.code,e.timeStamp)
   })
@@ -136,10 +146,10 @@ export function controls(game) {
   const canvas=document.querySelector('#course')
   canvas.addEventListener('wheel',e=>{
     e.preventDefault()
-    if(!game.help&&!drag&&e.deltaY)r.changeClub(Math.sign(e.deltaY))
+    if(!photo.on&&!game.help&&!drag&&e.deltaY)r.changeClub(Math.sign(e.deltaY))
   },{passive:false})
   canvas.addEventListener('pointerdown',e=>{
-    if(game.help||drag||press.source||e.button!==0||!e.isPrimary)return
+    if(photo.on||game.help||drag||press.source||e.button!==0||!e.isPrimary)return
     game.sound?.resume()
     if(r.state!=='aim'){r.advance();return}
     canvas.setPointerCapture(e.pointerId)
@@ -171,14 +181,41 @@ export function controls(game) {
   meter.addEventListener('pointerdown',e=>{
     if(e.button!==0||!e.isPrimary||press.source||drag||game.help)return
     meter.setPointerCapture(e.pointerId)
+    if(r.state==='aim')stick=new SwingStick(e,meter.clientWidth/2)
     start(source(e),e.timeStamp)
   })
-  meter.addEventListener('pointerup',e=>press.end(source(e),e.timeStamp))
-  const cancelPress=e=>{if(press.source===source(e))press.cancel()}
+  meter.addEventListener('pointermove',e=>{
+    if(!stick)return
+    // The device may report several positions between two frames.
+    const moves=e.getCoalescedEvents?.()??[]
+    for(const move of moves.length?moves:[e]){
+      const stroke=stick.move(move)
+      if(!stick.drawn)continue
+      if(press.source)press.cancel()
+      if(!stroke){r.draw(stick.depth);continue}
+      const {error}=skills[game.settings?.skill]??skills.standard
+      r.swing({tempo:1+(stroke.tempo-1)*Math.min(1,.45+error*.55),path:stroke.path*error,face:stroke.face*error})
+      stick=null
+      return
+    }
+  })
+  meter.addEventListener('pointerup',e=>{
+    if(stick?.drawn){cancelPress(e);return}
+    stick=null
+    press.end(source(e),e.timeStamp)
+  })
+  const cancelPress=e=>{
+    if(stick?.id===e.pointerId){
+      if(stick.drawn&&r.state==='charge')r.setState('aim')
+      stick=null
+    }
+    if(press.source===source(e))press.cancel()
+  }
   meter.addEventListener('pointercancel',cancelPress)
   meter.addEventListener('lostpointercapture',cancelPress)
   const axis=(a,b)=>Number(keys.has(a))-Number(keys.has(b))
   return (dt,now)=>{
+    if(photo.on){photo.update(dt);return}
     press.sync(now)
     if(game.help||drag||r.state!=='aim')return
     const fine=keys.has('ShiftLeft')||keys.has('ShiftRight')

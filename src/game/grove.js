@@ -52,7 +52,7 @@ export class Timber {
       put(low,high,'wood',i)
     }
     for(let i=0;i<sprigs.length;i+=4){
-      const r=sprigs[i+3]*1.3
+      const r=sprigs[i+3]*1.5
       put([0,1,2].map(a=>sprigs[i+a]-r),[0,1,2].map(a=>sprigs[i+a]+r),'leaves',i)
     }
   }
@@ -61,6 +61,14 @@ export class Timber {
     if(!this.sorted)this.sort()
     return this.cells.get(key(cell(x),cell(y),cell(z)))
   }
+}
+
+// Read one tree from the packed scans that the renderer draws.
+export function timber(table,data){
+  const position=Float32Array.from(new Int16Array(data,table.position,table.vertices*3),v=>Math.max(-1,v/32767)*1.2)
+  const cluster=new Int16Array(data,table.cluster,table.clusters*12),sprigs=new Float32Array(table.clusters*4)
+  for(let i=0;i<table.clusters;i++)for(let k=0;k<4;k++)sprigs[i*4+k]=cluster[i*12+k]/32767
+  return new Timber({position,index:new Uint16Array(data,table.index,table.triangles*3),sprigs})
 }
 
 // Closest point to p on a triangle, by the region it projects into.

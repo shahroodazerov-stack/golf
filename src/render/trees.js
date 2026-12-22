@@ -2,6 +2,7 @@ import * as T from 'three'
 import { texture } from './common.js'
 import { material as scan } from './materials.js'
 import { canopyShade, canopyUniforms } from './shade.js'
+import { timber as wooden } from '../game/grove.js'
 import { MAX_NEAR, chooseSpecies, proportions, species } from './species.js'
 
 // Every tree on the course is one of eight scans. Far away it is a picture
@@ -11,6 +12,8 @@ import { MAX_NEAR, chooseSpecies, proportions, species } from './species.js'
 // and grove.py). Both are lit by the same light as everything around them.
 const names=species.map(s=>s.name)
 let grove=null
+// The same trees as things to hit.
+export let solids=null
 
 export async function loadGrove(){
   const base=import.meta.env.BASE_URL+'assets/'
@@ -18,6 +21,7 @@ export async function loadGrove(){
     fetch(base+'grove.json').then(r=>r.json()),fetch(base+'grove.bin').then(r=>r.arrayBuffer())
   ])
   grove=names.map(name=>unpack(table[name],data))
+  solids=names.map(name=>wooden(table[name],data))
   for(const map of ['trees-albedo.webp','sprigs-albedo.webp'])texture(map,true,false)
   for(const map of ['trees-normal.webp','trees-light.webp','sprigs-normal.webp'])texture(map,false,false)
 }
