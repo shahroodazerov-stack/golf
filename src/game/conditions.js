@@ -16,8 +16,8 @@ export const winds=Object.freeze({
 })
 // Dent is how far a pitch mark leans against the ball, in radians for a
 // 13 m/s landing, and scuff the pace lost in the turf, in s/m of impact.
-// On a medium green a long iron releases about 25 feet, a middle iron 10,
-// and a sand wedge holds. Give scales the pace a fairway takes at a touch.
+// On a level medium green a 3 iron releases about 48 feet, a 7 iron 14
+// and a lob wedge 2. Give scales the pace a fairway takes at a touch.
 export const grounds=Object.freeze({
   soft:{label:'Soft',spring:.78,drag:1.17,plug:.5,dent:.18,scuff:.068,give:1.6},
   normal:{label:'Medium',spring:1,drag:1,plug:.2,dent:.12,scuff:.05,give:1},
