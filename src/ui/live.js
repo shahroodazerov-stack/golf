@@ -1,6 +1,6 @@
 import { Vector3 } from 'three'
 import { choices } from '../game/settings.js'
-import { MPH } from '../game/conditions.js'
+import { MPH, playsLike } from '../game/conditions.js'
 import { FOOT, YARD, clamp } from '../game/physics.js'
 
 // Readings that only live play has: the wind as it blows now, the lie and
@@ -8,13 +8,6 @@ import { FOOT, YARD, clamp } from '../game/physics.js'
 const degrees=v=>Math.round(Math.abs(v)*180/Math.PI)
 const arrow='<svg viewBox="-20 -20 40 40" aria-hidden="true"><circle r="18.6"/><g><path d="M0-14 7 4 0 0-7 4Z"/><path class="tail" d="M0 1V13"/></g></svg>'
 const foot='<svg viewBox="0 0 40 24" aria-hidden="true"><g><path d="M3 17H37"/><circle cx="20" cy="12.6" r="4"/></g></svg>'
-
-// What the caddie would call. A head wind costs twice what a tail wind gives.
-export function playsLike(r,wind){
-  const d=r.distance,p=r.origin,pin=r.course.pin
-  const along=(wind.x*(pin.x-p.x)+wind.z*(pin.z-p.z))/Math.max(.1,d)/MPH
-  return Math.max(0,d+(pin.y-p.y)-d*along*(along<0?.0098:.0052))
-}
 
 export function shotReport(r){
   const b=r.ball
@@ -24,7 +17,7 @@ export function shotReport(r){
   const side=(p.x-r.origin.x)*-d.z+(p.z-r.origin.z)*d.x
   return {
     speed:b.launchSpeed/MPH,angle:b.launchAngle*180/Math.PI,spin:b.launchSpin*30/Math.PI,
-    apex:(b.apex-r.origin.y)/FOOT,carry:b.landing?b.carry/YARD:null,offline:b.landing?side/YARD:null
+    apex:(b.apex-r.origin.y)/FOOT,carry:b.landing?b.carry/YARD:null,descent:b.landing?b.descent*180/Math.PI:null,offline:b.landing?side/YARD:null
   }
 }
 
@@ -43,7 +36,7 @@ export class LiveHud {
     }
     this.wind=add('section','wind',arrow+'<p><b></b><small>MPH</small></p><p class="rise"><b></b><small></small></p>')
     this.stance=add('section','stance',foot+'<p><b></b><span></span></p>')
-    this.report=add('section','report','<h3>Shot data</h3><dl>'+['Ball speed','Launch','Spin','Apex','Carry','Offline'].map(n=>'<dt>'+n+'</dt><dd></dd>').join('')+'</dl>')
+    this.report=add('section','report','<h3>Shot data</h3><dl>'+['Ball speed','Launch','Spin','Apex','Carry','Landing','Offline'].map(n=>'<dt>'+n+'</dt><dd></dd>').join('')+'</dl>')
     this.note=add('div','note','')
     this.at=new Vector3()
     this.breeze=new Vector3()
@@ -90,7 +83,7 @@ export class LiveHud {
       rise.hidden=!aiming
       if(aiming){
         set(rise.firstElementChild,(dy>=0?'▲ ':'▼ ')+(r.putt?Math.abs(dy/.0254).toFixed(0):Math.abs(dy/FOOT).toFixed(0)))
-        set(rise.lastElementChild,(r.putt?'IN':'FT')+(r.putt||r.distance<20?'':' · PLAYS '+Math.round(playsLike(r,r.day.at(this.at,undefined,this.breeze))/YARD)))
+        set(rise.lastElementChild,(r.putt?'IN':'FT')+(r.putt||r.distance<20?'':' · PLAYS '+Math.round(playsLike(r.origin,r.course.pin,r.day.at(this.at,undefined,this.breeze))/YARD)))
       }
     }
     this.stance.hidden=!aiming||r.putt
@@ -112,6 +105,7 @@ export class LiveHud {
       const off=data.offline
       ;[Math.round(data.speed)+' mph',data.angle.toFixed(1)+'°',Math.round(data.spin/10)*10+' rpm',Math.round(data.apex)+' ft',
         data.carry===null?'–':Math.round(data.carry)+' yds',
+        data.descent===null?'–':Math.round(data.descent)+'°',
         off===null?'–':Math.abs(off)<.5?'On line':Math.abs(off).toFixed(0)+' yds '+(off>0?'R':'L')].forEach((text,i)=>set(v[i],text))
     }
     const age=r.time-(this.since??-9)

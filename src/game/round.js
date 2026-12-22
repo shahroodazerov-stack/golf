@@ -1,6 +1,6 @@
 import { Vector3 } from 'three'
 import { Course, scorecard } from './course.js'
-import { Day, readLie, relief, stance, strike } from './conditions.js'
+import { Day, playsLike, readLie, relief, stance, strike } from './conditions.js'
 import { BallFlight, CHECK_LOFT, clubs, launch, simulate, clamp, smooth, FOOT, YARD, DT, RADIUS } from './physics.js'
 
 export const formatScore = n=>n>0?'+'+n:n<0?String(n):'E'
@@ -70,15 +70,17 @@ function puttPower(goal,range,rollout){
 function approachPower(goal,rollout){
   const error=ball=>Math.abs(ball.distance-goal)+(ball.phase==='penalty'?goal:0)
   const full=rollout(1)
-  let best={power:1,error:error(full),short:full.distance<goal}
-  if(full.distance<=goal&&full.phase!=='penalty')return best
+  // Remember whether the full shot is lost, whatever a softer one does.
+  const wet=full.phase==='penalty'
+  let best={power:1,error:error(full),short:full.distance<goal,wet}
+  if(full.distance<=goal&&!wet)return best
   let lo=.001,hi=1,travel=full.distance,power=1
   let estimate=goal/travel
   for(let i=0;i<10&&hi-lo>.0005&&best.error>.025;i++){
     const next=i<4&&estimate>lo+.0003&&estimate<hi-.0003?estimate:(lo+hi)/2
     const ball=rollout(next)
     const miss=error(ball)
-    if(miss<best.error)best={power:next,error:miss,short:false}
+    if(miss<best.error)best={power:next,error:miss,short:false,wet}
     if(ball.distance<goal&&ball.phase!=='penalty')lo=next
     else hi=next
     estimate=ball.distance===travel?0:next+(goal-ball.distance)*(next-power)/(ball.distance-travel)
@@ -216,10 +218,14 @@ export class Round {
     this.accumulator=0
     this.setState('aim')
     const yards=this.distance/YARD
+    // A live player clubs for the climb and the wind as well.
+    const plays=this.day?playsLike(p,c.pin,this.day.at({x:p.x,y:p.y+16,z:p.z}))/YARD:yards
     this.type=this.lie==='Green' || (this.lie==='Fringe' && yards<11)?'Putt':
       this.lie==='Bunker' && yards<35?'Splash':yards<21?'Chip':yards<62?'Pitch':'Full'
-    let index=clubs.slice(0,-1).findLastIndex(club=>club.yards>=yards/(lieFactor[this.lie]||1))
+    let index=clubs.slice(0,-1).findLastIndex(club=>club.yards>=plays/(lieFactor[this.lie]||1))
     if(!this.strokes||this.teed)index=c.club
+    else if(this.day)index=Math.max(0,index)
+    // The next choices answer the ball flights of the film.
     else if(this.hole===1 && yards>108 && yards<117)index=11
     // The delofted pitching wedge can reach from the rough on
     // the downhill side of the ninth, even on a partial swing.
@@ -227,20 +233,20 @@ export class Round {
     // The approach from the bank climbs about 21 m. Carry the
     // bluff with the measured five instead of relying on the slope
     // to kick a shorter club up onto the green.
-    if(this.hole===6&&this.lie==='Fairway'&&index===5&&c.pin.y-p.y>15)index=4
+    if(!this.day&&this.hole===6&&this.lie==='Fairway'&&index===5&&c.pin.y-p.y>15)index=4
     // Lay up below the uphill green with the second three-wood.
-    if(this.hole===14&&this.lie==='Fairway'&&yards>260&&yards<320)index=1
+    if(!this.day&&this.hole===14&&this.lie==='Fairway'&&yards>260&&yards<320)index=1
     // Nobody hits a wood out of deep grass, or a long club off a buried ball.
     if(this.day&&!this.teed&&this.type==='Full'){
       const deep=this.lay?.deep??0
-      if(this.lie==='Rough'||this.lie==='Bunker')index=Math.max(index,deep>.7?7:deep>.45?5:4)
-      else index=Math.max(index,this.lie==='Light Rough'?2:1)
-    }
+      this.longest=this.lie==='Rough'||this.lie==='Bunker'?deep>.7?7:deep>.45?5:4:this.lie==='Light Rough'?2:1
+      index=Math.max(index,this.longest)
+    }else this.longest=0
     if(this.type!=='Full')index=this.putt?13:12
     this.club=clubs[Math.max(0,index)]
     // The opening three-wood starts left of its landing line and fades
     // through the apex. The spin-axis tilt is in degrees.
-    if(this.hole===1&&this.teed)this.shape=2.12137901
+    if(this.hole===1&&this.teed&&!this.day)this.shape=2.12137901
     this.selectProfile()
     this.setAim()
     this.suggest(true)
@@ -282,7 +288,7 @@ export class Round {
 
   selectProfile() {
     let preset=0
-    if(this.type==='Full'){
+    if(this.type==='Full'&&!this.day){
       if(this.lie==='Tee Box'&&this.club.index===0)preset=driverTeeLoft[this.hole]??0
       if(this.lie==='Tee Box'&&this.hole===3&&this.club.index===2)preset=thirdTeeLoft
       if(this.lie==='Tee Box'&&this.hole===16&&this.club.index===1)preset=runningWoodLoft
@@ -302,9 +308,10 @@ export class Round {
 
   setAim() {
     const c=this.course
-    const d=Math.min(c.length,-this.origin.z+this.range*.93)
+    const d=Math.min(c.length,-this.origin.z+this.range*(this.day?1.02:.93))
     const point=this.type==='Full'&&this.distance>this.range*1.12 ? new Vector3(c.center(d),0,-d) : c.pin
-    if(this.teed&&teeAim[this.hole]!==undefined&&(this.hole===1||this.club.index===c.club))this.aim=teeAim[this.hole]
+    if(this.day)this.aim=bearing(this.origin,point)
+    else if(this.teed&&teeAim[this.hole]!==undefined&&(this.hole===1||this.club.index===c.club))this.aim=teeAim[this.hole]
     else if(this.hole===14&&this.lie==='Fairway'&&this.club.index===1&&this.target>260&&this.target<320)this.aim=bearing(this.origin,c.pin)+fairwayWoodOffset
     else this.aim=bearing(this.origin,point)
   }
@@ -323,15 +330,22 @@ export class Round {
     return this.day?strike(shot,{slope:this.slope,read:this.read,dice}):shot
   }
 
-  suggest(automatic=false) {
-    this.power=1
+  // The pace of strokes that the film shows.
+  get filmedPower(){
+    const {hole,teed}=this,{index}=this.club
     // Leave room for rollout before the edge, including on a re-tee.
-    if(this.hole===8&&this.lie==='Tee Box'&&this.club.index===1)this.power=.94
-    else if(this.teed&&this.hole===1) this.power=.97
-    else if(this.teed&&this.hole===16&&this.club.index===1)this.power=.98
-    else if(this.teed&&this.hole===3&&this.club.index===2)this.power=.98
-    else if(this.hole===1&&this.strokes===1&&this.club.index===11)this.power=1
-    else if(this.type!=='Full'||this.distance<this.range*1.16){
+    if(hole===8&&this.lie==='Tee Box'&&index===1)return .94
+    if(teed&&hole===1)return .97
+    if(teed&&(hole===16&&index===1||hole===3&&index===2))return .98
+    if(hole===1&&this.strokes===1&&index===11)return 1
+    return 0
+  }
+
+  suggest(automatic=false) {
+    const filmed=this.day?0:this.filmedPower
+    const long=this.type==='Full'&&this.distance>=this.range*1.16
+    this.power=filmed||1
+    if(!filmed&&!long){
       // Estimate pace across an uninterrupted green. A putt should roll
       // 18 cm past the pin if it misses. Capture and lip contact belong
       // in the final forecast, where they cannot bias the power search.
@@ -339,7 +353,28 @@ export class Round {
       const rollout=power=>simulate(this.origin,this.shot(power),this.course,{cup:false,day:this.day})
       if(this.putt)this.power=puttPower(goal+.18,this.range,p=>rollout(p).distance)
       else{
-        let plan=approachPower(goal,rollout)
+        const live=automatic&&this.day&&this.type==='Full'
+        const straight=this.aim
+        // When the wind would take a straight shot into the sea, a caddie
+        // starts it upwind before thinking of a softer one.
+        const reach=()=>{
+          this.aim=straight
+          const direct={...approachPower(goal,rollout),aim:straight}
+          if(!live||!direct.wet)return direct
+          this.aim+=this.drift(rollout(1))
+          const upwind={...approachPower(goal,rollout),aim:this.aim}
+          return upwind.error<direct.error?upwind:direct
+        }
+        let plan=reach()
+        // Into the wind or uphill a caddie hands over one more club.
+        while(live&&(plan.short||plan.wet)&&plan.error>2*YARD&&this.club.index>this.longest){
+          const shorter=this.club
+          this.club=clubs[shorter.index-1]
+          const other=reach()
+          if(other.error>=plan.error){this.club=shorter;break}
+          plan=other
+        }
+        this.aim=plan.aim
         // A buried splash or chip may have no chance of reaching.
         // Only select another shot automatically on the initial lie.
         while(automatic&&this.type!=='Full'&&plan.short&&plan.error>YARD){
@@ -353,7 +388,18 @@ export class Round {
       }
     }
     this.predict()
-    if(automatic&&this.day&&!this.putt&&!this.safe(this.predicted))this.stayDry()
+    // A caddie looks for grass. Long shots that end off the fairway are
+    // aimed again, and no shot is planned to finish in sand or by the water,
+    // nor a short one to roll back off the green.
+    const mown=this.type==='Full'?['Fairway','Green','Fringe']:['Green','Fringe']
+    const short=mown.includes(this.predicted.lie)
+    if(automatic&&this.day&&!this.putt&&(!this.safe(this.predicted)||
+      !short&&(long||this.type!=='Full'||this.predicted.lie==='Bunker')))this.stayDry()
+  }
+
+  // How far to turn so that a shot comes down on the line it was aimed at.
+  drift(ball){
+    return clamp(this.aim-bearing(this.origin,ball.landing??ball.position),-.3,.3)
   }
 
   // Has the ball stopped on land, with room to spare before the water?
@@ -373,16 +419,23 @@ export class Round {
   // letting it run into the sea. The player can still take the risk.
   stayDry(){
     const {aim,power}=this,pin=this.course.pin
-    const calm=simulate(this.origin,this.shot(),this.course,{cup:false})
-    const drift=clamp(bearing(this.origin,calm.position)-bearing(this.origin,this.predicted.position),-.3,.3)
-    const cost={Fairway:0,Green:0,Fringe:0,'Light Rough':12,Rough:26,Bunker:32}
+    const drift=this.drift(this.predicted)
+    const around=this.type!=='Full'
+    const cost={Fairway:around?8:0,Green:0,Fringe:around?1:0,'Light Rough':12,Rough:26,Bunker:32}
+    const turns=Math.abs(drift)>.015?[0,.6*drift,drift,1.5*drift]:[0,-.04,.04,-.09,.09]
     let best=null
-    for(const turn of Math.abs(drift)>.015?[0,.6*drift,drift,1.5*drift]:[0,-.04,.04,-.09,.09])for(const share of [1,.93,.86,.79,.72]){
-      this.aim=aim+turn
-      const ball=simulate(this.origin,this.shot(power*share),this.course,{day:this.day,cup:false})
-      if(!this.safe(ball))continue
-      const score=horizontal(ball.position,pin)/YARD+(cost[ball.lie]??40)
-      if(!best||score<best.score)best={score,aim:this.aim,power:power*share}
+    // Past the hole is safer than back at your feet.
+    for(const share of around?[1,1.12,1.28,1.5,.9,.8]:[1,.93,.86,.79,.72]){
+      if(power*share>1.0001)continue
+      for(const turn of turns){
+        this.aim=aim+turn
+        const ball=simulate(this.origin,this.shot(power*share),this.course,{day:this.day,cup:false})
+        if(!this.safe(ball))continue
+        const score=horizontal(ball.position,pin)/YARD+(cost[ball.lie]??40)
+        if(!best||score<best.score)best={score,lie:ball.lie,aim:this.aim,power:power*share}
+      }
+      // Give up pace only when no line at this one finds the short grass.
+      if(cost[best?.lie]===0)break
     }
     this.aim=best?.aim??aim
     this.power=best?.power??power

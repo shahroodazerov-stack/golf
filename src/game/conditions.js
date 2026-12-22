@@ -16,12 +16,13 @@ export const winds=Object.freeze({
 })
 // Dent is how far a pitch mark leans against the ball, in radians for a
 // 13 m/s landing, and scuff the pace lost in the turf, in s/m of impact.
-// On a level medium green a 3 iron releases about 48 feet, a 7 iron 14
-// and a lob wedge 2. Give scales the pace a fairway takes at a touch.
+// On a level medium green a 3 iron releases about 32 feet, a 7 iron 14
+// and a lob wedge 1. A driver runs 22 yards on a level medium fairway, 8 on
+// a soft one and 33 on a firm one.
 export const grounds=Object.freeze({
-  soft:{label:'Soft',spring:.78,drag:1.17,plug:.5,dent:.18,scuff:.068,give:1.6},
-  normal:{label:'Medium',spring:1,drag:1,plug:.2,dent:.12,scuff:.05,give:1},
-  firm:{label:'Firm',spring:1.17,drag:.87,plug:.06,dent:.07,scuff:.038,give:.86}
+  soft:{label:'Soft',spring:.78,drag:1.17,plug:.5,dent:.19,scuff:.05,fairway:{spring:.75,dent:.2,scuff:.04}},
+  normal:{label:'Medium',spring:1,drag:1,plug:.2,dent:.13,scuff:.03,fairway:{spring:1,dent:.13,scuff:.021}},
+  firm:{label:'Firm',spring:1.17,drag:.87,plug:.06,dent:.095,scuff:.024,fairway:{spring:1.25,dent:.085,scuff:.015}}
 })
 export const greens=Object.freeze({
   slow:{label:'Slow',drag:1.2},
@@ -90,7 +91,12 @@ export class Day {
     return lie==='Green'||lie==='Fringe'?this.green.drag:lie==='Bunker'||lie==='Path'?1:this.ground.drag
   }
   spring(lie){
-    return lie==='Bunker'||lie==='Path'||lie==='Rocks'?1:lie==='Green'?1+.7*(this.ground.spring-1):this.ground.spring
+    return lie==='Bunker'||lie==='Path'||lie==='Rocks'?1:lie==='Green'?1+.7*(this.ground.spring-1):lie==='Fairway'||lie==='Tee Box'?this.ground.fairway.spring:this.ground.spring
+  }
+
+  // How the cut grass takes a landing.
+  turf(lie){
+    return lie==='Green'||lie==='Fringe'?this.ground:this.ground.fairway
   }
 
   obstruct(ball,from){
@@ -112,6 +118,15 @@ export class Day {
     else deep=clamp(mean+1.05*(u-.5)+(direct?.2*(steep-.3):-.05))
     return {deep,mean}
   }
+}
+
+// What the caddie would call, in metres. The ball comes down at about 50°,
+// so a climb costs most of its height. Per mile an hour a head wind takes
+// 1.05% off a shot and a tail wind adds .75%.
+export function playsLike(p,pin,wind){
+  const d=Math.hypot(pin.x-p.x,pin.z-p.z)
+  const along=(wind.x*(pin.x-p.x)+wind.z*(pin.z-p.z))/Math.max(.1,d)/MPH
+  return Math.max(0,d+.85*(pin.y-p.y)-d*along*(along<0?.0105:.0075))
 }
 
 const words=[[.16,'Clean'],[.34,'Sitting up'],[.56,'Settled'],[.78,'Nestled down'],[1.01,'Buried']]

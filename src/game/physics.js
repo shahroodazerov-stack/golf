@@ -34,6 +34,28 @@ export const clubs = [
   ['Putter', 44, 0, 0, 0],
 ].map(([name, yards, speed, angle, rpm], index) => ({name, yards, speed, angle, rpm, index}))
 
+// What a live player gets from a full strike: ball speed in m/s, launch in
+// degrees and spin in rpm. Launch and spin follow the averages TrackMan
+// measured on the PGA Tour. The speeds carry each club its number of yards
+// through the air below, which takes a touch more pace than the tour mean.
+export const struck = [
+  [78.96,10.9,2500],[72.85,10,3450],[66.92,11,4500],[64.84,11.6,4800],[62.44,12.6,5300],
+  [60.20,14.1,6100],[57.52,16.2,6950],[54.22,18.1,7850],[52.72,20.2,8500],[47.66,24,9200],
+  [44.31,27.4,9600],[41.24,30.5,10000],[38.75,33.5,10200]
+]
+// Lift and drag of a dimpled ball by airspeed and spin. Fitted to carry,
+// height and landing angle of the twelve clubs in the same averages. With
+// their launches it carries them to within 7 yards and peaks within 2 yards.
+// Lift levels off as the ball spins faster, as in the wind tunnel, and below
+// about 26 m/s the flow lets go of the ball earlier and drag doubles.
+export function air(speed,ratio){
+  const s=Math.min(.55,ratio)
+  return {
+    lift:.35549*(1-Math.exp(-s/.17319))-.00358*s,
+    drag:.16214+.61308*s-.64444*s*s+.28107/(1+Math.exp((speed-26.45659)/4))
+  }
+}
+
 // Restitution, rolling deceleration, impact friction, then optional
 // horizontal loss and normal compression (both in s/m of impact speed).
 // A 3.2 m (10.5 ft) Stimp green slows a 1.83 m/s ball by about 0.52 m/s².
@@ -290,10 +312,13 @@ export function launch({ club, power = 1, aim = 0, face = 0, path = 0,
   // Blend direct contact into a sand strike between the rough and
   // bunker lie factors. Loft also works on a splash played from grass.
   const sand=splash ? smooth(.78,.72,lie) : 0
-  const stock=chip ? 30.41 : pitch ? 37 : splash ? 47+5.1295422*sand : club.angle
+  // A live ball flies through still, measured air. The curves fitted to the
+  // film, one for each filmed shot, stay with the replay.
+  const sheet=open&&full ? struck[club.index] : null
+  const stock=chip ? open?31:30.41 : pitch ? open?35:37 : splash ? 47+5.1295422*sand : sheet?.[1]??club.angle
   // Ease very low wood launches towards a 2° floor as the player takes
   // loft off. Keep the measured low drives at their actual start angles.
-  const nominal=stock+profileLoft
+  const nominal=stock+(open?0:profileLoft)
   const requested=stock+loft
   const limit=Math.min(6,nominal)
   const degrees=limit>2 && requested<limit ?
@@ -303,13 +328,13 @@ export function launch({ club, power = 1, aim = 0, face = 0, path = 0,
   const angle = putt ? 0 : RAD * degrees
   // The checking shot starts left of the landing line. Blend the
   // launch and spin axis together as the player takes loft off.
-  const wedge56=full && club.index===11
+  const wedge56=full && club.index===11 && !open
   const check=wedge56 ? smooth(0,CHECK_LOFT,loft) : 0
-  const wood = club.index === 1 && type === 'Full'
+  const wood = club.index === 1 && type === 'Full' && !open
   // Opening the loft on a sand wedge produces a higher, spinning approach.
   // Keep the stock club calibration at neutral loft.
   const high = wedge56 ? smooth(7.5,9.8,loft) : 0
-  const flight=full ? calibratedFlight(club.index,profileLoft) : pitch ? pitchFlight(profileLoft) : null
+  const flight=open ? null : full ? calibratedFlight(club.index,profileLoft) : pitch ? pitchFlight(profileLoft) : null
   // The carry fits use near-full swings. Fade their correction towards
   // the stock ball for partial strokes and large changes of launch angle.
   if(flight&&(club.index===0||wood||club.index===2||club.index===8||club.index===9)){
@@ -338,7 +363,7 @@ export function launch({ club, power = 1, aim = 0, face = 0, path = 0,
   const spinFactor=delta ? Math.sin(2*(base+delta))/Math.sin(2*base) : 1
   const retention=direct&&!flight ? Math.pow(lie,.75) : 1
   const strike = putt ? puttSpeed(club,power) :
-    (chip ? 11.182 : splash ? 17 : pitch ? 24+adjustment : club.speed + 4.94*high + 4.54888386*check + adjustment) * scale * speedFactor
+    (chip ? open?11.9:11.182 : splash ? 17 : pitch ? open?25.8:24+adjustment : sheet ? sheet[0] : club.speed + 4.94*high + 4.54888386*check + adjustment) * scale * speedFactor
   // The film shows one stubbed splash and one clean one. Between them half
   // a swing moves the ball by inches. A live player takes the same shallow
   // cut of sand every time, so the carry grows evenly with the swing.
@@ -351,10 +376,14 @@ export function launch({ club, power = 1, aim = 0, face = 0, path = 0,
   // clears the plug. The weak filmed splash emerges at 3.43 m/s.
   const spinTransfer=sand*smooth(0,3.4,speed)+(1-sand)*spinFactor*retention
   const spinChange=flight?.rpm ? flight.mix*(flight.rpm-club.rpm) : 0
-  const rpm = (chip ? 1500 : pitch || splash ? 4700 : club.rpm+spinChange-262.58326684*check) * scale * spinTransfer
-  const tilt=RAD*(shape+axis+5.15091001*check+(face-path)*2.4)
+  const rpm = (chip ? open?4800:1500 : pitch&&open ? 9500 : pitch || splash ? 4700 : sheet ? sheet[2] : club.rpm+spinChange-262.58326684*check) * scale * spinTransfer
+  // The ball turns about the line square to both the face and the path. The
+  // less loft lies between them, the more a crooked face tips that axis, so
+  // a driver curves far more than a wedge.
+  const between=sheet ? 8.5+.1654*sheet[2]/sheet[0] : 34
+  const tilt=open ? RAD*shape+Math.atan2(face-path,between) : RAD*(shape+axis+5.15091001*check+(face-path)*2.4)
   const wedge=full && club.index>=10 && !flight
-  return { v, launchOffset:heading-aim, wood, high, check, chip, wedge, pitchOrSplash:pitch||splash, flight, spin: rpm * Math.PI / 30, tilt, wind, putt }
+  return { v, open, launchOffset:heading-aim, wood, high, check, chip, wedge, pitchOrSplash:pitch||splash, flight, spin: rpm * Math.PI / 30, tilt, wind, putt }
 }
 
 // The cup rim is tiny compared with a stroke. Locate the first contact
@@ -390,15 +419,17 @@ function longGrass(lie){
 
 // Deep grass, fitted fairways and greens carry a signed spin vector
 // between contacts. Keep its decay in sync with the scalar speed.
-function signedSkip({course,day},lie){
-  return longGrass(lie)||day&&(lie==='Green'||lie==='Fringe')||lie==='Fairway'&&course.fairwayContact || lie==='Green'&&course.greenContact
+// Cut turf that a live ball dents: greens, fringes, fairways and tees.
+const mown=lie=>lie==='Green'||lie==='Fringe'||lie==='Fairway'||lie==='Tee Box'
+function signedSkip({film,day},lie){
+  return longGrass(lie)||day&&mown(lie)||lie==='Fairway'&&film.fairwayContact || lie==='Green'&&film.greenContact
 }
 
 // On a sloping landing area a few millimetres across a mowing line
 // must not turn a skipping drive into a plugged one. Blend the two
 // cuts over the verge while preserving the lie for the HUD.
-function verge(course,lie,p){
-  const width=course.fairwayContact?.verge
+function verge({film,course},lie,p){
+  const width=film.fairwayContact?.verge
   if(!width||lie!=='Fairway'&&!longGrass(lie))return
   const edge=course.cut(p.x,-p.z)
   const light=smooth(-width,width,edge)
@@ -427,11 +458,15 @@ export class BallFlight {
   // one it flies through the average air, as a player would plan it.
   constructor(origin, shot, course, {cup=true,day=null,clock,dice,stick=false}={}) {
     this.course = course
+    // Each filmed hole has turf fitted to its own bounces. A live round
+    // meets one kind of fairway and one speed of green on all eighteen.
+    this.film = day ? {} : course
     this.cupEnabled = cup
     this.day = day
     this.clock = clock
     this.dice = dice
     this.stick = stick
+    this.planned = !!day&&clock===undefined&&!shot.putt
     this.entry = 0
     this.crossedCup = false
     this.position = origin.clone()
@@ -452,6 +487,7 @@ export class BallFlight {
     this.launchLoft=Math.asin(clamp(Math.sin(angle)*normal+Math.cos(angle)*back,-1,1))
     this.velocity = shot.v.clone()
     this.wind = shot.wind.clone()
+    this.open = !!shot.open
     this.wood = shot.wood
     this.high = shot.high || 0
     this.check = shot.check || 0
@@ -512,7 +548,12 @@ export class BallFlight {
     // Approximate the filmed timing with slow motion in flight and
     // real-time hops. Integrate position, velocity and spin on one
     // physical clock. Events and the camera stay on the 240 Hz timeline.
-    const dt = this.bounces ? DT : DT*this.clockScale
+    // A planned shot covers four ticks at once while it rolls in the open.
+    // That lands within inches of the real roll for a fraction of the work.
+    const stride=this.planned&&this.phase==='roll'&&!this.rim&&!this.unloaded&&v.lengthSq()>.16&&
+      Math.hypot(p.x-c.pin.x,p.z-c.pin.z)>2?4:1
+    const dt = this.bounces ? stride*DT : DT*this.clockScale
+    if(stride>1)this.time+=(stride-1)*DT
     // A convex slope can drop away faster than gravity. The roll
     // velocity is tangent at the previous step. On a quadratic hill
     // the next height differs from that extrapolation by 3*a*dt²/2.
@@ -543,7 +584,7 @@ export class BallFlight {
     const approach=this.phase==='flight'&&!this.bounces
     const before=skipping||approach?(this.skipVelocity??=new Vector3()).copy(v):null
     if (this.phase === 'flight') this.air(dt)
-    else this.roll()
+    else this.roll(stride*DT)
     if(skipping)p.addScaledVector(before,.5*dt).addScaledVector(v,.5*dt)
     else p.addScaledVector(v,dt)
     if(from&&(this.day.obstruct(this,from)|this.stick&&this.meetStick(from)))before?.copy(v)
@@ -598,6 +639,7 @@ export class BallFlight {
         if(!this.bounces){
           this.carry=Math.hypot(p.x-this.origin.x,p.z-this.origin.z)
           this.landing=p.clone()
+          this.descent=Math.atan2(-v.y,Math.hypot(v.x,v.z))
         }
         this.rim=null
         this.sink()
@@ -645,6 +687,7 @@ export class BallFlight {
     const ratio = this.spin * RADIUS / Math.max(1, speed)
     let lift = Math.min(.33, 1.65 * ratio / (1 + 2.15*ratio))
     let drag = .213 + .19*Math.min(.65, ratio) + .085*(1-smooth(13,32,speed))
+    if(this.open)({lift,drag}=air(speed,ratio))
     // Effective 3 wood coefficients estimated from the opening drive's
     // distance readouts and projected arc. Spin is relative to the nominal
     // spin after decay. After a bounce use the residual spin model above.
@@ -727,24 +770,23 @@ export class BallFlight {
       // A soft chip may settle into roll below the audible bounce
       // threshold. Its carry and scout marker still end right here.
       this.landing=p.clone()
+      this.descent=Math.atan2(-v.y,Math.hypot(v.x,v.z))
     }
     this.bounces++
     this.entry=impact/Math.max(.001,v.length())
     if (impact > .6) this.event('bounce',impact,time)
-    if(this.day&&(this.lie==='Green'||this.lie==='Fringe')){
+    if(this.day&&mown(this.lie)){
       this.pitchMark(n,impact)
       return
     }
     const [e,,mu,turfLoss=mu*.52,compression=.095]=surfaces[this.lie]
     const green=this.lie==='Green'
     const firstGreen=this.bounces===1&&green
-    const border=verge(this.course,this.lie,p)
-    const turf=(this.lie==='Fairway'||border?.light<1)&&this.course.fairwayContact
+    const border=verge(this,this.lie,p)
+    const turf=(this.lie==='Fairway'||border?.light<1)&&this.film.fairwayContact
     const firm=turf?.at?.(p.x,-p.z)??turf
     const brush=border?.light??0
-    const response=green&&this.course.greenContact
-    // Wet fairways take more of a drive's pace at each touch than dry ones.
-    const give=this.day&&this.lie==='Fairway'?this.day.ground.give:1
+    const response=green&&this.film.greenContact
     const spring = firstGreen ? 1+.02593855*this.check+((this.flight?.rebound??1)-1)*(this.flight?.mix??0) : 1
     const sand=this.lie==='Bunker'
     // A steep entry displaces loose sand instead of compressing an
@@ -817,7 +859,7 @@ export class BallFlight {
       // low punch cannot skim over the full landing area unbraked.
       const slide=smooth(8,16,v.length())
       const loss=firm.mark*mark+(1-mark)*(skip+(0.048-skip)*slide)
-      v.multiplyScalar(Math.exp(-load*impact*loss*give*(1-brush)))
+      v.multiplyScalar(Math.exp(-load*impact*loss*(1-brush)))
       if(this.shear)this.rim.multiplyScalar(Math.exp(-this.shear*load*impact*.072*(1-brush)))
     }
     if(this.wedge&&firstGreen){
@@ -867,7 +909,7 @@ export class BallFlight {
       const fairwayLoss=(this.wood?woodLoss:.048)+(this.flight?.fairway||0)*mix
       const mark=(this.flight?.green||0)*mix
       const loss=green?0.05366518118+mark:this.lie==='Fairway'?fairwayLoss:turfLoss
-      const turf=Math.exp(-load*impact*loss*give*(this.chip?1.79600156683:1))
+      const turf=Math.exp(-load*impact*loss*(this.chip?1.79600156683:1))
       v.multiplyScalar((speed-grip) * turf / Math.max(.001,speed))
       this.spin=Math.max(0,this.spin-2.5*grip/RADIUS)*.66*(1-buried)
     }
@@ -882,7 +924,7 @@ export class BallFlight {
     }
   }
 
-  // A live ball on putting turf. A hard landing dents the green and meets
+  // A live ball on cut turf. A hard landing dents the ground and meets
   // the front wall of its own pitch mark, so the turf pushes back along a
   // line that leans against the shot. Backspin outlives the first hop when
   // the ball skids and drags the next one to a stop, or back. See Penner,
@@ -890,7 +932,7 @@ export class BallFlight {
   pitchMark(n,impact){
     const v=this.velocity,speed=Math.max(.001,v.length())
     const [e,,mu]=surfaces[this.lie]
-    const {dent,scuff}=this.day.ground
+    const {dent,scuff}=this.day.turf(this.lie)
     const flat=(this.flat??=new Vector3()).copy(v).addScaledVector(n,impact)
     const along=flat.length()
     if(!this.rim)this.rim=along>.001?flat.clone().setLength(this.spin*RADIUS):new Vector3()
@@ -902,7 +944,7 @@ export class BallFlight {
     v.addScaledVector(wall,down)
     const pace=this.rim.length()
     this.rim.addScaledVector(wall,-this.rim.dot(wall)).setLength(pace)
-    this.grip(wall,1.3*mu*(down+back),false)
+    this.grip(wall,1.6*mu*(down+back),false)
     this.dampContact(Math.exp(-impact*scuff))
     v.addScaledVector(wall,back)
     const left=this.rim.length()
@@ -982,18 +1024,18 @@ export class BallFlight {
     }
     // grip() reuses tmp, so keep the downslope force in its own vector.
     const slope = (this.slope??=new Vector3()).set(0,-GRAVITY,0).addScaledVector(n, GRAVITY*n.y)
-    const border=verge(this.course,this.lie,p)
-    const turf=this.lie==='Fairway'||border?this.course.fairwayContact:null
-    const resistance=this.lie==='Green'?this.course.greenResistance:
+    const border=verge(this,this.lie,p)
+    const turf=this.lie==='Fairway'||border?this.film.fairwayContact:null
+    const resistance=this.lie==='Green'?this.film.greenResistance:
       turf?.resistance?.(p.x,-p.z)??turf?.friction
     const base=resistance??surfaces[this.lie][1]
     // Blend the resistance of the collar before a ball rolling up
     // the shoulder reaches long grass. Keep the lie at the actual cut.
     let friction=border?base+border.light*(border.friction-base):base
-    const width=this.course.greenContact?.collar
+    const width=this.film.greenContact?.collar
     if(width&&this.course.green&&(this.lie==='Green'||this.lie==='Fringe')){
       const edge=this.course.green(p.x,-p.z)
-      const from=this.course.greenResistance??surfaces.Green[1]
+      const from=this.film.greenResistance??surfaces.Green[1]
       friction=from+(surfaces.Fringe[1]-from)*smooth(-width,width,edge)
     }
     if(this.day)friction*=this.day.drag(this.lie)
@@ -1002,7 +1044,7 @@ export class BallFlight {
       // Grass drag slows the centre before the rim has gripped, even
       // when the slide carries a ball across a change of cut.
       const grass=longGrass(this.lie)||this.lie==='Fairway'||
-        this.lie==='Green'&&(this.day||this.course.greenContact)||this.day&&this.lie==='Fringe'
+        this.lie==='Green'&&this.film.greenContact||this.day&&mown(this.lie)
       const grip=border?surfaces.Fairway[2]*(1-border.light)+border.traction*border.light:surfaces[this.lie][2]
       this.grip(n,grip*(grass?1:.44)*GRAVITY*dt)
       if(!grass)return
@@ -1205,7 +1247,7 @@ export class BallFlight {
       rotation.addScaledVector(friction.cross(n),2.5)
       if(impact<.05){
         // When supported, rolling grass contact still dissipates energy.
-        const drag=c.greenResistance??surfaces.Green[1]
+        const drag=this.film.greenResistance??surfaces.Green[1]
         const scale=Math.max(0,1-drag*h/Math.max(.001,v.length()))
         v.multiplyScalar(scale)
         rotation.multiplyScalar(scale)

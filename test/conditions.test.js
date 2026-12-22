@@ -163,7 +163,7 @@ test('live greens hold wedges, release long irons and answer to firmness',()=>{
     const day=new Day(level,{wind:'calm',ground,seed:1})
     day.wind.set(0,0,0)
     day.speed=0
-    const ball=play(new Vector3(0,RADIUS,0),launch({club:clubs[index]}),{course:level,day,cup:false})
+    const ball=play(new Vector3(0,RADIUS,0),launch({club:clubs[index],open:true}),{course:level,day,cup:false})
     return (-ball.position.z-ball.carry)/.3048
   }
   for(const index of [2,4,6,9,11,12]){
@@ -171,8 +171,8 @@ test('live greens hold wedges, release long irons and answer to firmness',()=>{
     assert.ok(soft<normal&&normal<firm,`${clubs[index].name}: ${[soft,normal,firm].map(x=>x.toFixed(1))}`)
   }
   const [three,seven,lob]=[2,6,12].map(i=>release(i,'normal'))
-  assert.ok(three>25&&three<50,`3 iron ${three}`)
-  assert.ok(seven>5&&seven<18,`7 iron ${seven}`)
+  assert.ok(three>22&&three<45,`3 iron ${three}`)
+  assert.ok(seven>8&&seven<20,`7 iron ${seven}`)
   assert.ok(Math.abs(lob)<4,`60° ${lob}`)
   // Backspin draws a full lob wedge back from its mark on a wet green.
   assert.ok(release(12,'soft')<0)

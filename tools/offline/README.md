@@ -182,6 +182,8 @@ PY
 
 `node tools/offline/rounds.mjs` plays live rounds with the errors of a crisp, a good and an average player and prints the scores, putts and penalties. Run it after changing lies, wind, greens or penalties.
 
+`node tools/offline/live-air.mjs` compares the live ball with the PGA Tour averages from TrackMan, club by club. With `--fit` it fits the lift and drag again.
+
 ### Smoke checks for the playable game
 
 From the project checkout, `node tools/offline/playthrough.mjs` taps the suggested shot at each lie and checks that all 18 holes finish. This runs the live round without a renderer. It has a 140-shot guard against loops.
