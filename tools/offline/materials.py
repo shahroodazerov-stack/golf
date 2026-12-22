@@ -15,8 +15,10 @@ import sys
 import numpy as np
 from PIL import Image
 
-SIZES = {'short': 1024, 'long': 1024, 'sand': 512, 'stone': 1024, 'litter': 512, 'bark': 512}
-QUALITY = {'short': 66, 'long': 66, 'sand': 82, 'stone': 76, 'litter': 80, 'bark': 82}
+SIZES = {'short': 1024, 'long': 1024, 'sand': 512, 'stone': 1024, 'litter': 512, 'bark': 512,
+         'pique': 512, 'twill': 512, 'leather': 512}
+QUALITY = {'short': 66, 'long': 66, 'sand': 82, 'stone': 76, 'litter': 80, 'bark': 82,
+           'pique': 80, 'twill': 78, 'leather': 82}
 
 
 def linear(image):

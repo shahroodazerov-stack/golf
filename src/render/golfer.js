@@ -11,6 +11,7 @@ import { Hand, handMaterial } from './hands.js'
 import { shoes, plantFoot } from './footwear.js'
 import { tailor, shoulderTargets } from './tailor.js'
 import { swingPose, jointBetween } from './swing.js'
+import { describe, wearing, recordedShapes } from './drape.js'
 
 const V=(...a)=>new T.Vector3(...a)
 const up=V(0,1,0)
@@ -49,8 +50,13 @@ export async function loadPlayer() {
     if(!r.ok)throw new Error('Missing golfer geometry')
     return file==='json'?r.json():r.arrayBuffer()
   }
-  const [rig,data]=await Promise.all([get('json'),get('bin')])
-  return buildPlayer(rig,data,texture('complexion.webp'))
+  const cloth=async file=>{
+    const r=await fetch(import.meta.env.BASE_URL+'assets/drape.'+file)
+    if(!r.ok)throw new Error('Missing recorded cloth')
+    return file==='json'?r.json():r.arrayBuffer()
+  }
+  const [rig,data,drape,shapes]=await Promise.all([get('json'),get('bin'),cloth('json'),cloth('bin')])
+  return buildPlayer(rig,data,texture('complexion.webp'),drape,shapes)
 }
 
 // The base figure has separate cut-off fingers and feet under the old
@@ -90,7 +96,7 @@ function trimSkin(geo,rig){
   }
 }
 
-export function buildPlayer(rig,data,skinMap){
+export function buildPlayer(rig,data,skinMap,drape=null,shapes=null){
   let offset=0
   function read(type,count,n) {
     const arr=new type(data,offset,count*n)
@@ -156,7 +162,8 @@ export function buildPlayer(rig,data,skinMap){
     }
     geometry[name]=g
   }
-  return {rig,geometry,skinMap}
+  if(shapes)recordedShapes(geometry,drape,shapes)
+  return {rig,geometry,skinMap,drape}
 }
 
 export class Golfer {
@@ -178,26 +185,19 @@ export class Golfer {
     this.root.updateMatrixWorld(true)
     const skeleton=new T.Skeleton(bones)
     this.skeleton=skeleton
-    const red=caddie?mat(0x7ba3bc):poloMaterial()
-    const slacks=caddie?mat(0xc2c6c8):pantsMaterial()
-    const leather=mat(0x202124,.31),trim=mat(0x555459,.44),glove=mat(0xefefed)
+    const {drape}=asset
+    const red=poloMaterial(drape,caddie?{color:0x7ba3bc,badge:false}:{})
+    const slacks=pantsMaterial(drape,caddie?{color:0xa9adaf,shorts:true}:{})
+    const leather=mat(0x0f0f10,.6),trim=mat(0x9a9ca0,.3,1),glove=mat(0xefefed)
     const skin=caddie?mat(0x9e8879,.62):complexion(asset.skinMap)
     this.materials={polo:red,pants:slacks,skin}
     for(const [name,g] of Object.entries(geometry)){
       const material=this.materials[name]
-      if(caddie && name==='pants'){
-        material.onBeforeCompile=shader=>{
-          shader.vertexShader='varying float hem;\n'+shader.vertexShader.replace(
-            '#include <begin_vertex>','#include <begin_vertex>\nhem=position.y;')
-          shader.fragmentShader='varying float hem;\n'+shader.fragmentShader.replace(
-            '#include <map_fragment>',
-            'if(hem<.59)diffuseColor.rgb=vec3(.365,.286,.234);')
-        }
-      }
       material.side=T.DoubleSide
       const m=new T.SkinnedMesh(g,material)
       m.bind(skeleton,new T.Matrix4())
       if(name==='polo')this.yoke=m.morphTargetInfluences
+      if(name!=='skin'&&drape)(this.drapes??=[]).push({material,shape:m.morphTargetInfluences,first:name==='polo'?2:0})
       if(name==='skin')this.expression=new Expression(this.bones.head,m)
       m.frustumCulled=false
       m.castShadow=m.receiveShadow=true
@@ -403,6 +403,14 @@ export class Golfer {
       segment(upper,lower,shoulder,elbow,torsoQ)
       segment(lower,hand,elbow,wrist,b[upper].quaternion)
       this.hands[side].fit(elbow,from(lower,hand),handGrip,club.index,pose)
+    }
+    if(this.drapes){
+      const now=describe(b)
+      for(const {material,shape,first} of this.drapes){
+        const {wear,poses}=material.userData
+        wearing(poses,now,wear)
+        for(let i=0;i<wear.length;i++)shape[first+i]=wear[i]
+      }
     }
   }
 }

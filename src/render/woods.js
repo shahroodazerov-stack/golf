@@ -3,7 +3,7 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {RADIUS} from '../game/physics.js'
 import {driverLoft,driverOffset} from './wood.js'
 import {mesh} from './common.js'
-import {panel,surface} from './needlework.js'
+import {panel,surface,slender} from './needlework.js'
 import {fitClub,fitRay,impactGrip,rubberGrip,turnedPart} from './club-fit.js'
 
 const V=(...args)=>new T.Vector3(...args)
@@ -109,21 +109,17 @@ function graphite(holder,grip,heel,finishName){
   mesh(holder,shaft,finish(finishName))
 }
 
-const reflected=`
-  vec3 ray=inverseTransformDirection(reflect(-geometryViewDir,normal),viewMatrix);
-  float sky=smoothstep(-.17,.25,ray.y);
-  float line=1.-smoothstep(.014,.119,abs(ray.y));
-  vec3 env=mix(vec3(.054,.07,.045),vec3(.26,.336,.432),sky)+line*.13;
-  float peak=max(totalSpecular.r,max(totalSpecular.g,totalSpecular.b));
-  vec3 glint=totalSpecular*(.75/(1.+1.33*peak));
-  vec3 base=outgoingLight-totalSpecular;
-`
+// Bare metal shows where the mask is one, lacquer or resin elsewhere.
+const plated=(gloss,rough,extra='')=>`
+  metalnessFactor=clamp(metal,0.,1.);
+  roughnessFactor=mix(${gloss},${rough},metalnessFactor);
+`+extra
 
 function finish(kind){
   const steel=kind==='face'
   const mat=new T.MeshStandardMaterial({
-    color:steel?0xa0abb1:0x151921,metalness:steel?.72:.37,
-    roughness:steel?.36:kind.endsWith('shaft')?.31:.23
+    color:steel?0xb9bcbe:kind==='fairway-shaft'?0xb4b8bb:0x0c0e13,metalness:steel?1:0,
+    roughness:steel?.4:.2
   })
   mat.userData.polished=true
   mat.userData.reflectsSky=kind==='fairway-shaft'
@@ -134,8 +130,7 @@ function finish(kind){
     float extent=abs(cut.x)+1.94*abs(cut.y);
     float ends=smoothstep(.005,.008,abs(cut.x))*(1.-smoothstep(.043,.046,extent));
     float score=visibility*groove*ends;
-  `,reflected+`
-    outgoingLight=(.57*base+glint+.74*env)*(1.-.61*score);
+    diffuseColor.rgb*=1.-.72*score;
   `)
   if(kind==='driver')return surface(mat,'driver-crown',`
     float sole=step(1.5,cut.x);
@@ -155,24 +150,23 @@ function finish(kind){
     float carbon=visible*sin(6.283*(weave.x+weave.y))*cos(6.283*(weave.x-weave.y));
     float stripe=(1.-sole)*(1.-smoothstep(.002,.004,abs(x+.013)))*
       smoothstep(.14,.15,y)*(1.-smoothstep(.252,.264,y));
-    diffuseColor.rgb+=metal*.076+sole*slash*vec3(.192,.046,.018);
-  `,reflected+`
-    outgoingLight=base+glint+env*(.038+.013*carbon+metal)+.19*metal+.34*stripe;
-  `)
+    metal=clamp(metal,0.,1.);
+    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.5,.51,.52),metal)+sole*slash*vec3(.3,.05,.02);
+    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.68),stripe);
+  `,'','',plated('.11','.3',`
+    // Woven carbon under the lacquer turns with each tow of the weave.
+    roughnessFactor+=.05*carbon*(1.-metal);
+    diffuseColor.rgb*=1.+.5*carbon*(1.-metal);
+  `))
   if(kind.endsWith('shaft'))return surface(mat,'wood-'+kind,`
     float band=1.-smoothstep(.003,.006,abs(cut.y-.913));
     float trim=1.-smoothstep(.001,.0025,abs(cut.y-.929));
     float ferrule=smoothstep(.911,.919,cut.y);
-    diffuseColor.rgb*=1.-.48*ferrule;
-  `,reflected+(kind==='fairway-shaft'?`
-    // The silver shaft spans about one pixel at address. Average
-    // reflections around the cylinder as the fine highlight narrows.
-    float width=smoothstep(.056,.287,fwidth(cut.x));
-    vec3 silver=mix(env,vec3(.137,.16,.182),.78*width);
-    outgoingLight=base+glint+silver*(.77+.38*band+.29*trim-.66*ferrule);
-  `:`
-    outgoingLight=base+glint+env*(.17+.58*band+.29*trim-.12*ferrule);
-  `))
+    float metal=${kind==='fairway-shaft'?'1.-ferrule':'0.'}+band+.6*trim;
+    metal=clamp(metal,0.,1.);
+    diffuseColor.rgb=mix(vec3(.012),diffuseColor.rgb,${kind==='fairway-shaft'?'1.-ferrule':'1.-.48*ferrule'});
+    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.55,.56,.57),max(band,trim));
+  `,'','',plated('.2','.17',slender))
   return surface(mat,'wood-shell',`
     float bottom=step(1.5,cut.x);
     float x=cut.x-2.*bottom-.5;
@@ -192,11 +186,13 @@ function finish(kind){
     float fiber=visibility*twill*crown;
     float rim=1.-smoothstep(.031,.046,cut.y);
     float metal=.18*rim+bottom*(.63*rail+.3*disk+.56*ring);
-    diffuseColor.rgb+=bottom*accent*vec3(.159,.033,.01)+.106*metal;
-  `,reflected+`
-    float edge=smoothstep(.31,.47,abs(x));
-    outgoingLight=base+glint+env*(.062+.009*fiber+.021*edge+.65*metal)+.48*sight*crown;
-  `)
+    metal=clamp(1.6*metal,0.,1.);
+    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.5,.51,.52),metal)+bottom*accent*vec3(.3,.05,.015);
+    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.7),sight*crown);
+  `,'','',plated('.12','.3',`
+    roughnessFactor+=.05*fiber*(1.-metal);
+    diffuseColor.rgb*=1.+.5*fiber*(1.-metal);
+  `))
 }
 
 export function threeWood(holder,pose,height){

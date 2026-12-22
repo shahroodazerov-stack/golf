@@ -96,7 +96,7 @@ function fitSleeve({position,skinIndex,skinWeight},i,skin){
   }
   if(skin){
     // Hide the open upper-arm cut under the sleeve even at full extension.
-    const tuck=1-.28*(1-fade(.087,.167,d))
+    const tuck=1-.22*(1-fade(.087,.167,d))-.09*(1-fade(.172,.21,d))
     position.setXYZ(i,Math.sign(x)*(shoulderX+ax*d+ay*u*tuck),
       shoulderY-ay*d+ax*u*tuck,.016+w*tuck)
   }else{

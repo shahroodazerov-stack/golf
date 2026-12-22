@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {mesh} from './common.js'
-import {panel,surface,thread} from './needlework.js'
+import {panel,surface,thread,woven,flesh} from './needlework.js'
 
 const {sin,cos,PI,abs,exp}=Math
 const fade=(t,a,b)=>T.MathUtils.smoothstep(t,a,b)
@@ -62,7 +62,7 @@ export function smoothSkin({attributes:{position,normal}}){
 }
 
 export function complexion(map){
-  const skin=new T.MeshStandardMaterial({map,roughness:.56})
+  const skin=new T.MeshStandardMaterial({map,roughness:.5})
   return surface(skin,'golfer-skin',`
     vec3 p=1000.*(rest-vec3(0.,1.671146,.050523));
     float x=abs(p.x);
@@ -101,25 +101,50 @@ export function complexion(map){
       diffuseColor.rgb*=1.-.78*brow-.118*beard-.155*fold*front;
     }
     float wrist=smoothstep(448.,493.,x)*smoothstep(47.,124.,p.z);
-    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.231,.084,.038),wrist);
-    diffuseColor.rgb*=1.+grain*(.062+hair*.24);
+    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.262,.106,.055),wrist);
+    // Blood sits closer to the surface on the nose, cheeks and ears.
+    float flush=head*(1.-hair)*max(ear*.8,max(
+      smoothstep(98.,114.,p.z)*(1.-smoothstep(8.,24.,x))*smoothstep(-20.,-4.,p.y)*(1.-smoothstep(10.,26.,p.y)),
+      .6*exp(-pow((x-42.)/17.,2.)-pow((p.y+6.)/17.,2.))*smoothstep(50.,80.,p.z)));
+    diffuseColor.rgb*=mix(vec3(1.),vec3(1.1,.9,.88),flush);
+    diffuseColor.rgb*=1.+grain*(.03+hair*.24);
   `,`
     // A little warm wrap softens the hard terminator on skin. It follows
     // the light direction, so a turned head still has a dark far cheek.
-    #if NUM_DIR_LIGHTS > 0
-      float incidence=dot(normal,directionalLights[0].direction);
-      float wrap=1.-smoothstep(.0,.43,abs(incidence+.06));
-      float rim=pow(1.-saturate(dot(normal,geometryViewDir)),3.);
-      outgoingLight+=diffuseColor.rgb*vec3(.19,.10,.054)*(wrap+rim*ear)*(1.-hair);
-      outgoingLight-=totalSpecular*(.12+.62*hair);
-    #endif
+    float soft=1.-hair,thin=.6*ear;
+    outgoingLight-=totalSpecular*(.2+.5*hair);
+  `+flesh,`
+    // Pores and fine lines that the photograph shows as darker skin.
+    float pore(sampler2D skin,vec2 uv){
+      return dot(texture2D(skin,uv).rgb-textureLod(skin,uv,3.6).rgb,vec3(.4,.5,.1));
+    }
+  `,`
+    float fine=1.-smoothstep(.0005,.0032,grainSize());
+    if(fine>0.){
+      vec2 ax=dFdx(cut),ay=dFdy(cut);
+      vec3 ds=dFdx(-vViewPosition),dt=dFdy(-vViewPosition);
+      vec3 rs=cross(dt,normal),rt=cross(normal,ds);
+      float det=dot(ds,rs),here=pore(map,cut);
+      vec2 rise=vec2(pore(map,cut+ax),pore(map,cut+ay))-here;
+      vec3 tilt=sign(det)*(rise.x*rs+rise.y*rt)*.0042*fine*(1.+2.*hair);
+      if(abs(det)>1.e-12)normal=normalize(abs(det)*normal-tilt);
+      vec4 pores=bumps(rest*1150.),lines=bumps(rest*vec3(340.,520.,340.));
+      normal=bend(normal,(pores.yzw*.085+lines.yzw*.05)*fine);
+      roughnessFactor+=.07*pores.x*fine;
+    }
+    // The forehead, nose and lips carry more oil than the cheeks and arms.
+    float brow=head*smoothstep(58.,82.,p.y)*(1.-smoothstep(28.,58.,x));
+    float nose=head*smoothstep(96.,112.,p.z)*(1.-smoothstep(9.,22.,x))*smoothstep(-22.,-8.,p.y);
+    float lip=head*(1.-smoothstep(7.,13.,abs(p.y+36.-.0035*x*x)))*(1.-smoothstep(16.,30.,x))*smoothstep(81.,100.,p.z);
+    roughnessFactor-=.11*max(brow,nose)+.15*lip;
+    roughnessFactor=mix(roughnessFactor,.78,hair);
   `)
 }
 
 // The iris, pupil, limbal ring and corneal reflection all sit behind the
 // actual lid openings. The existing socket mesh forms their dark recess.
 export function eyes(head){
-  const cornea=surface(new T.MeshStandardMaterial({roughness:.28}),'golfer-eye',`
+  const cornea=surface(new T.MeshStandardMaterial({roughness:.06}),'golfer-eye',`
     vec2 uvEye=rest.xy-vec2(.0,.055);
     float r=length(uvEye);
     float lid=1.-smoothstep(.025,.31,rest.y);
@@ -128,8 +153,8 @@ export function eyes(head){
     iris*=smoothstep(.14,.18,r)*(1.-smoothstep(.29,.39,r));
     diffuseColor.rgb=mix(iris,sclera,smoothstep(.35,.415,r));
   `,`
-    float catchLight=1.-smoothstep(.022,.082,length(uvEye-vec2(.122,.109)));
-    outgoingLight+=vec3(.48,.56,.61)*catchLight*step(.6,rest.z);
+    // The lids and the peak of the cap leave a narrow view of the sky.
+    outgoingLight-=totalSpecular*(1.-.55*lid);
   `)
   return [-1,1].map(sign=>{
     const eye=mesh(head,new T.SphereGeometry(1,28,16),cornea,sign*.0314,.042,.0827)
@@ -155,9 +180,9 @@ export function cap(head,caddie){
     const edge=.058+.016*cos(a)
     return [(.0847-.014*v)*sin(a),edge-.0023*v,.0035+(.1136-.017*v)*cos(a),.48]
   })
-  const hat=surface(new T.MeshStandardMaterial({
-    color:caddie?0xefefe9:0x242522,roughness:.89,vertexColors:true,side:T.DoubleSide
-  }),'golfer-cap',`
+  const hat=woven(new T.MeshStandardMaterial({
+    color:caddie?0xd9d9d2:0x1a1b19,roughness:.89,vertexColors:true,side:T.DoubleSide
+  }),'golfer-cap',{size:.13,depth:.9,nap:.6,functions:thread,shade:`
     float az=(cut.x-.5)*6.2831853;
     float seam=abs(sin(az*3.));
     float topstitch=1.-smoothstep(.006,.037,abs(seam-.126));
@@ -174,7 +199,7 @@ export function cap(head,caddie){
       float ink=(1.-smoothstep(1.,1.85,abs(lettering.y)))*step(abs(lettering.x),21.)*step(dash,.38);
       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.36)*(.6+.4*stitch),ink);
     }
-  `,'',thread)
+  `})
   mesh(head,mergeGeometries([crown,band]),hat)
   const dark=new T.MeshStandardMaterial({color:hat.color,roughness:.91})
   const button=mesh(head,new T.SphereGeometry(1,16,8),dark,0,.166,.0035)
@@ -192,6 +217,13 @@ export function cap(head,caddie){
     return [x*(.078+.009*sin(1.92)),.071-.025*x*x-.0045*v,
       .198-.033*x*x-.047*x**8+.001*sin(PI*v),.78]
   },true)
-  const bill=new T.MeshStandardMaterial({color:hat.color,roughness:.86,vertexColors:true,side:T.DoubleSide})
+  const bill=woven(new T.MeshStandardMaterial({
+    color:hat.color,roughness:.88,vertexColors:true,side:T.DoubleSide
+  }),'golfer-bill',{size:.13,depth:.9,nap:.6,shade:`
+    // Six rows of stitching follow the edge of the peak.
+    float row=min(cut.y,1.-cut.y)*2.2*6.5;
+    float seen=1.-smoothstep(.12,.5,fwidth(row));
+    diffuseColor.rgb*=1.-.22*seen*(1.-smoothstep(.05,.14,abs(fract(row)-.5)))*step(row,6.5);
+  `})
   mesh(head,mergeGeometries([visor,edge]),bill)
 }

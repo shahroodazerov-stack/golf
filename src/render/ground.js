@@ -174,6 +174,14 @@ export const groundCode=c=>/* glsl */`
     // Close mown turf shows its passes. Taller grass shows tufts.
     float shorn=max(putting,max(collar,max(tee,1.-rough)));
     vec3 a=woven(shortTurf,q*mix(1.32,2.75,max(putting,.6*tee)),mottling);
+    // Close to the lens the eye picks out leaves from the gaps between them,
+    // so a second, finer crop of the scan restores the contrast of single blades.
+    float leafy=1.-smoothstep(.0022,.009,length(fwidth(q)));
+    if(leafy>.001){
+      vec3 leaf=grain(shortTurf,mat2(.42,.907,-.907,.42)*q*mix(2.9,5.2,putting)+.21);
+      a.z=mix(a.z,pow(max(a.z,.02),1.35)*pow(max(leaf.z,.02),1.25)*1.04,leafy*mix(.95,.6,putting));
+      a.xy+=(a.xy*.6+leaf.xy*1.1)*leafy*mix(1.,.55,putting);
+    }
     vec3 b=woven(longTurf,q*.71,mottling);
     vec3 tuft=grain(longTurf,mat2(.91,.41,-.41,.91)*q*.123),clump=grain(longTurf,q*.0437+.3);
     float depth=mix(1.,.5,putting);

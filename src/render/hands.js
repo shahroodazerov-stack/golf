@@ -1,7 +1,8 @@
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {mesh} from './common.js'
-import {panel,surface,thread} from './needlework.js'
+import {panel,surface,thread,flesh} from './needlework.js'
+import {material as scanned} from './materials.js'
 
 const V=(...a)=>new T.Vector3(...a)
 const {sin,cos,PI}=Math
@@ -244,9 +245,9 @@ function bendWrist(part,start,arm,target,back,across,handle,hold,putter){
 
 export function handMaterial(caddie=false,glove=false,skinMap=null){
   const material=new T.MeshStandardMaterial({
-    color:glove?0xc1c6c9:caddie?0x9e8879:0x855037,
+    color:glove?0xc1c6c9:caddie?0x9e8879:0x89583f,
     map:caddie||glove?null:skinMap,
-    roughness:glove?.76:.64,vertexColors:true,side:T.DoubleSide
+    roughness:glove?.68:.53,vertexColors:true,side:T.DoubleSide
   })
   const tags=`
     float zone=floor(cut.x*.5);
@@ -257,7 +258,7 @@ export function handMaterial(caddie=false,glove=false,skinMap=null){
   `
   const palm=surface(material,glove?'golfer-glove':'golfer-palm',tags+(glove?`
     arm=wrist*(1.-smoothstep(.455,.478,cut.y));
-    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.231,.084,.038),arm);
+    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.262,.106,.055),arm);
     float seam=1.-smoothstep(.005,.024,abs(cut.y-.5));
     diffuseColor.rgb*=1.-.39*seam*wrist;
     vec2 tile=handUV*vec2(21.,15.);
@@ -280,13 +281,30 @@ export function handMaterial(caddie=false,glove=false,skinMap=null){
     diffuseColor.rgb*=1.-.18*flex*closeup-.12*rim*digit*closeup;
     diffuseColor.rgb+=vec3(.055,.04,.031)*plate*digit*closeup;
     arm=wrist*(1.-smoothstep(.19,.67,cut.y));
-    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.231,.084,.038)*(1.+grain*.06),arm);
-  `),`
-    #if NUM_DIR_LIGHTS > 0
-      float wrap=1.-smoothstep(.0,.43,abs(dot(normal,directionalLights[0].direction)+.06));
-      outgoingLight+=(diffuseColor.rgb*vec3(.19,.10,.054)*wrap-.12*totalSpecular)*arm;
-    #endif
+    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.262,.106,.055)*(1.+grain*.06),arm);
+  `),glove?`
+    float soft=arm,thin=0.;
+  `+flesh:`
+    float soft=1.,thin=.25*digit;
+    outgoingLight-=totalSpecular*.2;
+  `+flesh,glove?'uniform sampler2D leather;\n':'',glove?`
+    float near=(1.-smoothstep(.0011,.005,grainSize()))*(1.-arm);
+    vec4 pores=swatch(leather,.075,lay);
+    normal=bend(normal,faceDirection*pores.xyz*.42*near);
+    diffuseColor.rgb*=1.+.22*pores.w*near;
+  `:`
+    float fine=1.-smoothstep(.0005,.003,grainSize());
+    vec4 pores=bumps(rest*900.),lines=bumps(rest*vec3(230.,610.,230.));
+    normal=bend(normal,faceDirection*(pores.yzw*.075+lines.yzw*.09)*fine);
+    roughnessFactor=mix(roughnessFactor,.34,plate*digit*closeup);
   `)
+  if(glove){
+    const compile=palm.onBeforeCompile,grain=scanned('leather')
+    palm.onBeforeCompile=shader=>{
+      compile(shader)
+      shader.uniforms.leather=grain
+    }
+  }
   if(material.map){
     // Wrap a patch from the arm's original atlas around the wrist. The
     // cyclic coordinate brings the two sides of the seam back together.

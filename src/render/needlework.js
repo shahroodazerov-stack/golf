@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {material as scanned} from './materials.js'
 
 // A rectangular piece of cloth. Keep its two axes in UV even when the
 // edges are curved so welts and topstitching follow the cut of the piece.
@@ -25,15 +26,100 @@ export function panel(cols,rows,point,reverse=false){
   return geo
 }
 
+// Helpers for every surface. Slopes are given in bind space, so detail stays
+// put as the bones move, and each one fades before it can shimmer.
+const detail=/* glsl */`
+  vec3 bend(vec3 n,vec3 slope){
+    vec3 g=toView*slope;
+    return normalize(n-g+n*dot(g,n));
+  }
+  // Smooth noise in xyz with its exact gradient.
+  vec3 scatter3(vec3 p){
+    p=vec3(dot(p,vec3(127.1,311.7,74.7)),dot(p,vec3(269.5,183.3,246.1)),dot(p,vec3(113.5,271.9,124.6)));
+    return -1.+2.*fract(sin(p)*43758.5453);
+  }
+  vec4 bumps(vec3 x){
+    vec3 i=floor(x),f=fract(x),u=f*f*f*(f*(f*6.-15.)+10.),du=30.*f*f*(f*(f-2.)+1.);
+    vec4 sum=vec4(0.);
+    for(int k=0;k<8;k++){
+      vec3 o=vec3(k&1,(k>>1)&1,(k>>2)&1);
+      vec3 g=scatter3(i+o),w=mix(1.-u,u,o),dw=mix(-du,du,o);
+      float v=dot(g,f-o);
+      sum.x+=w.x*w.y*w.z*v;
+      sum.yzw+=w.x*w.y*w.z*g+v*vec3(dw.x*w.y*w.z,w.x*dw.y*w.z,w.x*w.y*dw.z);
+    }
+    return sum;
+  }
+  // A scanned weave or grain laid on the bind pose from three sides. The
+  // last value is how the scan's own shade differs from its average.
+  vec4 swatch(sampler2D map,float size,vec3 up){
+    vec3 w=pow(abs(up),vec3(5.));
+    w/=w.x+w.y+w.z;
+    vec4 sum=vec4(0.);
+    vec3 a=texture2D(map,rest.zy/size).xyz,b=texture2D(map,rest.xz/size).xyz,c=texture2D(map,rest.xy/size).xyz;
+    a.xy=2.*a.xy-1.;b.xy=2.*b.xy-1.;c.xy=2.*c.xy-1.;
+    sum.xyz-=w.x*vec3(0.,a.y,a.x)+w.y*vec3(b.x,0.,b.y)+w.z*vec3(c.xy,0.);
+    sum.w=dot(w,vec3(a.z*a.z,b.z*b.z,c.z*c.z))*4.-1.;
+    return sum;
+  }
+  // How finely the picture samples the bind pose, in metres per pixel.
+  float grainSize(){return max(length(dFdx(rest)),length(dFdy(rest)));}
+`
+
+// Sunlight that enters skin comes out nearby. Red travels farthest, so the
+// edge of a shadow is warm and thin parts glow with the sun behind them.
+export const flesh=/* glsl */`
+  #if NUM_DIR_LIGHTS > 0
+  {
+    vec3 L=directLight.direction;
+    float nl=dot(normal,L);
+    #ifdef USE_SHADOWMAP
+      #if NUM_DIR_LIGHT_SHADOWS > 0
+        // Look past the few centimetres of the limb itself, which the
+        // shadow map would otherwise count as standing in its own light.
+        vec4 through=vDirectionalShadowCoord[0];
+        through.z-=.00035*through.w;
+        float open=receiveShadow?getShadow(directionalShadowMap[0],directionalLightShadows[0].shadowMapSize,directionalLightShadows[0].shadowIntensity,directionalLightShadows[0].shadowBias,directionalLightShadows[0].shadowRadius,through):1.;
+      #else
+        float open=1.;
+      #endif
+    #else
+      float open=1.;
+    #endif
+    vec3 sun=directionalLights[0].color*open*RECIPROCAL_PI;
+    vec3 w=vec3(.34,.115,.07)*soft;
+    vec3 around=max(vec3(0.),(nl+w)/((1.+w)*(1.+w)));
+    vec3 lit=around*sun-max(0.,nl)*directLight.color*RECIPROCAL_PI;
+    outgoingLight+=diffuseColor.rgb*max(lit,vec3(0.));
+    float behind=pow(max(0.,dot(geometryViewDir,-normalize(L+.35*normal))),3.);
+    outgoingLight+=sun*vec3(.62,.12,.045)*thin*(.35*behind+.3*max(0.,-nl));
+  }
+  #endif
+`
+// Loose fibres on cloth catch light at grazing angles.
+export const fuzz=/* glsl */`
+  {
+    float edge=pow(1.-saturate(dot(normal,geometryViewDir)),3.2);
+    vec3 fall=(reflectedLight.directDiffuse+reflectedLight.indirectDiffuse)/max(diffuseColor.rgb,vec3(.004));
+    outgoingLight+=fall*mix(vec3(dot(diffuseColor.rgb,vec3(.333))),diffuseColor.rgb,.8)*edge*nap;
+  }
+`
+
 // Materials are evaluated in bind space. That keeps the embroidery and the
 // surface grain attached to the skin and cloth as the bones move.
 export function surface(material,id,pattern,finish='',functions='',relief=''){
   material.customProgramCacheKey=()=>id
   material.onBeforeCompile=shader=>{
-    const varyings='varying vec3 rest;\nvarying vec2 cut;\n'
+    const varyings='varying vec3 rest;\nvarying vec3 lay;\nvarying vec2 cut;\nvarying mat3 toView;\n'
     shader.vertexShader=varyings+shader.vertexShader.replace(
-      '#include <begin_vertex>','#include <begin_vertex>\nrest=position; cut=uv;')
-    shader.fragmentShader=varyings+functions+'\n'+shader.fragmentShader
+      '#include <begin_vertex>',`#include <begin_vertex>
+        rest=position; cut=uv; lay=normal;
+        #ifdef USE_SKINNING
+          toView=normalMatrix*mat3(skinMatrix);
+        #else
+          toView=normalMatrix;
+        #endif`)
+    shader.fragmentShader=varyings+detail+functions+'\n'+shader.fragmentShader
       .replace('#include <color_fragment>','#include <color_fragment>\n'+pattern)
       .replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\n'+relief)
       .replace('#include <opaque_fragment>',finish+'\n#include <opaque_fragment>')
@@ -57,4 +143,29 @@ export const thread=`
     ink=max(ink,bar*step(-.29,x)*step(x,.78)*(1.-smoothstep(.32,.6,stitch.y)));
     return ink*smoothstep(0.,.18,fringe);
   }
+`
+
+// Cloth or leather with a scanned texture, lit as the tile lies on the body.
+export function woven(material,id,{scan='twill',size=.16,depth=.7,nap=.4,gloss=0,shade='',finish='',functions='',relief=''}={}){
+  const map=scanned(scan)
+  surface(material,id,shade,(nap?'outgoingLight-=totalSpecular*.6;':'')+finish+(nap?`const float nap=${nap.toFixed(3)};`+fuzz:''),functions+'uniform sampler2D swatchMap;\n',`
+    float near=1.-smoothstep(.0011,.0056,grainSize());
+    vec4 pores=swatch(swatchMap,${size.toFixed(4)},lay);
+    normal=bend(normal,faceDirection*pores.xyz*${depth.toFixed(3)}*near);
+    diffuseColor.rgb*=1.+.4*pores.w*near;
+    roughnessFactor*=1.+${gloss.toFixed(3)}*pores.w*near;
+  `+relief)
+  const compile=material.onBeforeCompile
+  material.onBeforeCompile=shader=>{
+    compile(shader)
+    shader.uniforms.swatchMap=map
+  }
+  return material
+}
+export const hide=(material,id,options)=>woven(material,id,{scan:'leather',nap:0,depth:.55,gloss:.2,...options})
+
+// Bare and painted metal reflect the captured sky. A shaft a few pixels wide
+// averages the reflections around it, as the eye would.
+export const slender=`
+  roughnessFactor=max(roughnessFactor,min(.62,1.9*fwidth(cut.x)));
 `

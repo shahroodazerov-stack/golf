@@ -50,5 +50,5 @@ export class World{
 }
 
 export function preloadGround(){
-  for(const name of ['short','long','sand','stone','litter','bark'])material(name)
+  for(const name of ['short','long','sand','stone','litter','bark','pique','twill','leather'])material(name)
 }

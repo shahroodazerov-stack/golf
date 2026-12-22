@@ -137,7 +137,10 @@ export function rubberGrip(holder,grip,heel){
     float visible=1.-smoothstep(.31,.82,length(fwidth(kern)));
     float dimple=1.-smoothstep(.15,.26,length(fract(kern)-.5));
     float cord=step(.05,cut.y)*step(cut.y,.94)*visible;
-    diffuseColor.rgb*=1.-.59*cord*dimple;
+    diffuseColor.rgb*=1.-.45*cord*dimple;
     diffuseColor.rgb+=.29*band;
+  `,'','',`
+    vec4 cordage=bumps(rest*vec3(1500.));
+    normal=bend(normal,cordage.yzw*.16*(1.-smoothstep(.0004,.0022,grainSize())));
   `))
 }

@@ -1,7 +1,9 @@
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {mesh,box} from './common.js'
-import {panel,surface,thread} from './needlework.js'
+import {panel,surface,thread,fuzz,hide,woven} from './needlework.js'
+import {layered,material as scanned} from './materials.js'
+import {drapeCode} from './drape.js'
 
 // Use the actual surface derivatives to tilt the lighting normals across
 // a crease. Heights are in metres, so the detail fades with projected size.
@@ -21,93 +23,90 @@ const cloth=`
   float fold(float d,float width){
     return ridge(d,width)-.78*ridge(d-.95*width,.58*width);
   }
-  float weave(vec3 p){
-    vec2 cell=floor((p.xy+vec2(.61,.23)*p.z)*1180.);
-    return fract(52.9829189*fract(dot(cell,vec2(.06711,.00584))))-.5;
-  }
 `
 
-export function poloMaterial(){
-  const polo=surface(new T.MeshStandardMaterial({color:0x860b09,roughness:.89}),'golfer-shirt',`
+// The recorded folds, the weave and the seams all tilt the same normal.
+const wearDrape=(part,scan,size,depth)=>`
+  vec4 fold=folds(drapeMap,wear,rest);
+  float gather=clamp(.12+.88*fold.a+(1.-WORN),0.,1.);
+  vec3 plain=normal;
+  normal=normalize(normal+faceDirection*(toView*((fold.rgb-128./255.)*2.*WORN)));
+  // Where the cloth doubled over itself the drawn surface did not.
+  normal=normalize(mix(normal,plain,.8*smoothstep(.45,-.15,dot(normal,plain))));
+  float fine=1.-smoothstep(.0009,.0042,grainSize());
+  if(fine>0.){
+    vec4 thread=swatch(${scan},${size},lay);
+    normal=bend(normal,faceDirection*thread.xyz*${depth}*fine);
+    diffuseColor.rgb*=1.+thread.w*fine;
+  }
+`+relief+`
+  // Little light reaches the bottom of a fold, and what does is coloured
+  // by the cloth on either side.
+  vec3 deep=pow(vec3(gather),mix(vec3(1.5),vec3(.8),diffuseColor.rgb/(max(diffuseColor.r,max(diffuseColor.g,diffuseColor.b))+.001)));
+`
+const shaded=`
+  float folded=mix(1.,gather,.85);
+  outgoingLight=outgoingLight-reflectedLight.indirectDiffuse+reflectedLight.indirectDiffuse*deep;
+  outgoingLight-=totalSpecular*(1.-.38*folded);
+`
+
+// Connect the drape sheet and the weights of the key poses to a garment.
+function dressed(material,part,scan,drape){
+  const poses=drape?.[part].poses.length??1
+  const wear=material.userData.wear=new Float32Array(poses)
+  material.userData.poses=drape?.[part].poses
+  wear[0]=1
+  const compile=material.onBeforeCompile,sheet=drape?layered('drape-'+part,poses):null
+  const cloth=scanned(scan)
+  material.onBeforeCompile=shader=>{
+    compile(shader)
+    shader.uniforms.wear={value:wear}
+    shader.uniforms.drapeMap=sheet??{value:null}
+    shader.uniforms[scan]=cloth
+    // The test rig and the caddie's first frame have no recording to wear.
+    shader.fragmentShader=`#define WORN ${sheet?'1.':'0.'}\n`+shader.fragmentShader
+  }
+  return material
+}
+const pieces=(part,scan,drape)=>drapeCode(part,drape?.[part].poses.length??1)+`uniform sampler2D ${scan};\n`
+
+export function poloMaterial(drape,{color=0x6a0608,badge=true}={}){
+  const polo=surface(new T.MeshStandardMaterial({color,roughness:.86}),badge?'golfer-shirt':'caddie-shirt',`
     float x=abs(rest.x),y=rest.y,z=rest.z;
     float front=smoothstep(.032,.09,z);
     float back=1.-smoothstep(-.069,-.032,z);
     float closeup=1.-smoothstep(.002,.012,length(fwidth(rest)));
     float raised=rest.x>0.?armRaise.x:armRaise.y;
-    float weaveShade=weave(rest)*closeup;
-    float height=weave(rest)*.000052;
-    float dye=1.+weaveShade*.075;
+    float height=0.;
+    float dye=1.;
     // Topstitching around the cuff and the set-in sleeve seam.
     float along=.65765*(x-.197251)-.753324*(y-1.457957);
     float across=.753324*(x-.197251)+.65765*(y-1.457957);
     float sleeve=smoothstep(.198,.242,x);
-    float cuff=along-.203;
+    float cuff=along-.187;
     float join=x-.182-.274*(y-1.43)+.81*(y-1.43)*(y-1.43);
-    float seam=smoothstep(1.305,1.405,y)*ridge(join,.0034);
-    dye-=.071*seam+.09*sleeve*ridge(cuff,.0018);
-    height-=.00053*seam+.00039*sleeve*ridge(cuff,.0019);
-    height+=.00054*sleeve*smoothstep(-.007,-.003,cuff);
-
-    // Compression gathers around the shoulder when the arm rises. The
-    // lower bunching at the waist follows the cloth already in the mesh.
-    float pull=along+.42*across+.18*(z-.017);
-    float bunch=ridge(along-.078,.082)*smoothstep(.153,.229,x);
-    float crease=ridge(pull-.047,.0087)-.77*ridge(pull-.033,.0058)
-      +.56*ridge(pull-.081,.0093)-.63*ridge(pull-.093,.0061);
-    height+=bunch*crease*(.00072+.00115*raised);
-    float armpit=smoothstep(.061,.192,x)*(1.-smoothstep(.193,.24,x));
-    float flank=y-.39*x+.015*sin(19.*x+2.*z);
-    height+=armpit*(.0017*ridge(flank-1.215,.014)-.002*ridge(flank-1.233,.006)
-      +.0022*ridge(flank-1.249,.013))*(.52+.76*front);
-    // When both hands rise, the cloth pulls taut across the shoulder
-    // blades. Wrinkles flatten out as the arms come back down.
-    float reach=smoothstep(.36,.76,min(armRaise.x,armRaise.y));
-    float compression=reach*back*(1.-smoothstep(.062,.162,abs(rest.x-.013)))
-      *smoothstep(1.166,1.258,y)*(1.-smoothstep(1.433,1.483,y));
-    if(compression>0.){
-      float level=y+.22*x*x+.0033*sin(16.*rest.x+28.*y);
-      float span=.56+.44*sin(39.*rest.x+14.*y);
-      float folds=fold(level-1.434,.008)+.9*fold(level-1.411,.008)
-        +.57*span*fold(level-1.391,.009)+.21*fold(level-1.378,.007)
-        +.57*fold(level-1.363,.009)+.66*fold(level-1.34,.011)
-        +.97*fold(level-1.319,.009)+.44*span*fold(level-1.274,.016)
-        +.65*span*fold(level-1.249,.01)+.48*fold(level-1.201,.012);
-      height+=compression*.0043*folds;
-      dye*=1.+compression*(.45*folds-.19);
-    }
-    // Radiating folds in the yoke meet tightly bunched short sleeves.
-    float fan=x+.52*(y-1.487)+.003*sin(74.*x+13.*y);
-    float gather=smoothstep(.046,.091,x)*(1.-smoothstep(.151,.224,x))
-      *smoothstep(1.415,1.493,y)*(1.-smoothstep(1.554,1.572,y));
-    float yokeWave=.87*fold(fan-.084,.007)+fold(fan-.108,.009)
-      +.6*fold(fan-.125,.009)+fold(fan-.156,.011)+.47*fold(fan-.174,.005);
-    float turn=along+.073*across+.127*z+.008*sin(32.*across-24.*z+23.*along);
-    float bunchWave=fold(turn-.027,.008)*smoothstep(-.042,.028,across)
-      +.76*fold(turn-.058,.007)+.43*fold(turn-.069,.006)
-      +.71*fold(turn-.098,.012)+fold(turn-.132,.008)*(1.-smoothstep(-.024,.039,across))
-      +.49*fold(turn-.161,.006);
-    float sleeveFold=raised*smoothstep(.174,.23,x)*smoothstep(-.02,.055,along)
-      *(1.-smoothstep(.143,.205,along));
-    float pucker=1.27*gather*yokeWave*raised+.79*sleeveFold*bunchWave;
-    height+=.0037*pucker;
-    dye+=.27*pucker-.07*sleeveFold;
-    dye-=.13*armpit*ridge(y-1.344,.048)*(1.-.39*raised);
-    dye-=.16*ridge(y-1.061,.018);
+    float seam=smoothstep(1.305,1.405,y)*ridge(join,.0026);
+    dye-=.16*seam+.13*sleeve*ridge(cuff,.0016);
+    height-=.0006*seam+.0005*sleeve*ridge(cuff,.0016);
+    height+=.0007*sleeve*smoothstep(-.002,.002,cuff);
+    dye-=.10*smoothstep(.061,.192,x)*(1.-smoothstep(.193,.24,x))*ridge(y-1.344,.048)*(1.-.39*raised);
     // The throat opens into a narrow double-folded placket. Put the buttons
     // on the same surface as the stitches, including when the torso twists.
     float placket=front*smoothstep(1.355,1.361,y)*(1.-smoothstep(.013,.017,x));
     float by=min(abs(y-1.419),abs(y-1.466));
     float radius=length(vec2(x,by));
-    float button=front*(1.-smoothstep(.0037,.0051,radius));
-    float thread=1.-smoothstep(.00051,.0011,length(vec2(x,by)-.00125));
-    dye+=placket*(.069-.29*ridge(x-.0142,.0022)-.14*ridge(y-1.36,.002));
-    dye+=button*(.47-.46*thread)-.20*front*ridge(radius-.0052,.0014);
-    height+=.0016*placket+.0033*button;
-    float dart=smoothstep(1.493,1.522,y)*ridge(x-.81*(y-1.509),.0055);
-    dye-=.32*dart*front;
-    dye-=.31*ridge(y-1.51,.026)*(1.-smoothstep(.07,.128,x))*front;
-    dye-=.33*ridge(y-1.545,.023)*(1.-smoothstep(.048,.112,x))*back;
+    float button=front*(1.-smoothstep(.0044,.0051,radius));
+    float holes=1.-smoothstep(.0005,.0009,length(vec2(x,by)-.00125));
+    dye-=placket*(.22*ridge(x-.0142,.0016)+.12*ridge(y-1.36,.0016));
+    dye-=.26*front*ridge(radius-.0056,.0011);
+    height+=.0011*placket+.0021*button;
+    dye-=.24*ridge(y-1.51,.026)*(1.-smoothstep(.07,.128,x))*front;
+    dye-=.24*ridge(y-1.545,.023)*(1.-smoothstep(.048,.112,x))*back;
     diffuseColor.rgb*=dye;
+    // Mother of pearl, dyed to match.
+    diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*1.5+vec3(.012),button);
+    diffuseColor.rgb*=1.-.7*button*holes;
+    ${badge?`
     // Screened to the front and back of the shirt so there is no loose
     // badge to intersect the arm, cast a shadow or float above the cloth.
     vec2 chest=(rest.xy-vec2(.106,1.415))/vec2(.027,.009);
@@ -115,9 +114,11 @@ export function poloMaterial(){
     float emblem=0.;
     if(abs(chest.x)<1.&&abs(chest.y)<1.4)emblem=front*embroidery(chest);
     if(abs(yoke.x)<1.&&abs(yoke.y)<1.4)emblem=back*embroidery(yoke);
-    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.81,.76,.64),emblem);
-    height+=emblem*.00042;
-  `,'outgoingLight-=.23*totalSpecular;',cloth+thread+'uniform vec2 armRaise;\n',relief)
+    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.68,.66,.6),emblem);
+    height+=emblem*.0005;`:''}
+  `,shaded+'const float nap=.34;'+fuzz,cloth+thread+'uniform vec2 armRaise;\n'+pieces('polo','pique',drape),
+  wearDrape('polo','pique','.105','.62')+'roughnessFactor=mix(roughnessFactor,.34,button);')
+  dressed(polo,'polo','pique',drape)
   const compile=polo.onBeforeCompile
   const raised=polo.userData.raised=new T.Vector2()
   polo.onBeforeCompile=shader=>{
@@ -127,27 +128,26 @@ export function poloMaterial(){
   return polo
 }
 
-export function pantsMaterial(){
-  return surface(new T.MeshStandardMaterial({color:0x2b2b2a,roughness:.78}),'golfer-trousers',`
+export function pantsMaterial(drape,{color=0x232324,shorts=false}={}){
+  const pants=surface(new T.MeshStandardMaterial({color,roughness:.74}),shorts?'caddie-shorts':'golfer-trousers',`
     float x=abs(rest.x),y=rest.y,z=rest.z;
     float closeup=1.-smoothstep(.002,.014,length(fwidth(rest)));
     float axis=.219-.109*y-.022*smoothstep(.45,.83,y);
     float side=smoothstep(.018,.037,x-axis);
-    float seam=side*ridge(z-.022,.002);
-    float press=ridge(x-axis+.013,.007)*smoothstep(.039,.069,z)
+    float seam=side*ridge(z-.022,.0017);
+    float press=ridge(x-axis+.013,.006)*smoothstep(.039,.069,z)
       *(1.-smoothstep(.76,.868,y));
     float pocket=smoothstep(.871,.891,y)*(1.-smoothstep(1.001,1.018,y))
-      *ridge(z-.027-.497*(y-.89),.0041)*side;
-    float welt=ridge(y-.951-.043*x,.0048)*smoothstep(.017,.022,x)*
+      *ridge(z-.027-.497*(y-.89),.0028)*side;
+    float welt=ridge(y-.951-.043*x,.0034)*smoothstep(.017,.022,x)*
       (1.-smoothstep(.123,.137,x))*(1.-smoothstep(-.04,.0,z));
-    float knee=ridge(y-.514,.072)*(1.-smoothstep(.011,.071,z));
-    float breakLine=y+.26*z+.14*(x-axis);
-    float wrinkle=ridge(breakLine-.129,.011)-ridge(breakLine-.151,.008);
-    float weaveShade=weave(rest)*closeup;
-    float height=.0001*weave(rest)-.00053*seam+.0018*press-.0017*pocket
-      -.0011*welt+.0021*knee*sin(151.*y+41.*x+19.*z)+.0024*wrinkle;
-    diffuseColor.rgb*=1.+.067*weaveShade-.096*seam-.22*pocket-.24*welt-.25*ridge(y-1.019,.015);
-  `,'',cloth,relief)
+    float fly=ridge(x-.018-.3*max(0.,.93-y),.0016)*smoothstep(.06,.09,z)*smoothstep(.88,.9,y)*step(0.,rest.x);
+    float height=-.0006*seam+.0014*press-.0019*pocket-.0013*welt-.0006*fly;
+    diffuseColor.rgb*=1.-.2*seam-.42*pocket-.4*welt-.22*fly-.25*ridge(y-1.019,.015);
+    ${shorts?'if(rest.y<.59)diffuseColor.rgb=vec3(.23,.125,.08);':''}
+  `,shaded+'const float nap=.3;'+fuzz,cloth+pieces('pants','twill',drape),
+  wearDrape('pants','twill','.19','.8'))
+  return dressed(pants,'pants','twill',drape)
 }
 
 // Patterns measured in millimetres in the bind pose. A stand behind the
@@ -188,13 +188,33 @@ export function collar(torso,caddie){
       return [p.x*(1-.085*v),p.y-.003*v,p.z*(1-.089*v),.37]
     },side<0))
   }
-  const band=new T.MeshStandardMaterial({
-    color:caddie?0x739ab5:0x7e0c0c,roughness:.82,vertexColors:true,side:T.DoubleSide
-  })
+  // Ribbed knit, with the ribs running down from the fold.
+  const band=surface(new T.MeshStandardMaterial({
+    color:caddie?0x6c93ad:0x660708,roughness:.86,vertexColors:true,side:T.DoubleSide
+  }),'golfer-collar',`
+    float rib=cut.x*190.;
+    float seen=1.-smoothstep(.2,.7,fwidth(rib));
+    diffuseColor.rgb*=1.-.13*seen*(.5+.5*cos(TAU*rib));
+    diffuseColor.rgb*=1.-.2*exp(-pow((cut.y-.9)/.03,2.));
+  `,'const float nap=.5;'+fuzz,'const float TAU=6.2831853;\n',`
+    float height=.00018*seen*cos(TAU*rib);
+    float closeup=1.;
+  `+relief)
   mesh(torso,mergeGeometries(pieces),band)
 }
 
+function strap(leather){
+  return hide(leather.clone(),'golfer-belt',{size:.11,finish:'outgoingLight-=totalSpecular*.45;',shade:`
+    float edge=min(cut.y,1.-cut.y);
+    float stitch=(1.-smoothstep(.012,.03,abs(edge-.12)))*step(.35,fract(cut.x*190.));
+    diffuseColor.rgb*=1.-.4*(1.-smoothstep(.0,.07,edge));
+    diffuseColor.rgb+=.035*stitch;
+  `})
+}
+
 export function waistband(pelvis,leather,trim,slacks){
+  // The loops have no recording of their own to wear.
+  slacks=woven(new T.MeshStandardMaterial({color:slacks.color,roughness:.8,side:T.DoubleSide}),'belt-loops',{size:.19,nap:.3})
   const signed=a=>Math.sign(a)*Math.abs(a)**.834
   function edge(a,h,extra=0){
     return [(.173-.004*h+extra)*signed(Math.sin(a)),.045+.045*h,
@@ -203,7 +223,7 @@ export function waistband(pelvis,leather,trim,slacks){
   const belt=panel(80,4,(u,v)=>edge(2*Math.PI*u,v,.0016*Math.sin(Math.PI*v)))
   const top=panel(80,1,(u,v)=>edge(2*Math.PI*u,1,-.026*v))
   const bottom=panel(80,1,(u,v)=>edge(2*Math.PI*u,0,-.019*v),true)
-  mesh(pelvis,mergeGeometries([belt,top,bottom]),leather)
+  mesh(pelvis,mergeGeometries([belt,top,bottom]),strap(leather))
   const loops=[]
   for(const a of [-2.37,-1.32,-.614,.614,1.32,2.37]){
     loops.push(panel(5,12,(u,v)=>{

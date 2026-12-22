@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {mesh} from './common.js'
-import {panel,surface} from './needlework.js'
+import {panel,surface,hide} from './needlework.js'
 
 const V=(...p)=>new T.Vector3(...p)
 const up=V(0,1,0)
@@ -41,9 +41,9 @@ function upper(side,caddie){
     const [x,y,z]=vamp(u,q,side)
     return [x,y,z,.76+.24*sin(u*PI)]
   },true)
-  const leather=surface(new T.MeshStandardMaterial({
-    color:caddie?0x303238:0x222329,roughness:.48,vertexColors:true
-  }),'golfer-shoe',`
+  const leather=hide(new T.MeshStandardMaterial({
+    color:caddie?0x26272b:0x16171b,roughness:.42,vertexColors:true
+  }),'golfer-shoe',{size:.09,depth:.5,shade:`
     float q=(rest.z+.081)/.285;
     float panel=abs(cut.x-.5);
     float tip=abs(q-.696-.14*panel*panel);
@@ -54,7 +54,7 @@ function upper(side,caddie){
     diffuseColor.rgb*=1.-.27*(1.-smoothstep(.003,.01,border));
     diffuseColor.rgb*=1.+.54*stitch*(1.-smoothstep(.001,.004,abs(border-.014)));
     diffuseColor.rgb*=.97+.11*smoothstep(.69,.72,q);
-  `)
+  `})
   return [upper,leather]
 }
 

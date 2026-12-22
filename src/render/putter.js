@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {RADIUS} from '../game/physics.js'
 import {mesh} from './common.js'
-import {panel,surface} from './needlework.js'
+import {panel,surface,slender} from './needlework.js'
 import {turnedPart} from './club-fit.js'
 
 const V=(...p)=>new T.Vector3(...p)
@@ -42,7 +42,7 @@ function blade(length,cosine,sine){
 }
 
 function milled(){
-  const silver=new T.MeshStandardMaterial({color:0xa4acaf,roughness:.31,metalness:.77})
+  const silver=new T.MeshStandardMaterial({color:0xbabec1,roughness:.33,metalness:1})
   silver.userData.polished=true
   return surface(silver,'putter-head',`
     float x=cut.y;
@@ -60,35 +60,23 @@ function milled(){
     float recess=1.-smoothstep(.0063,.0069,radius);
     float bolt=1.-smoothstep(.0012,.00155,radius);
     float cap=sole*(.58*ring+.21*recess+.43*bolt);
-    diffuseColor.rgb*=1.-.23*pocket+insert*(.39+.18*milling);
-  `,`
-    vec3 ray=inverseTransformDirection(reflect(-geometryViewDir,normal),viewMatrix);
-    float sky=smoothstep(-.28,.2,ray.y);
-    float glint=1.-smoothstep(.015,.147,abs(ray.y));
-    vec3 reflection=mix(vec3(.045,.073,.053),vec3(.29,.36,.42),sky)+.18*glint;
-    float peak=max(totalSpecular.r,max(totalSpecular.g,totalSpecular.b));
-    vec3 shine=totalSpecular*(.66/(1.+peak));
-    outgoingLight=.47*(outgoingLight-totalSpecular)+shine
-      +reflection*(1.-.53*pocket-.25*insert)+vec3(.53)*alignment;
-    outgoingLight*=1.-.92*insert*(1.-insert);
-    outgoingLight*=1.-cap+insert*(.085+.19*milling);
+    diffuseColor.rgb*=(1.-.23*pocket)*(1.-.8*cap);
+    // The face is milled copper-grey, the pocket and the insert are matt.
+    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.09,.093,.096)*(1.+.5*milling),insert);
+    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.72),alignment);
+  `,'','',`
+    metalnessFactor*=1.-alignment;
+    roughnessFactor+=.16*pocket+.2*insert+.12*cap;
+    float fine=1.-smoothstep(.0003,.0014,grainSize());
+    vec4 satin=bumps(rest*vec3(3000.,3000.,420.));
+    normal=bend(normal,(satin.yzw*.05+vec3(0.,.16*milling*insert,0.))*fine);
   `)
 }
 
 function putterSteel(){
-  const steel=new T.MeshStandardMaterial({color:0xc5cace,metalness:.72,roughness:.23})
+  const steel=new T.MeshStandardMaterial({color:0xc4c7c9,metalness:1,roughness:.13})
   steel.userData.polished=true
-  return surface(steel,'putter-shaft','',`
-    vec3 skyRay=inverseTransformDirection(reflect(-geometryViewDir,normal),viewMatrix);
-    float sky=smoothstep(-.19,.17,skyRay.y);
-    float horizon=1.-smoothstep(.0,.15,abs(skyRay.y));
-    vec3 reflection=mix(vec3(.058,.069,.045),vec3(.254,.314,.38),sky)+.24*horizon;
-    // Soften the moving glint when the shaft is only a pixel wide.
-    float thin=smoothstep(.03,.125,fwidth(cut.x));
-    vec3 shine=outgoingLight+reflection;
-    vec3 brushed=(shine/(1.+shine))*(.36+.64*sky);
-    outgoingLight=mix(brushed,.16+.18*brushed,thin);
-  `)
+  return surface(steel,'putter-shaft','','','',slender)
 }
 
 // A flattened paddle grip and continuous taper to the silver tip.

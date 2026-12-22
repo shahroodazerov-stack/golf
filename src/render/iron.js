@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {RADIUS} from '../game/physics.js'
 import {mesh} from './common.js'
-import {panel,surface} from './needlework.js'
+import {panel,surface,slender} from './needlework.js'
 import {fitClub,impactGrip,rubberGrip,turnedPart} from './club-fit.js'
 
 const V=(...args)=>new T.Vector3(...args)
@@ -152,11 +152,11 @@ function engraving(index){
 function steel(kind,index){
   const face=kind==='face',shaft=kind==='shaft'
   const material=new T.MeshStandardMaterial({
-    color:0xb3bbc1,roughness:face?.35:shaft?.19:.245,metalness:.74,
+    color:0xc6c8ca,roughness:face?.43:shaft?.17:.29,metalness:1,
     map:kind==='back'?engraving(index):null
   })
   material.userData.polished=true
-  return surface(material,index===12&&face?'lob-face':'iron-'+kind,face?`
+  return surface(material,index===12&&face?'lob-face':'iron-'+kind,(face?`
     float row=cut.y/.00335;
     float cutWidth=min(.4,.5*fwidth(row));
     float score=1.-smoothstep(.055-cutWidth,.094+cutWidth,abs(fract(row)-.5));
@@ -175,20 +175,14 @@ function steel(kind,index){
     #ifdef USE_MAP
       dark=max(dark,.94*(1.-sampledDiffuseColor.r));
     #endif
-  `,`
-    vec3 ray=inverseTransformDirection(reflect(-geometryViewDir,normal),viewMatrix);
-    float sky=smoothstep(-.17,.20,ray.y);
-    float horizon=1.-smoothstep(.01,.14,abs(ray.y));
-    vec3 field=mix(vec3(.054,.063,.042),vec3(.29,.36,.42),sky)+.19*horizon;
-    float peak=max(totalSpecular.r,max(totalSpecular.g,totalSpecular.b));
-    vec3 glint=totalSpecular/(1.+1.2*peak);
-    outgoingLight=(outgoingLight-totalSpecular+field)*(1.-dark)+glint*(1.-.67*dark);
-    ${shaft?`
-      // Average the narrow cylindrical glint as the shaft reaches a
-      // pixel in width. Keep the wider ferrule and close views bright.
-      float narrow=smoothstep(.031,.131,fwidth(cut.x));
-      outgoingLight*=1.-.71*narrow;
-    `:''}
+  `)+'diffuseColor.rgb*=1.-.9*dark;','','',`
+    // Paint in the engraving and the plastic ferrule are not metal.
+    metalnessFactor*=1.-${shaft?'1.':'.55'}*dark;
+    roughnessFactor=mix(roughnessFactor,.5,dark);
+    ${shaft?slender:`
+      vec4 satin=bumps(rest*vec3(900.,2600.,900.));
+      normal=bend(normal,satin.yzw*.035*(1.-smoothstep(.0004,.002,grainSize())));
+    `}
   `)
 }
 
