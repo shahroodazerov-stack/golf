@@ -70,7 +70,7 @@ export function broadcastCourse(lodge){
     },
     wind:V(1.35,0,0),tee:V(-90,-8,0)
   }
-  c.pin=lodge?V(-10,0,-55):V(.56,0,-39.17)
+  c.datum=c.pin=lodge?V(-10,0,-55):V(.56,0,-39.17)
   return c
 }
 

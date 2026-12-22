@@ -160,7 +160,8 @@ export function plantFoot(course,root,ankle,rotation,contacts,lift,stepping){
   const axis=up.clone().applyQuaternion(rotation.clone().invert())
   let bottom=Infinity
   for(const point of contacts)bottom=Math.min(bottom,point.dot(axis))
-  const air=stepping?Math.max(0,ankle.y+bottom):0
+  // A step says how high the sole is. A measured pose only lifts the ankle.
+  const air=Number(stepping)===stepping?stepping:stepping?Math.max(0,ankle.y+bottom):0
   const placed=pivot.clone().applyQuaternion(tilt)
   ankle.x+=pivot.x-placed.x
   ankle.z+=pivot.z-placed.z

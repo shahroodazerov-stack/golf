@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs'
 import {PerspectiveCamera,Scene,Texture,Vector3} from 'three'
 import {buildPlayer,Golfer} from '../src/render/golfer.js'
 import {LiveStroke} from '../src/render/stroke.js'
-import {Footwork,STEP_IN} from '../src/render/footwork.js'
+import {Footwork,STEP_IN,lean} from '../src/render/footwork.js'
 import {CUT,Moments} from '../src/render/moments.js'
 import {playedPose} from '../src/render/swing.js'
 import {enliven} from '../src/render/life.js'
@@ -57,9 +57,10 @@ function film(r,{charge=.86,after=4.6,wait=2.2}={}){
 }
 const jolt=(rows,i,n)=>rows[i+1].at[n].clone().add(rows[i-1].at[n]).addScaledVector(rows[i].at[n],-2).length()*3600
 
-for(const [name,lie,d,options] of [['a drive'],['an iron','Fairway',162],['a short wedge','Fairway',50,{charge:.6}]])
+for(const [name,lie,d,options,hole=2] of [['a drive'],['an iron','Fairway',162],['a short wedge','Fairway',50,{charge:.6}],
+  ['an iron above the feet on a downslope','Rough',110,{},3],['a nine iron at three quarters','Rough',120,{},9],['a wedge on a steep rise','Rough',75,{},13]])
 test('from the walk in to the finish of '+name+' no joint jumps and no planted shoe slides',()=>{
-  const r=new Round(2,{seed:3})
+  const r=new Round(hole,{seed:3})
   if(lie)place(r,lie,d)
   const rows=film(r,options)
   for(let i=1;i<rows.length-1;i++){
@@ -163,4 +164,16 @@ test('every reaction keeps the player in the picture and the lens clear of the g
       assert.ok(Math.abs(pose.origin.y-c.height(pose.origin.x,pose.origin.z))<1e-9)
     }
   }
+})
+
+test('the hips follow shoes that stand below the ball',()=>{
+  const r=place(new Round(3,{seed:3}),'Rough',110),h=r.course.height(r.origin.x,r.origin.z)
+  assert.ok(r.slope.above>.1)
+  const flat={...r,origin:r.origin,aim:r.aim,course:{height:()=>h}}
+  const [level,slope]=[flat,r].map(on=>lean(playedPose(r,-1,h,1),on,h))
+  const plain=playedPose(r,-1,h,1)
+  assert.equal(level.pelvis.y,plain.pelvis.y)
+  assert.ok(plain.pelvis.y-slope.pelvis.y>.03&&plain.pelvis.y-slope.pelvis.y<.2)
+  // The hands stay with the ball.
+  assert.ok(Math.abs(slope.grip.y-plain.grip.y)<.01)
 })

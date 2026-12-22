@@ -1,3 +1,4 @@
+import { Quaternion, Vector3 } from 'three'
 import { clamp, smooth } from '../game/physics.js'
 import { playedPose, swingPose, takeBack } from './swing.js'
 
@@ -130,9 +131,27 @@ const blendHook=(p,q,k,w)=>{
 }
 // A club that hangs from the hand is laid along its shaft.
 const hung=p=>Number(p.carryByShaft??(p.deliveryType&&p.palm?1:0))
+// From over the shoulder a club falls in front of the chest. The shaft is led
+// through that side, with the turn about its own length spread evenly.
+const ahead=(a,b)=>new Quaternion().setFromUnitVectors(a,b)
+function lower(p,q,w){
+  const from=p.shaft.clone().normalize(),to=q.shaft.clone().normalize()
+  const wide=smooth(1.1,2.3,from.angleTo(to))
+  const front=new Vector3(0,0,1).applyQuaternion(p.torsoQ)
+  front.y=0
+  const mid=from.clone().add(to).addScaledVector(front.normalize(),1.2*wide).normalize()
+  const at=from.clone().multiplyScalar((1-w)**2).addScaledVector(mid,2*w*(1-w)).addScaledVector(to,w*w).normalize()
+  const start=ahead(from,mid).multiply(p.clubQ),end=ahead(to,mid).multiply(q.clubQ)
+  return {shaft:at,clubQ:ahead(mid,at).multiply(start.slerp(end,w))}
+}
 function pass(p,q,w){
   const carry=hung(p)+(hung(q)-hung(p))*w
+  const {shaft,clubQ}=lower(p,q,w),size=v=>Math.hypot(v.x,.906*v.y,v.z)
+  const length=size(p.shaft)*p.shaftLength
   takeBack(p,q,w,false)
+  p.shaft.copy(shaft)
+  p.clubQ=clubQ
+  p.shaftLength=length/size(shaft)
   for(const k of ['shoulder','palm','pole','hand','wrist'])p[k]=blendHook(p,q,k,w)
   for(const k of ['release','follow','relaxAmount','leftRelaxAmount','clubRoll','gripOffset','armEase']){
     if(p[k]!==undefined||q[k]!==undefined)p[k]=(p[k]??0)+((q[k]??0)-(p[k]??0))*w
@@ -144,11 +163,12 @@ function pass(p,q,w){
 
 // When the finish has been held long enough the club comes down.
 export const HELD=2.05
-const letDown=(share,time)=>{
+const letDown=(share,time,twirl)=>{
   const age=time-HELD
   // From over the shoulder it follows the film all the way. A club that
   // stopped at the hip goes straight to where the film leaves it.
-  const start=2+2.1*smooth(.86,.5,share)
+  // The nine iron is twirled on the way. It is joined before that or after.
+  const start=2+2.1*(twirl?Number(share<.86):smooth(.86,.5,share))
   return Math.min(4.4,start+.9*Math.max(0,age))
 }
 
@@ -215,8 +235,11 @@ export class LiveStroke{
       const share=sizes[r.type]?.[1](r.power)??1
       p.heel*=.3+.7*smooth(.2,.9,share)
       const down=smooth(HELD,HELD+.95,time)
+      // The hands loosen first, and only then slide down the shaft. One that
+      // has let go must not take hold again as the club goes by.
+      if(p.grasp&&r.type!=='Splash'&&p.clubQ)p.grasp*=1-smooth(HELD-.4,HELD+.05,time)
       if(down&&r.type!=='Splash'&&p.clubQ){
-        const late=strokeAt(this.after,letDown(share,time),ground)
+        const late=strokeAt(this.after,letDown(share,time,r.club.name==='9 Iron'),ground)
         if(late.clubQ)pass(p,late,down)
       }
     }

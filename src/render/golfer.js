@@ -414,7 +414,7 @@ export class Golfer {
       const {ankle,rotation:footQ}=footAt(sign,stance,lift)
       const restY=ankle.y
       pose.step?.(sign,ankle,footQ)
-      if(course)plantFoot(course,this.root,ankle,footQ,this.contacts[side],lift,pose.afoot||ankle.y>restY)
+      if(course)plantFoot(course,this.root,ankle,footQ,this.contacts[side],lift,pose.air?.[left?0:1]??(ankle.y>restY))
       const knee=jointBetween(hip,ankle,V(sign*.12+heel*2.9,0,1-heel*.87),.439,.464,pose.bends?.[left?2:3],pose.kneeEase)
       place(foot,ankle,footQ)
       segment(thigh,shin,hip,knee,pivot)

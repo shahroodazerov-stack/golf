@@ -336,6 +336,8 @@ export class Course {
       ...traps[number-1].map(([x,d,w,l])=>[turn+x,this.length+d,w,l]),
     ]
     this.pin = new Vector3(turn,this.height(turn,-this.length),-this.length)
+    // Scenery stands about the filmed hole, wherever today's is cut.
+    this.datum = this.pin
     this.tee = new Vector3(0,this.height(0,0)+RADIUS+.033,0)
     this.wind = new Vector3(.58*Math.cos(number*4),0,1.3*Math.sin(number*2))
     if (number===1){

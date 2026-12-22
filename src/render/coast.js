@@ -93,8 +93,8 @@ export function coast(scene,c,model){
     // The wooded strip across the bay is low on the horizon.
     island.scale.set(2.17,.75,2.17)
     island.rotation.y=-2.325
-    const centre=new T.Vector3(0,c.sea,c.pin.z).multiply(island.scale).applyQuaternion(island.quaternion)
-    island.position.set(c.pin.x-centre.x,c.sea-centre.y,c.pin.z-centre.z)
+    const centre=new T.Vector3(0,c.sea,c.datum.z).multiply(island.scale).applyQuaternion(island.quaternion)
+    island.position.set(c.datum.x-centre.x,c.sea-centre.y,c.datum.z-centre.z)
     scene.add(island)
     island.updateMatrixWorld()
     for(const t of crowns){
@@ -202,7 +202,7 @@ function ninthHills(scene,rng){
 // rates. A low cliff face leads up to a grass shelf, then a wooded ridge.
 function cove(scene,c){
   const rng=random(86142)
-  const base=c.pin
+  const base=c.datum
   const color=new T.Color()
   const point=new T.Vector3()
   function flank(a){
@@ -434,7 +434,7 @@ function carmelBay(scene,c,rng,grow=t=>plant(scene,t)){
       const trees=j>4
       const crown=shelf*(profile+2*Math.sin(15*a)+.82*Math.cos(51*a))
       const h=j===0?-2:edge*(.26*depth/(1+depth*.12)+point+crown+(trees?.2*rng():.06*rng()))-.15-13*Math.max(0,a-.285)
-      xyz.setXYZ(j*(columns+1)+i,radius*Math.sin(a),h+c.sea,c.pin.z-radius*Math.cos(a))
+      xyz.setXYZ(j*(columns+1)+i,radius*Math.sin(a),h+c.sea,c.datum.z-radius*Math.cos(a))
       if(trees)color.setRGB(.013,.032,.012).multiplyScalar(.51+1.2*rng())
       else color.copy(cliff).multiplyScalar(.69+rng()*.32)
       color.toArray(colors,3*(j*(columns+1)+i))
@@ -463,11 +463,11 @@ function tideline(scene,c,rng){
   }
   for(let i=0;i<2700;i++){
     const a=rng()*2*Math.PI,t=.52+.61*rng(),r=.118+.77*rng()**2
-    const x=-34+18*t*Math.cos(a),z=c.pin.z-48+9*t*Math.sin(a)
+    const x=-34+18*t*Math.cos(a),z=c.datum.z-48+9*t*Math.sin(a)
     place(x,c.sea+.01+.35*Math.sin(x*1.13+z)-.54*rng(),z,r,.18+rng()*.81)
   }
   for(let i=0;i<25000&&count<7000;i++){
-    const x=-43+91*rng(),z=c.pin.z-41+78*rng()
+    const x=-43+91*rng(),z=c.datum.z-41+78*rng()
     const edge=c.shore(x,-z)
     if(edge>3.4||edge< -8)continue
     const r=edge>0?.07+.21*rng():.13+.81*rng()

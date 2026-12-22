@@ -138,7 +138,7 @@ export function lowerSeats(scene,c,fans){
     deck.receiveShadow=deck.castShadow=true
     group.add(deck)
   }
-  group.position.copy(c.pin).add(new T.Vector3(1.12,2.23,-17.94))
+  group.position.copy(c.datum).add(new T.Vector3(1.12,2.23,-17.94))
   group.rotation.y=-.269
   group.visible=false
   scene.add(group)

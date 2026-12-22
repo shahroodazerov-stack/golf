@@ -1,5 +1,6 @@
 import { Vector3 } from 'three'
 import { Course, scorecard } from './course.js'
+import { cutHole } from './pins.js'
 import { Day, playsLike, readLie, relief, stance, strike } from './conditions.js'
 import { BallFlight, CHECK_LOFT, clubs, launch, simulate, clamp, smooth, FOOT, YARD, DT, RADIUS } from './physics.js'
 
@@ -106,6 +107,7 @@ export class Round {
   load(hole) {
     this.course=new Course(hole)
     this.day=this.conditions?new Day(this.course,this.conditions):null
+    if(this.day)this.course.pin=cutHole(this.course,this.day.seed)
     this.strokes=0
     this.origin=this.course.tee.clone()
     this.prepare()

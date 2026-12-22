@@ -66,6 +66,7 @@ button:focus-visible{outline:2px solid #5dd9ff;outline-offset:3px}
 #feedback strong.perfect:after{content:"★";position:absolute;right:.5em;color:#ffe59b;font-size:1.25em;text-shadow:0 0 .3em #efa229}
 #feedback div:first-child strong{color:white}
 #result{top:11%;left:50%;transform:translateX(-50%);font-size:2.5em;background:linear-gradient(100deg,#072a4eee,#0c4775ee);padding:.45em 2.7em;font-style:italic}
+#result.low{top:78%}
 #instructions,#roundEnd{inset:0;display:grid;place-items:center;background:#01172caf;backdrop-filter:blur(7px);font-size:clamp(13px,1.1vw,24px);z-index:3}
 #instructions{pointer-events:auto}
 #instructions>div,#roundEnd>div{background:#0d2039ef;border-top:3px solid #54c5e8;padding:1.6em 2em;width:min(93vw,40em);max-height:93vh;overflow:auto}

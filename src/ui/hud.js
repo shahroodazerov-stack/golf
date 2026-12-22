@@ -8,6 +8,7 @@ import { formatScore } from '../game/round.js'
 import { FOOT,YARD,clamp,smooth } from '../game/physics.js'
 import { isFirstReaction, firstReactionBrightness } from '../render/first-reactions.js'
 import { openingSurvey, approachSurvey, toScreen } from '../render/director.js'
+import { CUT } from '../render/moments.js'
 
 const flag='<svg viewBox="0 0 16 22"><path d="M4 20V2m0 2h10L9 7l5 3H4" fill="white" stroke="white" stroke-width="1.4"/></svg>'
 const club='<svg viewBox="0 0 22 22"><path d="M18 2L10 17Q9 19 7 19H3Q1 19 1 16V14H9L17 2Z" fill="white"/></svg>'
@@ -172,6 +173,8 @@ export class HUD {
       }
     }
     u.result.hidden=r.state!=='result'||(!scored&&ball?.phase!=='penalty')
+    // Below the face while the lens is on the player.
+    u.result.classList.toggle('low',!r.replay&&!!r.moment&&r.elapsed>=CUT)
     if(!u.result.hidden)u.result.textContent=scored?r.resultName:r.dropped?'Penalty · Drop where it crossed':'Penalty · Stroke and distance'
     const walk=frame>=8312&&frame<8634||frame>=15739&&frame<16053||frame>=36959&&frame<37222
     if(frame<292||walk){

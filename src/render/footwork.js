@@ -21,8 +21,9 @@ export function footAt(sign,stance,lift=0){
 
 // The same with the small shifts of the measured pose.
 function stand(pose,sign,lift){
-  const foot=footAt(sign,pose.stance,lift)
+  const foot=footAt(sign,pose.stance,lift),rest=foot.ankle.y
   pose.step?.(sign,foot.ankle,foot.rotation)
+  foot.air=Math.max(0,foot.ankle.y-rest)
   return foot
 }
 
@@ -34,7 +35,7 @@ function swing(from,to,t,lift){
   ankle.y+=lift*air
   const pitch=.36*air*(1-1.7*s)
   // The toe is up again before the foot comes down.
-  return {ankle,rotation:from.rotation.clone().slerp(to.rotation,smooth(.04,.72,t)).multiply(Q(pitch,0,0))}
+  return {ankle,air:mix(from.air??0,to.air??0,s)+lift*air,rotation:from.rotation.clone().slerp(to.rotation,smooth(.04,.72,t)).multiply(Q(pitch,0,0))}
 }
 
 // Some measured poses work their joints out on demand.
@@ -44,7 +45,7 @@ const print=(x,z,yaw)=>({ankle:V(x,ANKLE,z),rotation:Q(0,yaw,0)})
 // Lower the hips while a step is too long for a leg. Its knee never locks,
 // which would snap it forward and back.
 const LEG=.439+.464
-function settle(pose,shift,feet,flex,share,fall){
+function excess(pose,shift,feet,flex,fall){
   let drop=0
   for(const [i,sign] of [1,-1].entries()){
     const hip=V(sign*.114715,-.005209,-.011326).applyQuaternion(pose.hipQ).add(pose.pelvis).add(shift)
@@ -52,7 +53,30 @@ function settle(pose,shift,feet,flex,share,fall){
     const over=hip.y-a.y-fall(a)-Math.sqrt(Math.max(.01,(LEG-flex)**2-flat*flat))
     drop+=.012*Math.log1p(Math.exp(Math.min(40,over/.012)))
   }
-  shift.y-=drop*share
+  return drop
+}
+
+// How far the ground under a shoe lies above the root.
+const falls=(pose,r,ground)=>{
+  const scale=pose.scale??V(1,.906,1),yaw=Math.PI/2-r.aim
+  return ankle=>{
+    const p=V(ankle.x*scale.x,0,ankle.z*scale.z-pose.reach).applyAxisAngle(up,yaw).add(r.origin)
+    const h=r.course.height(p.x,p.z)
+    return Number.isFinite(h)?(h-ground)/scale.y:0
+  }
+}
+
+// Every stroke was filmed on nearly level ground. Where a shoe stands well
+// below the ball the hips go down after it, and the arms fold to suit. The
+// hands stay level with the ball near impact and with the chest above that.
+export function lean(pose,r,ground){
+  if(pose.origin||!pose.stance)return pose
+  const feet=[stand(pose,1,0),stand(pose,-1,pose.heel??0)],none=V(0,0,0)
+  const drop=excess(pose,none,feet,.004,falls(pose,r,ground))-excess(pose,none,feet,.004,()=>0)
+  if(drop<=0)return pose
+  pose.pelvis.y-=drop
+  pose.grip.y-=drop*smooth(.86,1.3,pose.grip.y)
+  return pose
 }
 
 const KNEE=heel=>Math.atan2(.12+heel*2.9,1-heel*.87)
@@ -63,14 +87,9 @@ const KNEE=heel=>Math.atan2(.12+heel*2.9,1-heel*.87)
 function carry(pose,r,ground,shift,feet,flex,share,knees){
   const yaw=Math.PI/2-r.aim
   const scale=pose.scale??V(1,.906,1)
-  // How far the ground under a shoe lies above the root.
-  const fall=ankle=>{
-    const p=V(ankle.x*scale.x,0,ankle.z*scale.z-pose.reach).applyAxisAngle(up,yaw).add(r.origin)
-    const h=r.course.height(p.x,p.z)
-    return Number.isFinite(h)?(h-ground)/scale.y:0
-  }
-  settle(pose,shift,feet,flex,share,fall)
+  shift.y-=share*excess(pose,shift,feet,flex,falls(pose,r,ground))
   pose.afoot=true
+  pose.air=feet.map(f=>f.air??0)
   pose.kneeEase=.004*share
   const moved=shift.clone().multiply(scale)
   pose.origin=V(0,0,-pose.reach).add(moved).applyAxisAngle(up,yaw).add(r.origin)
@@ -164,6 +183,7 @@ export class Footwork{
   constructor(){this.age=STEP_IN;this.pace=1}
 
   update(pose,r,ground,begin){
+    lean(pose,r,ground)
     const key=[r.hole,r.strokes,r.origin.x,r.origin.z].join()
     if(r.address&&this.key!==key){
       this.key=key
