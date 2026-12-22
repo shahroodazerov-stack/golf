@@ -76,7 +76,9 @@ const leafLight=/* glsl */`
     float face=dot(n,toSun);
     float through=pow(max(0.,-dot(toEye,toSun)),5.);
     vec3 leaf=albedo*(.12+.88*max(face,0.));
-    vec3 glow=albedo*vec3(1.62,1.38,.52)*(.24*max(-face,0.)+1.15*through*open);
+    // Bark is redder than it is green, and opaque.
+    float leafy=smoothstep(.98,1.2,albedo.g/max(albedo.r,1e-4));
+    vec3 glow=leafy*albedo*vec3(1.62,1.38,.52)*(.24*max(-face,0.)+1.15*through*open);
     vec3 gloss=vec3(.021)*pow(max(0.,dot(normalize(toEye+toSun),n)),9.);
     return beam*open*(leaf+glow+gloss)*RECIPROCAL_PI;
   }

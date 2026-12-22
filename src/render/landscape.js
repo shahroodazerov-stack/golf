@@ -6,6 +6,8 @@ import { smooth } from '../game/physics.js'
 import { aboveFifteenth, fifteenthGrove } from './fifteenthGrove.js'
 import { skyDome } from './sky.js'
 import { plant } from './trees.js'
+import { Ocean } from './ocean.js'
+import { headland as distantLand, ridgeTrees } from './stone.js'
 import { onFirstApproach, woodland, firstRidge } from './woodland.js'
 
 export function lighting(scene,c) {
@@ -121,104 +123,8 @@ export function updateLight(light,c,origin,round){
 
 export function ocean(scene,c,sun=c.sun) {
   if(!c.coast&&c.number!==11&&c.number!==14&&c.number!==16)return
-  const time={value:0}
-  const mat=new T.ShaderMaterial({
-    uniforms:{aerial:{value:Number(!!c.aerial)},bay:{value:Number(c.number===18)},sun:{value:sun},time,reef:{value:new T.Vector2(c.turn-34,-c.length-(c.aerial?48:36))},noise:{value:texture('turf.webp',false)}},
-    vertexShader:`
-      varying vec3 oceanPos;
-      void main(){
-        oceanPos=(modelMatrix*vec4(position,1.)).xyz;
-        gl_Position=projectionMatrix*viewMatrix*vec4(oceanPos,1.);
-      }`,
-    fragmentShader:`
-      varying vec3 oceanPos;
-      uniform vec3 sun;
-      uniform float time;
-      uniform sampler2D noise;
-      uniform vec2 reef;
-      uniform float bay;
-      uniform float aerial;
-      void main(){
-        vec2 p=oceanPos.xz;
-        vec3 eye=normalize(cameraPosition-oceanPos);
-        vec3 wave=texture2D(noise,p*vec2(.014,.073)+time*.007).rgb-.38;
-        wave+=texture2D(noise,p*vec2(.047,.173)-time*.013).bgr-.34;
-        vec3 norm=normalize(vec3(wave.r*.29,1.,wave.g*.45));
-        float fr=pow(1.-max(0.,dot(eye,norm)),4.);
-        float glint=max(0.,dot(reflect(-eye,norm),sun));
-        float haze=smoothstep(50.,1100.,distance(cameraPosition,oceanPos));
-        vec3 sea=mix(vec3(.037,.091,.135),vec3(.56,.665,.695),fr*.87);
-        sea+=vec3(1.,.83,.54)*(pow(glint,230.)*.63+pow(glint,1800.));
-        // A grazing view catches sky and the sun. From above, the wind
-        // reveals bands of dark water, broken specular highlights and foam.
-        float above=smoothstep(.17,.64,eye.y);
-        vec3 chop=texture2D(noise,p*vec2(.034,.13)+time*.007).rgb-.4;
-        vec3 wake=texture2D(noise,p*vec2(.067,.297)-time*.013).rgb-.4;
-        vec3 ripple=texture2D(noise,p*.006+time*.002).rgb-.4;
-        float slope=chop.g+.63*wake.r+.22*ripple.b;
-        float coarse=texture2D(noise,p*.015+wave.xz*.04).g-.42;
-        vec3 depth=vec3(.014,.024,.037)*(1.+3.9*slope+2.3*coarse);
-        float path=dot(normalize(eye.xz+vec2(.001)),normalize(-sun.xz));
-        float skyLight=smoothstep(.66,1.,path+.24*slope);
-        float glitter=pow(max(path,0.),125.)*smoothstep(.008,.074,eye.y);
-        sea+=vec3(.71,.61,.41)*glitter*clamp(1.+slope*2.7,0.,2.);
-        depth+=vec3(.084,.077,.053)*skyLight*max(0.,1.-1.2*eye.y+1.21*slope);
-        vec2 local=(p-reef)*vec2(.73,1.);
-        float ledge=1.-smoothstep(14.,22.,length(local)+8.*coarse);
-        float breaker=abs(length(local)+7.5*ripple.r+3.*slope-12.-1.4*sin(time*.67));
-        depth+=vec3(.44,.46,.43)*ledge*smoothstep(.13,.27,slope+.83*coarse)/(1.+breaker*.43);
-        if(aerial>.5){
-          float sunward=smoothstep(0.,.18,-viewMatrix[0].z);
-          float farWater=1.-smoothstep(-28.,6.,p.y-reef.y);
-          float lightBand=smoothstep(-56.,-4.,p.x)*smoothstep(-58.,-15.,reef.y-p.y);
-          vec3 surface=vec3(.004,.008,.012)+vec3(.023,.032,.041)*farWater+vec3(.023,.018,.011)*lightBand;
-          float foam=ledge*smoothstep(.004,.083,slope+coarse);
-          surface+=sunward*vec3(.027,.035,.042);
-          depth=surface*clamp(1.+6.1*slope+3.6*coarse,.22,2.43);
-          depth+=vec3(.41,.43,.4)*foam/(1.+.76*breaker);
-        }
-        if(bay>.5){
-          float land=1.-smoothstep(.26,.54,eye.z);
-          float reflection=clamp(.516-.25*land+coarse*2.71+4.42*slope,.08,1.);
-          vec3 water=mix(vec3(.022,.061,.044),vec3(.49,.672,.756),reflection);
-          water+=vec3(1.,.87,.61)*pow(glitter,1.86)*(2.36+2.1*slope);
-          water*=.66+.84*coarse+1.1*slope;
-          float shore=smoothstep(.026,.12,eye.y);
-          water+=vec3(.126,.211,.24)*land*(.6+shore+5.72*coarse);
-          water+=vec3(1.,.856,.643)*glitter*.655;
-          sea=mix(sea,water,.86);
-          haze*=.37;
-        }
-        sea=mix(sea,max(depth,vec3(.003)),above);
-        ${c.number===9?`
-        // The lee of the headland is grey-blue where it reflects
-        // the sky. Offshore, ripples catch the low sun.
-        float tide=smoothstep(.052,.18,eye.y);
-        float deep=smoothstep(.157,.414,eye.y);
-        vec3 surf=mix(vec3(.16,.217,.197),vec3(.193,.334,.432),tide);
-        surf=mix(surf,vec3(.023,.066,.116),deep);
-        float reflection=smoothstep(.14,.34,eye.y);
-        surf+=vec3(.039,.047,.047)*(1.-reflection)*smoothstep(.033,.13,eye.y);
-        surf*=clamp(1.+slope*4.5+coarse*1.8,.41,1.54);
-        sea=mix(sea,surf,.91);
-        haze*=.3;
-        `:''}
-        ${c.number===16?`
-        sea=mix(vec3(.069,.122,.128),vec3(.39,.52,.51),smoothstep(275.,730.,distance(cameraPosition,oceanPos)));
-        sea*=1.+2.6*slope+.68*coarse;
-        haze*=.14;
-        `:''}
-        ${c.number===17&&!c.aerial?`
-        sea=mix(sea,vec3(.692,.754,.711),(1.-smoothstep(.018,.086,eye.y))*.774);
-        haze*=.21;
-        `:''}
-        gl_FragColor=vec4(mix(sea,vec3(.57,.68,.73),haze*(1.-above*.79)),1.);
-        #include <colorspace_fragment>
-      }`
-  })
-  const sea=mesh(scene,new T.PlaneGeometry(4500,4500),mat,0,c.sea,-c.length*.5,false)
-  sea.rotation.x=-Math.PI/2
-  return time
+  const sea=scene.userData.ocean=new Ocean(scene,c,{direction:sun})
+  return sea.time
 }
 
 // The reverse angles on either side of the dogleg share the same
@@ -294,7 +200,6 @@ export function doglegWoods(c){
 function inlandRidge(scene,c){
   const ridge=new T.PlaneGeometry(1,1,218,8)
   const pos=ridge.attributes.position
-  const color=new T.BufferAttribute(new Float32Array(pos.count*3),3)
   const rng=random(14213)
   for(let i=0;i<pos.count;i++){
     const t=pos.getX(i)+.5,h=pos.getY(i)+.5
@@ -302,13 +207,12 @@ function inlandRidge(scene,c){
     const z=94+76*h-394*smooth(.54,1,t)
     const peak=16+16*Math.exp(-75*(t-.475)**2)-8*smooth(.65,.9,t)
     const crest=peak+2.31*Math.sin(t*24)+1.27*Math.sin(t*46)
-    const y=c.sea-4+smooth(0,1,h)*(crest-c.sea+4)+1.52*rng()
-    const light=.9+.14*rng()+.17*smooth(.71,1,h)+.1*Math.cos(45*t+2.71*h)
+    const y=c.sea-4+smooth(0,1,h)*(crest-c.sea+4)+.3*rng()
     pos.setXYZ(i,x,y,z)
-    color.setXYZ(i,.098*light,.151*light,.133*light)
   }
-  ridge.setAttribute('color',color)
-  mesh(scene,ridge,new T.MeshBasicMaterial({vertexColors:true,fog:false,side:T.DoubleSide}),0,0,0,false)
+  ridge.computeVertexNormals()
+  const land=mesh(scene,ridge,distantLand(c.sea),0,0,0,false)
+  ridgeTrees(land,c.sea,1150,14214,t=>plant(scene,{...t,light:.3}),{low:4,tall:[6,11]})
 }
 
 export function forest(scene,c) {
@@ -727,7 +631,7 @@ export function forest(scene,c) {
       heights.attributes.position.setY(i,ridge(x,z))
     }
     heights.computeVertexNormals()
-    mesh(scene,heights,new T.MeshBasicMaterial({color:0x43532c,fog:false}),0,0,164,false)
+    mesh(scene,heights,distantLand(c.sea),0,0,164,false)
     for(let row=0;row<6;row++)for(let j=0;j<87;j++){
       const x=-392+10.1*j+rng()*9, d=-115-20*row-rng()*9
       const y=ridge(x,-d-164)-1

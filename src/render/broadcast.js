@@ -14,6 +14,7 @@ import { bluffCamera } from './director.js'
 import { foreground } from './vegetation.js'
 import { coast } from './coast.js'
 import { sunlight } from './sky.js'
+import { headland } from './stone.js'
 
 const V=(x,y,z)=>new T.Vector3(x,y,z)
 const cream=0xece9df,slate=0x283237,rail=0x8a9094
@@ -380,7 +381,8 @@ export class Broadcast {
         const h=33+7*Math.sin(.029*x)+4*Math.sin(.084*x)+rng()*1.4
         coords.setY(i,coords.getY(i)>0?h:-14)
       }
-      mesh(scene,ridge,new T.MeshBasicMaterial({color:0x48634e}),0,0,-556,false)
+      ridge.computeVertexNormals()
+      mesh(scene,ridge,headland(-60),0,0,-556,false)
     }
     this.time={value:0}
     people(scene,fans,models[0],rng,this.time,{value:0})

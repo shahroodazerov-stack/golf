@@ -2,7 +2,9 @@
 
     python skies.py hdr ../golf/public/assets
 
-Use the 8k files for the four skies with clouds and 4k for the other two.
+Use the 8k "puresky" files for the four skies with clouds and 4k for the
+other two, saved without the suffix. The land in them was painted out in
+streaks near the horizon, so those rows are blurred along the horizon.
 
 Each panorama is rolled to put its sun in the middle column, scaled to a
 common diffuse irradiance and stored as sRGB(L/(1+L)). The disc itself is
@@ -49,7 +51,17 @@ def main(source, out, quality=97):
         edge = im[ring].mean(0)
         t = np.clip((2.6 - angle) / 1.4, 0, 1)[..., None]
         t = t * t * (3 - 2 * t)
-        im = im * (1 - t) + edge * (1 + .8 * np.exp(-(angle[..., None] / .9) ** 2)) * t
+        # The aureole keeps rising toward the disc as light scatters forward.
+        rise = (2.7 / np.clip(angle, .35, 2.7)) ** 1.15
+        im = im * (1 - t) + edge * rise[..., None] * t
+        low = np.degrees(el[:, 0])
+        for row in np.where(low < 4.6)[0]:
+            t = np.clip((4.6 - low[row]) / 3.6, 0, 1)
+            reach = max(1, int(w * .045 * t * t))
+            pad = np.concatenate([im[row, -3 * reach:], im[row], im[row, :3 * reach]])
+            for _ in range(3):
+                pad = cv2.blur(pad[None], (2 * reach // 2 * 2 + 1, 1))[0]
+            im[row] = pad[3 * reach:3 * reach + w]
         lum = im @ np.float32([.2126, .7152, .0722])
         im = np.maximum(0, lum[..., None] + saturation * (im - lum[..., None])) * np.float32(gain)
         sky = el[:, 0] > 0

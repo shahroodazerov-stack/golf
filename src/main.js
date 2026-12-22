@@ -155,6 +155,7 @@ function renderView(showOverlay){
   const r=game.replay?.view??round,c=course
   const clip=r.replay?.highlight
   const player=cameraPose(camera,r)
+  game.eye?.(camera,c)
   if(crowd.teeStand){
     const frame=r.replay?.frame
     const under=clip?.scene==='retake'&&!r.replay.alternate&&frame>=38233
@@ -278,7 +279,7 @@ function renderView(showOverlay){
   if(showOverlay)hud.update(r,camera,cue)
   const portrait=openingReaction||afterPitch||ace
   pipeline.render(scene,camera,{light,dt:step,time:r.time,
-    focus:portrait?{object:golfer.bones.head,aperture:openingReaction?3.4:afterPitch?4.2:3.8}:player?{object:golfer.bones.torso,aperture:2.8}:null})
+    focus:game.eye?null:portrait?{object:golfer.bones.head,aperture:openingReaction?3.4:afterPitch?4.2:3.8}:player?{object:golfer.bones.torso,aperture:2.8}:null})
 }
 function sunOf(scene){
   return scene.userData.light??=scene.children.find(o=>o.isDirectionalLight)

@@ -3,6 +3,8 @@ import * as T from 'three'
 import { smooth } from '../game/physics.js'
 import { random } from '../game/course.js'
 import { mesh, texture } from './common.js'
+import { boulder, fractal, headland, ridgeTrees, weathered } from './stone.js'
+import { plant } from './trees.js'
 
 export function coast(scene,c,model){
   if(!c.coast)return
@@ -16,7 +18,7 @@ export function coast(scene,c,model){
   geo.setAttribute('uv',new T.Float32BufferAttribute(model.uv,2))
   geo.setIndex(model.f)
   geo.computeVertexNormals()
-  const stones=new T.MeshStandardMaterial({map:mat,roughness:.78})
+  const stones=weathered(new T.MeshStandardMaterial({map:mat}),c.sea,{scale:.31,grain:.55,relief:.6,key:'outcrop'})
   if(c.number===17||c.number===7||c.number===8)stones.color.setScalar(.47)
   const transforms=[]
   const obj=new T.Object3D()
@@ -59,8 +61,9 @@ export function coast(scene,c,model){
     // Talus at the foot of the bluff. Fit loose blocks to the ground
     // below the cliff, leaving clear space on the beach at low tide.
     const scatter=random(924301)
-    const stone=new T.IcosahedronGeometry(1)
-    const rubble=new T.InstancedMesh(stone,new T.MeshLambertMaterial(),620)
+    const rubble=new T.InstancedMesh(boulder(71),weathered(new T.MeshStandardMaterial(),c.sea,{scale:.8}),620)
+    rubble.userData.reef=true
+    rubble.castShadow=rubble.receiveShadow=true
     const color=new T.Color()
     for(let i=0;i<rubble.count;i++){
       const d=444+scatter()*142
@@ -73,24 +76,31 @@ export function coast(scene,c,model){
       obj.rotation.set(scatter()*.7,scatter()*6.28,scatter()*.81)
       obj.updateMatrix()
       rubble.setMatrixAt(i,obj.matrix)
-      rubble.setColorAt(i,color.setRGB(.196,.157,.113).multiplyScalar(.57+1.23*scatter()))
+      rubble.setColorAt(i,color.setRGB(.196,.157,.113).multiplyScalar(.7+.7*scatter()))
     }
     cullInstances(rubble)
     scene.add(rubble)
   }
   const outcrops=new T.InstancedMesh(geo,stones,transforms.length)
   transforms.forEach((m,i)=>outcrops.setMatrixAt(i,m))
+  outcrops.userData.reef=true
+  outcrops.castShadow=outcrops.receiveShadow=true
   cullInstances(outcrops)
   scene.add(outcrops)
   if(c.number===8){
-    const island=new T.Group()
-    carmelBay(island,c,rng)
+    const island=new T.Group(),crowns=[]
+    carmelBay(island,c,rng,t=>crowns.push(t))
     // The wooded strip across the bay is low on the horizon.
     island.scale.set(2.17,.75,2.17)
     island.rotation.y=-2.325
     const centre=new T.Vector3(0,c.sea,c.pin.z).multiply(island.scale).applyQuaternion(island.quaternion)
     island.position.set(c.pin.x-centre.x,c.sea-centre.y,c.pin.z-centre.z)
     scene.add(island)
+    island.updateMatrixWorld()
+    for(const t of crowns){
+      const {x,y,z}=new T.Vector3(t.x,t.y,t.z).applyMatrix4(island.matrixWorld)
+      plant(scene,{...t,x,y,z})
+    }
     return
   }
   if(c.number===7)return carmelBay(scene,c,rng)
@@ -99,7 +109,9 @@ export function coast(scene,c,model){
     // The sloped revetment is below the grass lip. Follow the actual
     // shoreline and the broken top of the cliff around both bends.
     const toss=random(7398)
-    const blocks=new T.InstancedMesh(new T.IcosahedronGeometry(1,0),new T.MeshStandardMaterial({roughness:.39,metalness:.17}),3640)
+    const blocks=new T.InstancedMesh(boulder(1893,1),weathered(new T.MeshStandardMaterial(),c.sea,{scale:.9}),3640)
+    blocks.userData.reef=true
+    blocks.castShadow=blocks.receiveShadow=true
     const color=new T.Color()
     for(let i=0;i<blocks.count;i++){
       const d=i<2800?21.36+132*toss()**2.11:151+116*toss()
@@ -112,7 +124,7 @@ export function coast(scene,c,model){
       obj.rotation.set(toss()*1.81,2.6*toss(),.52+1.11*toss())
       obj.updateMatrix()
       blocks.setMatrixAt(i,obj.matrix)
-      blocks.setColorAt(i,color.setRGB(.413,.398,.341).multiplyScalar((.24+3.67*toss()**2)*(1-.689*smooth(52,146,d))))
+      blocks.setColorAt(i,color.setRGB(.235,.218,.188).multiplyScalar(.55+.95*toss()**2))
     }
     cullInstances(blocks)
     scene.add(blocks)
@@ -129,13 +141,17 @@ export function coast(scene,c,model){
       return -3+Math.max(0,1-Math.abs(z)/118)*height
     }
     land.computeVertexNormals()
-    mesh(scene,land,new T.MeshLambertMaterial({color:0x273923}),-101,c.sea,164,false)
-    const bluff=new T.SphereGeometry(1,64,18)
-    const point=mesh(scene,bluff,0x2e3721,-237,-10.33,-535,false)
+    const hill=headland(c.sea)
+    const back=mesh(scene,land,hill,-101,c.sea,164,false)
+    ridgeTrees(back,c.sea,420,8821,t=>plant(scene,t))
+    const bluff=new T.SphereGeometry(1,96,48)
+    const point=mesh(scene,bluff,hill,-237,-10.33,-535,false)
     point.scale.set(119,10.5,72)
-    const spit=mesh(scene,bluff,0x263222,-318,-11.7,-449,false)
+    const spit=mesh(scene,bluff,hill,-318,-11.7,-449,false)
     spit.rotation.y=-.19
     spit.scale.set(148,12.64,35)
+    ridgeTrees(point,c.sea,190,8822,t=>plant(scene,t),{low:5,tall:[6,12]})
+    ridgeTrees(spit,c.sea,140,8823,t=>plant(scene,t),{low:5,tall:[6,12]})
     return
   }
   if(c.number===9)return ninthHills(scene,rng)
@@ -149,8 +165,8 @@ export function coast(scene,c,model){
     p.setY(i,y-5)
   }
   land.computeVertexNormals()
-  const headland=mesh(scene,land,new T.MeshLambertMaterial({color:0x314329}),0,c.sea,-c.length-800,false)
-  headland.rotation.y=c.number===5?.23:c.coast===2?.12:-.24*c.coast
+  const far=mesh(scene,land,headland(c.sea),0,c.sea,-c.length-800,false)
+  far.rotation.y=c.number===5?.23:c.coast===2?.12:-.24*c.coast
 }
 
 // From the high inland view the forest continues behind the ninth
@@ -171,29 +187,16 @@ function ninthHills(scene,rng){
     const low=(1-bay)*shoulder+bay*(10+4*Math.sin(.023*x+.006*d))
     const river=5*smooth(417,162,x)*smooth(-586,-84,x)
     let y=-25+ridge*(low+4-river)+far*(13+swell+river)
-    y+=1.84*rng()+.47*Math.sin(.148*x+.26*d)-13.1*bay*smooth(97,371,distance)
+    y+=.3*rng()+.47*Math.sin(.148*x+.26*d)-13.1*bay*smooth(97,371,distance)
     y-=smooth(657,788,distance)*80+water*33
     p.setXYZ(i,x,y,-d)
     const grain=.93+.14*rng()+.075*Math.sin(.062*x+.032*d)
     colors.push(.056*grain+.057*far,.087*grain+.048*far,.043*grain+.096*far)
   }
   slopes.setAttribute('color',new T.Float32BufferAttribute(colors,3))
-  const hills=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide,fog:false})
-  const canopy=texture('turf.webp',false)
-  hills.onBeforeCompile=s=>{
-    s.uniforms.grove={value:canopy}
-    s.vertexShader='varying vec2 slopeUv;\n'+s.vertexShader.replace('#include <begin_vertex>',`
-      #include <begin_vertex>
-      slopeUv=vec2(position.x,position.y*7.+.41*position.z);
-    `)
-    s.fragmentShader='uniform sampler2D grove; varying vec2 slopeUv;\n'+s.fragmentShader.replace('#include <color_fragment>',`
-      #include <color_fragment>
-      float crowns=texture2D(grove,slopeUv*.0124).g-.38;
-      float branches=texture2D(grove,slopeUv*.046).g-.38;
-      diffuseColor.rgb*=1.+crowns*1.29+branches*1.57;
-    `)
-  }
-  mesh(scene,slopes,hills,0,0,0,false)
+  slopes.computeVertexNormals()
+  const land=mesh(scene,slopes,headland(-31),0,0,0,false)
+  ridgeTrees(land,-31,620,9173,t=>plant(scene,t),{low:9,keep:p=>p.z<-690})
 }
 
 // Across the fourth green, the skyline and the near bluff move at different
@@ -201,7 +204,6 @@ function ninthHills(scene,rng){
 function cove(scene,c){
   const rng=random(86142)
   const base=c.pin
-  const stone=texture('rock.webp',false),grass=texture('turf.webp',false)
   const color=new T.Color()
   const point=new T.Vector3()
   function flank(a){
@@ -226,14 +228,14 @@ function cove(scene,c){
       const angle=a+.002*(rng()-.5)
       const bench=row<16
       const t=Math.min(row/16,1)
-      let r=radius+(t-1)*12+1.92*Math.sin(i*.49)+1.33*rng()
+      let r=radius+(t-1)*12+3.6*fractal(i*.11,t*2.6)+1.5*fractal(i*.43,t*7,3)+.12*rng()
       const beach=c.sea-3-(c.number===9||c.number===10?base.y:0)
-      let y=beach+t*(top(a)-beach)+rng()*.82
+      let y=beach+t*(top(a)-beach)+rng()*.12+.5*fractal(i*.2,row*.3,5)
       if(!bench){
         const depth=(row-16)**1.65
         r+=depth
         const ridge=Math.exp(-(((depth-253)/117)**2))
-        y+=ridge*(12.3+6.61*Math.sin(2.1*a-.58)+3.8*Math.sin(8*a)+rng()*1.71)+Math.sin(.054*depth)*1.65
+        y+=ridge*(12.3+6.61*Math.sin(2.1*a-.58)+3.8*Math.sin(8*a)+rng()*.3)+Math.sin(.054*depth)*1.65
         if(depth>360)y-=(depth-360)*.88
         color.setRGB(.09,.122,.025).lerp(pine,ridge).multiplyScalar(.85+.3*rng())
       }else{
@@ -264,12 +266,12 @@ function cove(scene,c){
           const depth=Math.max(0,row-16)**1.56
           const ledge=smooth(2.26,2.8,a)
           const coast=133+679*Math.exp(-2.26*(a-1.91))+.047*radius
-          r=coast*(1+.042*Math.sin(18*a)+.013*Math.sin(46*a))+depth+(t-1)*11+1.44*rng()
+          r=coast*(1+.042*Math.sin(18*a)+.013*Math.sin(46*a))+depth+(t-1)*11+2.6*fractal(i*.17,t*3,7)
           const shelf=8.43-1.86*ledge+1.26*Math.sin(a*7)+.41*Math.sin(a*23)
           const ridge=Math.exp(-(((depth-76)/69)**2))
-          y=beach+t*(c.sea-base.y+shelf-beach)+.47*rng()
+          y=beach+t*(c.sea-base.y+shelf-beach)+.09*rng()
           if(!bench){
-            const trees=(1+2.9*rng())*smooth(13,52,depth)
+            const trees=(1.9+.6*rng())*smooth(13,52,depth)
             y+=ridge*(10.23+2.48*Math.sin(a*6)+2.64*Math.sin(a*19)+trees)
             y-=smooth(75,228,depth)*(shelf+8)
             color.setRGB(.101,.128,.045).lerp(pine,ridge).multiplyScalar(.52+.66*rng())
@@ -294,33 +296,9 @@ function cove(scene,c){
   geometry.setAttribute('color',new T.Float32BufferAttribute(tint,3))
   geometry.setAttribute('rockFace',new T.Float32BufferAttribute(type,1))
   geometry.computeVertexNormals()
-  const mat=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide})
-  mat.onBeforeCompile=s=>{
-    s.uniforms.stone={value:stone}
-    s.uniforms.grass={value:grass}
-    s.vertexShader='attribute float rockFace; varying vec4 region;\n'+s.vertexShader.replace('#include <begin_vertex>',`
-      #include <begin_vertex>
-      region=vec4(position,rockFace);
-    `)
-    s.fragmentShader='uniform sampler2D stone,grass; varying vec4 region;\n'+s.fragmentShader.replace('#include <color_fragment>',`
-      #include <color_fragment>
-      vec2 uv=vec2(region.x*.41+region.z,region.y);
-      vec3 rock=texture2D(stone,uv*vec2(.107,.067)).rgb;
-      float seam=texture2D(stone,uv*.032+.38).g;
-      float grain=texture2D(stone,uv*.213).r;
-      vec3 normal=normalize(cross(dFdx(region.xyz),dFdy(region.xyz)));
-      float ridge=normal.x*.45+normal.y*.3;
-      float cliff=clamp(.69+ridge+2.3*(rock.g-.371)+1.8*(seam-.38)+1.4*(grain-.45),.17,1.35);
-      float forest=texture2D(grass,region.xz*.053).g;
-      float canopy=texture2D(grass,region.xz*.035).g;
-      float shade=mix(.78+forest+canopy*.72,cliff,region.w);
-      float noise=texture2D(stone,region.xz*.081).r;
-      shade*=1.+2.27*(noise-.42)*(1.-region.w);
-      ${c.number===9?'shade=mix(shade,.83+.11*seam,region.w*.81);':''}
-      diffuseColor.rgb*=shade;
-    `)
-  }
-  mesh(scene,geometry,mat,0,0,0,false)
+  const land=mesh(scene,geometry,headland(c.sea),0,0,0,false)
+  ridgeTrees(land,c.sea,520,5519+c.number,t=>plant(scene,t),{low:c.number===9?18:6,
+    keep:p=>Math.hypot(p.x-base.x,p.z-base.z)>(c.number===10?170:175)})
   if(c.number===9||c.number===10)return
   for(const [a,width] of c.number===5?[[.57,6],[.18,9]]:[[.84,7],[1.337,7],[1.388,6],[.241,9]]){
     const r=flank(a)+7
@@ -426,12 +404,20 @@ export function bluffGrass(scene,c){
   geometry.setAttribute('position',new T.Float32BufferAttribute(xyz,3))
   geometry.setAttribute('color',new T.Float32BufferAttribute(color,3))
   geometry.setIndex(indices)
-  mesh(scene,geometry,new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide}),0,0,0,false)
+  const upright=new Float32Array(xyz.length)
+  for(let i=1;i<upright.length;i+=3)upright[i]=1
+  geometry.setAttribute('normal',new T.BufferAttribute(upright,3))
+  const straw=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
+  straw.onBeforeCompile=shader=>{
+    // Stalks are lit from any side, so both faces share one normal.
+    shader.fragmentShader=shader.fragmentShader.replace('#include <normal_fragment_begin>','float faceDirection=1.;vec3 normal=normalize(vNormal);vec3 nonPerturbedNormal=normal;')
+  }
+  mesh(scene,geometry,straw,0,0,0,false).receiveShadow=true
 }
 
 // Low, forested ridge across the water and the narrow line of beach.
 // The curved shoreline lets the two layers separate on the crane move.
-function carmelBay(scene,c,rng){
+function carmelBay(scene,c,rng,grow=t=>plant(scene,t)){
   const columns=520,rows=45
   const land=new T.PlaneGeometry(1,1,columns,rows)
   const xyz=land.attributes.position
@@ -444,27 +430,27 @@ function carmelBay(scene,c,rng){
     const edge=Math.min(1,Math.max(0,(.313-a)*19))
     for(let j=0;j<=rows;j++){
       const depth=j<5?j*1.5:7.5+(j-5)*3.3
-      const radius=front+depth+rng()*.72
+      const radius=front+depth+2.4*fractal(i*.23,j*.5)*Math.min(1,j)
       const shelf=Math.exp(-(((depth-75)/35)**2))
       const trees=j>4
       const crown=shelf*(profile+2*Math.sin(15*a)+.82*Math.cos(51*a))
-      const h=j===0?-2:edge*(.26*depth/(1+depth*.12)+point+crown+(trees?rng()*1.13:.12*rng()))-.15-13*Math.max(0,a-.285)
+      const h=j===0?-2:edge*(.26*depth/(1+depth*.12)+point+crown+(trees?.2*rng():.06*rng()))-.15-13*Math.max(0,a-.285)
       xyz.setXYZ(j*(columns+1)+i,radius*Math.sin(a),h+c.sea,c.pin.z-radius*Math.cos(a))
       if(trees)color.setRGB(.013,.032,.012).multiplyScalar(.51+1.2*rng())
       else color.copy(cliff).multiplyScalar(.69+rng()*.32)
       color.toArray(colors,3*(j*(columns+1)+i))
     }
   }
-  land.setAttribute('color',new T.BufferAttribute(colors,3))
-  const material=new T.MeshBasicMaterial({side:T.DoubleSide,vertexColors:true})
-  mesh(scene,land,material,0,0,0,false)
+  land.computeVertexNormals()
+  const ridge=mesh(scene,land,headland(c.sea),0,0,0,false)
+  ridgeTrees(ridge,c.sea,460,7907,t=>grow(t),{low:3.5,tall:[6,13]})
 }
 
 // Scattered facets break up the line where the bluff meets the water.
 // Each rock samples the same signed distance field as the turf.
 function tideline(scene,c,rng){
-  const geometry=new T.IcosahedronGeometry(1,0)
-  const material=new T.MeshLambertMaterial({flatShading:true})
+  const geometry=boulder(505,1)
+  const material=weathered(new T.MeshStandardMaterial(),c.sea,{scale:1.1})
   const stones=new T.InstancedMesh(geometry,material,7000)
   const rock=new T.Object3D(),colour=new T.Color()
   let count=0
@@ -491,5 +477,6 @@ function tideline(scene,c,rng){
   }
   stones.count=count
   stones.castShadow=stones.receiveShadow=true
+  stones.userData.reef=true
   scene.add(stones)
 }

@@ -1,6 +1,6 @@
 import * as T from 'three'
 
-// A batch of static, opaque structures with baked sun and sky colours.
+// A batch of static, opaque structures in flat paint and stucco.
 // Stations go down the hole, while each building has its own local axes.
 export function facadeBatch(scene,c){
   const positions=[],colors=[]
@@ -34,8 +34,11 @@ export function facadeBatch(scene,c){
     const geometry=new T.BufferGeometry()
     geometry.setAttribute('position',new T.Float32BufferAttribute(positions,3))
     geometry.setAttribute('color',new T.Float32BufferAttribute(colors,3))
-    const material=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide})
-    scene.add(new T.Mesh(geometry,material))
+    geometry.computeVertexNormals()
+    const material=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.88})
+    const houses=new T.Mesh(geometry,material)
+    houses.receiveShadow=true
+    scene.add(houses)
   }
   return {building,finish}
 }

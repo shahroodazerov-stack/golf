@@ -1,3 +1,4 @@
+import { headland as distantLand } from './stone.js'
 import * as T from 'three'
 import {box,mesh} from './common.js'
 import {random} from '../game/course.js'
@@ -110,7 +111,7 @@ export function headland(scene,c,forest){
     pos.setXYZ(i,x,y,-d)
   }
   bank.computeVertexNormals()
-  mesh(scene,bank,0x3d4721,0,0,0,false)
+  mesh(scene,bank,distantLand(c.sea,{wooded:.35}),0,0,0,false).receiveShadow=true
   // Keep the full crown beyond the camera in the back row of seats.
   for(let i=0;i<306;i++){
     const a=-.812+.0094*i,range=203+18*rng()

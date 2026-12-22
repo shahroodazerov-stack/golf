@@ -218,7 +218,7 @@ function woodlandFloor(scene,c){
       const y=edge-.7+blend*(-16-edge+2.42*rng())
       positions.push(x,y,-d)
       const light=.55+.49*rng()
-      colors.push(.022*light,.042*light,.012*light)
+      colors.push(.04*light,.058*light,.022*light)
       if(i>0&&j>0){
         const k=j*(n+1)+i
         indices.push(k-n-2,k-n-1,k-1,k-1,k-n-1,k)
@@ -229,7 +229,8 @@ function woodlandFloor(scene,c){
   geometry.setAttribute('position',new T.Float32BufferAttribute(positions,3))
   geometry.setAttribute('color',new T.Float32BufferAttribute(colors,3))
   geometry.setIndex(indices)
-  scene.add(new T.Mesh(geometry,new T.MeshBasicMaterial({vertexColors:true})))
+  geometry.computeVertexNormals()
+  scene.add(new T.Mesh(geometry,new T.MeshLambertMaterial({vertexColors:true})))
 }
 
 export function woodland(scene,c){

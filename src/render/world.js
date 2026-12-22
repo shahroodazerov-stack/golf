@@ -34,16 +34,18 @@ export class World{
     }
     ground.state.lightDir.value.copy(direction)
     stand?.update(camera,time,this.samples)
+    data.ocean?.update(this.renderer,scene,camera,light,height)
     this.field.update(scene,camera,{height,time,ball:ball??ground.state.ball.value,direction,wind,fresh})
   }
 
   // Release what a scene keeps outside of its own objects.
   static release(scene){
-    const {canopy,ground,stand}=scene.userData
+    const {canopy,ground,stand,ocean}=scene.userData
     canopy?.dispose()
     ground?.baked.dispose()
     stand?.dispose()
-    for(const key of ['canopy','ground','stand','trees','dressed'])delete scene.userData[key]
+    ocean?.dispose()
+    for(const key of ['canopy','ground','stand','ocean','trees','dressed'])delete scene.userData[key]
   }
 }
 
