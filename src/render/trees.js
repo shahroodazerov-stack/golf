@@ -3,7 +3,7 @@ import { texture } from './common.js'
 import { material as scan } from './materials.js'
 import { canopyShade, canopyUniforms } from './shade.js'
 import { timber as wooden } from '../game/grove.js'
-import { MAX_NEAR, chooseSpecies, proportions, species } from './species.js'
+import { MAX_NEAR, grownWithin, chooseSpecies, proportions, species } from './species.js'
 
 // Every tree on the course is one of eight scans. Far away it is a picture
 // that knows its own surface: colour, normal, depth and how much of the sky
@@ -177,7 +177,11 @@ function pictures(){
     vec2 dx=dFdx(vAt.xy)*.1116,dy=dFdy(vAt.xy)*.1116;
     vec2 ua=aligned(vAt.xy,view,part*.78539816),ub=aligned(vAt.xy,view+1.,(part-1.)*.78539816);
     vec4 a=textureGrad(leafMap,ua,dx,dy),b=textureGrad(leafMap,ub,dx,dy);
-    float w=smoothstep(.22,.78,part);
+    // Two pictures laid over each other blur every leaf. Let each clump take
+    // one or the other instead, and turn over in its own time.
+    vec2 clump=vAt.xy*vec2(19.,23.)+vPlant.xz;
+    float whim=.5+.24*sin(clump.x+1.7*sin(clump.y*.83))+.24*sin(clump.y*1.13+1.9*sin(clump.x*.71+2.));
+    float w=smoothstep(whim-.06,whim+.06,mix(-.05,1.05,part));
     float cover=mix(a.a,b.a,w);
     // Averaging thins out a distant crown. Restore its density.
     float level=.5*log2(max(dot(dx,dx),dot(dy,dy))*16777216.);
@@ -466,40 +470,65 @@ export class Stand{
       })
     }
     this.eye=new T.Vector3(1e9,0,0)
+    this.gaze=new T.Quaternion()
+    this.view=new T.Matrix4()
+    this.frustum=new T.Frustum()
+    this.middle=new T.Vector3()
     this.zoom=0
     this.time=-1e9
     this.fading=false
     this.order=[]
   }
 
-  update(camera,time,samples=4){
+  update(camera,time,samples=4,height=720){
     clock.value=time
     msaa.value=samples>1?1:0
     if(!grove)return
     const zoom=Math.tan(Math.PI/10)/Math.tan(camera.fov*Math.PI/360)
+    const pixel=2*Math.tan(camera.fov*Math.PI/360)/height
     const step=time-this.time,moved=this.eye.distanceTo(camera.position)
     // A cut swaps the trees at once. A moving camera trades them over a
     // third of a second, so that no tree rests between its two forms.
     const cut=moved>6||step<0||step>.5||Math.abs(zoom/this.zoom-1)>.3
-    if(!this.fading&&moved<.1&&Math.abs(zoom-this.zoom)<.01)return
+    if(!this.fading&&moved<.1&&Math.abs(zoom-this.zoom)<.01&&this.gaze.angleTo(camera.quaternion)<.01){
+      this.time=time
+      return
+    }
     this.eye.copy(camera.position)
+    this.gaze.copy(camera.quaternion)
+    // Trees beside and behind the lens keep their form and are not drawn.
+    // One above the picture may still stand in the water below it.
+    camera.updateMatrixWorld()
+    this.frustum.setFromProjectionMatrix(this.view.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
+    const {planes}=this.frustum,sides=[planes[0],planes[1],planes[5]]
     this.zoom=zoom
     this.time=time
     const {plant,build,state,order}=this
     order.length=0
     for(let i=0;i<this.count;i++){
       const range=Math.hypot(plant[i*4]-camera.position.x,plant[i*4+2]-camera.position.z)
-      const reach=(17+1.15*build[i*4+1])*Math.min(2.4,Math.max(.8,zoom))
+      const reach=grownWithin(build[i*4],build[i*4+1],zoom,pixel)
       const ratio=range/reach
       if(ratio<(state[i*2]>0?1.16:1)||state[i*2]>0&&!cut)order.push([ratio,i])
       else state[i*2]=0
     }
     order.sort((a,b)=>a[0]-b[0])
-    for(const [,i] of order.splice(MAX_NEAR))state[i*2]=0
     const counts=[]
+    let room=MAX_NEAR
     this.fading=false
     for(const [ratio,i] of order){
       const goal=ratio<1.16?1:0
+      const across=build[i*4],tall=build[i*4+1],wide=.65*Math.hypot(across,tall)
+      this.middle.set(plant[i*4],plant[i*4+1]+tall/2,plant[i*4+2])
+      if(sides.some(side=>side.distanceToPoint(this.middle)<-wide)){
+        state[i*2]=goal
+        continue
+      }
+      if(!room){
+        state[i*2]=0
+        continue
+      }
+      room--
       const fade=cut?goal:Math.min(1,Math.max(0,state[i*2]+(goal?3:-3)*step))
       state[i*2]=fade
       if(fade!==goal)this.fading=true

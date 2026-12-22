@@ -151,7 +151,9 @@ export const groundCode=c=>/* glsl */`
     return fract((h.xxy+h.yzz)*h.zyx);
   }
   float clones(vec2 q,float size,float ragged){
-    vec2 p=q/size;
+    // Runners set out in all directions, so no patch stays a disc.
+    vec2 stray=texture2D(turf,q*.31/size+.57).rg-vec2(.431,.378)+.5*(texture2D(turf,q*.83/size).rg-vec2(.431,.378));
+    vec2 p=q/size+5.*stray;
     float seen=1.-smoothstep(.22,.8,length(fwidth(p)));
     if(seen<.004)return 0.;
     vec2 cell=floor(p),f=p-cell;
@@ -172,8 +174,10 @@ export const groundCode=c=>/* glsl */`
   vec4 tussocks(vec2 q,float size){
     float seen=1.-smoothstep(.2,.66,length(fwidth(q))/size);
     if(seen<.004)return vec4(0.,0.,.62,.5);
-    // Bend the rows of the lattice so that no line of mounds shows.
-    vec2 p=q/size+.34*vec2(sin(q.y*1.31/size+2.1*sin(q.x*.23)),sin(q.x*1.17/size+1.7*sin(q.y*.29)));
+    // Bend the rows of the lattice so that no line of mounds shows, and tear
+    // the seams: leaves of one tussock hang into the next.
+    vec2 torn=texture2D(turf,q*.93).rg-vec2(.431,.378)+.8*(texture2D(turf,q*2.7+.3).gb-vec2(.378,.243));
+    vec2 p=q/size+.34*vec2(sin(q.y*1.31/size+2.1*sin(q.x*.23)),sin(q.x*1.17/size+1.7*sin(q.y*.29)))+2.6*torn;
     vec2 cell=floor(p),f=p-cell,lean=vec2(0.);
     float high=0.,own=.5;
     for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){
@@ -188,6 +192,11 @@ export const groundCode=c=>/* glsl */`
       }
     }
     return vec4(lean*seen,mix(.62,high,seen),mix(.5,own,seen));
+  }
+  // Seen from above the leaves of a tussock fall outward from its crown.
+  float whorl(vec4 mound,float stir){
+    float a=atan(mound.y,mound.x)+2.4*stir,own=mound.w*40.;
+    return (.5*sin(a*7.+own)+.42*sin(a*13.+own*2.3)+.36*sin(a*23.+own*3.1)+.3*sin(a*37.+own*1.7))*smoothstep(.12,.6,length(mound.xy));
   }
   // What a day of play leaves on a green: plugs of the holes cut before, and
   // pitch marks that were lifted level but have not grown together.
@@ -273,7 +282,8 @@ export const groundCode=c=>/* glsl */`
     // Blades hang over every edge, so no boundary is a clean line.
     float cut=areas.x+.21*noise+.09*fine;
     float green=areas.y+.05*noise+.03*fine;
-    float trap=areas.z+.13*noise+.05*fine;
+    // The lip of a bunker is grown, not drawn: tufts hang over it every foot.
+    float trap=areas.z+.17*noise+.13*(texture2D(turf,q*.79+.43).g-.378)*2.+.06*fine;
     float path=areas.w+.05*noise;
     float rough=band(cut,0.),putting=1.-band(green,0.);
     float collar=(1.-band(green,.95))*(1.-putting);
@@ -364,10 +374,11 @@ export const groundCode=c=>/* glsl */`
       stalks=mix(sward,stalks,clamp(native/max(.001,native+unmown),0.,1.));
       vec4 mound=tussocks(q,1.45),tuffet=tussocks(q+vec2(2.3,8.1),.53);
       stalks*=mix(vec3(.72,.86,.78),vec3(1.34,1.17,1.1),.62*mound.w+.38*tuffet.w);
-      stalks*=mix(.56,1.13,smoothstep(.05,.75,mound.z))*mix(.6,1.16,smoothstep(.05,.8,tuffet.z));
+      stalks*=mix(.68,1.1,smoothstep(.0,.75,mound.z))*mix(.66,1.13,smoothstep(.0,.8,tuffet.z));
+      stalks*=1.+.2*whorl(mound,noise*3.)+.24*whorl(tuffet,fine*4.);
       native=max(native,unmown);
       g.albedo=mix(g.albedo,stalks*mix(1.,b.z,.9)*mix(1.,tuft.z,.6),native);
-      g.bump=mix(g.bump,b.xy+tuft.xy*.6+mound.xy*.5+tuffet.xy*.5,native);
+      g.bump=mix(g.bump,b.xy*1.25+tuft.xy*.7+mound.xy*.3+tuffet.xy*.26,native);
       g.hollow*=mix(1.,.7+.3*smoothstep(.05,.7,mound.z),native);
       g.tall=mix(g.tall,(.2+.16*clamp(.5+4.*mottling,0.,1.))*mix(.5,1.2,smoothstep(.05,.8,.65*mound.z+.35*tuffet.z)),native);
       g.lean*=1.-native;
@@ -398,23 +409,34 @@ export const groundCode=c=>/* glsl */`
     g.grass*=1.-kerb;
     g.leaf=vec4(g.albedo,sandy);
     if(sandy>.001){
-      vec3 grit=grain(sandGrain,q*2.1);
+      vec3 grit=grain(sandGrain,q*4.1),drift=grain(sandGrain,mat2(.8,.6,-.6,.8)*q*.83+.3);
       vec2 ripple=texture2D(turf,q*.21).rg-vec2(.431,.378);
-      // The rake follows the outline of the trap in loose arcs.
-      float comb=trap*26.+3.*ripple.x+q.x*.7,step1=fwidth(comb);
-      vec2 across=normalize(vec2(sin(q.y*.35+2.*ripple.y),cos(q.x*.31+2.*ripple.x))+1e-4);
+      // Which way the edge lies. The rake is drawn along it, one width of the
+      // head after the other, and leaves a low ridge where two passes meet.
+      vec2 qx=dFdx(q),qy=dFdy(q);
+      float tx=dFdx(areas.z),ty=dFdy(areas.z),turned=qx.x*qy.y-qx.y*qy.x;
+      vec2 across=vec2(tx*qy.y-ty*qx.y,ty*qx.x-tx*qy.x)*sign(turned);
+      across=dot(across,across)>1e-14?normalize(across):vec2(1.,0.);
+      float inward=areas.z+1.1*ripple.x+.5*ripple.y;
+      float comb=inward*27.,pass=inward/.52,step1=fwidth(comb),step2=fwidth(pass);
       float tine=cos(comb*6.2831853)*(1.-smoothstep(.12,.45,step1));
-      vec3 dryGrain=vec3(.455,.398,.305)*grit.z*(1.+.55*ripple.x);
-      float damp=smoothstep(.0,-1.1,trap+.6*ripple.y)*.14;
-      g.albedo=mix(g.albedo,dryGrain*(1.-damp)*(1.-.05*tine),sandy);
-      g.bump=mix(g.bump,grit.xy*1.15+across*tine*.13+ripple*.5,sandy);
+      float ridge=(fract(pass)-.5)*2.;
+      ridge=ridge*ridge*ridge*(1.-smoothstep(.2,.6,step2));
+      float stroke=(dice(vec2(floor(pass),3.)).x-.5)*(1.-smoothstep(.3,.9,step2));
+      vec3 dryGrain=vec3(.468,.412,.318)*mix(1.,grit.z,.8)*mix(1.,drift.z,.45)*(1.+.5*ripple.x);
+      float damp=smoothstep(.0,-1.1,trap+.6*ripple.y)*.1;
+      g.albedo=mix(g.albedo,dryGrain*(1.-damp)*(1.-.07*tine+.05*stroke),sandy);
+      g.bump=mix(g.bump,grit.xy*.62+drift.xy*.3+across*(tine*.17+ridge*.14)+ripple*.35,sandy);
       g.grass*=1.-sandy;
       g.tall*=1.-sandy;
       g.lean*=1.-sandy;
       g.gloss=mix(g.gloss,.94,sandy);
     }
-    // Turf stands a hand above the sand and shades it along the lip.
-    g.hollow*=1.-.5*(1.-smoothstep(0.,.42,abs(trap+.06)))*band(-trap,-.12)-.1*tuftShade(tuft.z,rough);
+    // Turf stands a hand above the sand and hides the sky along the lip. The
+    // cut face below it shows roots and earth.
+    float grown=fwidth(trap);
+    g.hollow*=1.-.5*(1.-smoothstep(-.02,.2,-trap))*sandy-.1*tuftShade(tuft.z,rough);
+    g.albedo=mix(g.albedo,vec3(.058,.052,.022),.5*(1.-smoothstep(.01,.035+.6*grown,abs(trap+.01)))*min(1.,.045/(.02+grown)));
 
     if(coastal>.5){
       float steep=1.-smoothstep(.52,.8,up.y+.12*noise);
@@ -495,7 +517,10 @@ export const turfLight=/* glsl */`
     // A lawn is not a floor. Upright leaves face a low sun, so turf keeps its
     // brightness toward evening where flat ground would go dark. This is how
     // light leaves a dense canopy that scatters once (Lommel and Seeliger).
-    float face=max(0.,dot(n,toSun)),rise=max(0.,dot(up,toSun));
+    // On a bank turned from the sun a leaf that still faces it stands in the
+    // shade of the leaves in front.
+    float slant=dot(up,toSun),rise=max(0.,slant);
+    float face=min(max(0.,dot(n,toSun)),2.2*rise+.04*smoothstep(-.04,.1,slant));
     float canopy=2.*rise/(rise+max(.12,dot(up,toEye)));
     float relief=mix(1.,min(2.2,face/max(rise,.08)),.55);
     float caught=mix(face,min(canopy,.95)*relief,.42*grass);

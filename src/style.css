@@ -23,7 +23,8 @@ button:focus-visible{outline:2px solid #5dd9ff;outline-offset:3px}
 #strokes b{border-right:1px solid #8798a8;padding-right:.94em}
 #strokes i{font-style:normal;font-weight:500;color:#71859b;width:1.3em;text-align:center}
 #strokes i.now{color:#183248;background:white;border-radius:50%;outline:.12em solid #b5c4d7;outline-offset:.13em}
-#for{background:white;color:#0b3454;font-style:italic;font-size:.72em;justify-content:center}
+#for{background:white;color:#0b3454;font-style:italic;font-size:.72em;justify-content:center;white-space:nowrap}
+#for.long{font-size:.6em}
 #for.bogey{background:#aa0903;color:white}
 #for:empty{background:#06192b}
 #pin,#target{font-size:1.35em;font-style:italic;font-weight:700;white-space:nowrap;text-shadow:.07em .09em .3em #000,0 .04em .18em #000}

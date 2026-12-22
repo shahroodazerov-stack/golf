@@ -5,7 +5,17 @@ export const species=Object.freeze([
   {name:'cypress-a',tall:.812,wide:.96},{name:'cypress-b',tall:.851,wide:.84},{name:'oak',tall:.978,wide:.92},
   {name:'cypress-c',tall:.56,wide:.92},{name:'scrub',tall:.592,wide:1}
 ])
-export const MAX_NEAR=30
+export const MAX_NEAR=64
+
+// Texels across the picture of one tree, and the margin around the tree.
+export const PICTURE=512,MARGIN=1.12
+// Within this many metres a tree is drawn from its timber and sprigs. Past
+// the distance where a texel of its picture fills one pixel it loses nothing
+// by being a picture. Nearer, the picture blurs. pixel is the width of one
+// pixel at a metre from the lens.
+export function grownWithin(across,tall,zoom,pixel){
+  return Math.max((17+1.15*tall)*Math.min(2.4,Math.max(.8,zoom)),Math.max(across,tall)*MARGIN/PICTURE/pixel)
+}
 
 // Monterey pine stands behind the inland holes, cypress along the cliffs and
 // live oak on the drier banks. Anything below head height is scrub.

@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { Scene } from 'three'
-import { species, chooseSpecies, proportions, MAX_NEAR } from '../src/render/species.js'
+import { species, chooseSpecies, proportions, grownWithin, MARGIN, PICTURE, MAX_NEAR } from '../src/render/species.js'
 import { canopy, plant } from '../src/render/trees.js'
 import { patch } from '../src/render/grass.js'
 
@@ -91,4 +91,16 @@ test('a patch of grass holds whole blades inside its cell',()=>{
       assert.ok(own.every(v=>Math.floor(v/per)===i))
     }
   }
+})
+
+test('no tree is shown by a picture that would have to be enlarged',()=>{
+  for(const height of [360,720,1080,2160])for(const fov of [12,24,36,55]){
+    const pixel=2*Math.tan(fov*Math.PI/360)/height,zoom=Math.tan(Math.PI/10)/Math.tan(fov*Math.PI/360)
+    for(const [across,tall] of [[4,3],[9,12],[14,21],[24,18]]){
+      const texel=Math.max(across,tall)*MARGIN/PICTURE
+      assert.ok(texel<=pixel*grownWithin(across,tall,zoom,pixel)*1.0001)
+    }
+  }
+  // A small window needs less of the grove than a large one.
+  assert.ok(grownWithin(14,21,1,.0018)<grownWithin(14,21,1,.0006))
 })

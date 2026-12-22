@@ -72,8 +72,21 @@ const falls=(pose,r,ground)=>{
 // hands stay level with the ball near impact and with the chest above that.
 export function lean(pose,r,ground){
   if(pose.origin||!pose.stance)return pose
-  const feet=[stand(pose,1,0),stand(pose,-1,pose.heel??0)],none=V(0,0,0)
-  const drop=excess(pose,none,feet,.004,falls(pose,r,ground))-excess(pose,none,feet,.004,()=>0)
+  const feet=[stand(pose,1,0),stand(pose,-1,pose.heel??0)],none=V(0,0,0),fall=falls(pose,r,ground)
+  // On a hill the player settles square to it: hips and shoulders follow the
+  // line of the feet about half way. The swing then comes up level.
+  const prints=[1,-1].map(sign=>{
+    const {ankle}=footAt(sign,pose.stance)
+    ankle.x-=pose.set??0
+    return ankle
+  })
+  const hill=Math.atan((fall(prints[0])-fall(prints[1]))/(prints[0].x-prints[1].x))
+  const tip=.55*Math.max(-.27,Math.min(.27,hill))*(1-smooth(.1,.8,r.swingTime))
+  if(Math.abs(tip)>1e-4){
+    pose.hipQ.premultiply(Q(0,0,tip))
+    pose.torsoQ.premultiply(Q(0,0,tip))
+  }
+  const drop=excess(pose,none,feet,.004,fall)-excess(pose,none,feet,.004,()=>0)
   if(drop<=0)return pose
   pose.pelvis.y-=drop
   pose.grip.y-=drop*smooth(.86,1.3,pose.grip.y)

@@ -140,8 +140,14 @@ export class CanopyMap{
   }
 }
 
+// Turf ends in a lip above the sand, in metres. It is cut with a blade and
+// far too narrow for the grid, so the grid leaves it out.
+export const LIP=.085
+
 // Sunlight on the ground, seen from above. Baking it leaves a single filtered
-// lookup for the turf and the blades standing in it.
+// lookup for the turf and the blades standing in it. The ground shades itself
+// too: a point is followed towards the sun across a map of heights. Under a
+// low sun most of a bunker lies in the shade of its own bank.
 export class GroundLight{
   constructor(size,offset,painted,detail=1){
     this.size=size
@@ -155,6 +161,18 @@ export class GroundLight{
     this.lens.position.set(offset.x+size.x/2,200,offset.y+size.y/2)
     this.lens.up.set(0,0,-1)
     this.lens.lookAt(this.lens.position.x,0,this.lens.position.z)
+    this.relief=new T.ShaderMaterial({
+      side:T.DoubleSide,
+      vertexShader:`attribute vec4 zones;varying float high;
+        void main(){
+          vec4 at=modelMatrix*vec4(position,1.);
+          high=at.y+${LIP}*smoothstep(-.12,.12,zones.z);
+          gl_Position=projectionMatrix*viewMatrix*at;
+        }`,
+      fragmentShader:'varying float high;void main(){gl_FragColor=vec4(high,0.,0.,1.);}'
+    })
+    this.uniforms.heights={value:null}
+    this.uniforms.toSun={value:new T.Vector3(0,1,0)}
     this.material=new T.ShaderMaterial({
       uniforms:this.uniforms,side:T.DoubleSide,defines:{CANOPY_TAPS:18},
       vertexShader:'varying vec3 at;void main(){at=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(at,1.);}',
@@ -162,20 +180,45 @@ export class GroundLight{
         varying vec3 at;
         uniform sampler2D painted;
         uniform vec2 paintSize,paintOffset;
+        uniform highp sampler2D heights;
+        uniform vec3 toSun;
         ${canopyShade}
+        float reliefSun(vec2 uv){
+          float flat1=max(1e-3,length(toSun.xz)),rise=toSun.y/flat1;
+          vec2 along=toSun.xz/flat1/paintSize;
+          along.y=-along.y;
+          float own=texture2D(heights,uv).r+.012,open=1.,s=.24;
+          for(int i=0;i<24;i++){
+            float block=texture2D(heights,uv+along*s).r;
+            // The disc of the sun is half a degree across.
+            open=min(open,.5+(own+rise*s-block)/(.03+.011*s));
+            s*=1.24;
+          }
+          return smoothstep(0.,1.,open);
+        }
         void main(){
           vec2 uv=(at.xz-paintOffset)/paintSize;
           float turn=fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715))))*6.2831853;
           float crowd=texture2D(painted,vec2(uv.x,1.-uv.y)).r;
           float sun=canopySun(at+vec3(0.,.03,0.),turn);
-          gl_FragColor=vec4(sun*crowd,crowd,0.,1.);
+          gl_FragColor=vec4(sun*crowd*reliefSun(vec2(uv.x,1.-uv.y)),crowd,0.,1.);
         }`
     })
   }
 
-  bake(renderer,ground){
+  bake(renderer,ground,direction){
+    this.uniforms.toSun.value.copy(direction)
     const shadows=renderer.shadowMap.autoUpdate,output=renderer.getRenderTarget(),material=ground.material
     renderer.shadowMap.autoUpdate=false
+    // Half floats would round a height to the nearest inch.
+    const type=renderer.extensions.has('OES_texture_float_linear')&&renderer.extensions.has('EXT_color_buffer_float')?T.FloatType:T.HalfFloatType
+    const heights=new T.WebGLRenderTarget(this.target.width,this.target.height,{type,format:T.RedFormat,minFilter:T.LinearFilter,magFilter:T.LinearFilter})
+    renderer.setRenderTarget(heights)
+    renderer.setClearColor(0,1)
+    renderer.clear()
+    ground.material=this.relief
+    renderer.render(ground,this.lens)
+    this.uniforms.heights.value=heights.texture
     ground.material=this.material
     renderer.setRenderTarget(this.target)
     renderer.setClearColor(0xffffff,1)
@@ -185,10 +228,13 @@ export class GroundLight{
     renderer.setRenderTarget(output)
     ground.material=material
     renderer.shadowMap.autoUpdate=shadows
+    this.uniforms.heights.value=null
+    heights.dispose()
   }
 
   dispose(){
     this.target.dispose()
+    this.relief.dispose()
     this.material.dispose()
   }
 }

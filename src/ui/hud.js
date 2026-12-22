@@ -103,6 +103,7 @@ export class HUD {
     const next=r.course.par-stroke
     u.for.textContent=stroke>1&&next>=-1&&(r.putt||r.distance<27)?'FOR '+['BOGEY','PAR','BIRDIE','EAGLE','ALBATROSS'][next+1]:''
     u.for.classList.toggle('bogey',next===-1)
+    u.for.classList.toggle('long',next===3)
     u.strokes.innerHTML='<b>'+hole+'</b>'+Array.from({length:Math.max(stroke,r.course.par)},(_,i)=>'<i class="'+(stroke===i+1?'now':'')+'">'+(i+1)+'</i>').join('')
     // The aiming labels linger for one frame on the cut back to the fairway.
     const approach=r.replay?.index===1&&frame<1274?approachSurvey(frame):filmedChip

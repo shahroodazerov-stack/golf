@@ -32,10 +32,10 @@ export class World{
       data.canopy??=new CanopyMap(ground.course,this.detail)
       fresh=data.canopy.update(this.renderer,stand?[stand.cast.bind(stand)]:[],direction)
       data.canopy.apply()
-      if(fresh)ground.baked.bake(this.renderer,ground.mesh)
+      if(fresh)ground.baked.bake(this.renderer,ground.mesh,direction)
     }
     ground.state.lightDir.value.copy(direction)
-    stand?.update(camera,time,this.samples)
+    stand?.update(camera,time,this.samples,height)
     data.ocean?.update(this.renderer,scene,camera,light,height)
     this.field.update(scene,camera,{height,time,ball:ball??ground.state.ball.value,direction,wind,fresh})
   }

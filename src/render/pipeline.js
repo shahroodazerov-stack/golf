@@ -137,6 +137,8 @@ const air=/* glsl */`
   uniform float haze;
   ${depthLookup}
   ${skyLookup}
+  // Henyey and Greenstein's lobe for sea haze, up to a factor.
+  float forward(float c){return pow(1.49-1.4*c,-1.5);}
   void main(){
     vec3 col=texture2D(picture,at).rgb;
     float z=texture2D(depths,at).r;
@@ -158,7 +160,12 @@ const air=/* glsl */`
         vec3 dir=normalize(mat3(cameraWorld)*(p/d));
         float toward=max(0.,dot(dir,skySun));
         vec3 T_=exp(-extinction*haze*d);
-        vec3 far=skyRadiance(vec3(dir.x,max(.012,dir.y),dir.z),5.);
+        vec3 level=vec3(dir.x,max(.012,dir.y),dir.z);
+        vec3 far=skyRadiance(level,5.);
+        // The horizon under a low sun glows because it is close to the sun.
+        // Air in front of the ground below is not, and scatters far less.
+        float near1=forward(dot(normalize(level),skySun)),here=forward(dot(dir,skySun));
+        far*=mix(1.,min(1.,here/near1),.85);
         // Droplets scatter forward. The haze glows around the sun.
         far*=.74+.5*pow(toward,9.);
         col=col*T_+far*(1.-T_);
