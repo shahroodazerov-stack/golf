@@ -31,6 +31,7 @@ import { Footwork } from './render/footwork.js'
 import { Moments } from './render/moments.js'
 import { cameraPose } from './render/director.js'
 import { coast } from './render/coast.js'
+import { scrub } from './render/scrub.js'
 import { foreground } from './render/vegetation.js'
 import { gallery,galleryReaction,loadFans } from './render/gallery.js'
 import { Pipeline } from './render/pipeline.js'
@@ -144,6 +145,7 @@ function build(){
   ground=terrain(scene,c,shade)
   waves=ocean(scene,c,light.userData.direction)
   coast(scene,c,rocks)
+  scrub(scene,c)
   const stand=raise(scene)
   if(round.day)round.plant(stand&&solids?new Grove(solids,stand.trees):null)
   tracer=new Tracer(scene)

@@ -10,6 +10,7 @@ import { putter } from './putter.js'
 import { Hand, handMaterial } from './hands.js'
 import { shoes, plantFoot } from './footwear.js'
 import { footAt } from './footwork.js'
+import { clearTrunk } from './ribs.js'
 import { underCanopy } from './shade.js'
 import { hangShirt, tailor, shoulderTargets } from './tailor.js'
 import { swingPose, jointBetween } from './swing.js'
@@ -453,6 +454,7 @@ export class Golfer {
       const load=.16+.84*T.MathUtils.smoothstep(Math.abs(time)*30,.8,2.46)
       guide.lerp(wrist,load)
       const elbow=jointBetween(shoulder,guide,pole,.291,.303,pose.bends?.[left?0:1],pose.armEase??(club.index===13?0:.003*this.hands[side].hold*load))
+      if(pose.solid)clearTrunk(sign,shoulder,elbow,guide,pose)
       if(raised){
         const direction=elbow.clone().sub(shoulder).normalize()
         const lift=direction.dot(torsoUp)

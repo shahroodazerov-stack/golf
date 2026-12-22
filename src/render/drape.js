@@ -93,7 +93,12 @@ const charted={
       Chart seat=chart(unwind(vec2(p.x,p.z-.02)),(p.y-.7)/.37,vec2(0.,.5));
       Chart leg=chart(unwind(vec2(p.x-axis,p.z-.02)),p.y/.96,vec2(side>0.?.5:.75,.25));
       vec4 a=worn(map,wear,seat),b=worn(map,wear,leg);
-      return mix(b,a,smoothstep(.86,.93,p.y));
+      // Below the crotch the body's chart sees the inside of one thigh
+      // through the outside of the other. Leave it before it gets there.
+      vec4 all=mix(b,a,smoothstep(.9,.945,p.y));
+      // Where the legs meet, the cloth lay double and neither chart is clean.
+      float fork=(1.-smoothstep(.03,.075,abs(p.x)))*smoothstep(.76,.85,p.y)*(1.-smoothstep(.9,.95,p.y));
+      return mix(all,vec4(vec3(128./255.),1.),fork);
     }`
 }
 

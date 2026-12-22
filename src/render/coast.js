@@ -317,8 +317,56 @@ function cove(scene,c){
 
 // Tall, broken tufts along the sand cap. One draw call, with the roots
 // embedded in the same surface as the ball collision model.
+// One stalk of a bluff clump. Near by it is drawn as three narrow, bent ones
+// and far away as a single broad one, which covers as much of the picture.
+// The coordinates are the stalk, the side of it and the height along it.
+function stalks(){
+  const xyz=[],index=[]
+  for(let k=-1;k<2;k++){
+    const n=xyz.length/3
+    xyz.push(k,-1,0,k,1,0,k,-1,.6,k,1,.6,k,0,1)
+    index.push(n,n+1,n+3,n,n+3,n+2,n+2,n+3,n+4)
+  }
+  xyz.push(3,-1,0,3,1,0,3,0,1)
+  index.push(15,16,17)
+  const upright=xyz.map((_,i)=>Number(i%3===1))
+  return {position:new T.Float32BufferAttribute(xyz,3),normal:new T.Float32BufferAttribute(upright,3),index:new T.Uint16BufferAttribute(index,1),fine:27,broad:3}
+}
+const FIELD=16,FINE=27
+
+function strawMaterial(ramp){
+  const straw=new T.MeshLambertMaterial({side:T.DoubleSide})
+  straw.customProgramCacheKey=()=>'bluff-straw'+ramp
+  straw.onBeforeCompile=shader=>{
+    shader.vertexShader='attribute vec4 root,bend;attribute vec4 tint;varying vec3 vStraw;\n'+shader.vertexShader
+      .replace('#include <begin_vertex>',`
+        vec3 transformed=root.xyz;
+        {
+          float k=position.x,side=position.y,t=position.z;
+          if(k>2.){
+            // The broad stalk has one straight edge, as it always had.
+            transformed.xz+=side*bend.xy*(1.-t)+t*(bend.xy+bend.zw);
+            transformed.y+=t*root.w;
+          }else{
+            float tall=root.w*(1.-.13*(k+1.)*tint.a);
+            vec2 lean=bend.zw+root.w*.19*k*normalize(bend.xy);
+            transformed.xz+=.8*k*bend.xy+side*bend.xy*mix(.2,.15,t/.6)+lean*(t<.5?0.:t<.9?.36:1.);
+            transformed.y+=t*tall;
+          }
+          // Little light gets down between the stalks.
+          vStraw=tint.rgb*(t>.9?float(${ramp[2]}):t>.5?float(${(.45*ramp[1]+.55*ramp[2]).toFixed(3)}):side<0.?float(${ramp[0]}):float(${ramp[1]}));
+        }`)
+    // Stalks are lit from any side, so both faces share one normal.
+    shader.fragmentShader='varying vec3 vStraw;\n'+shader.fragmentShader
+      .replace('#include <normal_fragment_begin>','float faceDirection=1.;vec3 normal=normalize(vNormal);vec3 nonPerturbedNormal=normal;')
+      .replace('#include <color_fragment>','diffuseColor.rgb*=vStraw;')
+  }
+  return straw
+}
+
 export function bluffGrass(scene,c){
-  const rng=random(4156),xyz=[],color=[],indices=[]
+  const rng=random(4156),fields=new Map()
+  const ramp=c.number===9?[.26,.58,1.24]:c.number===10?[.26,.47,1.41]:[.27,.47,1.53]
   function clump(x,d,radius,height){
     for(let j=0;j<55;j++){
       const a=rng()*6.283,s=Math.sqrt(rng())*radius
@@ -326,22 +374,26 @@ export function bluffGrass(scene,c){
       const y=c.height(u,-v)-.048
       const h=height*(.44+.56*rng()),w=(c.number===9||c.number===10?.43:1)*(.018+rng()*.037)
       const dx=Math.cos(5*a)*w,dz=Math.sin(5*a)*w
-      const idx=xyz.length/3
-      xyz.push(u-dx,y,-v-dz,u+dx,y,-v+dz,u+dx+.08+h*.25*Math.cos(a),y+h,-v+dz+.16*h*Math.sin(a))
       const dry=rng(),light=.7+rng()*.43
+      let tint
       if(c.number===9){
         // The bluff grass turns from dry straw to green near the apron.
         // Its roots catch less sun over the shaded landing.
         const exposure=.11+.89*smooth(317,318.8,v)+.87*smooth(314,309,v)
-        const shade=(.43+.19*Math.sin(.43*d)+.4*dry)*(.27+.73*exposure)
+        const shade=light*(.43+.19*Math.sin(.43*d)+.4*dry)*(.27+.73*exposure)
         const green=smooth(428,450,d)
-        for(const value of [.26,.58,1.24])color.push(light*value*shade*(.7-.52*green),light*value*shade*(.53-.29*green),light*value*shade*(.177-.141*green))
+        tint=[shade*(.7-.52*green),shade*(.53-.29*green),shade*(.177-.141*green)]
       }else if(c.number===10){
         const gold=dry*dry+.36*smooth(315,320,d)+.97*smooth(318,325,d)
-        const shade=.53+.47*smooth(320,323,d)+.39*smooth(319,314,d)+.21*Math.sin(.6*d+x)
-        for(const value of [.26,.47,1.41])color.push(shade*light*value*(.025+.116*gold),shade*light*value*(.063+.093*gold),shade*light*value*(.008+.024*gold))
-      }else for(const value of [.27,.47,1.53])color.push(light*value*(.07+dry*.14),light*value*(.099+dry*.106),light*value*(.015+.03*dry))
-      indices.push(idx,idx+1,idx+2)
+        const shade=light*(.53+.47*smooth(320,323,d)+.39*smooth(319,314,d)+.21*Math.sin(.6*d+x))
+        tint=[shade*(.025+.116*gold),shade*(.063+.093*gold),shade*(.008+.024*gold)]
+      }else tint=[light*(.07+dry*.14),light*(.099+dry*.106),light*(.015+.03*dry)]
+      const key=Math.floor(u/FIELD)+','+Math.floor(v/FIELD)
+      if(!fields.has(key))fields.set(key,{root:[],bend:[],tint:[]})
+      const f=fields.get(key)
+      f.root.push(u,y,-v,h)
+      f.bend.push(dx,dz,.08+h*.25*Math.cos(a),h*.16*Math.sin(a))
+      f.tint.push(...tint,1+.5*Math.sin(9*a))
     }
   }
   if(c.number===7){
@@ -399,19 +451,26 @@ export function bluffGrass(scene,c){
     clump(edge-rng()*(c.number===5?.74:1.65),d,.62,.31+rng()*.64)
   }
   if(c.number===4)for(let j=0;j<198;j++)clump(9+j*.152,327.1+rng()*1.61,.59,.22+rng()*.36)
-  const geometry=new T.BufferGeometry()
-  geometry.setAttribute('position',new T.Float32BufferAttribute(xyz,3))
-  geometry.setAttribute('color',new T.Float32BufferAttribute(color,3))
-  geometry.setIndex(indices)
-  const upright=new Float32Array(xyz.length)
-  for(let i=1;i<upright.length;i+=3)upright[i]=1
-  geometry.setAttribute('normal',new T.BufferAttribute(upright,3))
-  const straw=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
-  straw.onBeforeCompile=shader=>{
-    // Stalks are lit from any side, so both faces share one normal.
-    shader.fragmentShader=shader.fragmentShader.replace('#include <normal_fragment_begin>','float faceDirection=1.;vec3 normal=normalize(vNormal);vec3 nonPerturbedNormal=normal;')
+  const {position,normal,index,fine,broad}=stalks(),material=strawMaterial(ramp)
+  for(const f of fields.values()){
+    const g=new T.InstancedBufferGeometry(),box=new T.Box3(),p=new T.Vector3()
+    g.setAttribute('position',position)
+    g.setAttribute('normal',normal)
+    g.setIndex(index)
+    for(const name of ['root','bend','tint'])g.setAttribute(name,new T.InstancedBufferAttribute(new Float32Array(f[name]),4))
+    g.instanceCount=f.root.length/4
+    for(let i=0;i<f.root.length;i+=4)box.expandByPoint(p.set(f.root[i],f.root[i+1],f.root[i+2]))
+    g.boundingBox=box.expandByScalar(1.2)
+    g.boundingSphere=box.getBoundingSphere(new T.Sphere())
+    const field=new T.Mesh(g,material)
+    field.name='bluff-grass'
+    field.receiveShadow=true
+    field.onBeforeRender=(renderer,scene,camera)=>{
+      const {center,radius}=g.boundingSphere,near=center.distanceTo(camera.position)-.7*radius<FINE*camera.projectionMatrix.elements[5]/2.6
+      g.setDrawRange(near?0:fine,near?fine:broad)
+    }
+    scene.add(field)
   }
-  mesh(scene,geometry,straw,0,0,0,false).receiveShadow=true
 }
 
 // Low, forested ridge across the water and the narrow line of beach.

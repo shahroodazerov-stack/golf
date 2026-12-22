@@ -46,6 +46,10 @@ const occlusion=/* glsl */`
     vec3 dx=abs(l.z)<abs(r.z)?l:r,dy=abs(d.z)<abs(u.z)?d:u;
     vec3 n=normalize(cross(dx,dy));
     vec3 v=normalize(-p);
+    // A blade narrower than a pixel has no side to measure.
+    float thread=max(min(l.z,-r.z),min(d.z,-u.z))/-p.z;
+    float solid=1.-smoothstep(.02,.05,thread);
+    if(solid<=0.){gl_FragColor=vec4(1.);return;}
     float grain=noise(gl_FragCoord.xy);
     float jitter=noise(gl_FragCoord.xy+vec2(37.,17.));
     // Half a metre of reach up close. A stand of trees gathers shade over
@@ -100,7 +104,7 @@ const occlusion=/* glsl */`
       }
       sunlit=mix(1.,sunlit,lit*(1.-smoothstep(16.,34.,-p.z)));
     }
-    gl_FragColor=vec4(clamp(open,0.,1.),sunlit,0.,1.);
+    gl_FragColor=vec4(mix(1.,clamp(open,0.,1.),solid),mix(1.,sunlit,solid),0.,1.);
   }`
 
 const smoothOcclusion=/* glsl */`
@@ -110,15 +114,16 @@ const smoothOcclusion=/* glsl */`
   ${depthLookup}
   void main(){
     float z=viewDepth(texture2D(depths,at).r);
-    vec2 total=vec2(0.);
-    float weight=0.;
+    // A lone blade shares its depth with no neighbour and keeps its own shade.
+    vec2 total=texture2D(source,at).rg*.01;
+    float weight=.01;
     for(int y=-2;y<2;y++)for(int x=-2;x<2;x++){
       vec2 uv=at+(vec2(x,y)+.5)*pixel;
       float w=exp(-abs(viewDepth(texture2D(depths,uv).r)-z)*22./z);
       total+=texture2D(source,uv).rg*w;
       weight+=w;
     }
-    gl_FragColor=vec4(total/max(weight,1e-4),0.,1.);
+    gl_FragColor=vec4(total/weight,0.,1.);
   }`
 
 // Combine the lit scene with occlusion and the air in front of it.

@@ -222,8 +222,10 @@ export function hangShirt(geo){
     const back=1-fade(-.02,.07,z)
     const length=Math.hypot(x/.158,z/.108),sin=x/.158/length,cos=z/.108/length
     const reach=Math.hypot(.158*belt(sin),.108*belt(cos)),radius=Math.hypot(x,z)
-    const amount=back*fade(1.026,1.052,y)*(1-fade(1.08,1.235,y))
-    const swell=1+amount*Math.max(0,reach/radius-1)
+    // Over the hips it bulges out as far as the belt that holds it.
+    const flank=fade(.07,.13,Math.abs(x))
+    const amount=Math.max(back*(1-fade(1.08,1.235,y)),flank*(1-fade(1.07,1.16,y)))*fade(1.026,1.052,y)
+    const swell=1+amount*Math.max(0,reach*(1+.034*flank)/radius-1)
     position.setX(i,x*swell)
     position.setZ(i,.019+z*swell)
     const hips=(1-fade(1.075,1.158+.075*back,y))*back

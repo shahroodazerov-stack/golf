@@ -116,11 +116,12 @@ test('the tenth cut turns between the drive and the cliff without grass through 
   bluffGrass(scene,c)
   let edge=Infinity,verge=false
   for(const grass of scene.children){
-    const pos=grass.geometry.attributes.position
-    for(let i=0;i<pos.count;i++){
-      const d=-pos.getZ(i)
+    const {root,bend}=grass.geometry.attributes
+    // The foot of each stalk, its breadth and how far it leans.
+    for(let i=0;i<root.count;i++)for(const [side,tip] of [[-1,0],[1,0],[1,1]]){
+      const x=root.getX(i)+side*bend.getX(i)+tip*bend.getZ(i),d=-root.getZ(i)-side*bend.getY(i)-tip*bend.getW(i)
       if(d<285||d>339)continue
-      const cut=c.cut(pos.getX(i),d)
+      const cut=c.cut(x,d)
       edge=Math.min(edge,cut)
       if(d>317&&d<325&&cut<2.1)verge=true
     }

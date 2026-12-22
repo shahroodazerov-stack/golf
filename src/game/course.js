@@ -319,6 +319,8 @@ function climbingFairway(){
   }
 }
 
+const slope=new Vector3()
+
 export class Course {
   constructor(number = 1) {
     this.number = number
@@ -338,6 +340,7 @@ export class Course {
     this.pin = new Vector3(turn,this.height(turn,-this.length),-this.length)
     // Scenery stands about the filmed hole, wherever today's is cut.
     this.datum = this.pin
+    this.wild = false
     this.tee = new Vector3(0,this.height(0,0)+RADIUS+.033,0)
     this.wind = new Vector3(.58*Math.cos(number*4),0,1.3*Math.sin(number*2))
     if (number===1){
@@ -992,7 +995,14 @@ export class Course {
     if(this.number===15&&d>this.length&&this.green(x,d)<2.85)return 'Light Rough'
     if(this.number===6 && d>this.length && this.green(x,d)<2.38)return 'Light Rough'
     const cut=this.cut(x,d)
+    if(this.wild&&cut<2.1&&this.unmown(x,z))return 'Rough'
     return cut<0 ? 'Fairway' : cut<2.1 ? 'Light Rough' : 'Rough'
+  }
+
+  // No mower climbs a bank much steeper than two in five. The picture grows
+  // it out from here; live rounds, which are not on film, play it that way.
+  unmown(x,z){
+    return this.sand(x,-z)>2.6&&this.green(x,-z)>3&&this.normal(x,z,slope).y<.917
   }
 
   height(x,z) {

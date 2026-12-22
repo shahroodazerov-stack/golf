@@ -46,14 +46,18 @@ export function boulder(seed,detail=2){
 }
 
 export const triplanar=/* glsl */`
-  vec4 stoneFace(sampler2D map,vec3 at,vec3 up){
+  // The scan has strands that run up the face. The last number says how
+  // much of them to keep.
+  vec4 stoneFace(sampler2D map,vec3 at,vec3 up,float strands){
     vec3 w=pow(abs(up),vec3(4.));
     w/=w.x+w.y+w.z;
     vec3 x=texture2D(map,at.zy).rgb,y=texture2D(map,at.xz).rgb,z=texture2D(map,at.xy).rgb;
     vec3 value=vec3(x.b,y.b,z.b);
     x.xy=x.xy*2.-1.;y.xy=y.xy*2.-1.;z.xy=z.xy*2.-1.;
+    x.x*=strands;y.x*=strands;z.x*=strands;
     return vec4(y.x*w.y+z.x*w.z,x.y*w.x+z.y*w.z,x.x*w.x+y.y*w.y,4.*dot(value*value,w));
   }
+  vec4 stoneFace(sampler2D map,vec3 at,vec3 up){return stoneFace(map,at,up,1.);}
 `
 
 // Give any lit material the grain of the scan and a dark, shining band

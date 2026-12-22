@@ -34,6 +34,7 @@ function routine(clock,period,start,length,ease){
 
 export function enliven(pose,r,{live=false,ball=null,root=null}={}){
   const t=r.swingTime,clock=r.time
+  pose.solid=live
   const address=r.address&&!(live&&r.state==='charge')
   const after=r.ball?r.ball.time+(r.state==='result'?r.elapsed:0):0
   // Hold the breath through the stroke.

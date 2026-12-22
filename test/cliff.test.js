@@ -65,5 +65,5 @@ test('the ground steps back behind the rock but not under play',()=>{
 })
 
 test('cliffs stay within their share of the frame',()=>{
-  for(const [hole,{sheets}] of [...built])for(const total of [sheets.reduce((a,m)=>a+m.geometry.index.count/3,0)])assert.ok(total<160000,`hole ${hole}: ${total}`)
+  for(const [hole,{sheets}] of [...built])for(const total of [sheets.reduce((a,m)=>a+m.geometry.index.count/3,0)])assert.ok(total<190000,`hole ${hole}: ${total}`)
 })

@@ -9,7 +9,7 @@ import { triplanar } from './stone.js'
 // or three triangles tall and hangs like a curtain. Here the bluffs get a
 // skin of their own: columns that run from the turf down to the sea, broken
 // into soil, joints, ledges and gullies.
-const REACH=44,STEP=.5,INLAND=4.5
+const REACH=44,STEP=.5,INLAND=4.5,SPIKE=.34
 
 function hash(i,j,k){
   let n=Math.imul(i,374761393)+Math.imul(j,668265263)+Math.imul(k,2147483647-1274126177)|0
@@ -54,28 +54,36 @@ export function relief(x,y,z,depth,tall,out){
   const wx=x+3.4*warp,wz=z+3.4*warp2
   // Buttresses with a gully where two of them meet.
   const rib=Math.abs(noise3(wx*.1,y*.034,wz*.1)),spur=Math.abs(noise3(wx*.23+5,y*.11,wz*.23))
-  const mass=2.7*Math.pow(rib,.8)+.75*spur
+  const mass=2.1*Math.pow(rib,.8)+.6*spur+.9*noise3(wx*.031+2,y*.02,wz*.031)
   // Some of the face is sound and some of it shattered.
   const broken=smooth(-.3,.42,noise3(wx*.052-7,y*.07,wz*.052+3))
   // Joints part the face into blocks, each with a plane of its own.
+  // The great joints come first. They cut the face into buttresses of six to
+  // twelve metres, each of them sound or shattered as a whole.
+  const a=joints(wx*.118+11,y*.062+.16*warp2,wz*.118-6),cleft=smooth(.13,0,a.gap)
+  const sound=smooth(.3,.72,a.id*13.7%1)*(1-.6*broken),loose=1-sound
+  const great=2.3*(a.id-.45)+2.1*(a.x*(a.id*5.1%1-.5)+a.z*(a.id*9.7%1-.5))-.7*a.y-.85*cleft
   const b=joints(wx*.31,y*.25+.12*warp,wz*.31),crack=smooth(.16,0,b.gap)
-  const slab=(.6+.8*broken)*(b.id-.35)+(1.5-.3*broken)*(b.x*(b.id*5.1%1-.5)+b.z*(b.id*9.7%1-.5)-.55*b.y)-(.25+.3*broken)*crack
+  const slab=(.28+.95*loose)*((.6+.8*broken)*(b.id-.35)+(1.5-.3*broken)*(b.x*(b.id*5.1%1-.5)+b.z*(b.id*9.7%1-.5)-.55*b.y))-(.1+.4*loose)*crack
   const c=joints(wx*.98+3,y*.71,wz*.98)
   const split=smooth(.2,0,c.gap)
-  const chip=(.25+.85*broken)*(.42*(c.id-.4)+.4*(c.x*(c.id*5.1%1-.5)+c.z*(c.id*9.7%1-.5)-.5*c.y)-.12*split)
+  const chip=(.08+.95*loose*(.4+.6*broken))*(.42*(c.id-.4)+.4*(c.x*(c.id*5.1%1-.5)+c.z*(c.id*9.7%1-.5)-.5*c.y)-.12*split)
+    +.1*(1+loose)*noise3(x*1.6,y*1.3,z*1.6)
   // Beds of unequal hardness weather back by different amounts.
   const bed=(y+.055*x-.03*z+.7*warp)/1.9,layer=Math.floor(bed),f=bed-layer
   const hard=hash(layer,17,3),ledge=.95*hard*(1-.55*f)*smooth(0,.12,f)
   const soil=1-smooth(.75,1.35,depth/(1.5+1.1*warp2+.5*warp))
-  const rock=size*(mass+slab+chip+ledge)
+  const rock=size*(mass+great+slab+chip+ledge*(.45+.75*loose))
   // Rain cuts narrow rills into the soil.
   const rill=.42*Math.abs(noise3(wx*.62,y*.09,wz*.62))+.12*noise3(x*1.7,y*.9,z*1.7)
   const earth=size*(.62*mass+.3*slab)+rill+.25
   if(out){
     out.soil=soil
-    out.crack=(1-soil)*Math.max((.5+.5*broken)*crack,.55*broken*split)
+    out.crack=(1-soil)*Math.max(.95*cleft,(.25+.65*loose)*crack,.55*loose*split)
   }
-  return (rock+(earth-rock)*soil+.35)*smooth(0,.55,depth)
+  const face=rock+(earth-rock)*soil+.35
+  // The ground lies close behind, so the deepest clefts are cut short.
+  return (face<0?.26*face:face)*smooth(0,.55,depth)
 }
 
 // Where the coast lies, on a grid fine enough for its ripples. The corners
@@ -255,7 +263,7 @@ function spread(column,rows,out){
 // in a hollow, whether the sun reaches it, and how much of it is soil.
 export function cliffSheet(c,run,sun){
   const tall=run.reduce((a,b)=>Math.max(a,b.tall),0),cols=run.length
-  const rows=Math.round(clamp(tall/.52,8,46)),n=cols*rows
+  const rows=Math.round(clamp(tall/.48,8,50)),n=cols*rows
   const points=[]
   for(const column of run)spread(column,rows,points)
   const xyz=new Float32Array(n*3),rock=new Float32Array(n*4),bulge=new Float32Array(n),mark={}
@@ -263,11 +271,7 @@ export function cliffSheet(c,run,sun){
     const p=points[i*rows+k],v=k*cols+i
     // Fade the ends of a run into the bank.
     const end=smooth(0,5,Math.min(i,cols-1-i)+.01)
-    const out=bulge[v]=relief(p.x,p.y,-p.d,p.depth,run[i].tall,mark)*end
-    // The first row stays under the turf.
-    xyz[v*3]=p.x+p.ox*out
-    xyz[v*3+1]=p.y-.3*(1-smooth(0,.5,p.depth))-.06+.1*out*smooth(.5,2,p.depth)
-    xyz[v*3+2]=-p.d-p.od*out
+    bulge[v]=relief(p.x,p.y,-p.d,p.depth,run[i].tall,mark)*end
     rock[v*4]=1-.55*mark.crack*end
     rock[v*4+2]=mark.soil
     rock[v*4+3]=p.depth
@@ -287,7 +291,18 @@ export function cliffSheet(c,run,sun){
     }
     return both
   }
-  const close=mean(2),far=mean(6)
+  // A single point that stands out alone would draw a spike on the sky.
+  const about=mean(1)
+  for(let i=0;i<cols;i++)for(let k=0;k<rows;k++){
+    const p=points[i*rows+k],v=k*cols+i
+    // The rim keeps its place under the turf.
+    const out=bulge[v]+=(clamp(bulge[v],about[v]-SPIKE,about[v]+SPIKE)-bulge[v])*smooth(.3,1.4,p.depth)
+    // The first row stays under the turf.
+    xyz[v*3]=p.x+p.ox*out
+    xyz[v*3+1]=p.y-.3*(1-smooth(0,.5,p.depth))-.06+.1*out*smooth(.5,2,p.depth)
+    xyz[v*3+2]=-p.d-p.od*out
+  }
+  const close=mean(3),far=mean(9)
   for(let v=0;v<n;v++){
     const hollow=clamp(.8+.5*(bulge[v]-close[v])+.3*(bulge[v]-far[v]),.14,1.1)*rock[v*4]
     // Nothing hangs over the edge of the turf.
@@ -331,22 +346,29 @@ function granite(sea){
   const material=new T.MeshStandardMaterial({roughness:.9,side:T.DoubleSide})
   material.customProgramCacheKey=()=>'cliff'
   material.onBeforeCompile=shader=>{
-    Object.assign(shader.uniforms,{stoneMap:scan('stone'),sandMap:scan('sand'),leaves:{value:texture('turf.webp',false)},tide:{value:sea}})
+    Object.assign(shader.uniforms,{cragMap:scan('crag'),sandMap:scan('sand'),leaves:{value:texture('turf.webp',false)},tide:{value:sea}})
     shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nattribute vec4 rock;varying vec4 vRock;varying vec3 vStone,vFace;')
       .replace('#include <project_vertex>','#include <project_vertex>\nvRock=rock;vStone=(modelMatrix*vec4(transformed,1.)).xyz;vFace=objectNormal;')
     shader.fragmentShader=shader.fragmentShader.replace('#include <common>',`#include <common>
       varying vec4 vRock;varying vec3 vStone,vFace;
-      uniform sampler2D stoneMap,sandMap,leaves;
+      uniform sampler2D cragMap,sandMap,leaves;
       uniform float tide;
       ${triplanar}`)
       .replace('#include <color_fragment>',`
-        // Rock breaks along planes. Light each triangle mostly by its own.
+        // Rock breaks along planes, so each triangle keeps part of its own.
         vec3 plane=normalize(cross(dFdx(vStone),dFdy(vStone)));
         vec3 round=normalize(vFace);
         plane*=sign(dot(plane,round)+1e-4);
-        vec3 rise=normalize(mix(round,plane,.82*(1.-smoothstep(.3,.8,vRock.z))));
-        vec4 face=stoneFace(stoneMap,vStone*vec3(.33,.38,.33),rise);
-        vec4 rough=stoneFace(stoneMap,vStone*vec3(.115,.098,.115)+.4,rise),dirt=stoneFace(sandMap,vStone*.62,rise);
+        vec3 rise=normalize(mix(round,plane,.24*(1.-smoothstep(.3,.8,vRock.z))));
+        // The scan is seven metres wide. A second copy three times the size
+        // breaks up the tiles and splits the great faces.
+        vec4 face=stoneFace(cragMap,vStone*.147,rise);
+        vec4 rough=stoneFace(cragMap,vStone.zyx*.049+.4,rise.zyx),dirt=stoneFace(sandMap,vStone*.62,rise);
+        // Seen along the wall, each edge hides the crack behind it. A flat
+        // map would show them all, squeezed into strands.
+        float facing=smoothstep(.1,.8,abs(dot(normalize(cameraPosition-vStone),rise)));
+        face=mix(vec4(face.xyz*.22,1.+.3*(face.w-1.)),face,facing);
+        rough=mix(vec4(rough.xyz*.7,1.+.7*(rough.w-1.)),rough,facing);
         vec3 patchy=texture2D(leaves,vec2(vStone.x+vStone.z*.6,vStone.y*1.7+vStone.z*.31)*.021).rgb-vec3(.431,.378,.2);
         vec3 spots=texture2D(leaves,vec2(vStone.x-vStone.z*.7,vStone.y*1.2+vStone.z*.4)*.13).rgb-vec3(.431,.378,.2);
         float bed=sin(vStone.y*1.9+.11*vStone.x+5.*patchy.g+1.3*sin(vStone.y*.61));
@@ -375,7 +397,7 @@ function granite(sea){
         diffuseColor.rgb=cover*mix(.72,1.,smoothstep(.2,.8,vRock.x));`)
       .replace('#include <roughnessmap_fragment>','float roughnessFactor=mix(mix(.88,.97,max(soil,green)),.34,wet);')
       .replace('#include <normal_fragment_maps>',`
-        vec3 grain=mix(face.xyz*1.1+rough.xyz*1.15,dirt.xyz*.5+rough.xyz*.55,soil);
+        vec3 grain=mix(face.xyz*1.1+rough.zyx*.9+dirt.xyz*.35,dirt.xyz*.5+face.xyz*.3+rough.zyx*.4,soil);
         grain=mix(grain,vec3(bush.r-.43,.0,bush.b-.2)*5.,green);
         vec3 chipped=normalize(rise+grain);
         normal=normalize(mat3(viewMatrix)*chipped);
@@ -392,7 +414,7 @@ function granite(sea){
   return material
 }
 
-export function cliffs(scene,c,{spacing=.75}={}){
+export function cliffs(scene,c,{spacing=.66}={}){
   if(!c.coast)return []
   const list=[],material=granite(c.sea)
   for(const run of columns(c,survey(c),spacing)){

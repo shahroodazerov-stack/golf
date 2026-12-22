@@ -17,8 +17,9 @@ const relief=`
 `
 const cloth=`
   float ridge(float d,float width){
-    float x=d/width;
-    return exp(-x*x);
+    // A seam finer than a pixel is spread over it, or it breaks into dots.
+    float wide=max(width,.75*fwidth(d)),x=d/wide;
+    return exp(-x*x)*width/wide;
   }
   // A pressed crease has a shadowed lip and a wider rolled edge.
   float fold(float d,float width){

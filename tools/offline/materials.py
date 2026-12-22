@@ -7,6 +7,7 @@ rebuilds one RGBA texture per material with a full mip chain.
     python3 -I tools/offline/materials.py <source dir> <out dir>
 
 The source dir holds <name>_albedo.jpg and <name>_normal.jpg (OpenGL, y up).
+A <name>_ao.jpg darkens the cracks, which are narrower than the light map.
 """
 import json
 import pathlib
@@ -15,9 +16,9 @@ import sys
 import numpy as np
 from PIL import Image
 
-SIZES = {'short': 1024, 'long': 1024, 'sand': 512, 'stone': 1024, 'litter': 512, 'bark': 512,
+SIZES = {'short': 1024, 'long': 1024, 'sand': 512, 'stone': 1024, 'crag': 1024, 'litter': 512, 'bark': 512,
          'pique': 512, 'twill': 512, 'leather': 512}
-QUALITY = {'short': 66, 'long': 66, 'sand': 82, 'stone': 76, 'litter': 80, 'bark': 82,
+QUALITY = {'short': 66, 'long': 66, 'sand': 82, 'stone': 76, 'crag': 70, 'litter': 80, 'bark': 82,
            'pique': 80, 'twill': 78, 'leather': 82}
 
 
@@ -43,6 +44,9 @@ def pack(name, source, out):
     size = (n, n)
     albedo = linear(Image.open(source/f'{name}_albedo.jpg').resize(size, Image.LANCZOS))
     luma = flatten(albedo @ np.array([.2126, .7152, .0722], np.float32))
+    if (source/f'{name}_ao.jpg').exists():
+        ao = np.asarray(Image.open(source/f'{name}_ao.jpg').convert('L').resize(size, Image.LANCZOS), np.float32)/255
+        luma = luma*ao**.6
     ratio = luma/luma.mean()
     normal = np.asarray(Image.open(source/f'{name}_normal.jpg').convert('RGB').resize(size, Image.LANCZOS), np.float32)/127.5-1
     normal /= np.linalg.norm(normal, axis=2, keepdims=True)

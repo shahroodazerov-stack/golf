@@ -166,6 +166,29 @@ export const groundCode=c=>/* glsl */`
     }
     return seen*sum/over;
   }
+  // Fescue and sedge left to themselves grow in tussocks: mounds that lean on
+  // each other with dark gaps between. Slope of the mounds, their height and
+  // a shade of their own. Below a few pixels only the mean is left.
+  vec4 tussocks(vec2 q,float size){
+    float seen=1.-smoothstep(.2,.66,length(fwidth(q))/size);
+    if(seen<.004)return vec4(0.,0.,.62,.5);
+    // Bend the rows of the lattice so that no line of mounds shows.
+    vec2 p=q/size+.34*vec2(sin(q.y*1.31/size+2.1*sin(q.x*.23)),sin(q.x*1.17/size+1.7*sin(q.y*.29)));
+    vec2 cell=floor(p),f=p-cell,lean=vec2(0.);
+    float high=0.,own=.5;
+    for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){
+      vec2 o=vec2(float(i),float(j));
+      vec3 h=dice(cell+o+7.);
+      vec2 d=f-o-.15-.7*h.xy;
+      float wide=.52+.36*h.z,r=length(d)/wide,y=(1.-r*r)*(.62+.38*fract(h.z*9.7));
+      if(y>high){
+        high=y;
+        own=fract(h.z*23.1);
+        lean=d/wide*1.5;
+      }
+    }
+    return vec4(lean*seen,mix(.62,high,seen),mix(.5,own,seen));
+  }
   // What a day of play leaves on a green: plugs of the holes cut before, and
   // pitch marks that were lifted level but have not grown together.
   void played(inout Ground g,vec2 rel,float fine,float share){
@@ -300,6 +323,10 @@ export const groundCode=c=>/* glsl */`
     vec2 bump=mix(b.xy*.95+tuft.xy*.42+clump.xy*.2,a.xy*mix(.62,.4,putting),shorn);
     tone*=mix(mix(1.,b.z,.92)*mix(1.,tuft.z,.42)*mix(1.,clump.z,.3),mix(1.,a.z,depth),shorn);
     tone*=1.+.5*broad+.42*mottling;
+    // Seen from a distance a fairway is never one green. Thin and lush places
+    // a few steps across run into each other, and the thin ones are browner.
+    float sparse=(noise*1.5+mottling*1.9+1.2*(texture2D(turf,q*.137+.29).g-.378))*(1.-putting);
+    tone*=1.+sparse*vec3(1.02,.62,.5)*mix(1.,.6,rough);
     float mowing=max(putting,(1.-rough)*(1.-collar));
     if(mowing>.01){
       float edge=1.7*fine+1.1*noise;
@@ -327,11 +354,22 @@ export const groundCode=c=>/* glsl */`
     // Along a bluff the fescue and ice plant take over from the rough.
     float bluffs=coastal*smoothstep(-.6,1.6,shore)*(1.-smoothstep(2.6,6.4,shore+4.*broad))*(1.-putting)*(1.-tee);
     native=max(native*(1.-putting)*(1.-tee),bluffs*band(trap,.1)*.86);
-    if(native>.001){
+    // No mower climbs a bank much steeper than one in two.
+    float unmown=smoothstep(.95,.885,up.y+.05*noise+.09*mottling)*smoothstep(1.2,4.,trap)*smoothstep(1.6,4.5,green)*(1.-tee);
+    float parched=mix(.34,1.,coastal);
+    if(max(native,unmown)>.001){
       vec3 stalks=mix(vec3(.235,.185,.087),vec3(.082,.088,.030),smoothstep(-.09,.13,mottling+.6*noise+.35*broad));
-      g.albedo=mix(g.albedo,stalks*mix(1.,b.z,.9)*mix(1.,tuft.z,.75),native);
-      g.bump=mix(g.bump,b.xy+tuft.xy*.9,native);
-      g.tall=mix(g.tall,.2+.16*clamp(.5+4.*mottling,0.,1.),native);
+      // Away from the sea wind the same banks stay green.
+      vec3 sward=mix(vec3(.052,.078,.021),mix(vec3(.060,.074,.025),vec3(.178,.148,.070),smoothstep(-.1,.1,.9*noise-1.3*mottling+.5*broad)),parched);
+      stalks=mix(sward,stalks,clamp(native/max(.001,native+unmown),0.,1.));
+      vec4 mound=tussocks(q,1.45),tuffet=tussocks(q+vec2(2.3,8.1),.53);
+      stalks*=mix(vec3(.72,.86,.78),vec3(1.34,1.17,1.1),.62*mound.w+.38*tuffet.w);
+      stalks*=mix(.56,1.13,smoothstep(.05,.75,mound.z))*mix(.6,1.16,smoothstep(.05,.8,tuffet.z));
+      native=max(native,unmown);
+      g.albedo=mix(g.albedo,stalks*mix(1.,b.z,.9)*mix(1.,tuft.z,.6),native);
+      g.bump=mix(g.bump,b.xy+tuft.xy*.6+mound.xy*.5+tuffet.xy*.5,native);
+      g.hollow*=mix(1.,.7+.3*smoothstep(.05,.7,mound.z),native);
+      g.tall=mix(g.tall,(.2+.16*clamp(.5+4.*mottling,0.,1.))*mix(.5,1.2,smoothstep(.05,.8,.65*mound.z+.35*tuffet.z)),native);
       g.lean*=1.-native;
     }
     if(litter>.001){

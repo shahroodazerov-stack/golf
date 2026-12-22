@@ -1,5 +1,6 @@
 import { Euler, Quaternion, Vector3 } from 'three'
 import { smooth } from '../game/physics.js'
+import { takeStance } from './stance.js'
 
 // The film cuts away soon after a stroke and comes back with the club
 // already behind the ball. In a live round the camera stays, so the player
@@ -118,7 +119,8 @@ export function stepUp(pose,r,ground,age){
   const trail=(age-.1)/.68,lead=(age-.86)/.5
   const s=smooth(0,1,trail),l=smooth(0,1,lead)
   // Both feet square to the way the player looks, a hand's width apart.
-  const left=print(stance+.035,.005,FACING+.19),right=print(stance-.075,.245,FACING-.17)
+  const line=stance-(pose.set??0)
+  const left=print(line+.035,.005,FACING+.19),right=print(line-.075,.245,FACING-.17)
   const feet=[
     swing(stand(pose,1,0),left,lead,.05),
     swing(stand(pose,-1,heel),right,trail,.045)
@@ -147,7 +149,7 @@ export function stepIn(pose,r,ground,age){
   const starts=[print(.1,-back-.05,.36),print(-.17,-back+.02,-.02)]
   const [left,right]=[1,-1].map(sign=>stand(pose,sign,0))
   // The trailing foot is set down close and shuffles out to its place.
-  const close=print(-stance*.62,.02,-.16)
+  const close=print(-stance*.62-(pose.set??0),.02,-.16)
   const feet=[
     swing(starts[0],left,(age-.52)/.5,.1),
     age<1.08?swing(starts[1],close,(age-.06)/.48,.1):swing(close,right,(age-1.08)/.34,.022)
@@ -183,6 +185,7 @@ export class Footwork{
   constructor(){this.age=STEP_IN;this.pace=1}
 
   update(pose,r,ground,begin){
+    takeStance(pose,r,ground)
     lean(pose,r,ground)
     const key=[r.hole,r.strokes,r.origin.x,r.origin.z].join()
     if(r.address&&this.key!==key){

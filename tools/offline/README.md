@@ -73,7 +73,7 @@ These replaced the canopy bake above. All sources are listed in [credits](../../
 | Script | Output | Input |
 | --- | --- | --- |
 | `skies.py` | `sky-*.webp` | Poly Haven pure-sky HDRIs |
-| `materials.py` | `mat-*.webp` | Albedo and OpenGL normal maps of the scanned materials |
+| `materials.py` | `mat-*.webp` | Albedo and OpenGL normal maps of the scanned materials. `crag` also takes the occlusion map, all at 2K |
 | `trees.c`, `trees.py` | `trees-{albedo,normal,light}.webp` | The six tree scans at 1K |
 | `sprigs.c`, `grove.py`, `simplify.mjs` | `grove.{bin,json}`, `sprigs-*.webp` | The same scans |
 | `wood.py`, `simplify.mjs` | The timber in `grove.{bin,json}` | The `.mesh` files that `grove.py` leaves in its work directory |

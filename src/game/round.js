@@ -107,6 +107,7 @@ export class Round {
   load(hole) {
     this.course=new Course(hole)
     this.day=this.conditions?new Day(this.course,this.conditions):null
+    this.course.wild=!!this.day
     if(this.day)this.course.pin=cutHole(this.course,this.day.seed)
     this.strokes=0
     this.origin=this.course.tee.clone()
@@ -164,6 +165,7 @@ export class Round {
     const grove=this.day?.grove
     this.conditions=conditions
     this.day=conditions?new Day(this.course,{...conditions,grove}):null
+    this.course.wild=!!this.day
     if(this.state!=='aim')return
     this.read=this.day?readLie(this.lay,this.lie,lieFactor[this.lie]??1):null
     this.suggest()
