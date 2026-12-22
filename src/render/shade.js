@@ -31,6 +31,36 @@ export const canopyShade=/* glsl */`
     }
     return open/float(CANOPY_TAPS);
   }
+  // The same light without noise, for smooth things like skin and cloth where
+  // turning the samples from pixel to pixel would print a pattern of dots.
+  // Every tap blends four comparisons, so it varies steadily across a texel.
+  float canopyTap(vec2 uv,float z){
+    vec2 p=uv*vec2(textureSize(canopyMap,0))-.5,f=fract(p);
+    ivec2 i=ivec2(floor(p));
+    f=f*f*(3.-2.*f);
+    vec4 d=vec4(texelFetch(canopyMap,i,0).r,texelFetch(canopyMap,i+ivec2(1,0),0).r,
+      texelFetch(canopyMap,i+ivec2(0,1),0).r,texelFetch(canopyMap,i+1,0).r);
+    d=step(vec4(z),d);
+    return mix(mix(d.x,d.y,f.x),mix(d.z,d.w,f.x),f.y);
+  }
+  float canopySmooth(vec3 world){
+    if(canopyFit.z<=0.)return 1.;
+    vec3 at=(canopyMatrix*vec4(world,1.)).xyz*.5+.5;
+    if(any(lessThan(at,vec3(.001)))||any(greaterThan(at,vec3(.999))))return 1.;
+    float bias=.35/canopyFit.z,gap=0.,hits=.001;
+    for(int i=0;i<6;i++){
+      float r=.56*sqrt((float(i)+.5)/6.),a=float(i)*2.39996323;
+      float d=textureLod(canopyMap,at.xy+vec2(cos(a),sin(a))*r*canopyFit.xy,0.).r;
+      float hit=smoothstep(bias,3.*bias,at.z-d);
+      gap+=hit*(at.z-d);hits+=hit;
+    }
+    float blur=max(canopyFit.w*1.6,gap/hits*canopyFit.z*.00465),open=0.;
+    for(int i=0;i<9;i++){
+      float r=blur*sqrt((float(i)+.5)/9.),a=float(i)*2.39996323;
+      open+=canopyTap(at.xy+vec2(cos(a),sin(a))*r*canopyFit.xy,at.z-bias);
+    }
+    return open/9.;
+  }
 `
 
 const right=new T.Vector3(),up=new T.Vector3(),corner=new T.Vector3()
@@ -173,7 +203,7 @@ export function underCanopy(scene){
       'IncidentLight directLight;',`IncidentLight directLight;
       #ifdef UNDER_CANOPY
         vec3 canopyWorld=cameraPosition-vViewPosition*mat3(viewMatrix);
-        float canopyOpen=canopySun(canopyWorld,6.2831853*fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))));
+        float canopyOpen=canopySmooth(canopyWorld);
       #endif`).replace(/getDirectionalLightInfo\( directionalLight, directLight \);/,`$&
         #ifdef UNDER_CANOPY
           directLight.color*=canopyOpen;

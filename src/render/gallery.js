@@ -4,6 +4,7 @@ import * as T from 'three'
 import {markerPairs, teeRope, clubhouse} from './peninsula.js'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { built } from './built.js'
 import { random, secondPoint, GREEN_TURN, closingPine } from '../game/course.js'
 import { cornerGallery } from './firstBank.js'
 import { teeSpectators, retainingWall } from './firstTeeGallery.js'
@@ -112,7 +113,7 @@ export function signage(w,h,draw) {
   const map=new T.CanvasTexture(canvas)
   map.colorSpace=T.SRGBColorSpace
   map.anisotropy=4
-  return new T.MeshLambertMaterial({map,side:T.DoubleSide})
+  return built(new T.MeshLambertMaterial({map,side:T.DoubleSide}),'PRINT')
 }
 
 export function emblem(g,x,y,r){
@@ -268,7 +269,7 @@ function fifteenthGallery(scene,c,models,rng,far,time,cheer,shade){
   }
   pavilion(-32.05,321.19,35,-9.11)
   pavilion(-31.77,186.59,54,-5.57,true)
-  const banner=board.clone()
+  const banner=built(board.clone(),'PRINT')
   banner.color.setRGB(.326,.416,.54)
   structures.add(seatedStand(scene,far,rng,fifteenthSeats(c),banner))
   cypress(scene,c.turn+18.45,c.height(c.turn+18.45,-355.21),-355.21,11.9,6.2,151)
@@ -360,7 +361,7 @@ function sixteenthGallery(scene,c,far,rng){
   const letters=mesh(scene,new T.PlaneGeometry(7.42,2.13),logo,lx,c.rise+.47,-ld)
   letters.rotation.y=2.423
   logo.side=T.FrontSide
-  const back=logo.clone()
+  const back=built(logo.clone(),'PRINT')
   back.side=T.BackSide
   back.color.setScalar(.55)
   mesh(scene,letters.geometry,back,lx,c.rise+.47,-ld).rotation.y=2.423

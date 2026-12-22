@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { built } from './built.js'
 
 const loader = new T.TextureLoader()
 const assets = new Map()
@@ -14,7 +15,7 @@ export function texture(name, srgb=true, wrap=true) {
 }
 
 export function mesh(parent, geo, material, x=0,y=0,z=0, shadows=true) {
-  const obj=new T.Mesh(geo,typeof material==='object' ? material : new T.MeshStandardMaterial({color:material}))
+  const obj=new T.Mesh(geo,typeof material==='object' ? material : built(new T.MeshStandardMaterial({color:material})))
   obj.position.set(x,y,z)
   obj.castShadow=shadows
   obj.receiveShadow=true

@@ -293,8 +293,12 @@ const details=/* glsl */`
   }else if(abs(part-fan_shoe)<.3){
     float sole=.032+.019*pow(max(0.,(p.z-.072)/.147),4.);
     if(p.y<sole){
-      float tread=abs(fract(89.*p.z+38.*(ax-.131))-.5);
-      diffuseColor.rgb=vec3(.018+.027*smoothstep(.075,.203,tread));
+      vec2 tread=fanTread(p.xyz);
+      // White, dark and gum rubber, scuffed where the weight rolls over it.
+      vec3 rubber=style<.36?vec3(.33,.32,.29):style<.72?vec3(.045,.046,.05):vec3(.25,.135,.06);
+      float scuff=fanNoise(p.xz*vec2(90.,41.)+9.*style)*.6+fanNoise(p.xz*310.)*.4;
+      float weight=exp(-pow((p.z-.13)/.05,2.))+exp(-pow((p.z+.03)/.035,2.));
+      diffuseColor.rgb=mix(rubber*(.42+.58*tread.x),vec3(.2,.175,.14),(.12+.42*weight*tread.x)*scuff);
     }else if(p.y>.117)diffuseColor.rgb*=.285;
     else if(p.y>.062 && p.z>.066 && abs(ax-.145)<.029){
       float lace=abs(fract(62.*p.z)-.5);
@@ -307,6 +311,7 @@ const details=/* glsl */`
 // Cloth hangs in folds. The height of the cloth over the body is worked out
 // in the bind pose, so creases travel with the limb that makes them.
 const relief=/* glsl */`
+  vec2 fanTread(vec3);
   float fanHash(vec2 p){return fract(sin(dot(p,vec2(41.3,289.1)))*43758.5453);}
   float fanNoise(vec2 p){
     vec2 i=floor(p),f=fract(p);
@@ -317,6 +322,18 @@ const relief=/* glsl */`
     // A rounded crest. A sharp one looks like folded paper.
     float n=2.*fanNoise(p)-1.;
     return exp(-5.*n*n);
+  }
+  // The pattern under a shoe: chevrons on the ball and heel, a rim all the
+  // way round and a bare arch. One on the blocks, zero in the grooves.
+  vec2 fanTread(vec3 p){
+    float side=sign(p.x),along=p.z-.072,across=(abs(p.x)-.131-.214*(p.z-.04))/(1.+.116*along/.144);
+    float inside=1.-length(vec2(across/.073,along/.146));
+    float rim=smoothstep(.13,.16,inside),arch=smoothstep(.016,.03,abs(p.z-.032));
+    float zig=abs(fract(across*26.)-.5)*.9;
+    float groove=smoothstep(.1,.2,abs(fract(p.z*52.+zig)-.5));
+    float split=smoothstep(.0016,.0032,abs(across));
+    float block=mix(1.,mix(.55,groove*mix(split,1.,step(p.z,.03)),arch),rim)*mix(1.,smoothstep(0.,.02,abs(inside-.145)),1.);
+    return vec2(block,inside);
   }
   // Metres of cloth above the skin, and in y how deep a crease lies.
   vec2 fanCloth(vec3 p,float part,float seed,float bare){
@@ -351,6 +368,12 @@ const relief=/* glsl */`
       float comb=around+.5*fanNoise(vec2(around*2.7,p.y*7.))+p.y*1.9;
       float lock_=fanNoise(vec2(comb*9.,p.y*4.)),strand=fanNoise(vec2(comb*84.,p.y*13.));
       return vec2(.0045*lock_+.0011*strand,.4*(1.-lock_)+.5*(1.-strand));
+    }
+    if(abs(part-fan_shoe)<.3)return vec2(p.y<.03?.0028*fanTread(p).x:0.,.5);
+    if(abs(part-fan_leg)<.3||abs(part-fan_thigh)<.3){
+      // Shin bone, tendons and the soft surface of bare skin.
+      float shin=exp(-pow((abs(p.x)-.116)/.012,2.))*step(0.,p.z)*smoothstep(.12,.2,p.y)*(1.-smoothstep(.4,.5,p.y));
+      return vec2(.004*shin+.0035*fanNoise(p.xy*vec2(31.,17.)+seed)+.0006*fanNoise(p.zy*240.),.5);
     }
     return vec2(0.,.5);
   }

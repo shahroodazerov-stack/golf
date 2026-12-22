@@ -108,15 +108,18 @@ test('the reverse tee angle holds through impact and keeps the swing clear of th
   }
 })
 
-test('the under-stand camera clears all three rows of seats above the cup',()=>{
+test('the under-stand camera clears all three rows of seats and their deck above the cup',()=>{
   const scene=new T.Scene(),course=new Course(17),camera=lens()
   const fans=[]
   const group=lowerSeats(scene,course,fans)
   group.updateMatrixWorld()
   assert.equal(group.visible,false)
   assert.ok(fans.every(p=>p.seated))
-  assert.ok(group.children.every(batch=>batch.isInstancedMesh && batch.count===fans.length))
-  const rail=group.children[0]
+  // One batch per material of the chairs, then the planks and beams under them.
+  const seats=group.children.filter(part=>part.isInstancedMesh),deck=group.children.filter(part=>!part.isInstancedMesh)
+  assert.ok(seats.length>=2 && seats.every(batch=>batch.count===fans.length))
+  assert.equal(deck.length,2)
+  const rail=seats[0]
   const matrix=new T.Matrix4()
   const points=[]
   for(let seat=0;seat<rail.count;seat++){
@@ -124,6 +127,10 @@ test('the under-stand camera clears all three rows of seats above the cup',()=>{
     for(let i=0;i<rail.geometry.attributes.position.count;i++){
       points.push(v().fromBufferAttribute(rail.geometry.attributes.position,i).applyMatrix4(matrix).applyMatrix4(group.matrixWorld))
     }
+  }
+  for(const part of deck){
+    const position=part.geometry.attributes.position
+    for(let i=0;i<position.count;i++)points.push(v().fromBufferAttribute(position,i).applyMatrix4(part.matrixWorld))
   }
   for(const frame of [38320,38360,38410]){
     grandstandCamera(camera,{course,replay:{frame}})

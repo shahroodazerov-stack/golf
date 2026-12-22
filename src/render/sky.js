@@ -183,7 +183,9 @@ export function skyDome(scene,c,direction){
   dome.renderOrder=-10
   dome.name='sky'
   scene.add(dome)
-  const ground=new T.Color(.115,.142,.05)
+  // Turf reflects about twice as much green as blue. Sand, paths and shade
+  // between the blades pull the average further towards grey.
+  const ground=new T.Color(.102,.12,.063)
   scene.userData.sky={name,direction,disc,ground}
   if(typeof document!=='undefined')panorama(name)
 }

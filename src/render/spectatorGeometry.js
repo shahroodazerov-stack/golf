@@ -8,6 +8,28 @@ export const surface={
   forearm:9,sleeve:10,skirt:11,thigh:12,tail:13,collar:14,phone:15,
   mouth:16,eye:17,glasses:18,locks:19,band:20
 }
+// Shin and thigh, or sleeve and forearm, meet in a shared ring of separate
+// vertices. Give both sides one normal so the light runs across the joint.
+function joinNormals(geometry){
+  const {position,normal,region}=geometry.attributes,rings=new Map()
+  const joined=[surface.leg,surface.thigh,surface.sleeve,surface.forearm,surface.skin]
+  for(let i=0;i<position.count;i++){
+    if(!joined.includes(region.getX(i)))continue
+    const key=[position.getX(i),position.getY(i),position.getZ(i)].map(v=>Math.round(v*1e5)).join()
+    if(!rings.has(key))rings.set(key,[])
+    rings.get(key).push(i)
+  }
+  const sum=new T.Vector3()
+  for(const ids of rings.values()){
+    if(ids.length<2)continue
+    sum.set(0,0,0)
+    for(const i of ids)sum.add({x:normal.getX(i),y:normal.getY(i),z:normal.getZ(i)})
+    if(sum.lengthSq()<1e-6)continue
+    sum.normalize()
+    for(const i of ids)normal.setXYZ(i,sum.x,sum.y,sum.z)
+  }
+}
+
 const fixed=[-1,-1,0],chest=[0,0,0],head=[1,1,0]
 const templates=new WeakMap()
 
@@ -47,6 +69,8 @@ export function spectatorGeometry(data){
     }
   }
   const sides=portrait?16:close?12:6,limb=close?8:5
+  // The lens under the stand sees bare legs from a metre away.
+  const near=!!data.footwear,legs=near?10:limb
 
   if(portrait){
     portraitFace(surface,head,data,vertex,faces)
@@ -184,14 +208,14 @@ export function spectatorGeometry(data){
 
   for(const side of [1,-1]){
     const knee=[.562,.073,.089,.11*side,.023,.82,-.008,-.007]
-    panel(surface.leg,limb,[
+    panel(surface.leg,legs,[
       [.077,.046,.052,.124*side,.007,.52,-.004,-.004],
       ...(close?[[.162,.043,.055,.123*side,.002,.74,-.005,-.003]]:[]),
       [.344,.061,.079,.116*side,-.01,.97,-.006,-.006],
       [.496,.059,.071,.114*side,.024,.8,-.005,-.005],
       knee
     ],fixed)
-    panel(surface.thigh,limb,[
+    panel(surface.thigh,legs,[
       knee,
       ...(close?[[.693,.083,.094,.106*side,.019,.91]]:[]),
       [.811,.095,.115,.098*side,.002,.82],
@@ -200,9 +224,9 @@ export function spectatorGeometry(data){
       // Change each thigh from a full ellipse to one half of the
       // waistband, closing the inseam without a separate pelvic shell.
       if(p[1]!==.924)return
-      const k=(limb+1+side*i)%limb
-      const a=k*Math.PI/(limb-2)
-      const dx=k===limb-1?0:side*Math.sin(a),dz=k===limb-1?0:Math.cos(a)
+      const k=(legs+1+side*i)%legs
+      const a=k*Math.PI/(legs-2)
+      const dx=k===legs-1?0:side*Math.sin(a),dz=k===legs-1?0:Math.cos(a)
       p[0]=.187*dx
       p[2]=-.005+.135*dz
       p[4]=.017*dx
@@ -214,7 +238,8 @@ export function spectatorGeometry(data){
       // upward from a flat tread into the leather and ankle cuff.
       const x=side*.131
       panel(surface.shoe,20,[
-        [.01,.001,.001,x,.072,.44],
+        [.01,.001,.001,x,.072,.55],
+        [.01,.034,.083,x,.072,.55],
         [.01,.059,.144,x,.072,.55],
         [.017,.063,.147,x,.072,.82],
         [.029,.064,.147,x,.072,.91],
@@ -227,9 +252,10 @@ export function spectatorGeometry(data){
         [.169,.044,.055,x,.004,.74]
       ],fixed,(p,s,c,j)=>{
         p[0]=x+(p[0]-x)*(1+.361*c*c)*(1+.116*c)+side*.214*(p[2]-.04)
-        if(j<=4)p[1]+=.019*Math.max(0,c)**4
-        if(j===6 || j===7)p[1]-=.019*Math.max(0,c)
-        if(j>7)p[1]+=.005*c
+        // The tread stays flat under the foot and rolls up at the toe.
+        if(j<=5)p[1]+=.019*Math.max(0,c)**4*[0,.1,1,1,1,1][j]
+        if(j===7 || j===8)p[1]-=.019*Math.max(0,c)
+        if(j>8)p[1]+=.005*c
       })
     }else panel(surface.shoe,limb,[
       [.012,.061,.143,.133*side,.069,.39],
@@ -302,6 +328,7 @@ export function spectatorGeometry(data){
   geometry.setAttribute('detail',new T.Float32BufferAttribute(details,3))
   geometry.setIndex(faces)
   geometry.computeVertexNormals()
+  if(portrait)joinNormals(geometry)
   templates.set(data,geometry)
   return geometry.clone()
 }

@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { random } from '../game/course.js'
+import { built } from './built.js'
 import { mesh } from './common.js'
 
 // Terraces around the eleventh. Keep the houses in course space so that
@@ -13,7 +14,7 @@ export function villa(scene,c){
     const parts=[]
     const add=(geo,color,x,y,z)=>{
       const geom=geo.index?geo.toNonIndexed():geo
-      geom.deleteAttribute('uv')
+      if(!geom.attributes.uv)geom.setAttribute('uv',new T.Float32BufferAttribute(2*geom.attributes.position.count,2))
       geom.translate(x,y,z)
       const colors=new Float32Array(3*geom.attributes.position.count)
       const tint=new T.Color(color)
@@ -51,13 +52,22 @@ export function villa(scene,c){
       block(wall,x,.02,z,width,1.08,1.18)
       block(stone,x,.59,z,width+.11,.108,1.28)
       for(let a=-width*.48;a<width*.49;a+=.33){
-        const shrub=new T.IcosahedronGeometry(.32+.49*rng(),1)
+        const size=.32+.49*rng(),shrub=new T.IcosahedronGeometry(size,3)
+        // Clumps of new growth break up the clipped outline.
+        const p=shrub.attributes.position,v=new T.Vector3(),turn=size*40+a*9
+        for(let i=0;i<p.count;i++){
+          v.fromBufferAttribute(p,i)
+          const q=v.clone().multiplyScalar(9)
+          v.multiplyScalar(1+.09*Math.sin(q.x+turn)*Math.sin(q.y*1.3-turn)+.07*Math.sin(q.z*2.1+turn+q.x)*Math.sin(q.y*2.7))
+          p.setXYZ(i,v.x,v.y,v.z)
+        }
+        shrub.computeVertexNormals()
         shrub.scale(1,.64+.57*rng(),.82)
         add(shrub,[0x47471e,0x55632b,0x303a16,0x696326][Math.floor(4*rng())],x+a,.64+.15*rng(),z+rng()*.3)
       }
     }
     build({block,roof,pane,shrubs})
-    const building=mesh(scene,mergeGeometries(parts),new T.MeshLambertMaterial({vertexColors:true}),x,y,z)
+    const building=mesh(scene,mergeGeometries(parts),built(new T.MeshStandardMaterial({vertexColors:true}),'STUCCO'),x,y,z)
     if(c.number===1)building.material.color.setRGB(.26,.32,.36)
     building.rotation.y=yaw
     if(scale)building.scale.set(...scale)
