@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { mesh, texture, disposeScene } from './common.js'
 import { poloMaterial, pantsMaterial, collar, waistband } from './apparel.js'
-import { cap, complexion, sculptFace, smoothSkin } from './portrait.js'
+import { cap, complexion, fair, sculptFace, smoothSkin } from './portrait.js'
 import { facialTargets, Expression } from './expression.js'
 import { driver, threeWood } from './woods.js'
 import { holdClub, holdShaft, setDelivery } from './club-fit.js'
@@ -189,7 +189,7 @@ export class Golfer {
     const red=poloMaterial(drape,caddie?{color:0x7ba3bc,badge:false}:{})
     const slacks=pantsMaterial(drape,caddie?{color:0xa9adaf,shorts:true}:{})
     const leather=mat(0x0f0f10,.6),trim=mat(0x9a9ca0,.3,1),glove=mat(0xefefed)
-    const skin=caddie?mat(0x9e8879,.62):complexion(asset.skinMap)
+    const skin=complexion(asset.skinMap,caddie?fair:null)
     this.materials={polo:red,pants:slacks,skin}
     for(const [name,g] of Object.entries(geometry)){
       const material=this.materials[name]
@@ -217,7 +217,7 @@ export class Golfer {
     for(let side of [-1,1]) {
       const tag=side===1?'L':'R'
       this.contacts[tag]=shoes(this.bones['foot'+tag],side,caddie)
-      if(caddie)mesh(this.bones['foot'+tag],new T.CylinderGeometry(.047,.043,.066,16),glove,0,.047,.008)
+      if(caddie)mesh(this.bones['foot'+tag],new T.CylinderGeometry(.053,.047,.066,24),glove,0,.047,.006)
       this.hands[tag]=new Hand(this.root,this.bones['hand'+tag],side,caddie,handSkin,handGlove)
     }
     collar(torso,caddie)

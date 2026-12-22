@@ -1,11 +1,12 @@
 import * as T from 'three'
 import { smooth } from '../game/physics.js'
 import { swingPose } from './swing.js'
-import { mesh,box } from './common.js'
+import { mesh } from './common.js'
 import { finishWalk } from './turn.js'
 import { eagleWalk, bagPosition } from './highlight.js'
 import { firstCaddie,firstPlayer } from './arrival.js'
 import { Golfer } from './golfer.js'
+import { golfBag, sunglasses } from './caddie-kit.js'
 
 const V=(...args)=>new T.Vector3(...args)
 const Y=V(0,1,0)
@@ -141,45 +142,12 @@ function bib(torso){
   front.rotation.x=-.053
 }
 
-function golfBag(parent){
-  const group=new T.Group()
-  parent.add(group)
-  const vinyl=new T.MeshStandardMaterial({color:0x171b23,roughness:.38})
-  const leather=new T.MeshStandardMaterial({color:0x474a4e,roughness:.52})
-  const steel=new T.MeshStandardMaterial({color:0xc8cbd2,roughness:.21,metalness:.62})
-  mesh(group,new T.CylinderGeometry(.147,.112,.92,22),vinyl,0,.49,0)
-  for(const y of [.043,.21,.67,.945]){
-    const r=.122+.036*y
-    mesh(group,new T.CylinderGeometry(r,r,.041,22),leather,0,y,0)
-  }
-  for(const side of [-1,1]){
-    const pocket=mesh(group,new T.SphereGeometry(1,16,12),leather,side*.113,.387,0)
-    pocket.scale.set(.066,.262,.093)
-  }
-  const piping=new T.MeshStandardMaterial({color:0x6f7072,roughness:.69})
-  const outer=mesh(group,new T.SphereGeometry(1,18,14),vinyl,0,.291,.096)
-  outer.scale.set(.116,.251,.093)
-  const strip=box(group,leather,0,.38,.177,.077,.164,.017)
-  strip.rotation.x=-.18
-  for(const side of [-1,1]){
-    const curve=new T.CatmullRomCurve3([V(side*.081,.125,.134),V(side*.102,.26,.147),V(side*.073,.44,.144),V(side*.061,.49,.117)])
-    mesh(group,new T.TubeGeometry(curve,12,.004,5),piping)
-  }
-  for(let i=0;i<12;i++){
-    const a=i*2.4,d=.031*Math.sqrt(i+1)
-    const height=1.03+i*.013,x=d*Math.cos(a),z=d*Math.sin(a)
-    mesh(group,new T.CylinderGeometry(.005,.006,.33,6),steel,x,height-.165,z)
-    const head=box(group,i>8?vinyl:steel,x,height,z,.071,.031,.029)
-    head.rotation.set(.17,a,.48)
-  }
-  return group
-}
-
 export class Caddie {
   constructor(scene,asset){
     this.actor=new Golfer(scene,asset,true)
     this.bag=golfBag(scene)
     bib(this.actor.bones.torso)
+    sunglasses(this.actor.bones.head)
   }
   update(r,frame){
     const fourth=frame>=8312&&frame<8634

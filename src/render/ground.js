@@ -153,15 +153,18 @@ export const groundCode=c=>/* glsl */`
         vec2 along=vec2(sin(s.z),-cos(s.z)),across=vec2(-along.y,along.x);
         float u=dot(d,along)/size,v=dot(d,across);
         // The toe of the club enters square and lifts out in a taper.
-        float wide=.026*sqrt(max(0.,min(1.,u*7.)*(1.-u*u)));
+        float wide=mix(.026,.062,sand)*sqrt(max(0.,min(1.,u*7.)*(1.-u*u)));
         float inside=wide-abs(v)+ragged;
-        float open=smoothstep(-.0015,.0025,inside)*step(0.,u)*step(u,1.);
-        float wall=(1.-smoothstep(.0,.009,inside))*open;
+        float open=smoothstep(-.0015,mix(.0025,.021,sand),inside)*step(0.,u)*step(u,1.);
+        float wall=(1.-smoothstep(.0,mix(.009,.03,sand),inside))*open;
         vec3 soil=mix(vec3(.088,.052,.027),vec3(.215,.138,.077),crumb.b*crumb.b*1.7);
         // Torn roots show pale along the rim.
         soil=mix(soil,vec3(.17,.155,.07),.55*wall*step(.5,fract(ragged*310.)));
-        float rim=smoothstep(-.012,-.001,inside)*(1.-open)*step(-.08,u)*step(u,1.08);
-        g.albedo=mix(g.albedo*(1.-.3*rim),soil,open);
+        // Damp sand below the surface is a little darker.
+        soil=mix(soil,g.albedo*(.76+.12*crumb.b),sand);
+        float rim=smoothstep(mix(-.012,-.05,sand),-.001,inside)*(1.-open)*step(-.08,u)*step(u,1.08);
+        g.albedo=mix(g.albedo*(1.-mix(.3,-.05,sand)*rim),soil,open);
+        g.bump+=across*sign(v)*rim*sand*.9*(inside*40.+1.);
         g.bump=mix(g.bump,(crumb.xy*2.-1.)*1.5-across*sign(v)*wall*1.4+along*(smoothstep(.12,0.,u)-.4*smoothstep(.7,1.,u)),open);
         g.hollow*=1.-.42*open;
         g.grass*=1.-open;
@@ -173,9 +176,9 @@ export const groundCode=c=>/* glsl */`
         vec2 out1=d/max(1e-4,length(d));
         float pit=1.-smoothstep(.45,1.,r),rim=smoothstep(.55,1.05,r)*(1.-smoothstep(1.1,1.9,r));
         float torn=pit*smoothstep(.25,.75,r+.35*dot(out1,vec2(sin(s.z),-cos(s.z))))*(1.-sand);
-        g.albedo*=1.-.34*pit*(1.-.4*sand)+.1*rim;
+        g.albedo*=1.-(.34-.08*sand)*pit+.1*rim;
         g.albedo=mix(g.albedo,vec3(.096,.075,.04)*(.6+.8*crumb.b),torn*.7);
-        g.bump+=out1*(rim*(r-1.05)*(1.3+ragged*60.)-pit*r*1.1);
+        g.bump+=out1*(rim*(r-1.05)*(1.3+ragged*60.)-pit*r*1.1)*(1.+.8*sand);
         g.hollow*=1.-.36*pit;
         g.tall*=1.-.8*pit;
         g.grass*=1.-.6*torn;

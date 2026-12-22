@@ -4,6 +4,7 @@ import {mesh,box} from './common.js'
 import {panel,surface,thread,fuzz,hide,woven} from './needlework.js'
 import {layered,material as scanned} from './materials.js'
 import {drapeCode} from './drape.js'
+import {fair} from './portrait.js'
 
 // Use the actual surface derivatives to tilt the lighting normals across
 // a crease. Heights are in metres, so the detail fades with projected size.
@@ -144,9 +145,19 @@ export function pantsMaterial(drape,{color=0x232324,shorts=false}={}){
     float fly=ridge(x-.018-.3*max(0.,.93-y),.0016)*smoothstep(.06,.09,z)*smoothstep(.88,.9,y)*step(0.,rest.x);
     float height=-.0006*seam+.0014*press-.0019*pocket-.0013*welt-.0006*fly;
     diffuseColor.rgb*=1.-.2*seam-.42*pocket-.4*welt-.22*fly-.25*ridge(y-1.019,.015);
-    ${shorts?'if(rest.y<.59)diffuseColor.rgb=vec3(.23,.125,.08);':''}
-  `,shaded+'const float nap=.3;'+fuzz,cloth+pieces('pants','twill',drape),
-  wearDrape('pants','twill','.19','.8'))
+    ${shorts?`float bare=1.-smoothstep(.588,.591,rest.y);
+    // Hems shade the knee, and the shin carries less blood than the calf.
+    vec3 leg=vec3(.255,.104,.054)*vec3(${fair.map(v=>v.toFixed(3))})*(1.-.42*smoothstep(.56,.59,rest.y))*(1.+.07*sin(rest.y*31.+rest.x*40.));
+    diffuseColor.rgb=mix(diffuseColor.rgb*(1.-.3*ridge(rest.y-.606,.0016)),leg,bare);`:''}
+  `,shaded+(shorts?'float nap=.3*(1.-bare);':'const float nap=.3;')+fuzz,cloth+pieces('pants','twill',drape),
+  wearDrape('pants','twill','.19','.8')+(shorts?`
+    if(bare>.5){
+      vec4 pores=bumps(rest*900.);
+      normal=bend(plain,faceDirection*pores.yzw*.08*(1.-smoothstep(.0005,.003,grainSize())));
+      deep=vec3(1.);
+      gather=1.;
+      roughnessFactor=.55;
+    }`:''))
   return dressed(pants,'pants','twill',drape)
 }
 

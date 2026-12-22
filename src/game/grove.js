@@ -191,13 +191,29 @@ export class Grove {
     return changed
   }
 
-  touch(tree,p,v,length,dice){
+  // How much timber stands between two points: 0 when the way is open, and
+  // nearly 1 when a trunk covers the far end from close by.
+  blocked(from,to){
+    const span=from.distanceTo(to),steps=Math.ceil(span/.11)
+    heading.subVectors(to,from).multiplyScalar(1/steps)
+    point.copy(from)
+    for(let i=0;i<steps;i++){
+      for(const tree of this.near(point)??[]){
+        if(point.y>tree.y+tree.top||Math.hypot(point.x-tree.x,point.z-tree.z)>tree.reach+.2)continue
+        if(this.touch(tree,point,heading,0,()=>1,.075)?.kind==='wood')return 1-i/steps
+      }
+      point.add(heading)
+    }
+    return 0
+  }
+
+  touch(tree,p,v,length,dice,radius=RADIUS){
     const {kind,across,tall,cos,sin,side}=tree
     const dx=p.x-tree.x,dz=p.z-tree.z
     local.set((dx*cos-dz*sin)*side,p.y-tree.y,dz*cos+dx*sin)
     const found=kind.at(local.x/across,local.y/tall,local.z/across)
     if(!found)return null
-    let best=RADIUS*RADIUS,hit=null
+    let best=radius*radius,hit=null
     for(const i of found.wood){
       for(let k=0;k<3;k++){
         const j=kind.index[i+k]*3

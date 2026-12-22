@@ -135,7 +135,9 @@ const surface=/* glsl */`
   vec2 shadeUv=(vTerrain.xz-shadeOffset)/shadeSize;
   vec4 light=texture2D(shade,vec2(shadeUv.x,1.-shadeUv.y));
   float sun=light.r*ballShade(vTerrain)*stickShade(vTerrain);
-  float skylight=g.hollow*mix(.74,1.,light.g)*ballHollow(vTerrain);
+  // What stands nearby hides some sky, but never with the edge of its shadow.
+  float around=texture2D(shade,vec2(shadeUv.x,1.-shadeUv.y),3.5).g;
+  float skylight=g.hollow*mix(.74,1.,around)*ballHollow(vTerrain);
   // Where single blades are drawn, the ground between them is thatch.
   float planted=g.grass*smoothstep(.004,.03,g.tall)*(1.-smoothstep(fieldReach*.45,fieldReach*.95,lensRange))*step(.01,fieldReach);
   g.albedo*=mix(vec3(1.),vec3(.62,.56,.52),planted*.8);

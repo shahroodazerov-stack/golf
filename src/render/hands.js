@@ -3,6 +3,7 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {mesh} from './common.js'
 import {panel,surface,thread,flesh} from './needlework.js'
 import {material as scanned} from './materials.js'
+import {fair} from './portrait.js'
 
 const V=(...a)=>new T.Vector3(...a)
 const {sin,cos,PI}=Math
@@ -245,8 +246,8 @@ function bendWrist(part,start,arm,target,back,across,handle,hold,putter){
 
 export function handMaterial(caddie=false,glove=false,skinMap=null){
   const material=new T.MeshStandardMaterial({
-    color:glove?0xc1c6c9:caddie?0x9e8879:0x89583f,
-    map:caddie||glove?null:skinMap,
+    color:glove?0xc1c6c9:0x89583f,
+    map:glove?null:skinMap,
     roughness:glove?.68:.53,vertexColors:true,side:T.DoubleSide
   })
   const tags=`
@@ -256,7 +257,7 @@ export function handMaterial(caddie=false,glove=false,skinMap=null){
     float wrist=1.-step(.25,abs(zone-3.));
     float arm=0.;
   `
-  const palm=surface(material,glove?'golfer-glove':'golfer-palm',tags+(glove?`
+  const palm=surface(material,glove?'golfer-glove':caddie?'caddie-palm':'golfer-palm',tags+(glove?`
     arm=wrist*(1.-smoothstep(.455,.478,cut.y));
     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.262,.106,.055),arm);
     float seam=1.-smoothstep(.005,.024,abs(cut.y-.5));
@@ -282,6 +283,7 @@ export function handMaterial(caddie=false,glove=false,skinMap=null){
     diffuseColor.rgb+=vec3(.055,.04,.031)*plate*digit*closeup;
     arm=wrist*(1.-smoothstep(.19,.67,cut.y));
     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.262,.106,.055)*(1.+grain*.06),arm);
+    ${caddie?`diffuseColor.rgb*=vec3(${fair.map(v=>v.toFixed(3))});`:''}
   `),glove?`
     float soft=arm,thin=0.;
   `+flesh:`

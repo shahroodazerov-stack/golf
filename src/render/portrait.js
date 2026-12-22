@@ -61,9 +61,11 @@ export function smoothSkin({attributes:{position,normal}}){
   }
 }
 
-export function complexion(map){
+// The caddie's fairer skin, as a ratio to the player's.
+export const fair=Object.freeze([1.36,1.72,2.15])
+export function complexion(map,tone=null){
   const skin=new T.MeshStandardMaterial({map,roughness:.5})
-  return surface(skin,'golfer-skin',`
+  return surface(skin,tone?'caddie-skin':'golfer-skin',`
     vec3 p=1000.*(rest-vec3(0.,1.671146,.050523));
     float x=abs(p.x);
     float head=smoothstep(-157.,-123.,p.y);
@@ -108,6 +110,7 @@ export function complexion(map){
       .6*exp(-pow((x-42.)/17.,2.)-pow((p.y+6.)/17.,2.))*smoothstep(50.,80.,p.z)));
     diffuseColor.rgb*=mix(vec3(1.),vec3(1.1,.9,.88),flush);
     diffuseColor.rgb*=1.+grain*(.03+hair*.24);
+    ${tone?`diffuseColor.rgb*=mix(vec3(${tone.map(v=>v.toFixed(3))}),vec3(2.4,1.9,1.4),hair);`:''}
   `,`
     // A little warm wrap softens the hard terminator on skin. It follows
     // the light direction, so a turned head still has a dark far cheek.

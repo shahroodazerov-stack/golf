@@ -13,7 +13,9 @@ const long=lie=>lie==='Rough'||lie==='Light Rough'
 
 // An iron meets the ball first and the turf after it.
 export function divot(r){
-  if(!r.ball||r.putt||r.type==='Chip'||r.type==='Splash'||r.club.index<2)return null
+  if(!r.ball||r.putt||r.type==='Chip'||r.club.index<2)return null
+  // A splash takes a shallow tray of sand from well behind the ball.
+  if(r.type==='Splash')return r.lie==='Bunker'?{size:.2+.09*clamp(r.power),aim:r.aim,back:.07}:null
   if(!['Fairway','Light Rough','Rough','Tee Box'].includes(r.lie))return null
   const {index}=r.club,strong=clamp(r.power,.2,1)
   const size=(r.type==='Pitch'?.07:index>9?.105:.09+.004*index)*(.55+.45*strong)*(r.lie==='Tee Box'?.72:1)
@@ -27,7 +29,8 @@ export function marks(r){
   if(!ball)return list
   if(cut&&ball.time>0){
     const p=ball.origin
-    list.push([p.x+.012*Math.sin(cut.aim),p.z-.012*Math.cos(cut.aim),cut.aim,cut.size])
+    const ahead=.012-(cut.back??0)
+    list.push([p.x+ahead*Math.sin(cut.aim),p.z-ahead*Math.cos(cut.aim),cut.aim,cut.size])
   }
   let struck=0
   for(const e of ball.log??[]){
@@ -36,7 +39,7 @@ export function marks(r){
     const lie=r.course.surface(e.position.x,e.position.z)
     if(lie==='Path'||long(lie))continue
     const v=ball.velocity
-    list.push([e.position.x,e.position.z,Math.atan2(v.x,-v.z),-(lie==='Bunker'?.052:.013+.0011*Math.min(16,e.speed))])
+    list.push([e.position.x,e.position.z,Math.atan2(v.x,-v.z),-(lie==='Bunker'?.045+.0018*Math.min(20,e.speed):.013+.0011*Math.min(16,e.speed))])
   }
   return list
 }
@@ -47,7 +50,7 @@ function bursts(r){
   const age=ball.time+(r.state==='result'?r.elapsed:0)
   const list=[],cut=divot(r)
   const forward=new T.Vector3(Math.sin(r.aim),0,-Math.cos(r.aim))
-  if(cut){
+  if(cut&&!cut.back){
     const speed=Math.min(1,cut.size/.12)*(long(r.lie)?4.2:6.4)
     list.push({at:ball.origin,age,go:forward.clone().multiplyScalar(speed).setY(speed*.52),kind:r.lie==='Rough'?'puff':'turf',amount:r.lie==='Rough'?.9:.75})
   }
@@ -63,7 +66,7 @@ function bursts(r){
       if(lie==='Path')continue
       const sand=lie==='Bunker'
       const strong=clamp(e.speed/(sand?14:26))
-      list.push({at:e.position,age:t,go:v.multiplyScalar(1.1+1.4*strong).setY(1.2+(sand?3.4:1.9)*strong),kind:sand?'sand':'puff',amount:sand?.35+.65*strong:(lie==='Green'?.05:.1)+(lie==='Green'?.1:.26)*strong})
+      list.push({at:e.position,age:t,go:v.multiplyScalar(1.1+1.4*strong).setY(1.2+(sand?4.1:1.9)*strong),kind:sand?'sand':'puff',amount:sand?.35+.65*strong:(lie==='Green'?.05:.1)+(lie==='Green'?.1:.26)*strong})
     }
   }
   return list
@@ -113,7 +116,7 @@ const body=/* glsl */`
     float t=min(age,low),down=smoothstep(low-.02,low+.05,age);
     vec3 p=start+path(v,t,drag);
     if(kind>2.5&&kind<3.5)p.xz+=(1.-down)*.09*vec2(sin(age*7.+spin),cos(age*6.1+spin*2.))*smoothstep(0.,.6,age);
-    float size=pelt?.052:kind<.5?mix(.0025,.013,dice.w*dice.w):kind<1.5?mix(.0016,.0062,dice.w*dice.w):kind<2.5?mix(.0012,.0034,dice.w):kind<3.5?mix(.012,.03,dice.w):mix(.004,.014,dice.w);
+    float size=pelt?.052:kind<.5?mix(.0025,.013,dice.w*dice.w):kind<1.5?mix(.0016,.0062,dice.w*dice.w):kind<2.5?mix(.0018,.0095,dice.w*dice.w):kind<3.5?mix(.012,.03,dice.w):mix(.004,.014,dice.w);
     vec3 axis=normalize(vec3(dieOf(8.),dieOf(9.),dieOf(10.))-.5+1e-3);
     float turn=t*mix(5.,26.,dieOf(11.))*(kind>2.5&&kind<3.5?.4:1.)+spin;
     vec3 x=vec3(cos(turn),sin(turn),0.),y;
@@ -131,7 +134,7 @@ const body=/* glsl */`
       if(pelt)transformed+=flake*.012*(1.-dot(position.xy,position.xy)*3.);
     }
     vec3 leaf=mix(vec3(.075,.125,.028),vec3(.16,.17,.055),dieOf(13.)*.7);
-    vec3 soil=mix(vec3(.075,.045,.025),vec3(.15,.1,.058),dieOf(14.));
+    vec3 soil=mix(vec3(.034,.022,.013),vec3(.085,.056,.032),dieOf(14.));
     float green=kind<.5?step(dieOf(15.),.42):kind<1.5?step(dieOf(15.),.82):0.;
     vFlakeTone=kind<1.5?mix(soil,leaf,pelt?.62:green):kind<2.5?vec3(.5,.44,.34)*(.75+.4*dieOf(16.)):kind<3.5?mix(vec3(.05,.082,.02),vec3(.14,.13,.045),dieOf(16.)):vec3(.13,.092,.064);
   }
@@ -153,7 +156,7 @@ export class Debris{
     geometry.instanceCount=SLOTS*FLAKES
     const vectors=()=>({value:Array.from({length:SLOTS},()=>new T.Vector4(0,0,0,-1))})
     this.uniforms={burstAt:vectors(),burstGo:vectors(),burstUp:vectors(),burstFall:{value:new Array(SLOTS).fill(0)},pixel:{value:.001}}
-    const material=new T.MeshStandardMaterial({roughness:.92,side:T.DoubleSide})
+    const material=new T.MeshLambertMaterial({side:T.DoubleSide})
     material.customProgramCacheKey=()=>'debris'
     material.onBeforeCompile=shader=>{
       Object.assign(shader.uniforms,this.uniforms)

@@ -1640,6 +1640,63 @@ function ironPanTilt(r,t){
   return [pan*strength,pitch*strength*tilt,rise]
 }
 
+// The filmed positions suit the filmed shots. From anywhere else the same
+// tripod can stand inside a bank or lose the ball behind a lip. Step in and
+// raise it until it looks over the ground, and tip the lens by as much as
+// the ball has dropped.
+const eyeline=v(0,0,0)
+function standClear(camera,r){
+  const {course:c,origin:p}=r,eye=camera.position
+  // Uncut grass on a lip hides as much as the lip itself. On level ground
+  // the lens looks through it.
+  const grass=(x,z)=>c.surface(x,z)==='Rough'?.13:0
+  const lift=deep=>{
+    let y=c.height(eye.x,eye.z)+.42
+    for(let j=1;j<16;j++){
+      const t=j/16
+      const bank=c.height(eye.x+t*(p.x-eye.x),eye.z+t*(p.z-eye.z))
+      y=Math.max(y,(bank+.03+(deep&&deep*grass(eye.x+t*(p.x-eye.x),eye.z+t*(p.z-eye.z)))-(p.y+.03)*t)/(1-t))
+    }
+    return Math.max(0,y-eye.y)
+  }
+  const angle=()=>Math.atan2(p.y-eye.y,Math.max(.6,Math.hypot(p.x-eye.x,p.z-eye.z)))
+  const high=lift(0)
+  if(!high)return
+  const before=angle(),near=.42*smooth(.25,1.7,high)
+  eyeline.copy(p).sub(eye).setY(0)
+  eye.addScaledVector(eyeline,near)
+  eye.y+=lift(smooth(0,.2,high))
+  camera.rotation.x+=.9*(angle()-before)
+}
+
+// A trunk between the lens and the player is walked around. The step to the
+// side is chosen once for every lie and kept while the player aims.
+const vantage=new WeakMap(),spot=v(0,0,0),body=v(0,0,0)
+function stepAside(camera,r){
+  const grove=r.day?.grove
+  if(!grove)return
+  const {origin:p}=r,eye=camera.position
+  let held=vantage.get(r)
+  if(!held||held.hole!==r.hole||!held.at.equals(p)){
+    held={hole:r.hole,at:p.clone(),turn:0}
+    vantage.set(r,held)
+    let least=Infinity
+    for(const turn of [0,.13,-.13,.26,-.26,.42,-.42,.6]){
+      spot.copy(eye).sub(p).applyAxisAngle(v(0,1,0),turn).add(p)
+      spot.y=Math.max(spot.y,r.course.height(spot.x,spot.z)+.46)
+      let cost=Math.abs(turn)*.5
+      for(const [across,up,weight] of [[0,.1,1.6],[-.45,1.35,1],[-.62,.7,.8],[.25,1.1,.4]]){
+        body.set(p.x+across*Math.cos(r.aim),p.y+up,p.z+across*Math.sin(r.aim))
+        cost+=weight*grove.blocked(spot,body)
+      }
+      if(cost<least-.02){least=cost;held.turn=turn}
+    }
+  }
+  if(!held.turn)return
+  eye.sub(p).applyAxisAngle(v(0,1,0),held.turn).add(p)
+  camera.rotation.y+=held.turn
+}
+
 export function cameraPose(camera,round) {
   const r=round,c=r.course,aim=r.aim,p=r.origin
   const climbing=longWood(r),uphill=climbing&&r.lie==='Fairway'
@@ -2044,6 +2101,10 @@ export function cameraPose(camera,round) {
       chase(camera,r,elapsed)
       showPlayer=r.replay?.index===55||r.replay?.index===59
     }
+  }
+  if(!r.replay&&!r.scout&&!r.putt&&!(r.ball&&t>=cutTime(r))){
+    stepAside(camera,r)
+    standClear(camera,r)
   }
   camera.updateProjectionMatrix()
   camera.updateMatrixWorld()

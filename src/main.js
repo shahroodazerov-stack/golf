@@ -32,7 +32,7 @@ import { foreground } from './render/vegetation.js'
 import { gallery,galleryReaction,loadFans } from './render/gallery.js'
 import { Pipeline } from './render/pipeline.js'
 import { preloadSkies, sunlight } from './render/sky.js'
-import { loadGrove, raise, solids } from './render/trees.js'
+import { clearSight, loadGrove, raise, solids } from './render/trees.js'
 import { World, preloadGround } from './render/world.js'
 import { Dissolve } from './render/dissolve.js'
 import { Sound } from './audio/sound.js'
@@ -199,6 +199,7 @@ function renderView(showOverlay){
   const clip=r.replay?.highlight
   const player=cameraPose(camera,r)
   game.eye?.(camera,c)
+  clearSight(r)
   if(crowd.teeStand){
     const frame=r.replay?.frame
     const under=clip?.scene==='retake'&&!r.replay.alternate&&frame>=38233
@@ -323,7 +324,7 @@ function renderView(showOverlay){
   crowd.cheer.value=ace||clip?.scene==='walk'?1:galleryReaction(r)
   tracer.update(r,camera)
   if(r.day&&(r.state==='swing'||r.address&&!helped))tracer.mesh.visible=false
-  sandSpray.update(r,renderer.domElement.height)
+  sandSpray.update(r,renderer.domElement.height,camera.fov)
   debris.update(r,camera,renderer.domElement.height,ground.scars.value)
   if(exchange||cue?.name||frame>=15739&&frame<16053||clip&&!r.ball)tracer.mesh.visible=false
   if(showOverlay)hud.update(r,camera,cue)

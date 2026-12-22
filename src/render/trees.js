@@ -47,11 +47,9 @@ function unpack(t,data){
     // The library shader wants a normal. The sprig supplies its own.
     position:new T.BufferAttribute(new Float32Array(n*12),3),normal:new T.BufferAttribute(new Float32Array(n*12).fill(.577),3)
   }
-  const half=new Uint16Array(data,t.uv,t.vertices*2),uv=Float32Array.from(half,T.DataUtils.fromHalfFloat)
   const wood={
     position:new T.BufferAttribute(new Int16Array(data,t.position,t.vertices*3),3,true),
-    normal:new T.BufferAttribute(new Int8Array(data,t.normal,t.vertices*4),4,true),
-    uv:new T.BufferAttribute(uv,2)
+    normal:new T.BufferAttribute(new Int8Array(data,t.normal,t.vertices*4),4,true)
   }
   return {leaves,leafIndex:new T.BufferAttribute(index,1),wood,woodIndex:new T.BufferAttribute(new Uint16Array(data,t.index,t.triangles*3),1),bark:t.bark}
 }
@@ -117,6 +115,12 @@ function foliage(uniforms,{vertex,fragment,key}){
 }
 
 const clock={value:0},msaa={value:1}
+// Three of the scans have bark bleached by a tropical sun. Oak and cypress
+// on this coast are darker.
+const PALE=[4,5,6],SHADED=.54
+// In live play nothing grows between the lens and what it has to show: a
+// point in the world and the clearing around it. Zero leaves all in place.
+export const sightline={value:new T.Vector4()}
 
 function pictures(){
   return foliage({
@@ -183,6 +187,8 @@ function pictures(){
     if(diffuseColor.a<mix(.5,.06,msaa))discard;
     diffuseColor.rgb=mix(a.rgb*a.a,b.rgb*b.a,w)/max(.001,mix(a.a,b.a,w));
     diffuseColor.rgb*=vBuild.w*mix(vec3(.93,.99,1.07),vec3(1.1,1.02,.84),vState.y);
+    float woody=1.-smoothstep(.95,1.1,diffuseColor.g/max(1e-4,diffuseColor.r));
+    diffuseColor.rgb*=1.-woody*${(1-SHADED).toFixed(2)}*step(4.5,abs(vBuild.z))*step(abs(vBuild.z),7.5);
     vec4 shape=mix(texture2D(shapeMap,ua),texture2D(shapeMap,ub),w);
     vec4 sky=mix(texture2D(lightMap8,ua),texture2D(lightMap8,ub),w).argb;
     sky.yzw=(sky.yzw-.5)*2.5;
@@ -195,7 +201,7 @@ function pictures(){
 
 function sprigs(){
   return foliage({
-    clock,msaa,leafMap:{value:texture('sprigs-albedo.webp',true,false)},shapeMap:{value:texture('sprigs-normal.webp',false,false)}
+    clock,msaa,sightline,leafMap:{value:texture('sprigs-albedo.webp',true,false)},shapeMap:{value:texture('sprigs-normal.webp',false,false)}
   },{key:'sprig',vertex:{head:/* glsl */`
     attribute vec4 plant;
     attribute vec4 build;
@@ -205,6 +211,7 @@ function sprigs(){
     attribute vec4 light;
     attribute vec4 outward;
     uniform float clock;
+    uniform vec4 sightline;
     varying vec2 vAt;
     varying vec3 vCell;
     varying vec4 vSky;
@@ -226,6 +233,12 @@ function sprigs(){
     up=cross(back,right);
     float flip=fract(seed*7.)<.5?-1.:1.;
     float radius=center.w*.94*sqrt(build.x*build.y);
+    if(sightline.w>0.){
+      vec3 line=sightline.xyz-cameraPosition;
+      float s=clamp(dot(heart-cameraPosition,line)/dot(line,line),0.,1.);
+      float gap=distance(heart,cameraPosition+line*s)-radius*.55;
+      radius*=smoothstep(.62,1.,gap/(sightline.w*(.45+.55*s)));
+    }
     // Lean each sprig back towards the middle of its own depth. Neighbours
     // then cross instead of stacking like cards.
     vec3 world=heart+(right*corner.x+up*corner.y)*radius+back*radius*.35*(seed-.5);
@@ -304,7 +317,8 @@ function timber(bark){
       attribute vec4 build;
       attribute vec2 state;
       uniform float clock;
-      varying vec2 vBark;
+      varying vec3 vBark,vSkin;
+      varying vec4 vTurn;
       varying vec2 vState;
       varying float vHigh;
       ${turning}`)
@@ -312,27 +326,69 @@ function timber(bark){
       .replace('#include <begin_vertex>',`
         vec3 grown=position*1.2;
         vHigh=grown.y;
-        vBark=uv;
+        // Bark is laid on by position, in metres, so no seam can show.
+        vBark=vec3(grown.x*build.x,grown.y*build.y,grown.z*build.x);
+        vSkin=normal;
+        vTurn=vec4(cos(plant.w),sin(plant.w),sign(build.z),state.y);
         vState=state;
         vec3 transformed=plant.xyz+turned(vec3(grown.x*build.x,grown.y*build.y,grown.z*build.x),plant.w,sign(build.z))+
           sway(plant.xyz,max(0.,grown.y),clock,state.y)*build.y*.6;`)
     shader.fragmentShader=shader.fragmentShader.replace('#include <common>',`#include <common>
       uniform sampler2D bark;
-      varying vec2 vBark;
+      varying vec3 vBark,vSkin;
+      varying vec4 vTurn;
       varying vec2 vState;
-      varying float vHigh;`)
+      varying float vHigh;
+      // Slope and height of the bark on the two upright faces of a cube and
+      // on its top, shared out by the direction of the skin.
+      vec3 rind(vec3 at,vec3 share,out vec3 slope){
+        vec3 a=texture2D(bark,at.zy).rgb,b=texture2D(bark,at.xy+.37).rgb,c=texture2D(bark,at.xz+.71).rgb;
+        vec2 sa=a.xy*2.-1.,sb=b.xy*2.-1.,sc=c.xy*2.-1.;
+        slope=share.x*vec3(0.,sa.y,sa.x)+share.y*vec3(sb.x,sb.y,0.)+share.z*vec3(sc.x,0.,sc.y);
+        float high=dot(vec3(a.b,b.b,c.b),share);
+        return vec3(high,a.b*share.x+b.b*share.y,0.);
+      }`)
       .replace('#include <map_fragment>',`
         if(fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))>=vState.x)discard;
-        vec3 scan=texture2D(bark,vBark).rgb;
-        diffuseColor.rgb*=4.*scan.b*scan.b*(.62+.38*smoothstep(0.,.5,vHigh));`)
+        vec3 share=pow(abs(normalize(vSkin)),vec3(5.)).xzy;
+        share/=share.x+share.y+share.z;
+        vec3 coarseSlope,fineSlope,wideSlope;
+        vec3 at=vBark/.75+vTurn.w*3.7;
+        // The scan is flat for old bark. Deepen its cracks and lay the same
+        // pattern over it five times larger for the plates and furrows.
+        float rough=clamp(.5+1.9*(rind(at,share,coarseSlope).x-.5),.12,1.);
+        float grain=rind(at*vec3(3.3,2.3,3.3)+.19,share,fineSlope).x;
+        float patchy=rind(at*vec3(.21,.13,.21)+.53,share,wideSlope).x;
+        float furrow=clamp(.5+2.4*(patchy-.5),.1,1.);
+        float close=1.-smoothstep(3.,14.,length(vViewPosition));
+        diffuseColor.rgb*=4.*rough*rough*mix(.62,1.25,furrow)*(.62+.38*smoothstep(0.,.5,vHigh))*(1.+close*1.9*(grain-.5));
+        // Weather side: grey lichen in blotches, and damp, green feet.
+        vec3 skinWorld=vec3(vSkin.x*vTurn.z*vTurn.x+vSkin.z*vTurn.y,vSkin.y,vSkin.z*vTurn.x-vSkin.x*vTurn.z*vTurn.y);
+        float lichen=smoothstep(.5,.62,patchy+.22*(grain-.5)+.12*skinWorld.z)*.6;
+        float tone=dot(diffuseColor.rgb,vec3(.3,.6,.1));
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.92,1.,.82)*(tone*1.15+.016),lichen);
+        float damp=1.-smoothstep(.02,.55,vBark.y+.5*(patchy-.5)+.16*(rough-.5));
+        diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.5,.56,.34),damp*.8);`)
       .replace('#include <normal_fragment_maps>',`
-        vec2 slope=scan.xy*2.-1.;
-        vec3 qa=dFdx(vViewPosition),qb=dFdy(vViewPosition);
-        vec2 sa=dFdx(vBark),sb=dFdy(vBark);
-        vec3 along=normalize(qa*sb.y-qb*sa.y+1e-6);
-        normal=normalize(normal-1.3*(along*slope.x+cross(normal,along)*slope.y));`)
+        vec3 bend=coarseSlope*3.1+wideSlope*2.+fineSlope*close*1.7;
+        bend.x*=vTurn.z;
+        bend=vec3(bend.x*vTurn.x+bend.z*vTurn.y,bend.y,bend.z*vTurn.x-bend.x*vTurn.y);
+        bend=mat3(viewMatrix)*bend;
+        normal=normalize(normal-(bend-normal*dot(bend,normal)));`)
   }
   return material
+}
+
+const aim=new T.Vector3()
+// Keep the view of the player clear before the stroke and of the ball after it.
+export function clearSight(r){
+  if(r.replay||r.scout||r.putt&&!r.ball){
+    sightline.value.w=0
+    return
+  }
+  if(r.state==='flight'||r.state==='result')aim.copy(r.current)
+  else aim.set(r.origin.x-.42*Math.cos(r.aim),r.origin.y+.85,r.origin.z-.42*Math.sin(r.aim))
+  sightline.value.set(aim.x,aim.y,aim.z,1.25)
 }
 
 const cast=/* glsl */`
@@ -387,7 +443,7 @@ export class Stand{
       grove.forEach((model,row)=>{
         if(!trees.some(t=>t.row===row))return
         const buffers=[4,4,2].map(size=>new T.InstancedBufferAttribute(new Float32Array(MAX_NEAR*size),size).setUsage(T.DynamicDrawUsage))
-        const meshes=[[model.leaves,model.leafIndex,leaf],[model.wood,model.woodIndex,timber(model.bark)]].map(([attributes,index,material])=>{
+        const meshes=[[model.leaves,model.leafIndex,leaf],[model.wood,model.woodIndex,timber(model.bark.map(v=>PALE.includes(row)?v*SHADED:v))]].map(([attributes,index,material])=>{
           const g=new T.InstancedBufferGeometry()
           for(const [name,value] of Object.entries(attributes))g.setAttribute(name,value)
           g.setIndex(index)
