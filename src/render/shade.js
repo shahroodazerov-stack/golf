@@ -216,6 +216,22 @@ export function underCanopy(scene){
         #ifdef UNDER_CANOPY
           directLight.color*=canopyOpen;
         #endif`)
+    // A chrome shaft mirrors the sun a hundred times brighter than white
+    // paint. One sample of that fills a whole pixel, so stop just above
+    // display white. A limb that turns away within a pixel has a rim of light
+    // too thin to be hit by every sample. It prints as a row of dots, so
+    // keep it near the tone of the surface.
+    T.ShaderChunk.opaque_fragment=`
+      #ifdef UNDER_CANOPY
+        float brightest=3.6;
+        #if defined( STANDARD ) && ! defined( FLAT_SHADED )
+          vec3 limb=normalize(vNormal);
+          float turning=length(fwidth(limb)),edgeOn=abs(dot(limb,normalize(vViewPosition)));
+          brightest=mix(brightest,.36,smoothstep(.05,.24,turning)*(1.-smoothstep(.16,.52,edgeOn)));
+        #endif
+        outgoingLight*=min(1.,brightest/max(max(outgoingLight.r,outgoingLight.g),max(outgoingLight.b,1e-4)));
+      #endif
+      `+T.ShaderChunk.opaque_fragment
     // Front and back of a limb meet along its outline. There a sample of the
     // back can win, and turned to face the lens it takes the light of the
     // opposite side. Only surfaces truly seen from behind are turned.

@@ -377,7 +377,14 @@ const develop=/* glsl */`
     vec3 log_=log2(col+.02),mean=log2(soft*.25+.02);
     col=max(vec3(0.),exp2(log_+clamp(log_-mean,-.5,.24)*.42)-.02);
     col=mix(col,texture2D(glare,at).rgb,bloom);
-    col+=shaftColor*shaftGain*texture2D(shafts,at).r;
+    if(shaftGain>0.){
+      // Every texel started its march at another point. Average a whole
+      // round of them or the grain lies on dark cloth like dust.
+      vec2 texel=1./vec2(textureSize(shafts,0));
+      float beams=0.;
+      for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++)beams+=texture2D(shafts,at+vec2(i,j)*texel*1.7).r;
+      col+=shaftColor*shaftGain*beams/9.;
+    }
     float metered=texture2D(exposureMap,vec2(.5)).r;
     float stops=clamp(-1.46-metered,-1.5,1.5);
     col*=1.13*compensation*exp2(automatic*stops*.62*1.442695);

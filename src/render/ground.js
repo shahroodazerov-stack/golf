@@ -3,6 +3,8 @@ import { texture } from './common.js'
 import { material } from './materials.js'
 import { SCARS } from './debris.js'
 
+export const SOLES=4
+
 // What covers the ground at any point of a hole: how it reflects, how long
 // it grows and which way the mower left it. The turf in front of the lens
 // and the map that plants single blades both read this one description.
@@ -423,6 +425,22 @@ export const groundCode=c=>/* glsl */`
     return g;
   }
 `.replace(/tuftShade\(tuft\.z,rough\)/,'smoothstep(1.,.45,tuft.z)*rough')
+
+// How far a point lies from the edge of the nearest shoe, and which way out.
+export const underfoot=/* glsl */`
+  uniform vec4 soles[${SOLES}];
+  vec3 underfoot(vec2 at){
+    vec3 best=vec3(9.,0.,0.);
+    for(int i=0;i<${SOLES};i++){
+      vec2 d=at-soles[i].xy,a=soles[i].zw;
+      if(dot(d,d)>.36)continue;
+      d-=a*clamp(dot(d,a)/max(dot(a,a),1e-6),-1.,1.);
+      float r=length(d);
+      if(r-.047<best.x)best=vec3(r-.047,d/max(r,1e-4));
+    }
+    return best;
+  }
+`
 
 // Light leaving a stand of grass, for the shaded ground and for single
 // blades alike. Leaves hide their own shade when the sun is at your back,

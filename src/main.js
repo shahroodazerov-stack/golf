@@ -315,6 +315,8 @@ function renderView(showOverlay){
   const enlarge=.086+wide*Math.max(0,.0065*Math.tan(camera.fov*Math.PI/360)/RADIUS-.086)
   ball.scale.setScalar(clamp(camera.position.distanceTo(ball.position)*enlarge,1,4+1.5*wide))
   ground.ball.value.copy(ball.position)
+  golfer.soles(c,ground.soles.value)
+  caddie?.actor.soles(c,ground.soles.value.slice(2))
   // The ground draws the shadow of the ball itself. Without a ball in the
   // picture there must be none.
   if(!ball.visible)ground.ball.value.y-=1000

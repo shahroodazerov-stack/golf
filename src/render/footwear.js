@@ -4,6 +4,8 @@ import {mesh} from './common.js'
 import {panel,surface,hide} from './needlework.js'
 
 const V=(...p)=>new T.Vector3(...p)
+// How deep a golfer's weight sets the cleats, in metres.
+export const BITE=.0065
 const up=V(0,1,0)
 const {PI,sin,cos,abs,pow}=Math
 const fade=(x,a,b)=>T.MathUtils.smoothstep(x,a,b)
@@ -54,6 +56,7 @@ function upper(side,caddie){
     diffuseColor.rgb*=1.-.27*(1.-smoothstep(.003,.01,border));
     diffuseColor.rgb*=1.+.54*stitch*(1.-smoothstep(.001,.004,abs(border-.014)));
     diffuseColor.rgb*=.97+.11*smoothstep(.69,.72,q);
+    diffuseColor.rgb*=mix(.62,1.,smoothstep(-.056,-.012,rest.y));
   `})
   return [upper,leather]
 }
@@ -78,7 +81,7 @@ function laces(side){
 // underneath the shoe. The bottom row joins at the centre of the sole.
 function outsole(side){
   const layers=[
-    [0,0,.63],[1,0,.66],[1.035,-.002,.76],[1.042,-.005,1.1],
+    [0,0,.63],[1,0,.66],[1.035,-.002,.76],[1.042,-.005,.84],
     [1.04,-.007,.73],[1.037,-.008,.45],[1.028,-.016,.47],[.989,-.019,.54],
     [.866,-.019,.45],[.7,-.017,.36],[.56,-.016,.32],[0,-.015,.4]
   ]
@@ -121,6 +124,8 @@ export function shoes(bone,side,caddie){
     float tread=abs(fract(39.*rest.z+16.*abs(rest.x)+.5)-.5);
     float base=smoothstep(.55,.68,cut.y);
     diffuseColor.rgb*=1.-.35*base*(1.-smoothstep(.014,.115,tread));
+    // The leaves around the sole keep the light from its foot.
+    diffuseColor.rgb*=mix(.32,1.,smoothstep(-.076,-.046,rest.y));
   `))
   mesh(bone,studs,new T.MeshStandardMaterial({
     color:0xbcb9b3,roughness:.68,vertexColors:true
@@ -159,6 +164,9 @@ export function plantFoot(course,root,ankle,rotation,contacts,lift,stepping){
   const placed=pivot.clone().applyQuaternion(tilt)
   ankle.x+=pivot.x-placed.x
   ankle.z+=pivot.z-placed.z
-  ankle.y=(h-position.y)/scale.y-placed.y+(pivot.y-bottom)/normal.y+air
+  // The cleats bite until the sole rests on the turf. On its toe the shoe
+  // has little more than leather to press with.
+  const bite=BITE*(1-.62*fade(lift,0,.42))
+  ankle.y=(h-bite-position.y)/scale.y-placed.y+(pivot.y-bottom)/normal.y+air
   rotation.premultiply(tilt)
 }

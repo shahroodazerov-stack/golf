@@ -9,6 +9,7 @@ import { iron } from './iron.js'
 import { putter } from './putter.js'
 import { Hand, handMaterial } from './hands.js'
 import { shoes, plantFoot } from './footwear.js'
+import { underCanopy } from './shade.js'
 import { hangShirt, tailor, shoulderTargets } from './tailor.js'
 import { swingPose, jointBetween } from './swing.js'
 import { describe, wearing, recordedShapes } from './drape.js'
@@ -296,6 +297,22 @@ export class Golfer {
     })
   }
 
+  // Where each shoe presses on the turf: its middle, and half its length
+  // as a vector. A raised heel leaves only the toe on the ground.
+  soles(course,marks){
+    for(const [i,side] of ['L','R'].entries()){
+      const foot=this.bones['foot'+side],[heel,toe]=[-.045,.165].map(z=>V(0,-.078,z))
+      foot.updateWorldMatrix(true,false)
+      const [a,b]=[heel,toe].map(p=>{
+        foot.localToWorld(p)
+        return this.root.visible?1-T.MathUtils.smoothstep(p.y-course.height(p.x,p.z),-.002,.03):0
+      })
+      if(Math.max(a,b)<.02){marks[i].set(1e5,0,0,0);continue}
+      const from=heel.clone().lerp(toe,(1-a)*.86),to=toe.clone().lerp(heel,(1-b)*.86)
+      marks[i].set((from.x+to.x)/2,(from.z+to.z)/2,(to.x-from.x)/2,(to.z-from.z)/2)
+    }
+  }
+
   update(origin,aim,club,type,time,power,groundY,customPose,course) {
     const pose=customPose??swingPose(time,club,type,power,origin.y-groundY)
     const rotation=pose.clubQ
@@ -304,6 +321,8 @@ export class Golfer {
     const changed=this.index!==club.index||this.fit!==fit
     if(this.index!==club.index||changed&&club.index<12) {
       this.equipment=addEquipment(this.club,club,height)
+      // A new club comes after the rest of the scene was set under the trees.
+      if(this.root.parent?.userData.dressed)underCanopy(this.club)
       this.parts=this.club.children.map(part=>({
         part,position:part.position.clone(),rotation:part.quaternion.clone()
       }))

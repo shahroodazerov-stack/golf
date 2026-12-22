@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { random } from '../game/course.js'
-import { RADIUS } from '../game/physics.js'
-import { turfLight } from './ground.js'
+import { RADIUS, smooth } from '../game/physics.js'
+import { turfLight, underfoot } from './ground.js'
 import { SCARS } from './debris.js'
 import { insideTriangles } from './shade.js'
 
@@ -14,7 +14,10 @@ const rings=[
   // patch size, patches across, blades per patch, joints, reach, width
   {size:.46,across:16,blades:760,joints:2,reach:3.4,width:1},
   {size:1.25,across:18,blades:1150,joints:2,reach:10.4,width:1.45},
-  {size:3.6,across:18,blades:1150,joints:1,reach:32,width:3.1}
+  {size:3.6,across:18,blades:1150,joints:1,reach:32,width:3.1},
+  // The lens stands well back from the player. Where the shoes and the ball
+  // rest the turf is planted as thick as it grows.
+  {size:.55,across:14,blades:2700,joints:1,reach:3.4,width:1.05,close:true}
 ]
 export const fieldTiers={low:0,medium:.45,high:1,ultra:1.6}
 
@@ -57,6 +60,8 @@ const vertexHead=/* glsl */`
   uniform highp sampler2D fieldTone,fieldForm;
   uniform vec4 fieldFit;
   uniform vec3 ring;
+  uniform vec4 thicket;
+  ${underfoot}
   uniform float clock,pixel;
   uniform vec3 ball;
   uniform vec2 breeze;
@@ -64,7 +69,7 @@ const vertexHead=/* glsl */`
   varying vec3 vTone;
   varying vec4 vLeaf;
   varying vec3 vAt;
-  varying vec2 vLean;
+  varying vec3 vLean;
   vec4 form(vec2 uv){
     vec2 p=uv*fieldFit.w-.5;
     ivec2 a=ivec2(floor(p));
@@ -86,7 +91,7 @@ const vertexBody=/* glsl */`
   vec3 stand=vec3(spot.x,0.,spot.y);
   float t=blade.y,tall=0.,range=distance(cameraPosition.xz,spot);
   vec3 leafNormal=vec3(0.,1.,0.),transformed=vec3(0.,-1e4,0.);
-  vTone=vec3(0.);vLeaf=vec4(0.);vLean=vec2(0.);
+  vTone=vec3(0.);vLeaf=vec4(0.);vLean=vec3(0.);
   if(all(greaterThan(fieldUv,vec2(.004)))&&all(lessThan(fieldUv,vec2(.996)))){
     vec4 shape=form(fieldUv);
     vec4 tone=texture2D(fieldTone,fieldUv);
@@ -95,7 +100,16 @@ const vertexBody=/* glsl */`
     tall=shape.y*uneven;
     // Longer stalks carry a few seed heads above the rest.
     tall*=1.+.55*step(.93,dice.z)*smoothstep(.03,.08,shape.y);
-    tall*=1.-smoothstep(ring.x*.74,ring.x,range+ring.x*.12*(dice.w-.5));
+    if(ring.z>.5){
+      // Thin out from the feet, so that the thick turf has no edge.
+      float lot=fract(dice.w*13.7+dice.z*3.1),end=ring.x*mix(.32,1.,lot);
+      tall*=1.-smoothstep(end*.86,end,distance(spot,thicket.xy));
+      // On the greens the scan is finer than a blade. Long grass needs fewer.
+      tall*=step(.0062,shape.y)*step(fract(lot*7.7),mix(1.,.2,smoothstep(.016,.05,shape.y)));
+    }else tall*=1.-smoothstep(ring.x*.74,ring.x,range+ring.x*.12*(dice.w-.5));
+    // Shoes press the leaves flat and push the ones around them outwards.
+    vec3 shoe=underfoot(spot);
+    tall*=smoothstep(-.012,.002,shoe.x);
     // Give way to the ball, then lean back over it.
     float aside=distance(spot,ball.xz);
     tall*=mix(1.,smoothstep(.012,.062,aside),step(abs(stand.y-ball.y),.09));
@@ -113,8 +127,9 @@ const vertexBody=/* glsl */`
     if(tall>.0013){
       float a=dice.y*6.2831853,wide=mix(.00105,.0036,smoothstep(.004,.06,shape.y))*(.7+.6*dice.z);
       wide=max(wide*ring.y,range*pixel*.72)*step(shape.y*.02,tall);
+      if(ring.z>.5)wide*=thicket.w;
       vec2 face=vec2(cos(a),sin(a));
-      vec2 tip=vec2(cos(dice.w*6.2831853),sin(dice.w*6.2831853))*(.22+.5*dice.x)+shape.zw*.55;
+      vec2 tip=vec2(cos(dice.w*6.2831853),sin(dice.w*6.2831853))*(.22+.5*dice.x)+shape.zw*.55+shoe.yz*.8*(1.-smoothstep(0.,.03,shoe.x));
       float gust=.5+.5*sin(clock*1.3+dot(spot,normalize(breeze+1e-4))*-.55+dice.w*.8);
       float stir=smoothstep(.025,.12,shape.y);
       tip+=breeze*(.25+.75*gust)*stir*(.075+.03*sin(clock*7.+dice.z*40.));
@@ -126,9 +141,16 @@ const vertexBody=/* glsl */`
       float towards=dot(flat1,cameraPosition-transformed)<0.?-1.:1.;
       leafNormal=normalize(vec3(0.,1.05,0.)+flat1*towards*.72+vec3(tip.x,0.,tip.y)*.5*t);
       vec3 old=vec3(.15,.12,.052)*(.5+dot(tone.rgb,vec3(3.2)));
-      vTone=mix(tone.rgb*vec3(1.+.32*(dice.z-.5),1.+.1*(dice.x-.5),1.-.3*(dice.z-.5)),old,step(.9,dice.w)*.62);
-      vLean=shape.zw;
+      vTone=mix(tone.rgb*vec3(1.+.32*(dice.z-.5),1.+.1*(dice.x-.5),1.-.3*(dice.z-.5)),old,step(.9,dice.w)*mix(.2,.62,smoothstep(.01,.03,shape.y)));
+      vLean=vec3(shape.zw,1.-.8*exp(-max(0.,shoe.x)/.035)*(1.-.35*t));
       vLeaf=vec4(t,tone.a,smoothstep(.003,.05,shape.y),dice.z);
+      if(ring.z>.5){
+        // Single leaves catch the light where the eye can part them. Make up
+        // for the shade that they throw on the thatch.
+        float parted=smoothstep(1.6,4.,tall/(range*pixel));
+        vLeaf.z=max(vLeaf.z,.42*parted);
+        vTone*=mix(vec3(1.03,1.03,1.08),vec3(1.16,1.17,1.36)*(1.+.34*(dice.x+dice.w-1.)),parted);
+      }
     }
   }
   vAt=transformed;
@@ -150,7 +172,8 @@ export class GrassField{
     this.uniforms={
       fieldTone:{value:this.target.textures[0]},fieldForm:{value:this.target.textures[1]},fieldFit:{value:new T.Vector4()},
       clock:{value:0},pixel:{value:.001},ball:{value:new T.Vector3()},ballSize:{value:RADIUS},breeze:{value:new T.Vector2(.3,.2)},
-      lightDir:{value:new T.Vector3()},scars:{value:Array.from({length:SCARS},()=>new T.Vector4(0,0,0,0))}
+      lightDir:{value:new T.Vector3()},scars:{value:Array.from({length:SCARS},()=>new T.Vector4(0,0,0,0))},
+      soles:{value:[]},thicket:{value:new T.Vector4(0,0,1,0)}
     }
     this.frustum=new T.Frustum()
     this.projection=new T.Matrix4()
@@ -171,7 +194,7 @@ export class GrassField{
     const material=new T.MeshLambertMaterial({side:T.DoubleSide})
     material.userData.canopy=false
     material.customProgramCacheKey=()=>'grass'
-    const own={ring:{value:new T.Vector3(spec.reach,spec.width/Math.sqrt(thick),0)}}
+    const own={ring:{value:new T.Vector3(spec.reach,spec.width/Math.sqrt(thick),Number(!!spec.close))}}
     material.onBeforeCompile=shader=>{
       Object.assign(shader.uniforms,this.uniforms,own)
       shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\n'+vertexHead)
@@ -181,7 +204,7 @@ export class GrassField{
         varying vec3 vTone;
         varying vec4 vLeaf;
         varying vec3 vAt;
-        varying vec2 vLean;
+        varying vec3 vLean;
         uniform vec3 lightDir,ball;
         uniform float ballSize;
         ${turfLight}`)
@@ -204,12 +227,12 @@ export class GrassField{
           diffuseColor.rgb*=mix(vec3(1.),vec3(1.12,1.04,.6),smoothstep(0.,.3,-turned));
           // A mown sward lights as one surface. Taller leaves turn on their own.
           vec3 n=normalize(mix(vec3(0.,1.,0.),leafUp,.2+.8*vLeaf.z));
-          vec3 sward=turfRadiance(diffuseColor.rgb,n,vec3(0.,1.,0.),toEye,lightDir,vLean,1.);
+          vec3 sward=turfRadiance(diffuseColor.rgb,n,vec3(0.,1.,0.),toEye,lightDir,vLean.xy,1.);
           float through=pow(max(0.,-dot(toEye,lightDir)),3.);
           sward+=RECIPROCAL_PI*vLeaf.x*vLeaf.z*(diffuseColor.rgb*vec3(1.5,1.3,.42)*through*.45+
             vec3(.9,1.,.8)*pow(max(0.,dot(normalize(lightDir+toEye),leafUp)),34.)*.035);
           reflectedLight.directDiffuse=beam*sward*mix(1.,mix(.6,1.,vLeaf.x),vLeaf.z);
-          reflectedLight.indirectDiffuse*=mix(1.,mix(.5,1.05,vLeaf.x),.25+.75*vLeaf.z);`)
+          reflectedLight.indirectDiffuse*=vLean.z*mix(1.,mix(.5,1.05,vLeaf.x),.25+.75*vLeaf.z);`)
       insideTriangles(shader)
     }
     const mesh=new T.Mesh(geometry,material)
@@ -293,18 +316,30 @@ export class GrassField{
     u.ball.value.copy(ball)
     u.ballSize.value=ground.state.ballSize.value
     u.scars.value=ground.state.scars.value
+    u.soles.value=ground.state.soles.value
+    // Plant thickly around the player's feet, if they are close enough for
+    // a blade to matter, and otherwise around a ball at rest.
+    const [left,right]=u.soles.value,feet=u.thicket.value,close=rings.at(-1)
+    if(left.x<9e4&&right.x<9e4)feet.set((left.x+right.x)/2,(left.y+right.y)/2,close.reach,1)
+    else if(left.x<9e4||right.x<9e4)feet.set(Math.min(left.x,right.x),left.x<right.x?left.y:right.y,close.reach,1)
+    else feet.set(ball.x,ball.z,close.reach,Number(Math.abs(ball.y-ground.course.height(ball.x,ball.z))<.2))
+    const sight=Math.hypot(feet.x-camera.position.x,feet.y-camera.position.z,lift)
+    feet.w*=1-smooth(.0075,.0115,sight*u.pixel.value)
+    ground.state.thicket.value.copy(feet)
     u.lightDir.value.copy(direction)
     if(wind)u.breeze.value.copy(wind)
     this.projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
     this.frustum.setFromProjectionMatrix(this.projection)
     this.rings.forEach((ring,i)=>{
-      const {size,across,reach}=ring.spec,inner=i?rings[i-1].reach*.62:0
-      const cx=Math.round(camera.position.x/size),cz=Math.round(camera.position.z/size)
+      const {size,across,reach,close}=ring.spec,inner=i&&!close?rings[i-1].reach*.62:0
+      if(close&&feet.w<.01){ring.mesh.visible=false;return}
+      const eye=close?{x:feet.x,z:feet.y}:camera.position
+      const cx=Math.round(eye.x/size),cz=Math.round(eye.z/size)
       const array=ring.cells.array
       let count=0
       for(let a=-across/2;a<across/2;a++)for(let b=-across/2;b<across/2;b++){
         const px=(cx+a)*size,pz=(cz+b)*size
-        const mx=px+size/2,mz=pz+size/2,range=Math.hypot(mx-camera.position.x,mz-camera.position.z)
+        const mx=px+size/2,mz=pz+size/2,range=Math.hypot(mx-eye.x,mz-eye.z)
         if(range-size*.71>reach||range+size*.71<inner)continue
         // The ground under a cell never changes. Ask for it once.
         const key=(cx+a)*8192+cz+b

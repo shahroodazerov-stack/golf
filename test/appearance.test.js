@@ -1,13 +1,14 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {Line3,PerspectiveCamera,Quaternion,Raycaster,Scene,ShaderLib,Texture,Triangle,Vector3} from 'three'
+import {Vector4,Line3,PerspectiveCamera,Quaternion,Raycaster,Scene,ShaderLib,Texture,Triangle,Vector3} from 'three'
 import {buildPlayer,Golfer} from '../src/render/golfer.js'
 import {clubs,RADIUS} from '../src/game/physics.js'
 import {Round} from '../src/game/round.js'
 import {Replay,shots} from '../src/game/replay.js'
 import {openingCamera,walkIn} from '../src/render/opening.js'
 import {shotPose,swingPose} from '../src/render/swing.js'
+import {BITE} from '../src/render/footwear.js'
 
 const source=new URL('../public/assets/',import.meta.url)
 const rig=JSON.parse(readFileSync(new URL('player.json',source)))
@@ -269,7 +270,7 @@ test('the right hand opens continuously when it comes off the wedge',()=>{
   assert.deepEqual(right.palm.morphTargetInfluences,[0,0,1,0])
 })
 
-test('the sole and cleats support both shoes on a slope, through address, lift and release',()=>{
+test('the cleats sink until the sole rests on a slope, through address, lift and release',()=>{
   const actor=new Golfer(new Scene(),asset)
   const course={height:(x,z)=>.041*x-.057*z+.89}
   const club=clubs[11],origin=new Vector3(-4,0,31)
@@ -295,13 +296,18 @@ test('the sole and cleats support both shoes on a slope, through address, lift a
     apply(heel)
     for(const side of ['L','R']){
       const leather=clearance(side,0),sole=clearance(side,2),studs=clearance(side,3)
-      assert.ok(leather>.003)
-      assert.ok(Math.abs(Math.min(sole,studs))<.0001)
+      assert.ok(leather>0,`leather ${leather}`)
+      const depth=-Math.min(sole,studs)
+      assert.ok(depth<BITE+.0001&&depth>BITE*.3,`depth ${depth}`)
+      if(!heel){
+        assert.ok(Math.abs(studs+BITE)<.0001)
+        assert.ok(Math.abs(sole)<.0016,`sole ${sole}`)
+      }
     }
   }
   apply(0,(sign,ankle)=>{if(sign<0)ankle.y+=.096})
-  assert.ok(clearance('R',3)>.084)
-  assert.ok(Math.abs(clearance('L',3))<.0001)
+  assert.ok(clearance('R',3)>.084-BITE)
+  assert.ok(Math.abs(clearance('L',3)+BITE)<.0001)
 })
 
 test('bent wrists join their forearms and palms without changing when seeking back',()=>{
@@ -1052,4 +1058,26 @@ test('full and pitched lob wedges match all six deliveries and clear their actua
       }
     }
   }
+})
+
+test('the shoes mark the turf they press on, and a raised heel leaves only the toe',()=>{
+  const actor=new Golfer(new Scene(),asset),club=clubs[11]
+  const course={height:()=>0},origin=new Vector3(0,RADIUS,0)
+  const marks=[new Vector4(),new Vector4()]
+  const apply=heel=>{
+    actor.update(origin,0,club,'Full',-1,1,0,{...swingPose(-1,club,'Full',1,RADIUS),heel},course)
+    actor.root.updateMatrixWorld(true)
+    actor.soles(course,marks)
+    return marks.map(m=>m.clone())
+  }
+  const flat=apply(0),raised=apply(1)
+  for(const m of flat)assert.ok(Math.abs(Math.hypot(m.z,m.w)-.105*actor.root.scale.x)<.006)
+  // Both shoes stand a stance apart.
+  assert.ok(Math.hypot(flat[0].x-flat[1].x,flat[0].y-flat[1].y)>.2)
+  assert.ok(Math.hypot(raised[1].z,raised[1].w)<.5*Math.hypot(flat[1].z,flat[1].w))
+  assert.deepEqual(raised[0].toArray().map(v=>+v.toFixed(5)),flat[0].toArray().map(v=>+v.toFixed(5)))
+  // Nobody presses the grass when the player is out of the picture.
+  actor.root.visible=false
+  actor.soles(course,marks)
+  for(const m of marks)assert.ok(m.x>9e4)
 })

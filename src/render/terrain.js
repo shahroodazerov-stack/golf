@@ -3,7 +3,7 @@ import * as T from 'three'
 import { random } from '../game/course.js'
 import { RADIUS } from '../game/physics.js'
 import { mesh } from './common.js'
-import { greenGrid, groundCode, groundUniforms, turfLight } from './ground.js'
+import { SOLES, greenGrid, groundCode, groundUniforms, turfLight, underfoot } from './ground.js'
 import { GroundLight } from './shade.js'
 import { behindCliff } from './cliff.js'
 
@@ -28,7 +28,7 @@ export function surfaceMesh(course) {
   for(let x=-187;x<189;){
     cols.push(x)
     const dense=Math.abs(x)<9||sixth&&x>-34&&x<-11||course.number===3&&x>34&&x<47
-    x+=dense?.34:Math.abs(x)<34?.52:Math.abs(x)<68||rim.has(Math.round(x/6))?1.35:6
+    x+=dense?.34:Math.abs(x)<34?.52:Math.abs(x)<68?1.35:rim.has(Math.round(x/6))?2.4:6
   }
   for(let d=-93;d<course.length+(course.number===9?198:138);){
     if(eighth&&d>=241.8&&d<242.8){
@@ -139,6 +139,7 @@ const helpers=/* glsl */`
 uniform sampler2D shade;
 uniform float showGrid,pinShade,clock,rollShadow,ballSize,fieldReach;
 uniform vec3 fly,lightDir,ball;
+uniform vec4 thicket;
 uniform vec2 gridForward,shadeSize,shadeOffset;
 `
 
@@ -184,9 +185,12 @@ const surface=/* glsl */`
   float sun=light.r*ballShade(vTerrain)*stickShade(vTerrain);
   // What stands nearby hides some sky, but never with the edge of its shadow.
   float around=texture2D(shade,vec2(shadeUv.x,1.-shadeUv.y),3.5).g;
-  float skylight=g.hollow*mix(.74,1.,around)*ballHollow(vTerrain);
+  // A shoe hides the sky from the turf it stands in.
+  float beside=max(0.,underfoot(vTerrain.xz).x);
+  float skylight=g.hollow*mix(.74,1.,around)*ballHollow(vTerrain)*(1.-.82*exp(-beside/.035));
   // Where single blades are drawn, the ground between them is thatch.
   float planted=g.grass*smoothstep(.004,.03,g.tall)*(1.-smoothstep(fieldReach*.45,fieldReach*.95,lensRange))*step(.01,fieldReach);
+  planted=max(planted,g.grass*smoothstep(.005,.011,g.tall)*thicket.w*clamp((1.-distance(vTerrain.xz,thicket.xy)/thicket.z)/.68,0.,1.));
   g.albedo*=mix(vec3(1.),vec3(.62,.56,.52),planted*.8);
   float hole=length(vTerrain.xz-cup.xz);
   if(hole<.0585){
@@ -237,7 +241,8 @@ export function terrain(scene,c,shade){
     ...groundUniforms(c),shade:{value:baked.target.texture},shadeSize:{value:shade.size},shadeOffset:{value:shade.offset},
     pinShade:{value:0},fly:{value:new T.Vector3()},lightDir:{value:c.sun.clone()},
     gridForward:{value:new T.Vector2(0,-1)},ball:{value:c.tee.clone()},ballSize:{value:RADIUS},
-    rollShadow:{value:0},showGrid:{value:0},clock:{value:0},fieldReach:{value:0}
+    rollShadow:{value:0},showGrid:{value:0},clock:{value:0},fieldReach:{value:0},thicket:{value:new T.Vector4(0,0,1,0)},
+    soles:{value:Array.from({length:SOLES},()=>new T.Vector4(1e5,0,0,0))}
   }
   const code=groundCode(c),name=c.number+(c.aerial?'a':'')
   const mat=new T.MeshStandardMaterial({roughness:1})
@@ -247,7 +252,7 @@ export function terrain(scene,c,shade){
     Object.assign(shader.uniforms,state)
     shader.vertexShader=vertexHead+shader.vertexShader.replace('#include <begin_vertex>',vertexBody)
     shader.fragmentShader=varyings+helpers+shader.fragmentShader
-      .replace('#include <common>','#include <common>\n'+code+turfLight+sunMask+greenGrid)
+      .replace('#include <common>','#include <common>\n'+code+turfLight+underfoot+sunMask+greenGrid)
       .replace('#include <map_fragment>',surface)
       .replace('#include <roughnessmap_fragment>','float roughnessFactor=g.gloss;')
       .replace('#include <normal_fragment_maps>',`
