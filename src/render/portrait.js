@@ -73,6 +73,7 @@ export function complexion(map,tone=null){
     diffuseColor.rgb*=mix(vec3(1.07,1.095,1.02),vec3(1.45,1.57,1.27),head);
     float hair=0.;
     float ear=0.;
+    float stubble=0.;
     if(head>0.){
       // At the UV border beneath the ear the two islands have different
       // baked ambient occlusion. Carry one tone over both sides of the cut.
@@ -86,13 +87,14 @@ export function complexion(map,tone=null){
       float side=smoothstep(55.,70.,x)*(1.-smoothstep(32.,49.,p.z));
       ear=smoothstep(68.,78.,x)*(1.-smoothstep(15.,27.,abs(p.z+4.)));
       hair=max(side,back)*smoothstep(line-9.,line+8.,p.y+grain*7.)*(1.-ear);
-      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.016,.011,.008)*(1.+grain*.9),hair);
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.016,.011,.008),hair);
       // Subtle stubble, lip colour and brow follow the sculpt, avoiding
       // new seams along the boundaries of the face texture.
       float front=smoothstep(81.,100.,p.z);
       float mouth=p.y+36.-.0035*x*x;
       float lips=(1.-smoothstep(7.,13.,abs(mouth)))*(1.-smoothstep(16.,30.,x))*front;
       float beard=smoothstep(-4.,13.,-p.y-.38*x)*front*(1.-lips);
+      stubble=beard+.5*smoothstep(48.,62.,x)*smoothstep(4.,30.,-p.y)*smoothstep(-80.,-60.,p.y)*smoothstep(0.,30.,p.z)*(1.-ear);
       float browY=54.+5.*cos((x-35.)*.096);
       float brow=smoothstep(11.,21.,x)*(1.-smoothstep(39.,56.,x))*
         (1.-smoothstep(1.,5.,abs(p.y-browY)+grain*1.8))*smoothstep(75.,88.,p.z);
@@ -109,12 +111,13 @@ export function complexion(map,tone=null){
       smoothstep(98.,114.,p.z)*(1.-smoothstep(8.,24.,x))*smoothstep(-20.,-4.,p.y)*(1.-smoothstep(10.,26.,p.y)),
       .6*exp(-pow((x-42.)/17.,2.)-pow((p.y+6.)/17.,2.))*smoothstep(50.,80.,p.z)));
     diffuseColor.rgb*=mix(vec3(1.),vec3(1.1,.9,.88),flush);
-    diffuseColor.rgb*=1.+grain*(.03+hair*.24);
+    diffuseColor.rgb*=1.+grain*.03*(1.-hair);
     ${tone?`diffuseColor.rgb*=mix(vec3(${tone.map(v=>v.toFixed(3))}),vec3(2.4,1.9,1.4),hair);`:''}
   `,`
     // A little warm wrap softens the hard terminator on skin. It follows
     // the light direction, so a turned head still has a dark far cheek.
-    float soft=1.-hair,thin=.6*ear;
+    // Only the rim and the lobe of an ear are thin enough to glow.
+    float soft=1.-hair,thin=.75*ear*smoothstep(77.,87.,x)*(1.-hair);
     outgoingLight-=totalSpecular*(.2+.5*hair);
   `+flesh,`
     // Pores and fine lines that the photograph shows as darker skin.
@@ -130,10 +133,21 @@ export function complexion(map,tone=null){
       float det=dot(ds,rs),here=pore(map,cut);
       vec2 rise=vec2(pore(map,cut+ax),pore(map,cut+ay))-here;
       vec3 tilt=sign(det)*(rise.x*rs+rise.y*rt)*.0042*fine*(1.+2.*hair);
-      if(abs(det)>1.e-12)normal=normalize(abs(det)*normal-tilt);
+      if(abs(det)>1.e-12)normal=normalize(normal-tilt/max(abs(det),2.*length(tilt)));
       vec4 pores=bumps(rest*1150.),lines=bumps(rest*vec3(340.,520.,340.));
       normal=bend(normal,(pores.yzw*.085+lines.yzw*.05)*fine);
       roughnessFactor+=.07*pores.x*fine;
+      // Shaved hair shows as dark points, one in every other pore.
+      diffuseColor.rgb*=1.-.42*min(stubble,1.)*fine*smoothstep(.12,.34,pores.x);
+      if(hair>.01){
+        // Clipped hair lies down and back in strands a fraction of a
+        // millimetre wide, over a scalp that shows between them.
+        vec3 along=vec3(rest.x*1500.,rest.y*330.+rest.z*150.,rest.z*1500.-rest.y*500.);
+        vec4 strands=bumps(along),locks=bumps(along*vec3(.31,.55,.31)+7.);
+        diffuseColor.rgb*=1.+hair*fine*(1.5*strands.x+.9*locks.x);
+        diffuseColor.rgb+=vec3(.03,.014,.008)*hair*fine*smoothstep(.05,.4,-strands.x-.4*locks.x);
+        normal=bend(normal,vec3(strands.y,.3*strands.z,strands.w)*.24*hair*fine);
+      }
     }
     // The forehead, nose and lips carry more oil than the cheeks and arms.
     float brow=head*smoothstep(58.,82.,p.y)*(1.-smoothstep(28.,58.,x));
@@ -187,10 +201,22 @@ export function cap(head,caddie){
     color:caddie?0xd9d9d2:0x1a1b19,roughness:.89,vertexColors:true,side:T.DoubleSide
   }),'golfer-cap',{size:.13,depth:.9,nap:.6,functions:thread,shade:`
     float az=(cut.x-.5)*6.2831853;
-    float seam=abs(sin(az*3.));
-    float topstitch=1.-smoothstep(.006,.037,abs(seam-.126));
-    float stitches=step(.39,fract(rest.y*282.));
-    diffuseColor.rgb*=1.-.108*topstitch*stitches;
+    // Six panels meet in felled seams. A row of stitches runs along each
+    // side, and every panel has one embroidered eyelet near the top.
+    vec2 crown=vec2(rest.x,rest.z-.0035);
+    float ring=max(length(crown),.006);
+    float off=(fract(az/1.04719755+.5)-.5)*1.04719755*ring*1000.;
+    float grainy=max(length(dFdx(rest)),length(dFdy(rest)))*1000.;
+    float shown=1.-smoothstep(.35,1.1,grainy);
+    float up=cut.y*140.;
+    float thread=(1.-smoothstep(.2,.45,abs(abs(off)-3.2)))*smoothstep(.12,.3,abs(fract(up*.36)-.5));
+    diffuseColor.rgb*=1.-.5*(1.-smoothstep(.12,.5+grainy,abs(off)))*(1.-.55*smoothstep(.3,2.,grainy));
+    diffuseColor.rgb*=1.+.55*thread*shown;
+    float middle=(fract(az/1.04719755)-.5)*1.04719755*ring*1000.;
+    float hole=length(vec2(middle,(cut.y-.64)*118.));
+    diffuseColor.rgb*=1.-.8*(1.-smoothstep(1.1,1.5+.5*grainy,hole));
+    float rimmed=smoothstep(1.2,1.6,hole)*(1.-smoothstep(3.,3.5,hole));
+    diffuseColor.rgb*=1.+.4*rimmed*shown*(.6+.4*sin(24.*atan(middle,(cut.y-.64)*118.)));
     if(rest.z>.091){
       vec2 mark=(rest.xy-vec2(.0,.111))/vec2(.017,.006);
       if(abs(mark.x)<1.)diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.72,.71,.63),embroidery(mark));
@@ -202,6 +228,13 @@ export function cap(head,caddie){
       float ink=(1.-smoothstep(1.,1.85,abs(lettering.y)))*step(abs(lettering.x),21.)*step(dash,.38);
       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.36)*(.6+.4*stitch),ink);
     }
+  `,relief:`
+    // The fold of each seam is raised, and drops into a groove at the join.
+    vec3 around=vec3(cos(az),0.,-sin(az));
+    float fold=off/2.4;
+    float slope=-.34*fold*exp(-fold*fold)+.3*sign(off)*exp(-pow(abs(off)/.45,2.))*smoothstep(0.,.1,abs(off));
+    float puff=rimmed*sin((hole-2.35)*2.4)*.3;
+    normal=bend(normal,faceDirection*around*(slope+puff*sign(middle))*shown*smoothstep(.0,.03,1.-cut.y));
   `})
   mesh(head,mergeGeometries([crown,band]),hat)
   const dark=new T.MeshStandardMaterial({color:hat.color,roughness:.91})

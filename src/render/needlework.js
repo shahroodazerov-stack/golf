@@ -67,32 +67,42 @@ const detail=/* glsl */`
 `
 
 // Sunlight that enters skin comes out nearby. Red travels farthest, so the
-// edge of a shadow is warm and thin parts glow with the sun behind them.
+// edge of a shadow is warm and thin parts glow with the sun behind them. Pores
+// shade the reflection, but light from below the surface hardly sees them.
 export const flesh=/* glsl */`
+  // The sky behind an outline is hidden by the next part of the body.
+  outgoingLight-=totalSpecular*.75*(1.-smoothstep(0.,.42,dot(calm,geometryViewDir)));
   #if NUM_DIR_LIGHTS > 0
   {
-    vec3 L=directLight.direction;
-    float nl=dot(normal,L);
-    #ifdef USE_SHADOWMAP
-      #if NUM_DIR_LIGHT_SHADOWS > 0
+    vec3 L=directionalLights[0].direction,sun=directionalLights[0].color*RECIPROCAL_PI;
+    #ifdef UNDER_CANOPY
+      sun*=canopyOpen;
+    #endif
+    float nl=dot(normal,L),broad=dot(calm,L),open=1.,thrown=1.;
+    #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
+      if(receiveShadow){
         // Look past the few centimetres of the limb itself, which the
         // shadow map would otherwise count as standing in its own light.
         vec4 through=vDirectionalShadowCoord[0];
         through.z-=.00035*through.w;
-        float open=receiveShadow?getShadow(directionalShadowMap[0],directionalLightShadows[0].shadowMapSize,directionalLightShadows[0].shadowIntensity,directionalLightShadows[0].shadowBias,directionalLightShadows[0].shadowRadius,through):1.;
-      #else
-        float open=1.;
-      #endif
-    #else
-      float open=1.;
+        #define SKIN_SHADOW(at) getShadow(directionalShadowMap[0],directionalLightShadows[0].shadowMapSize,directionalLightShadows[0].shadowIntensity,directionalLightShadows[0].shadowBias,directionalLightShadows[0].shadowRadius,at)
+        open=SKIN_SHADOW(through);
+        #if NUM_DIR_LIGHTS > 1
+          thrown=SKIN_SHADOW(vDirectionalShadowCoord[0]);
+        #else
+          thrown=saturate(directLight.color.r*RECIPROCAL_PI/max(sun.r,1.e-5));
+        #endif
+      }
     #endif
-    vec3 sun=directionalLights[0].color*open*RECIPROCAL_PI;
-    vec3 w=vec3(.34,.115,.07)*soft;
-    vec3 around=max(vec3(0.),(nl+w)/((1.+w)*(1.+w)));
-    vec3 lit=around*sun-max(0.,nl)*directLight.color*RECIPROCAL_PI;
-    outgoingLight+=diffuseColor.rgb*max(lit,vec3(0.));
-    float behind=pow(max(0.,dot(geometryViewDir,-normalize(L+.35*normal))),3.);
-    outgoingLight+=sun*vec3(.62,.12,.045)*thin*(.35*behind+.3*max(0.,-nl));
+    // Only surfaces that turn away from the sun shade themselves. A nose or
+    // the peak of a cap still throws its shadow on a cheek that faces it.
+    float shade=mix(thrown,open,1.-smoothstep(.06,.3,broad));
+    vec3 bleed=vec3(pow(shade,.84),pow(shade,.96),shade);
+    vec3 w=vec3(.15,.072,.05)*soft,turn=mix(vec3(nl),vec3(broad),vec3(.85,.5,.25));
+    vec3 around=max(vec3(0.),(turn+w)/((1.+w)*(1.+w)));
+    outgoingLight+=diffuseColor.rgb*sun*max(around*bleed-max(0.,nl)*thrown,vec3(0.));
+    float behind=pow(max(0.,dot(geometryViewDir,-normalize(L+.35*calm))),3.);
+    outgoingLight+=sun*open*vec3(.5,.115,.045)*thin*(.3*behind+.17*max(0.,-broad));
   }
   #endif
 `
@@ -121,7 +131,7 @@ export function surface(material,id,pattern,finish='',functions='',relief=''){
         #endif`)
     shader.fragmentShader=varyings+detail+functions+'\n'+shader.fragmentShader
       .replace('#include <color_fragment>','#include <color_fragment>\n'+pattern)
-      .replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\n'+relief)
+      .replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\nvec3 calm=normal;\n'+relief)
       .replace('#include <opaque_fragment>',finish+'\n#include <opaque_fragment>')
   }
   return material

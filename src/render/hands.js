@@ -4,52 +4,103 @@ import {mesh} from './common.js'
 import {panel,surface,thread,flesh} from './needlework.js'
 import {material as scanned} from './materials.js'
 import {fair} from './portrait.js'
+import {chain,ellipsoid,handField,join,settle} from './handField.js'
 
 const V=(...a)=>new T.Vector3(...a)
 const {sin,cos,PI}=Math
 const up=V(0,1,0)
 const fade=(t,a,b)=>T.MathUtils.smoothstep(t,a,b)
-const curve=x=>Math.sign(x)*Math.abs(x)**.79
+
+// Average the normals where a tube closes on itself.
+function close(geo,cols){
+  const {normal}=geo.attributes,n=V(),m=V()
+  for(let i=0;i<normal.count;i+=cols+1){
+    n.fromBufferAttribute(normal,i).add(m.fromBufferAttribute(normal,i+cols)).normalize()
+    normal.setXYZ(i,n.x,n.y,n.z)
+    normal.setXYZ(i+cols,n.x,n.y,n.z)
+  }
+  return geo
+}
 
 // These small patterns use millimetres. The palm is broad through the
 // knuckles and rounded at the wrist. The centre of the grip stays hollow.
-function pad(x,y,z,rx,ry,rz){
-  return panel(22,14,(u,v)=>{
-    const a=2*PI*u,b=(v-.5)*PI
-    const width=curve(cos(b))
-    const depth=curve(cos(a))
-    const tone=.93+.07*width
-    return [.001*(x+rx*width*curve(sin(a))),.001*(y+ry*curve(sin(b))),
-      .001*(z+rz*width*depth),tone]
-  })
+// Every part comes with its field, so that the skin can run over the joints.
+// Rows and columns keep even angles, or the back of the hand, where the skin
+// has the most to follow, would get the longest faces.
+function pad(x,y,z,rx,ry,rz,cols=40,rows=28){
+  const power=2/.79
+  const geo=close(panel(cols,rows,(u,v)=>{
+    const a=2*PI*u,rise=sin((v-.5)*PI)
+    const width=Math.max(0,1-Math.abs(rise)**power)**(1/power)
+    const reach=width/(Math.abs(sin(a))**power+Math.abs(cos(a))**power)**(1/power)
+    return [.001*(x+rx*reach*sin(a)),.001*(y+ry*rise),.001*(z+rz*reach*cos(a)),1]
+  }),cols)
+  return {geo,field:ellipsoid(x,y,z,rx,ry,rz)}
 }
 
 // Sweep a taper around each joint chain. Use transported frames so the
 // pads and flexion creases follow the bend around the handle.
 function digit(knots,radius,side=0){
   const path=new T.CatmullRomCurve3(knots.map(p=>V(...p)))
-  const count=22,points=path.getSpacedPoints(count)
+  // The last rings close the fingertip in even steps of its curve.
+  const count=22,sides=16
+  const along=Array.from({length:count+1},(_,j)=>j<17?j/16*.86:.86+.14*sin((j-16)/6*PI/2))
+  const points=along.map(t=>path.getPointAt(t))
+  const middle=points.reduce((sum,p)=>sum.add(p),V()).multiplyScalar(1/points.length)
   // A common frame for all curl poses prevents a fingertip rotating
   // inside out while releasing the grip.
-  const normals=[],binormals=[]
+  const normals=[],binormals=[],pulps=[],radii=[]
   for(let j=0;j<=count;j++){
-    const tangent=path.getTangentAt(j/count)
+    const tangent=path.getTangentAt(along[j])
     const seed=normals.at(-1)??up
     const binormal=V().crossVectors(tangent,seed).normalize()
     normals.push(V().crossVectors(binormal,tangent))
     binormals.push(binormal)
+    pulps.push(middle.clone().sub(points[j]).projectOnPlane(tangent).normalize())
+    const v=along[j],tip=Math.max(0,(v-.86)/.14)
+    // Its root lies inside the palm and must not push through the back.
+    const root=.6+.4*fade(v,0,.17)
+    radii.push(root*radius*(1.06-.27*v+.041*cos(6.1*PI*v-.47))*Math.sqrt(Math.max(0,1-tip*tip)))
   }
-  const geo=panel(12,count,(u,v)=>{
-    const i=Math.round(v*count),a=u*2*PI
+  const radial=V()
+  const geo=close(panel(sides,count,(u,w)=>{
+    const j=Math.round(w*count),v=along[j],a=u*2*PI
     const knuckle=cos(6.1*PI*v-.47)
-    const tip=Math.max(0,(v-.86)/.14)
-    const r=radius*(1.06-.27*v+.041*knuckle)*Math.sqrt(Math.max(0,1-tip*tip))
-    const p=points[i].clone().addScaledVector(normals[i],r*cos(a))
-      .addScaledVector(binormals[i],r*sin(a)).multiplyScalar(.001)
+    radial.copy(normals[j]).multiplyScalar(cos(a)).addScaledVector(binormals[j],sin(a))
+    // Joints stand out along the back. The pulp fills out between them.
+    const inside=radial.dot(pulps[j]),edge=fade(v,.12,.3)*(1-fade(v,.9,1))
+    const r=radii[j]*(1+edge*(inside>0?-.035*inside*knuckle:-.05*inside*(knuckle-.2)))
+    const p=radial.clone().multiplyScalar(r).add(points[j]).multiplyScalar(.001)
     const flex=1-.12*fade(knuckle,.58,1)*fade(v,.13,.3)
-    return [p.x,p.y,p.z,flex*(.86+.14*fade(v,.02,.21))]
+    return [p.x,p.y,p.z,flex]
+  }),sides)
+  const {uv}=geo.attributes
+  for(let i=0;i<uv.count;i++)uv.setY(i,along[Math.floor(i/(sides+1))])
+  return {geo:tile(geo,side>0?1:side<0?2:4),field:chain(points.map(p=>p.toArray()),radii,along)}
+}
+
+// Join the parts of one hand under a single skin.
+function skinned({pads,fingers,thumb,bones=[]},clear=0){
+  const field=handField({
+    body:[...pads.map((part,i)=>({field:part.field,soft:i?13:0})),...bones],
+    fingers:fingers.map(part=>part.field),thumb:thumb.field
   })
-  return tile(geo,side>0?1:side<0?2:4)
+  const parts=[...pads,...fingers,thumb].map(part=>settle(part.geo,part.field,field,clear))
+  return {shape:mergeGeometries(parts),field}
+}
+
+// The heads of the metacarpals and the tendons that run to them lift the
+// skin on the back of the hand.
+function backbone([x,y,z,rx,ry,rz],side){
+  const bones=[],top=(a,b)=>x+rx*Math.max(0,1-Math.abs(a/ry)**2.53-Math.abs(b/rz)**2.53)**.395
+  for(const at of [-28,-9.5,9.5,28]){
+    const line=[-19,-8,4,15].map((b,i)=>{
+      const a=at*[1,.86,.7,.52][i]
+      return [top(a,b)-[9.7,5,4.7,4.8][i],(y+a)*side,(z+b)*side]
+    })
+    bones.push({field:chain(line,[10.2,4.4,3.9,3.2]),soft:4.5})
+  }
+  return bones
 }
 
 // Separate UV tiles for palm, lead and trail digits, cuff and the ball
@@ -59,6 +110,12 @@ function tile(geo,id){
   for(let i=0;i<uv.count;i++)uv.setX(i,uv.getX(i)+2*id)
   return geo
 }
+
+// The ball of the thumb in the same stages of the grip.
+const thenar=[
+  [21,5,15,17,29,18],[14,7,15,17,28,23],[1,11,16,16,25,29],[-8,14,16,16,24,32],
+  [19,5,12,17,29,17],[19,5,23,17,29,18]
+]
 
 function metacarpals(stage){
   return [
@@ -71,15 +128,12 @@ function metacarpals(stage){
 // tighter around the narrow steel. The bare thumb and fingertips
 // open a channel for the shaft before the arm draws away.
 function grip(side,stage=0){
-  if(stage===4&&side<0)stage=5
   const release=stage>=4?0:stage
   const finger=p=>[p[0],p[1]*side,p[2]*side]
   const palm=metacarpals(stage)
-  const thumb=[
-    [21,5,15,17,29,18],[14,7,15,17,28,23],[1,11,16,16,25,29],[-8,14,16,16,24,32],
-    [19,5,12,17,29,17],[19,5,23,17,29,18]
-  ][stage]
-  const parts=[palm,thumb].map(([x,y,z,...size])=>pad(...finger([x,y,z]),...size))
+  const thumb=thenar[stage]
+  const pads=[palm,thumb].map(([x,y,z,...size],i)=>pad(...finger([x,y,z]),...size,...(i?[24,16]:[])))
+  const fingers=[]
   for(let i=0;i<4;i++){
     const y=-29+i*19,length=[.81,.99,1.04,.96][i]
     const span=length*77
@@ -98,7 +152,7 @@ function grip(side,stage=0){
         [-10,y+3,11*length],[0,y+4,16*length],[10*length,y+4,17*length]],
       [[22,y,-9],[13,y,-23],[2,y,-28],[-15,y,-33],[-24,y,-35],[-37,y,-38],[-46,y,-41]]
     ][stage]
-    parts.push(digit(path.map(finger),i?10.2-release*.18:9.1-release*.16,side))
+    fingers.push(digit(path.map(finger),i?10.2-release*.18:9.1-release*.16,side))
   }
   const path=[
     [[27,-10,16],[21,4,25],[10,20,29],[-2,33,24],[-11,39,15]],
@@ -108,8 +162,8 @@ function grip(side,stage=0){
     [[26,-10,15],[19,0,24],[7,12,27],[-6,23,24],[-14,29,16],[-15,31,7]],
     [[27,-10,17],[20,8,33],[10,21,40],[-7,30,38],[-21,34,33]]
   ][stage]
-  parts.push(digit(path.map(finger),12.8-release*.25,side))
-  const shape=mergeGeometries(parts)
+  const tip=digit(path.map(finger),12.8-release*.25,side)
+  const {shape,field}=skinned({pads,fingers,thumb:tip,bones:backbone(palm,side)},stage?14:13.3)
   if(!stage){
     // Compress the pads around the rubber. Keep the tighter steel
     // grip and open-hand morphs independent of the rubber diameter.
@@ -119,22 +173,32 @@ function grip(side,stage=0){
       const r=Math.hypot(x,z)
       if(r<.0133&&r>0)position.setXYZ(i,.0133*x/r,position.getY(i),.0133*z/r)
     }
-    shape.computeVertexNormals()
   }
-  return shape
+  return {shape,field}
+}
+
+// Several figures wear the same hands. Keep each grip once it is built.
+const grips=new Map()
+function held(side,stage=0){
+  if(stage===4&&side<0)stage=5
+  const key=side*10+side*stage
+  if(!grips.has(key))grips.set(key,grip(side,stage))
+  return grips.get(key)
 }
 
 // The bare left hand cradles the retrieved ball between thumb and middle
 // finger, with the index finger extended towards the gallery.
 function carryBall(){
-  const shape=mergeGeometries([
-    pad(2,-10,0,35,37,22),
+  const palm=pad(2,-10,0,35,37,22)
+  const [first,...rest]=[
     digit([[24,0,6],[32,27,8],[31,56,22],[19,73,41],[7,76,50]],10),
     digit([[10,2,6],[25,15,19],[24,24,43],[15,23,59],[-5,15,61]],10.5),
     digit([[-7,-4,4],[-6,8,29],[-10,10,49],[-18,-2,55],[-23,-13,50]],9.9),
     digit([[-24,-10,4],[-25,-1,20],[-26,-1,38],[-28,-13,45],[-27,-24,39]],8.5),
     digit([[-16,0,-5],[-33,10,2],[-39,25,13],[-34,43,26],[-22,48,37]],12.1)
-  ])
+  ]
+  const thumb=rest.pop()
+  const {shape}=skinned({pads:[palm],fingers:[first,...rest],thumb})
   // In the walking shot the ball rolls into the crook of the thumb.
   // Flatten the soft pads at both contact points on the same hand.
   const {position}=shape.attributes,p=V()
@@ -146,21 +210,24 @@ function carryBall(){
       position.setXYZ(i,p.x,p.y,p.z)
     }
   }
-  shape.computeVertexNormals()
   return shape
 }
 
-// Place the closure on the back of the glove. Use the reciprocal power
-// of the palm cross-section so all four corners follow the leather.
+// Place the closure on the back of the glove. Start from the reciprocal
+// power of the palm cross-section, then lay all of it on the knit skin.
 function closure(stage=0){
-  const [px,py,pz,rx,ry,rz]=metacarpals(stage)
-  const power=2/.79
+  const [px,py,pz,rx,ry,rz]=metacarpals(stage),{field}=held(1,stage)
+  const power=2/.79,touch=new Float64Array(5)
   return panel(20,16,(u,v)=>{
     const y=(v-.5)*46,z=(u-.5)*(42-3*(2*v-1)**4)
     const r=1-Math.abs(y/ry)**power-Math.abs(z/rz)**power
     const hem=Math.min(u,1-u,v,1-v)
     const rise=fade(hem,0,.099)
-    const x=px+rx*r**(1/power)+.25+.83*rise
+    let x=px+rx*r**(1/power)
+    for(let i=0;i<5;i++){
+      field(x,py+y,pz+z,touch)
+      x-=T.MathUtils.clamp((touch[0]-.35-.8*rise)/Math.max(.3,touch[1]),-4,4)
+    }
     return [x*.001,(py+y)*.001,(pz+z)*.001,.62+.38*rise]
   },true)
 }
@@ -171,7 +238,7 @@ function morphs(geo,pattern){
   return geo
 }
 
-const rings=16,sides=16
+const rings=26,sides=20
 const circle=Array.from({length:sides+1},(_,i)=>{
   const a=i/sides*PI*2
   return [sin(a),cos(a),cos(a*3+.54)]
@@ -179,17 +246,85 @@ const circle=Array.from({length:sides+1},(_,i)=>{
 
 function wrist(glove){
   const geo=panel(sides,rings,(_,v)=>[0,v,0])
-  const radius=[23.8,25.5,25.6,25.3,25,24.6,24.2,23.8,23.4,23.5,24.1,25,26.8,26.1,22.7,17.8,11.5]
+  // The first ring starts inside the forearm, so the skins cross where both
+  // have the same slope.
+  const profile=[25.1,25.6,25.9,25.7,25.4,24.8,24.3,23.8,23.4,23.5,24.1,25,26.4,25.4,22,17.8,13]
     .map((mm,i)=>.001*(mm+(glove&&i===8?3.2:glove&&(i===9||i===10)?2:0)))
-  geo.userData.radius=radius
+  geo.userData.radius=Array.from({length:rings+1},(_,j)=>{
+    const at=j/rings*(profile.length-1),i=Math.min(profile.length-2,Math.floor(at))
+    return T.MathUtils.lerp(profile[i],profile[i+1],at-i)
+  })
   for(const key of ['position','normal'])geo.attributes[key].setUsage(T.DynamicDrawUsage)
   return tile(geo,3)
+}
+
+// The wrist as a field of its own, in the frame of the palm. Every ring is an
+// ellipse, and a point belongs to the nearest place along the centre line.
+const near=new Float64Array(5),pulp=new Float64Array(5),tube=new Float64Array(5)
+const sleeve=Array.from({length:rings+1},()=>({hub:V(),a:V(),b:V(),ra:0,rb:0}))
+const hub=V(),aa=V(),bb=V(),edge=V()
+function around(p,j){
+  let best=Infinity,at=0,part=0
+  for(let i=Math.max(0,j-7);i<Math.min(rings,j+7);i++){
+    edge.copy(sleeve[i+1].hub).sub(sleeve[i].hub)
+    const x=p.x-sleeve[i].hub.x,y=p.y-sleeve[i].hub.y,z=p.z-sleeve[i].hub.z
+    const t=T.MathUtils.clamp((x*edge.x+y*edge.y+z*edge.z)/(edge.lengthSq()||1),0,1)
+    const d=(x-t*edge.x)**2+(y-t*edge.y)**2+(z-t*edge.z)**2
+    if(d<best){best=d;at=i;part=t}
+  }
+  const from=sleeve[at],to=sleeve[at+1]
+  hub.copy(from.hub).lerp(to.hub,part)
+  aa.copy(from.a).lerp(to.a,part).normalize()
+  bb.copy(from.b).lerp(to.b,part).normalize()
+  const ra=T.MathUtils.lerp(from.ra,to.ra,part),rb=T.MathUtils.lerp(from.rb,to.rb,part)
+  const x=p.x-hub.x,y=p.y-hub.y,z=p.z-hub.z
+  const u=(x*aa.x+y*aa.y+z*aa.z)/ra,v=(x*bb.x+y*bb.y+z*bb.z)/rb,l=Math.hypot(u,v)||1
+  const gu=u/l/ra,gv=v/l/rb,slope=Math.hypot(gu,gv)||1
+  tube[0]=(l-1)/slope
+  tube[1]=(aa.x*gu+bb.x*gv)/slope
+  tube[2]=(aa.y*gu+bb.y*gv)/slope
+  tube[3]=(aa.z*gu+bb.z*gv)/slope
+}
+
+// The skin of the wrist spreads over the heel of the hand and sinks in once
+// the two surfaces run parallel. What lies between them stays hidden.
+const point=V(),rest=V(),outward=V()
+function heel(surface,n,j,palm){
+  const p=point.copy(surface).sub(palm.origin).applyQuaternion(palm.inverse).multiplyScalar(1000)
+  palm.field(p.x,p.y,p.z,near)
+  const soft=17
+  if(near[0]>soft)return
+  rest.copy(p)
+  const out=outward.copy(n).applyQuaternion(palm.inverse)
+  const facing=out.x*near[1]+out.y*near[2]+out.z*near[3]
+  const {ra,rb}=sleeve[j],sunk=Math.max(0,-near[0])
+  const push=(sunk+Math.max(0,25-(ra+rb)/2)*fade(sunk,0,6))*fade(facing,-.5,-.1)
+  p.addScaledVector(out,push)
+  const goal=.8-5.5*fade(sunk,3,14)
+  function both(){
+    palm.field(p.x,p.y,p.z,near)
+    around(p,j)
+    join(tube,near,soft)
+  }
+  both()
+  for(let i=0;i<6;i++){
+    const slope=tube[1]**2+tube[2]**2+tube[3]**2,miss=goal-tube[0]
+    if(slope<.04||Math.abs(miss)<.02)break
+    const step=T.MathUtils.clamp(miss/slope,-5,5)
+    p.x+=step*tube[1];p.y+=step*tube[2];p.z+=step*tube[3]
+    both()
+  }
+  const hidden=(1-fade(facing,-.75,-.25))*fade(sunk,2,7)
+  p.lerp(rest,hidden)
+  surface.copy(p).multiplyScalar(.001).applyQuaternion(palm.turn).add(palm.origin)
+  p.set(tube[1],tube[2],tube[3]).applyQuaternion(palm.turn)
+  n.lerp(p,(1-hidden)*(1-fade(near[0],soft*.45,soft))).normalize()
 }
 
 // A small cubic transition fills the bend from the two arm bones into
 // the sculpted palm. Transport one frame down the centre line, so the
 // wrist turns smoothly even as the elbow crosses the line of the club.
-function bendWrist(part,start,arm,target,back,across,handle,hold,putter){
+function bendWrist(part,start,arm,target,back,across,handle,hold,putter,palm){
   const shaft=across.clone(),delta=V()
   // Include the rig's vertical scale and the flatter, wider paddle.
   const butt=putter?-.148:-.146,gripRadius=putter?.0185:.017
@@ -207,12 +342,20 @@ function bendWrist(part,start,arm,target,back,across,handle,hold,putter){
   const angle=back.dot(start.clone().sub(target))/Math.max(length,.001)
   b.lerp(middle,.17+.21*(1-fade(angle,.55,.84)))
   const d1=a.clone().sub(start),d2=b.clone().sub(a),d3=target.clone().sub(b)
-  const center=V(),tangent=V(),axis=V(),surface=V(),n=V()
+  const tangent=V(),axis=V(),surface=V(),n=V(),frames=[]
   for(let j=0;j<=rings;j++){
-    const v=j/rings,s=1-v
+    const v=j/rings,s=1-v,center=V()
     center.copy(start).multiplyScalar(s**3).addScaledVector(a,3*s*s*v)
       .addScaledVector(b,3*v*v*s).addScaledVector(target,v**3)
     tangent.copy(d1).multiplyScalar(3*s*s).addScaledVector(d2,6*s*v).addScaledVector(d3,3*v*v)
+    // Leave the forearm in a straight line and bend only past the joint of
+    // the two skins. A low sun shows a few degrees there as a step.
+    const straight=1-fade(v,.08,.34)
+    if(straight){
+      axis.copy(start).addScaledVector(d1,3*v)
+      center.lerp(axis,straight)
+      tangent.lerp(axis.copy(d1).multiplyScalar(3),straight)
+    }
     const speed=Math.max(.004,tangent.length())
     tangent.normalize()
     axis.crossVectors(tangent,across)
@@ -221,11 +364,25 @@ function bendWrist(part,start,arm,target,back,across,handle,hold,putter){
     across.crossVectors(axis,tangent).normalize()
     const spread=fade(v,.15,.83)
     const width=1+.18*spread,depth=1-.33*spread
-    const slope=(radius[Math.min(rings,j+1)]-radius[Math.max(0,j-1)])*rings/(2*speed)
+    // Where the forearm ends, its skin still narrows a little. Start with
+    // that slope, so light runs across the joint without a step.
+    const slope=T.MathUtils.lerp(-.1,(radius[Math.min(rings,j+1)]-radius[Math.max(0,j-1)])*rings/(2*speed),fade(v,.08,.4))
+    frames.push({center,tangent:tangent.clone(),axis:axis.clone(),across:across.clone(),spread,width,depth,slope})
+    const ring=sleeve[j]
+    ring.hub.copy(center).sub(palm.origin).applyQuaternion(palm.inverse).multiplyScalar(1000)
+    ring.a.copy(axis).applyQuaternion(palm.inverse)
+    ring.b.copy(across).applyQuaternion(palm.inverse)
+    ring.ra=radius[j]*depth*1000
+    ring.rb=radius[j]*width*1000
+  }
+  for(let j=0;j<=rings;j++){
+    const {center,tangent,axis,across,spread,width,depth,slope}=frames[j]
     for(let i=0;i<=sides;i++){
       const [x,z,ripple]=circle[i],index=j*(sides+1)+i
       const r=radius[j]+.00068*ripple*spread
       surface.copy(center).addScaledVector(axis,depth*r*x).addScaledVector(across,width*r*z)
+      n.copy(axis).multiplyScalar(x/depth).addScaledVector(across,z/width).addScaledVector(tangent,-slope).normalize()
+      if(j>rings*.3)heel(surface,n,j,palm)
       // The inner side of a bent wrist can brush the butt cap. Let
       // the skin yield against the rubber while both hands are seated.
       if(hold){
@@ -236,7 +393,6 @@ function bendWrist(part,start,arm,target,back,across,handle,hold,putter){
         if(d<limit*limit&&d>0)surface.addScaledVector(delta,hold*(limit/Math.sqrt(d)-1))
       }
       position.setXYZ(index,surface.x,surface.y,surface.z)
-      n.copy(axis).multiplyScalar(x/depth).addScaledVector(across,z/width).addScaledVector(tangent,-slope).normalize()
       normal.setXYZ(index,n.x,n.y,n.z)
     }
   }
@@ -248,10 +404,15 @@ export function handMaterial(caddie=false,glove=false,skinMap=null){
   const material=new T.MeshStandardMaterial({
     color:glove?0xc1c6c9:0x89583f,
     map:glove?null:skinMap,
-    roughness:glove?.68:.53,vertexColors:true,side:T.DoubleSide
+    roughness:glove?.68:.5,vertexColors:true,side:T.DoubleSide,
+    // Throw shadows like the closed skin of the arm, or the two would
+    // darken at different angles to the sun where they meet.
+    shadowSide:T.BackSide
   })
   const tags=`
-    float zone=floor(cut.x*.5);
+    // Parts start at even numbers and are one wide. Reach into the gap on
+    // either side, or rounding turns single pixels of an edge into another part.
+    float zone=floor(cut.x*.5+.25);
     vec2 handUV=cut-vec2(2.*zone,0.);
     float digit=step(.5,zone)*(1.-step(2.5,zone));
     float wrist=1.-step(.25,abs(zone-3.));
@@ -264,17 +425,18 @@ export function handMaterial(caddie=false,glove=false,skinMap=null){
     diffuseColor.rgb*=1.-.39*seam*wrist;
     vec2 tile=handUV*vec2(21.,15.);
     vec2 vent=fract(tile+.5)-.5;
-    float field=smoothstep(.13,.2,tile.y/15.)*(1.-smoothstep(.65,.71,tile.y/15.));
+    float field=smoothstep(.27,.33,tile.y/15.)*(1.-smoothstep(.65,.71,tile.y/15.));
     float visible=1.-smoothstep(.35,.98,length(fwidth(tile)));
     diffuseColor.rgb*=1.-.44*(1.-smoothstep(.05,.18,length(vent)))*field*visible*digit;
   `:`
     vec2 cell=floor(handUV*vec2(76.,120.));
     float grain=fract(52.9829189*fract(dot(cell,vec2(.06711,.00584))))-.5;
-    float warmth=.5+.5*sin(21.*cut.y+1.5*sin(cut.x*12.56));
+    // Blood shows in patches that ignore where one part ends.
+    float warmth=wrist>.5?.5:.5+.8*bumps(rest*48.).x;
     float closeup=1.-smoothstep(.04,.35,length(fwidth(cut)));
     diffuseColor.rgb*=1.+grain*.072*closeup+.069*warmth;
     float band=abs(fract(3.04*cut.y+.14+.026*sin(6.283*cut.x))-.5);
-    float flex=(1.-smoothstep(.01,.05,band))*digit*step(.19,cut.y);
+    float flex=(1.-smoothstep(.01,.05,band))*digit*smoothstep(.27,.36,cut.y);
     float nailAxis=zone<1.5?.25:.75;
     float nail=length((handUV-vec2(nailAxis,.824))/vec2(.103,.076));
     float plate=1.-smoothstep(.82,1.,nail);
@@ -287,17 +449,26 @@ export function handMaterial(caddie=false,glove=false,skinMap=null){
   `),glove?`
     float soft=arm,thin=0.;
   `+flesh:`
-    float soft=1.,thin=.25*digit;
+    float soft=1.,thin=.25*digit*smoothstep(.35,.75,cut.y);
     outgoingLight-=totalSpecular*.2;
   `+flesh,glove?'uniform sampler2D leather;\n':'',glove?`
     float near=(1.-smoothstep(.0011,.005,grainSize()))*(1.-arm);
     vec4 pores=swatch(leather,.075,lay);
     normal=bend(normal,faceDirection*pores.xyz*.42*near);
     diffuseColor.rgb*=1.+.22*pores.w*near;
+    // Bare skin shows above the cuff.
+    float fine=arm*(1.-smoothstep(.0005,.003,grainSize()));
+    if(fine>0.){
+      vec4 skin=bumps(rest*1150.),lines=bumps(rest*vec3(340.,520.,340.));
+      normal=bend(normal,faceDirection*(skin.yzw*.095+lines.yzw*.06)*fine);
+      roughnessFactor+=.07*skin.x*fine;
+    }
+    roughnessFactor=mix(roughnessFactor,.5,arm);
   `:`
     float fine=1.-smoothstep(.0005,.003,grainSize());
-    vec4 pores=bumps(rest*900.),lines=bumps(rest*vec3(230.,610.,230.));
-    normal=bend(normal,faceDirection*(pores.yzw*.075+lines.yzw*.09)*fine);
+    vec4 pores=bumps(rest*1150.),lines=bumps(rest*vec3(340.,520.,340.));
+    normal=bend(normal,faceDirection*(pores.yzw*.095+lines.yzw*.06)*fine);
+    roughnessFactor+=.07*pores.x*fine;
     roughnessFactor=mix(roughnessFactor,.34,plate*digit*closeup);
   `)
   if(glove){
@@ -314,7 +485,10 @@ export function handMaterial(caddie=false,glove=false,skinMap=null){
     palm.onBeforeCompile=shader=>{
       compile(shader)
       shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
-        vec2 skinPatch=vec2(723.+17.*cos(6.283185*cut.x),835.+35.*cut.y)/1024.;
+        // Elsewhere the patch follows the place on the hand, so that parts
+        // that share a surface also share its tint.
+        vec2 onHand=cut.x<5.5||cut.x>7.5?vec2(17.*sin(71.*rest.x+40.*rest.z),17.5+17.5*sin(53.*rest.y+31.*rest.z)):vec2(17.*cos(6.283185*cut.x),35.*cut.y);
+        vec2 skinPatch=(vec2(723.,835.)+onHand)/1024.;
         diffuseColor.rgb=mix(diffuseColor.rgb,texture2D(map,skinPatch).rgb,.55);
       `)
     }
@@ -330,8 +504,8 @@ export class Hand {
     this.bone=bone
     this.closed=new T.Group()
     bone.add(this.closed)
-    const wrapped=grip(side)
-    if(!caddie)morphs(wrapped,i=>grip(side,i))
+    const wrapped=held(side).shape.clone()
+    if(!caddie)morphs(wrapped,i=>held(side,i).shape)
     this.palm=mesh(this.closed,wrapped,skin)
     this.wrist=new T.Group()
     root.add(this.wrist)
@@ -455,13 +629,49 @@ export class Hand {
     const start=end.clone().addScaledVector(arm,-.047)
     const target=palm.clone()
     const q=quaternion.clone().multiply(this.closed.quaternion)
-    const back=V(1-open,0,this.left?open:-open).normalize().applyQuaternion(q)
+    // The forearm meets a closed fist on the back of its heel, at a slant.
+    const origin=this.closed.position.clone().applyQuaternion(quaternion).add(palm)
+    const lean=start.clone().sub(origin).applyQuaternion(q.clone().invert()).normalize()
+    const back=V(1,0,0).lerp(lean,.5).multiplyScalar(1-open).add(V(0,0,this.left?open:-open)).normalize().applyQuaternion(q)
     if(twist)back.applyAxisAngle(up.clone().applyQuaternion(quaternion),-twist)
     const across=up.clone().applyQuaternion(q)
     if(this.closed.visible){
       target.add(V((.018+.009*hold)*(1-open),0,0).applyQuaternion(q))
       target.add(this.closed.position.clone().applyQuaternion(quaternion))
     }else back.copy(start).sub(target).normalize()
-    bendWrist(bare?this.bareWrist:this.band,start,arm,target,back,across,handle,hold*(1-open),putter)
+    const turn=this.closed.visible?q:quaternion
+    const shape=[2,-10,0,35,37,22]
+    if(this.closed.visible){
+      const weights=flex?[0,0,0,0].map((_,i)=>flex[i]):[0,0,0,0],side=this.left?1:-1
+      const base=1-weights.reduce((sum,w)=>sum+w,0)
+      const last=this.left?4:5
+      metacarpals(0).forEach((value,i)=>{
+        shape[i]=value*base
+        weights.forEach((w,k)=>{shape[i]+=w*metacarpals(k===3?last:k+1)[i]})
+        if(i===1||i===2)shape[i]*=side
+      })
+    }
+    // Lay the wrist over the ball of the thumb as well as the palm.
+    const palmField=ellipsoid(...shape),ball=[0,0,0,0,0,0]
+    let field=palmField
+    if(this.closed.visible){
+      const weights=flex??[0,0,0,0],side=this.left?1:-1
+      let base=1
+      for(let k=0;k<4;k++)base-=weights[k]
+      const last=this.left?4:5
+      for(let i=0;i<6;i++){
+        ball[i]=thenar[0][i]*base
+        for(let k=0;k<4;k++)ball[i]+=weights[k]*thenar[k===3?last:k+1][i]
+        if(i===1||i===2)ball[i]*=side
+      }
+      const mound=ellipsoid(...ball)
+      field=(x,y,z,out)=>{
+        palmField(x,y,z,out)
+        mound(x,y,z,pulp)
+        join(out,pulp,13)
+      }
+    }
+    const heelOf={origin:this.closed.visible?origin:palm,turn,inverse:turn.clone().invert(),field}
+    bendWrist(bare?this.bareWrist:this.band,start,arm,target,back,across,handle,hold*(1-open),putter,heelOf)
   }
 }

@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
-import {mesh,box} from './common.js'
+import {mesh} from './common.js'
 import {panel,surface,thread,fuzz,hide,woven} from './needlework.js'
 import {layered,material as scanned} from './materials.js'
 import {drapeCode} from './drape.js'
@@ -204,7 +204,7 @@ export function collar(torso,caddie){
     color:caddie?0x6c93ad:0x660708,roughness:.86,vertexColors:true,side:T.DoubleSide
   }),'golfer-collar',`
     float rib=cut.x*190.;
-    float seen=1.-smoothstep(.2,.7,fwidth(rib));
+    float seen=1.-smoothstep(.1,.32,fwidth(rib));
     diffuseColor.rgb*=1.-.13*seen*(.5+.5*cos(TAU*rib));
     diffuseColor.rgb*=1.-.2*exp(-pow((cut.y-.9)/.03,2.));
   `,'const float nap=.5;'+fuzz,'const float TAU=6.2831853;\n',`
@@ -217,37 +217,88 @@ export function collar(torso,caddie){
 function strap(leather){
   return hide(leather.clone(),'golfer-belt',{size:.11,finish:'outgoingLight-=totalSpecular*.45;',shade:`
     float edge=min(cut.y,1.-cut.y);
-    float stitch=(1.-smoothstep(.012,.03,abs(edge-.12)))*step(.35,fract(cut.x*190.));
+    float dash=fract(cut.x*270.);
+    float stitch=(1.-smoothstep(.01,.022,abs(edge-.1)))*smoothstep(.2,.3,dash)*(1.-smoothstep(.93,1.,dash));
+    diffuseColor.rgb*=1.-.3*(1.-smoothstep(.015,.05,abs(edge-.1)));
     diffuseColor.rgb*=1.-.4*(1.-smoothstep(.0,.07,edge));
     diffuseColor.rgb+=.035*stitch;
   `})
 }
 
+// How far the trousers and the shirt reach from the middle of the waist at
+// belt height, every 15 degrees from the front to the back, in millimetres.
+// This is the most of any recorded swing, plus a few for the leather.
+const girth=[122,125,134,149.5,161.5,167.5,168,165,160,151,137.5,125.5,119]
+function waist(a){
+  const x=Math.abs(Math.atan2(Math.sin(a),Math.cos(a)))*12/Math.PI,i=Math.min(11,Math.floor(x)),t=x-i
+  const at=k=>girth[k<0?-k:k>12?24-k:k]
+  const [p,q,r,s]=[at(i-1),at(i),at(i+1),at(i+2)]
+  return .0005*(2*q+t*(r-p+t*(2*p-5*q+4*r-s+t*(3*q-p-3*r+s))))
+}
+
+const rounded=(w,h,r)=>path=>{
+  path.moveTo(-w+r,-h)
+  path.lineTo(w-r,-h);path.quadraticCurveTo(w,-h,w,-h+r)
+  path.lineTo(w,h-r);path.quadraticCurveTo(w,h,w-r,h)
+  path.lineTo(-w+r,h);path.quadraticCurveTo(-w,h,-w,h-r)
+  path.lineTo(-w,-h+r);path.quadraticCurveTo(-w,-h,-w+r,-h)
+  return path
+}
+
 export function waistband(pelvis,leather,trim,slacks){
   // The loops have no recording of their own to wear.
   slacks=woven(new T.MeshStandardMaterial({color:slacks.color,roughness:.8,side:T.DoubleSide}),'belt-loops',{size:.19,nap:.3})
-  const signed=a=>Math.sign(a)*Math.abs(a)**.834
   function edge(a,h,extra=0){
-    return [(.173-.004*h+extra)*signed(Math.sin(a)),.045+.045*h,
-      .019+(.122-.002*h+extra)*signed(Math.cos(a))]
+    const r=waist(a)-.003*h+extra
+    return [r*Math.sin(a),.045+.045*h,.019+r*Math.cos(a)]
   }
-  const belt=panel(80,4,(u,v)=>edge(2*Math.PI*u,v,.0016*Math.sin(Math.PI*v)))
-  const top=panel(80,1,(u,v)=>edge(2*Math.PI*u,1,-.005*v))
-  const bottom=panel(80,1,(u,v)=>edge(2*Math.PI*u,0,-.019*v),true)
-  mesh(pelvis,mergeGeometries([belt,top,bottom]),strap(leather))
+  const belt=panel(96,4,(u,v)=>edge(2*Math.PI*u,v,.0012*Math.sin(Math.PI*v)))
+  const top=panel(96,1,(u,v)=>edge(2*Math.PI*u,1,-.005*v))
+  const bottom=panel(96,1,(u,v)=>edge(2*Math.PI*u,0,-.019*v),true)
+  // The free end runs through the buckle and under a keeper to a round tip.
+  const from=.16,to=.86
+  const tail=(u,v,lift)=>{
+    const a=from+(to-from)*u,left=(1-u)*(to-from)*142
+    const taper=left<19?Math.sqrt(Math.max(0,1-(1-left/19)**2)):1
+    return edge(a,.5+(.955*(v-.5))*taper,lift+.0012*Math.sin(Math.PI*v))
+  }
+  const along=geo=>{
+    // Keep the stitches the same length as on the belt itself.
+    const uv=geo.attributes.uv
+    for(let i=0;i<uv.count;i++)uv.setX(i,(from+(to-from)*uv.getX(i))/(2*Math.PI))
+    return geo
+  }
+  const tongue=along(panel(48,6,(u,v)=>tail(u,v,.0027)))
+  const rim=[0,1].map(side=>along(panel(48,1,(u,v)=>tail(u,side,.0027*(side?1-v:v)))))
+  const keeper=panel(8,14,(u,v)=>{
+    const t=2*v-1
+    return edge(.41+(u-.5)*.075,.5+.545*t,.0052-.0085*t**10+.0006*Math.sin(Math.PI*u))
+  })
+  keeper.attributes.uv.array.fill(.5)
+  mesh(pelvis,mergeGeometries([belt,top,bottom,tongue,...rim,keeper]),strap(leather))
   // The waistband of the trousers fills the space between belt and shirt.
-  const loops=[panel(80,2,(u,v)=>{
+  const loops=[panel(96,2,(u,v)=>{
     const [x,y,z]=edge(2*Math.PI*u,1,-.004-.024*v)
     return [x,y-.0035-.004*v,z]
   })]
-  for(const a of [-2.37,-1.32,-.614,.614,1.32,2.37]){
-    loops.push(panel(5,12,(u,v)=>{
-      const fold=.0049+.0015*Math.sin(Math.PI*v)-.033*(2*v-1)**8
-      return edge(a+(u-.5)*.117,1.29*v-.135,fold)
+  for(const a of [-2.37,-1.32,-.614,.98,1.62,2.37]){
+    // Doubled cloth with a visible edge, sewn down above and below.
+    loops.push(panel(9,18,(u,v)=>{
+      const t=2*v-1,side=Math.min(1,Math.min(u,1-u)*9)
+      const fold=.0001+.0021*side+.0008*Math.sin(Math.PI*v)+(a>.9&&a<1?.0004:0)-.017*Math.abs(t)**14
+      return edge(a+(u-.5)*(.0115/waist(a)),1.27*v-.135,fold)
     }))
   }
   mesh(pelvis,mergeGeometries(loops),slacks)
-  box(pelvis,trim,0,.067,.144,.062,.039,.008)
-  box(pelvis,leather,-.002,.067,.149,.048,.027,.004)
-  box(pelvis,trim,-.011,.067,.152,.035,.004,.003)
+  // A cast frame with softened edges. The prong rests on its far bar.
+  const shape=rounded(.0305,.0265,.0065)(new T.Shape())
+  shape.holes.push(rounded(.0235,.0195,.0035)(new T.Path()))
+  const frame=new T.ExtrudeGeometry(shape,{depth:.0022,bevelThickness:.0011,bevelSize:.0011,bevelOffset:-.0011,bevelSegments:4,curveSegments:6})
+  frame.translate(0,.0675,.1435)
+  const prong=new T.TubeGeometry(new T.CatmullRomCurve3([
+    new T.Vector3(-.0262,.0675,.1478),new T.Vector3(-.021,.0675,.1492),
+    new T.Vector3(0,.0675,.1474),new T.Vector3(.02,.0675,.1472),new T.Vector3(.0296,.0675,.1482)
+  ]),20,.0019,8).toNonIndexed()
+  const cap=new T.SphereGeometry(.0019,8,6).toNonIndexed().translate(.0296,.0675,.1482)
+  mesh(pelvis,mergeGeometries([frame,prong,cap]),trim)
 }

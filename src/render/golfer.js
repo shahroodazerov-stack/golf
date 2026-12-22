@@ -79,6 +79,16 @@ function trimSkin(geo,rig){
     const hand=rig.names.indexOf('hand'+side),arm=rig.names.indexOf('lower'+side)
     const end=V(...rig.pivots[hand])
     const axis=end.clone().sub(V(...rig.pivots[arm])).normalize()
+    // Round the last of the forearm, where the skin of the wrist takes over.
+    for(let i=0;i<position.count;i++){
+      const p=V().fromBufferAttribute(position,i).sub(end),depth=p.dot(axis)
+      if(depth>-.05||depth<-.1)continue
+      const out=p.clone().addScaledVector(axis,-depth),r=out.length()
+      if(r>.05||r<.01)continue
+      out.multiplyScalar(T.MathUtils.lerp(1,(.0255+.02*Math.max(0,-.055-depth))/r,T.MathUtils.smoothstep(depth,-.1,-.062)))
+      p.copy(end).addScaledVector(axis,depth).add(out)
+      position.setXYZ(i,p.x,p.y,p.z)
+    }
     for(let i=0;i<position.count;i++){
       let wrist=false
       for(let j=0;j<4;j++)if(skinIndex.getComponent(i,j)===hand){
@@ -119,7 +129,7 @@ export function buildPlayer(rig,data,skinMap,drape=null,shapes=null){
         const y=position.getY(i)
         if(name==='polo'?y>1.158:y<.987)continue
         const t=name==='polo'?T.MathUtils.smoothstep(y,1.06,1.158):1-T.MathUtils.smoothstep(y,.987,1.041)
-        const taper=name==='polo'?.78+.22*T.MathUtils.smoothstep(y,1.008,1.094):1-.09*T.MathUtils.smoothstep(y,1.038,1.081)
+        const taper=name==='polo'?.78+.22*T.MathUtils.smoothstep(y,1.008,1.08):1-.09*T.MathUtils.smoothstep(y,1.038,1.081)
         position.setX(i,position.getX(i)*taper)
         position.setZ(i,.024+(position.getZ(i)-.024)*taper)
         if(name==='pants')position.setY(i,Math.min(y,1.061))
@@ -155,7 +165,7 @@ export function buildPlayer(rig,data,skinMap,drape=null,shapes=null){
         for(let i=0;i<position.count;i++){
           v.fromBufferAttribute(position,i).sub(end)
           if(v.lengthSq()>.06**2||Math.abs(v.dot(axis)+.036)>.000001)continue
-          v.projectOnPlane(axis).normalize().addScaledVector(axis,.035).normalize()
+          v.projectOnPlane(axis).normalize().addScaledVector(axis,.1).normalize()
           normal.setXYZ(i,v.x,v.y,v.z)
         }
       }

@@ -66,27 +66,49 @@ export function facialTargets(geo){
   }
 }
 
+// Where one tooth ends and the next begins, from the middle to the corner.
+const teeth=[0,.233,.411,.616,.808,1.001]
+
 export class Expression {
   constructor(head,skin){
     this.skin=skin
     this.eyes=eyes(head)
-    const inside=panel(24,5,(u,v)=>{
-      const x=u*2-1
+    // The lining bends forward at both sides and ends just behind the
+    // cheeks. Without it, a view from the side would look past the teeth
+    // and out through the far cheek.
+    const inside=panel(40,6,(u,v)=>{
+      const t=(u*2-1)*1.4,x=T.MathUtils.clamp(t,-1,1)
+      const wall=Math.max(0,(Math.abs(t)-1)/.4)
       const tongue=bell((v-.215)/.125)*(1-x*x)
-      return [.036*x,-.067+.048*v,.098-.014*x*x-.008*(1-fade(v,.11,.48)),.32+1.1*tongue,.41+.49*tongue,.45+.58*tongue]
+      const z=.092-.026*x*x-.006*(1-fade(v,.11,.48))
+      const shade=1-.45*wall
+      return [.036*x-.0012*Math.sign(x)*wall*wall,-.067+.048*v,
+        T.MathUtils.lerp(z,.083+.012*fade(v,.05,.6),wall),
+        (.32+1.1*tongue)*shade,(.41+.49*tongue)*shade,(.45+.58*tongue)*shade]
     })
-    mesh(head,inside,new T.MeshStandardMaterial({color:0x321315,roughness:.98,vertexColors:true}))
-    // A shallow arch with a scalloped cutting edge. The enamel darkens
-    // towards the corners, where the lips shield it from direct light.
-    const arch=panel(72,5,(u,v)=>{
-      const x=u*2-1
-      const gap=.5+.5*Math.cos(x*6*Math.PI)
-      const tone=(1-.47*x*x)*(1-.24*gap**7)*(.97-.41*v*v)
-      return [.021*x,-.04+.012*v+.0025*x*x+.00062*gap,
-        .104-.009*x*x-.00048*gap,tone]
+    this.lining=mesh(head,inside,new T.MeshStandardMaterial({color:0x321315,roughness:.98,vertexColors:true}))
+    // The upper teeth from the middle out: a broad incisor, a small one, a
+    // pointed canine and two premolars. The enamel darkens towards the
+    // corners, where the lips shield it from direct light. The arch runs
+    // back past the corners of the mouth, so that no angle finds its end.
+    const arch=panel(180,8,(u,v)=>{
+      const x=u*2-1,bow=Math.sin(1.32*x)/Math.sin(1.32),far=Math.abs(x)
+      let tooth=0
+      while(tooth<4&&far>teeth[tooth+1])tooth++
+      const at=(far-teeth[tooth])/(teeth[tooth+1]-teeth[tooth])
+      const width=(teeth[tooth+1]-teeth[tooth])*36.5
+      const gap=Math.exp(-((Math.min(at,1-at)*width/.42)**2))
+      const round=(2*at-1)**4
+      const edge=[0,.0007,.0001,.0007,.001][tooth]+(tooth===2?.0009*Math.abs(2*at-1):.0005*round)
+      const tone=(1-.5*x*x)*(1-.5*gap)*[1,.98,.93,.92,.88][tooth]
+      const warm=[0,.01,.05,.04,.05][tooth]
+      const gum=fade(v,.72+.12*round,.84+.04*round)
+      return [.0287*bow,-.04+.0125*v+.0022*x*x+edge*(1-v),
+        .1042-.0235*bow*bow-.0011*gap-.0006*round-.0012*v*v,
+        tone*(1-.16*v)*(1-.25*gum),tone*(1-warm-.2*v)*(1-.72*gum),tone*(1-2*warm-.3*v)*(1-.7*gum)]
     })
     this.teeth=mesh(head,arch,new T.MeshStandardMaterial({
-      color:0xc0b299,roughness:.64,vertexColors:true
+      color:0xddccb6,roughness:.3,vertexColors:true
     }))
   }
   set(pose){
