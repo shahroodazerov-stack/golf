@@ -73,14 +73,15 @@ const turning=/* glsl */`
 
 const leafLight=/* glsl */`
   // Leaves pass a third of the light that they do not reflect. Against the
-  // sun the edge of a crown glows yellow-green.
-  vec3 leafRadiance(vec3 albedo,vec3 n,vec3 toEye,vec3 toSun,vec3 beam,float open){
+  // sun the edge of a crown glows yellow-green. Needles are too thick for
+  // that. For a broad leaf, sheer is 1.
+  vec3 leafRadiance(vec3 albedo,vec3 n,vec3 toEye,vec3 toSun,vec3 beam,float open,float sheer){
     float face=dot(n,toSun);
     float through=pow(max(0.,-dot(toEye,toSun)),5.);
     vec3 leaf=albedo*(.12+.88*max(face,0.));
     // Bark is redder than it is green, and opaque.
     float leafy=smoothstep(.98,1.2,albedo.g/max(albedo.r,1e-4));
-    vec3 glow=leafy*albedo*vec3(1.62,1.38,.52)*(.24*max(-face,0.)+1.15*through*open);
+    vec3 glow=sheer*leafy*albedo*vec3(1.62,1.38,.52)*(.24*max(-face,0.)+1.15*through*open);
     vec3 gloss=vec3(.012)*pow(max(0.,dot(normalize(toEye+toSun),n)),9.);
     return beam*open*(leaf+glow+gloss)*RECIPROCAL_PI;
   }
@@ -107,8 +108,10 @@ function foliage(uniforms,{vertex,fragment,key}){
         vec3 inward=unturned(toSun,leafYaw,leafSide);
         float open=clamp(sky.x+dot(sky.yzw,inward),.015,1.);
         open*=canopySun(leafWorld+toSun*leafReach,6.2831853*fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))));
-        reflectedLight.directDiffuse=leafRadiance(diffuseColor.rgb,leafNormal,toEye,toSun,directLight.color,open*crevice);
-        reflectedLight.indirectDiffuse*=clamp(.16+1.2*sky.x,0.,1.)*sqrt(crevice);
+        reflectedLight.directDiffuse=leafRadiance(diffuseColor.rgb,leafNormal,toEye,toSun,directLight.color,open*crevice,sheer);
+        // Inside a crown the light of the sky has come through other leaves and
+        // off sunlit grass. It has lost its blue.
+        reflectedLight.indirectDiffuse*=clamp(.16+1.2*sky.x,0.,1.)*sqrt(crevice)*mix(vec3(1.12,1.04,.68),vec3(1.03,1.,.9),clamp(1.4*sky.x,0.,1.));
       `)
   }
   return material
@@ -118,6 +121,11 @@ const clock={value:0},msaa={value:1}
 // Three of the scans have bark bleached by a tropical sun. Oak and cypress
 // on this coast are darker.
 const PALE=[4,5,6],SHADED=.54
+// The scan of one cypress is almost orange. Weathered wood is grey.
+export function weathered(bark){
+  const grey=.3*bark[0]+.6*bark[1]+.1*bark[2]
+  return bark.map((v,i)=>v+.72*(grey*[1.17,.99,.8][i]-v))
+}
 // In live play nothing grows between the lens and what it has to show: a
 // point in the world and the clearing around it. Zero leaves all in place.
 export const sightline={value:new T.Vector4()}
@@ -171,6 +179,8 @@ function pictures(){
     }
   `,body:/* glsl */`
     float leafYaw=vPlant.w,leafSide=sign(vBuild.z);
+    bool needles=abs(vBuild.z)<3.5;
+    float sheer=needles?.3:1.;
     float hash=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
     if(hash<vState.x)discard;
     float view=floor(vAt.z),part=vAt.z-view;
@@ -192,6 +202,8 @@ function pictures(){
     diffuseColor.rgb=mix(a.rgb*a.a,b.rgb*b.a,w)/max(.001,mix(a.a,b.a,w));
     diffuseColor.rgb*=vBuild.w*mix(vec3(.93,.99,1.07),vec3(1.1,1.02,.84),vState.y);
     float woody=1.-smoothstep(.95,1.1,diffuseColor.g/max(1e-4,diffuseColor.r));
+    // Weathered wood is grey. The scan of one cypress is almost orange.
+    diffuseColor.rgb=mix(diffuseColor.rgb,dot(diffuseColor.rgb,vec3(.3,.6,.1))*vec3(1.17,.99,.8),woody*.72);
     diffuseColor.rgb*=1.-woody*${(1-SHADED).toFixed(2)}*step(4.5,abs(vBuild.z))*step(abs(vBuild.z),7.5);
     vec4 shape=mix(texture2D(shapeMap,ua),texture2D(shapeMap,ub),w);
     vec4 sky=mix(texture2D(lightMap8,ua),texture2D(lightMap8,ub),w).argb;
@@ -276,6 +288,8 @@ function sprigs(){
     uniform float msaa;
   `,body:/* glsl */`
     float leafYaw=vPlant.w,leafSide=sign(vBuild.z);
+    bool needles=abs(vBuild.z)<3.5;
+    float sheer=needles?.3:1.;
     float hash=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
     if(hash>=vState.x)discard;
     vec2 many=vAt*vCell.z,cell=min(floor(many),vCell.z-1.),part=many-cell;
@@ -284,6 +298,9 @@ function sprigs(){
     float mirror=mod(cell.x+cell.y,2.)<.5?1.:-1.;
     part.x=.5+(part.x-.5)*mirror;
     vec2 scale=vCell.z*vec2(.248*mirror,.124),dx=dFdx(vAt)*scale,dy=dFdy(vAt)*scale;
+    // Averaged needles close up into a sheet. Keep them sharp and let the
+    // samples of a pixel do the averaging.
+    if(needles){dx*=.42;dy*=.42;}
     vec2 at=vec2((pick+.5+.992*(part.x-.5))*.25,1.-(vCell.y+.5-.992*(part.y-.5))*.125);
     vec4 leaf=textureGrad(leafMap,at,dx,dy);
     vec2 texels=(abs(dx)+abs(dy))*vec2(1024.,2048.);
@@ -298,6 +315,7 @@ function sprigs(){
     diffuseColor.a=clamp((cover-.44)/max(fwidth(cover),.02)+.5,0.,1.);
     if(diffuseColor.a<mix(.5,.06,msaa))discard;
     diffuseColor.rgb=leaf.rgb*vBuild.w*mix(vec3(.93,.99,1.07),vec3(1.1,1.02,.84),vState.y);
+    if(needles)diffuseColor.rgb*=vec3(.94,.84,.9);
     vec3 shape=textureGrad(shapeMap,at,dx,dy).xyz*2.-1.;
     shape.x*=mirror;
     vec3 leafWorld=cameraPosition-vViewPosition*mat3(viewMatrix);
@@ -318,7 +336,10 @@ function sprigs(){
 }
 
 function timber(bark){
-  const material=new T.MeshStandardMaterial({color:new T.Color(...bark),roughness:.93})
+  // Half of the trees are mirrored, which turns their triangles inside out.
+  // Draw both sides and let the depth test find the outer one. Its normal is
+  // right either way.
+  const material=new T.MeshStandardMaterial({color:new T.Color(...bark),roughness:.93,side:T.DoubleSide})
   material.customProgramCacheKey=()=>'tree-timber'
   material.onBeforeCompile=shader=>{
     Object.assign(shader.uniforms,{clock,bark:scan('bark')})
@@ -379,12 +400,25 @@ function timber(bark){
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.92,1.,.82)*(tone*1.15+.016),lichen);
         float damp=1.-smoothstep(.02,.55,vBark.y+.5*(patchy-.5)+.16*(rough-.5));
         diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.5,.56,.34),damp*.8);`)
+      .replace('#include <normal_fragment_begin>','float faceDirection=1.;vec3 normal=normalize(vNormal),nonPerturbedNormal=normal;')
       .replace('#include <normal_fragment_maps>',`
         vec3 bend=coarseSlope*3.1+wideSlope*2.+fineSlope*close*1.7;
         bend.x*=vTurn.z;
         bend=vec3(bend.x*vTurn.x+bend.z*vTurn.y,bend.y,bend.z*vTurn.x-bend.x*vTurn.y);
         bend=mat3(viewMatrix)*bend;
         normal=normalize(normal-(bend-normal*dot(bend,normal)));`)
+      .replace('#include <lights_fragment_end>',`
+        #include <lights_fragment_end>
+        // The crown hides most of the sky from its trunk. What arrives comes
+        // off sunlit grass and through leaves, and the cracks keep it.
+        float under=smoothstep(.9,2.6,vHigh);
+        float ambient=dot(reflectedLight.indirectDiffuse,vec3(.3,.6,.1));
+        reflectedLight.indirectDiffuse=mix(reflectedLight.indirectDiffuse,ambient*vec3(1.12,1.,.7),mix(.62,.8,under))*mix(.95,.72,under);
+        reflectedLight.indirectSpecular*=.22*furrow;
+        // A ridge cannot catch the sun from behind its own trunk.
+        float past=smoothstep(-.06,.16,dot(nonPerturbedNormal,directionalLights[0].direction));
+        reflectedLight.directDiffuse*=past;
+        reflectedLight.directSpecular*=past;`)
   }
   return material
 }
@@ -453,7 +487,7 @@ export class Stand{
       grove.forEach((model,row)=>{
         if(!trees.some(t=>t.row===row))return
         const buffers=[4,4,2].map(size=>new T.InstancedBufferAttribute(new Float32Array(MAX_NEAR*size),size).setUsage(T.DynamicDrawUsage))
-        const meshes=[[model.leaves,model.leafIndex,leaf],[model.wood,model.woodIndex,timber(model.bark.map(v=>PALE.includes(row)?v*SHADED:v))]].map(([attributes,index,material])=>{
+        const meshes=[[model.leaves,model.leafIndex,leaf],[model.wood,model.woodIndex,timber(weathered(model.bark).map(v=>PALE.includes(row)?v*SHADED:v))]].map(([attributes,index,material])=>{
           const g=new T.InstancedBufferGeometry()
           for(const [name,value] of Object.entries(attributes))g.setAttribute(name,value)
           g.setIndex(index)

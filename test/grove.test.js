@@ -104,3 +104,16 @@ test('no tree is shown by a picture that would have to be enlarged',()=>{
   // A small window needs less of the grove than a large one.
   assert.ok(grownWithin(14,21,1,.0018)<grownWithin(14,21,1,.0006))
 })
+
+test('no trunk is orange, near or far',async()=>{
+  const {weathered}=await import('../src/render/trees.js')
+  const {readFileSync}=await import('node:fs')
+  const table=JSON.parse(readFileSync(new URL('../public/assets/grove.json',import.meta.url)))
+  for(const [name,{bark}] of Object.entries(table)){
+    const [r,g,b]=weathered(bark)
+    assert.ok(r/b<1.95 && r>g && g>b,`${name} ${(r/b).toFixed(2)}`)
+    // Greying keeps the wood as light or dark as the scan.
+    const light=c=>.3*c[0]+.6*c[1]+.1*c[2]
+    assert.ok(Math.abs(light([r,g,b])/light(bark)-1)<.03,name)
+  }
+})
