@@ -77,6 +77,17 @@ const rig=/* glsl */`
         p.x+=.015*motion.x*smoothstep(1.765,1.84,p.y);
         if(region==fan_locks)p.x+=.013*sin(2.51*fanTime+motion.x)*(1.-smoothstep(1.42,1.61,p.y));
         p.y+=(.009+.009*motion.x)*smoothstep(1.716,1.82,p.y);
+        if(region==fan_hair && wardrobe.x<=.61){
+          // Clipped at the sides, where the tone of the scalp takes over, and
+          // longer on top: swept up in front, parted to one side or cropped.
+          float clipped=1.-smoothstep(1.7,1.768,position.y);
+          p.x*=1.-.17*clipped;
+          p.z=mix(p.z,.05+(p.z-.05)*.86,clipped);
+          float top=smoothstep(1.79,1.835,position.y),ahead=smoothstep(.03,.13,p.z);
+          p.y+=top*(ahead*.017*step(.55,motion.w)-.012*step(motion.w,.25))+
+            top*.011*p.x/.06*step(.25,motion.w)*sign(motion.x);
+          p.y+=.014*smoothstep(.09,.14,p.z)*(1.-top)*(1.-clipped);
+        }
       }
     #endif
     // On the close face these channels store UVs, elsewhere they are
@@ -170,6 +181,8 @@ const fabric=/* glsl */`
   vec3 hairColor=mix(vec3(.011,.008,.007),vec3(.29,.143,.055),pow(hairShade,2.8));
   if(hairShade>.89)hairColor=mix(vec3(.19),vec3(.58,.556,.48),(hairShade-.89)*9.);
   if(region==fan_hair || region==fan_tail)vColor.rgb=hairColor;
+  // Roots at the edge of the hair let some of the skin through.
+  if(region==fan_hair)vColor.rgb=mix(mix(hairColor,pigment,.3),hairColor,smoothstep(1.7,1.775,position.y));
   if(region==fan_cap)vColor.rgb=hat.rgb;
   if(region==fan_phone)vColor.rgb=vec3(.018,.022,.03);
   if(region==fan_hip || region==fan_thigh || region==fan_leg || region==fan_skirt){
@@ -188,6 +201,7 @@ const fabric=/* glsl */`
   }
   #ifdef FAN_PORTRAIT
     vPortrait=vec4(detail.yz,motion.x,wardrobe.x);
+    if(region==fan_hair)vPortrait.x=detail.x;
     if(region==fan_sleeve || region==fan_forearm)vPortrait.z=wardrobe.z;
     if(region==fan_locks)vColor.rgb=hairColor;
     if(region==fan_band)vColor.rgb=vec3(.021,.026,.034);
@@ -260,8 +274,11 @@ const details=/* glsl */`
       if(crest<.0046)diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.45),.71);
     }
   }else if(abs(part-fan_hair)<.3 || abs(part-fan_locks)<.3){
-    float strand=sin(p.x*682.+p.y*173.+p.z*432.+sin(311.*p.x+121.*p.y)*3.);
-    diffuseColor.rgb*=.97+.097*strand;
+    float around=atan(p.x,p.z-.03),flow=around+.35*fanNoise(vec2(around*3.,p.y*9.))+5.*(p.y-1.75);
+    // The hair ends in uneven tips over the forehead and temples.
+    if(abs(part-fan_hair)<.3 && vPortrait.x<.67+.15*fanNoise(vec2(flow*23.,3.))+.05*fanNoise(vec2(flow*71.,1.)))discard;
+    float close_=1.-smoothstep(.0012,.006,fwidth(p.y));
+    diffuseColor.rgb*=1.+close_*(1.3*(fanNoise(vec2(flow*95.,p.y*21.))-.5)+1.1*(fanNoise(vec2(flow*19.,p.y*13.))-.5));
   }else if((abs(part-fan_sleeve)<.3 && vPortrait.z>=.14) ||
            (abs(part-fan_forearm)<.3 && vPortrait.z>.84)){
     if(style<.17){
@@ -365,9 +382,9 @@ const relief=/* glsl */`
     }
     if(abs(part-fan_hair)<.3||abs(part-fan_tail)<.3){
       float around=atan(p.x,p.z-.02);
-      float comb=around+.5*fanNoise(vec2(around*2.7,p.y*7.))+p.y*1.9;
-      float lock_=fanNoise(vec2(comb*9.,p.y*4.)),strand=fanNoise(vec2(comb*84.,p.y*13.));
-      return vec2(.0045*lock_+.0011*strand,.4*(1.-lock_)+.5*(1.-strand));
+      float comb=around+.6*fanNoise(vec2(around*2.7,p.y*9.))+p.y*5.;
+      float lock_=fanNoise(vec2(comb*7.,p.y*9.)),strand=fanNoise(vec2(comb*46.,p.y*13.));
+      return vec2(.0065*lock_+.0008*strand,.5*(1.-lock_)+.3*(1.-strand));
     }
     if(abs(part-fan_shoe)<.3)return vec2(p.y<.03?.0028*fanTread(p).x:0.,.5);
     if(abs(part-fan_leg)<.3||abs(part-fan_thigh)<.3){
@@ -400,10 +417,19 @@ export function dressSpectators(mesh,texture,skin,time){
         #include <normal_fragment_maps>
         float fanFine=1.-smoothstep(.0035,.017,fwidth(vFanPart.y));
         if(fanFine>0.){
-          vec2 cloth=fanCloth(vFanPart.xyz,vFanPart.w,vFanTrim.x*17.+vFanBare.y,vFanBare.x);
+          // Evaluate the folds one pixel to the side and one below. Screen
+          // derivatives of the height would step in blocks of two pixels.
+          float seed=vFanTrim.x*17.+vFanBare.y;
+          vec2 cloth=fanCloth(vFanPart.xyz,vFanPart.w,seed,vFanBare.x);
+          vec3 px=dFdx(vFanPart.xyz),py=dFdy(vFanPart.xyz);
+          float sideways=fanCloth(vFanPart.xyz+px,vFanPart.w,seed,vFanBare.x).x-cloth.x;
+          float downward=fanCloth(vFanPart.xyz+py,vFanPart.w,seed,vFanBare.x).x-cloth.x;
+          // Along the edge of a triangle a step can leave the cloth.
+          sideways=clamp(sideways,-.7*length(px),.7*length(px));
+          downward=clamp(downward,-.7*length(py),.7*length(py));
           vec3 qx=dFdx(-vViewPosition),qy=dFdy(-vViewPosition),rx=cross(qy,normal),ry=cross(normal,qx);
           float flat_=dot(qx,rx);
-          vec3 slope=sign(flat_)*(dFdx(cloth.x)*rx+dFdy(cloth.x)*ry)*fanFine;
+          vec3 slope=sign(flat_)*(sideways*rx+downward*ry)*fanFine;
           normal=normalize(abs(flat_)*normal-slope);
           diffuseColor.rgb*=1.-.34*fanFine*(cloth.y*cloth.y-.25);
         }
@@ -421,7 +447,20 @@ export function dressSpectators(mesh,texture,skin,time){
         #endif
         float distanceFade=smoothstep(6.,25.,length(vViewPosition));
         float luma=dot(outgoingLight,vec3(.2126,.7152,.0722));
-        outgoingLight=mix(outgoingLight,vec3(luma),.11+.24*distanceFade);
+        // Blood keeps skin warm where cloth takes on the grey of the air.
+        float fanKind=vFanPart.w;
+        bool fanSkin=vFanBare.x>.5||abs(fanKind-fan_face)<.3||abs(fanKind-fan_neck)<.3||abs(fanKind-fan_skin)<.3;
+        outgoingLight=mix(outgoingLight,vec3(luma),fanSkin?.04+.12*distanceFade:.11+.24*distanceFade);
+        if(fanSkin)outgoingLight*=vec3(1.045,.965,.945);
+        #if NUM_DIR_LIGHTS > 0
+          if(abs(fanKind-fan_hair)<.3||abs(fanKind-fan_locks)<.3||abs(fanKind-fan_tail)<.3){
+            // Hair mirrors light in a band across its strands.
+            vec3 along=normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz+.35*normal);
+            vec3 middle=normalize(directionalLights[0].direction+normalize(vViewPosition));
+            float across=dot(along,middle),lit=saturate(dot(normal,directionalLights[0].direction)*2.);
+            outgoingLight+=directionalLights[0].color*lit*pow(max(0.,1.-across*across),40.)*(.0022+.11*diffuseColor.rgb);
+          }
+        #endif
         outgoingLight/=1.+.39*max(outgoingLight.r,max(outgoingLight.g,outgoingLight.b));
         #include <opaque_fragment>
       `)

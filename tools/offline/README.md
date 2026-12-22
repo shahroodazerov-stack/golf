@@ -78,6 +78,7 @@ These replaced the canopy bake above. All sources are listed in [credits](../../
 | `sprigs.c`, `grove.py`, `simplify.mjs` | `grove.{bin,json}`, `sprigs-*.webp` | The same scans |
 | `wood.py`, `simplify.mjs` | The timber in `grove.{bin,json}` | The `.mesh` files that `grove.py` leaves in its work directory |
 | `drape.mjs`, `drape.py` | `drape.{bin,json}`, `drape-*.webp` | The player mesh and the poses of the game |
+| `bleed.py` | `complexion.webp` | The original skin image. It overwrites its input, so run it once per original |
 
 Run order for trees: compile the two C files with `gcc -O3 -march=native -fopenmp … -lm`, run `trees.py`, then `grove.py`, then `wood.py`. `simplify.mjs` needs the `meshoptimizer` package, so start `grove.py` and `wood.py` from a directory where it is installed. `wood.py` keeps the leaf clusters it finds and replaces only the timber, so it can be repeated on its own. The ball strikes this timber too: run `node --test test/grove.test.js test/live-camera.test.js test/live-round.test.js` afterwards.
 

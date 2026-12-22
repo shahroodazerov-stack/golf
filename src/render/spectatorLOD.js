@@ -2,9 +2,9 @@ import * as T from 'three'
 
 // A 360-line replay frame is the common reference across pixel ratios.
 // A standard spectator is about 1.8 metres tall. Include a face and
-// separate fingers only when that figure fills a quarter of the frame.
-const portraitHeight=88
-export const portraitLimit=32
+// separate fingers only when that figure fills a sixth of the frame.
+const portraitHeight=60
+export const portraitLimit=44
 
 function attributes(mesh){
   return [mesh.instanceMatrix,mesh.instanceColor,

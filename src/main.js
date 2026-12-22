@@ -305,6 +305,9 @@ function renderView(showOverlay){
   }
   ball.scale.setScalar(clamp(camera.position.distanceTo(ball.position)*.086,1,4))
   ground.ball.value.copy(ball.position)
+  // The ground draws the shadow of the ball itself. Without a ball in the
+  // picture there must be none.
+  if(!ball.visible)ground.ball.value.y-=1000
   ground.ballSize.value=RADIUS*ball.scale.x
   // Keep the break lines under the putter through the backswing. They
   // clear over the final recorded frame before the club meets the ball.

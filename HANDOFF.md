@@ -5,10 +5,12 @@
 | Area | Where | Notes |
 | --- | --- | --- |
 | Frame pipeline | `src/render/pipeline.js`, `sky.js`, `shade.js`, `world.js` | HDR targets, occlusion, contact shadows, depth of field, motion blur, bloom, exposure and grading. `World.prepare` bakes the tree and ground shade before each frame that needs it. |
-| Ground and grass | `terrain.js`, `ground.js`, `grass.js`, `materials.js` | One shader for all turf, sand and rock. Marks arrive as eight vectors in the `scars` uniform. |
+| Ground and grass | `terrain.js`, `ground.js`, `grass.js`, `materials.js` | One shader for all turf, sand and rock. Marks arrive as eight vectors in the `scars` uniform. `clones` lays the patches of poa annua on a green and `played` the trodden ring, old cup plugs and healed pitch marks. `turfRadiance` lights terrain and single blades alike. |
 | Sea and rocks | `ocean.js`, `coast.js`, `stone.js` | |
 | Trees | `trees.js`, `species.js`, `src/game/grove.js` | Eight scans as pictures far away and as timber plus sprigs nearby. `Grove` tests the ball against that same timber. |
-| Player and caddie | `tailor.js`, `apparel.js`, `drape.js`, `portrait.js`, `hands.js`, `needlework.js`, `caddie-kit.js`, `life.js` | `life.js` layers breathing, gaze and waggle over the swing in live play only. |
+| Player and caddie | `tailor.js`, `apparel.js`, `drape.js`, `portrait.js`, `expression.js`, `hands.js`, `handField.js`, `needlework.js`, `caddie-kit.js`, `life.js` | `handField.js` blends palm, digits and wrist into one skin. The shader finds the part of a pixel by its uv column, so each part owns an even column. `life.js` layers breathing, gaze and waggle over the swing in live play only. |
+| Gallery | `gallery.js`, `spectatorMaterial.js`, `spectatorGeometry.js`, `spectatorLOD.js` | Up to 44 people taller than a sixth of the frame get a full face and fingers. Folds and hair are drawn in the shader. |
+| Structures | `built.js` | Panels, glass, seats and planks of the stands and suites. |
 | Impacts | `debris.js`, `sand.js`, `swoosh.js`, `ball.js` | All are functions of the ball's event log and clock, so seeking backwards works. |
 | Live physics | `src/game/conditions.js`, `physics.js`, `round.js` | Pass conditions to `Round` for a live round. Without them the solver is the measured one and the replay is exact. |
 | Live camera | `standClear` and `stepAside` in `director.js`, `clearSight` in `trees.js` | Only touch live play. Lifts over lips, walks around trunks and clears leaves on the line of sight. |

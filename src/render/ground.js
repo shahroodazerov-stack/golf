@@ -139,6 +139,56 @@ export const groundCode=c=>/* glsl */`
     return s/sqrt(s*s+soft*soft)*(1.-smoothstep(.35,.8,fwidth(u)));
   }
 
+  // Poa annua spreads in round clones. Each one has its own shade of green,
+  // and where many have met the turf looks quilted. Returns that shade
+  // around zero, and fades before a clone is smaller than a pixel.
+  vec3 dice(vec2 p){
+    vec3 h=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));
+    h+=dot(h,h.yxz+33.33);
+    return fract((h.xxy+h.yzz)*h.zyx);
+  }
+  float clones(vec2 q,float size,float ragged){
+    vec2 p=q/size;
+    float seen=1.-smoothstep(.22,.8,length(fwidth(p)));
+    if(seen<.004)return 0.;
+    vec2 cell=floor(p),f=p-cell;
+    float sum=0.,over=.35;
+    for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){
+      vec2 o=vec2(float(i),float(j));
+      vec3 h=dice(cell+o);
+      float own=fract(h.z*7.31),d=length(o+h.xy-f)/(.34+.5*h.z*h.z)+ragged;
+      float w=1.-smoothstep(.62,1.02,d);
+      sum+=w*(own*own*1.7-.5);
+      over+=w;
+    }
+    return seen*sum/over;
+  }
+  // What a day of play leaves on a green: plugs of the holes cut before, and
+  // pitch marks that were lifted level but have not grown together.
+  void played(inout Ground g,vec2 rel,float fine,float share){
+    float pixel=length(fwidth(rel));
+    if(share<.01||pixel>.09)return;
+    float away=length(rel);
+    // Feet gather around the hole and press the leaves flat.
+    float trodden=smoothstep(.16,.42,away)*(1.-smoothstep(.7,1.9,away+4.*fine));
+    g.albedo*=mix(vec3(1.),vec3(1.075,1.045,.99),trodden*share);
+    g.lean*=1.-.55*trodden;
+    vec2 spot=floor(rel/1.7),within=rel-(spot+.5)*1.7;
+    vec3 h=dice(spot+41.);
+    vec2 d=within-(h.xy-.5)*1.2;
+    float r=length(d);
+    if(h.z>.86&&away>2.2){
+      float plug=1.-smoothstep(.052,.056+pixel,r),ring=exp(-pow((r-.055)/(.0035+.6*pixel),2.))*.0035/(.0035+.6*pixel);
+      g.albedo*=1.+share*(plug*mix(-.13,.12,fract(h.z*61.))-.34*ring);
+    }else if(h.z<.5){
+      float mark=1.-smoothstep(.006,.016+pixel,r+.05*fine);
+      mark*=min(1.,.02/(.016+pixel));
+      vec3 healed=mix(vec3(.175,.158,.072),vec3(.066,.082,.03),step(.27,h.z));
+      g.albedo=mix(g.albedo,healed,share*mark*.62);
+      g.bump+=d/.014*mark*share*.22;
+    }
+  }
+
   // Divots and pitch marks. x and y place a mark, z is its heading. A
   // positive w is the length of a divot, a negative one the radius of a dent.
   void scarred(inout Ground g,vec2 q,float sand){
@@ -247,6 +297,13 @@ export const groundCode=c=>/* glsl */`
     vec2 bump=mix(b.xy*.95+tuft.xy*.42+clump.xy*.2,a.xy*mix(.62,.4,putting),shorn);
     tone*=mix(mix(1.,b.z,.92)*mix(1.,tuft.z,.42)*mix(1.,clump.z,.3),mix(1.,a.z,depth),shorn);
     tone*=1.+.5*broad+.42*mottling;
+    float mowing=max(putting,(1.-rough)*(1.-collar));
+    if(mowing>.01){
+      float edge=1.7*fine+1.1*noise;
+      float quilt=mix(clones(q,1.15,edge)*.6+clones(q+17.3,.43,edge)*.45,
+        clones(q,.62,edge)*.8+clones(q+9.7,.235,edge)*.75+clones(q-31.,2.4,edge*.5)*.35,putting);
+      tone*=1.+quilt*mowing*mix(vec3(.3,.19,.04),vec3(.48,.31,.13),putting);
+    }
     vec2 down=normalize(vec2(lane.y,-1.)),acrossGreen=vec2(cos(passes),sin(passes)),upGreen=vec2(-acrossGreen.y,acrossGreen.x);
     vec2 lean=down*mown(lane.x+1.55,3.1)*(1.-rough);
     lean=mix(lean,down*mown(lane.x,.56)*.72,tee);
@@ -359,6 +416,7 @@ export const groundCode=c=>/* glsl */`
         g.lean*=1.-level;
       }
     }
+    played(g,rel,fine,putting*(1.-sandy));
     scarred(g,q,sandy);
     return g;
   }
@@ -376,7 +434,14 @@ export const turfLight=/* glsl */`
     float nap=1.+grass*dot(lean,-view)*(.17*low+.05);
     float glow=grass*pow(max(0.,-dot(toEye,toSun)),3.)*low;
     float glance=pow(max(0.,dot(reflect(-toSun,normalize(up+vec3(lean.x,0.,lean.y)*.09)),toEye)),22.);
-    return RECIPROCAL_PI*(albedo*max(0.,dot(n,toSun))*hot*nap+albedo*vec3(1.5,1.3,.42)*glow*.3+
+    // A lawn is not a floor. Upright leaves face a low sun, so turf keeps its
+    // brightness toward evening where flat ground would go dark. This is how
+    // light leaves a dense canopy that scatters once (Lommel and Seeliger).
+    float face=max(0.,dot(n,toSun)),rise=max(0.,dot(up,toSun));
+    float canopy=2.*rise/(rise+max(.12,dot(up,toEye)));
+    float relief=mix(1.,min(2.2,face/max(rise,.08)),.55);
+    float caught=mix(face,min(canopy,.95)*relief,.42*grass);
+    return RECIPROCAL_PI*(albedo*caught*hot*nap+albedo*vec3(1.5,1.3,.42)*glow*.3+
       vec3(.8,1.,.7)*grass*glance*.014*low*(1.+.6*dot(lean,-view)));
   }
   float turfNap(vec3 toEye,vec2 lean,float grass){
