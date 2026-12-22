@@ -54,14 +54,14 @@ test('the 15th gallery follows the bank, leaving the chip camera a clear view',(
 })
 
 test('the two stands have clear stairs, staggered seats and both seated and standing observers',()=>{
-  const near=JSON.parse(readFileSync(new URL('../public/assets/near.json',import.meta.url)))
+  const plain=JSON.parse(readFileSync(new URL('../public/assets/fan.json',import.meta.url)))
   for(const spec of [teeSeats,fifteenthSeats(new Course(15))]){
     const fans=seats(spec)
     separated(fans,.58)
     assert.ok(fans.some(p=>!p.seated))
     assert.ok(fans.filter(p=>p.seated).length>fans.length*.62)
     const scene=new T.Scene()
-    people(scene,fans,near,random(7),{value:0},{value:1})
+    people(scene,fans,plain,random(7),{value:0},{value:1})
     const [crowd]=scene.children
     crowd.onBeforeRender()
     const {wardrobe,trousers}=crowd.geometry.attributes

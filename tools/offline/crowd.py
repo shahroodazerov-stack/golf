@@ -48,4 +48,3 @@ def export(n,name):
  obj={'v':np.round(p,4).flatten().tolist(),'f':t.flatten().tolist()}
  (out/name).write_text(json.dumps(obj,separators=(',',':')))
 export(712,'fan.json')
-export(2000,'near.json')

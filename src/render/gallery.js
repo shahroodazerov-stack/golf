@@ -11,8 +11,10 @@ import { teeSpectators, retainingWall } from './firstTeeGallery.js'
 import { villa } from './villa.js'
 import { cypress } from './trees.js'
 import { mesh, box, texture } from './common.js'
-import { galleryLOD,plainer,portraitLimit } from './spectatorLOD.js'
-import { readPortrait } from './spectatorPortrait.js'
+import { galleryLOD,portraitLimit } from './spectatorLOD.js'
+import { readCast } from './cast.js'
+import { dressCast } from './castMaterial.js'
+import { outfits,outfitFor,faceFor,stature } from './wardrobe.js'
 import { spectatorGeometry } from './spectatorGeometry.js'
 import { spectatorMotion } from './spectatorMotion.js'
 import { dressSpectators } from './spectatorMaterial.js'
@@ -23,31 +25,32 @@ import { backBank, seatedStand, teeSeats, fifteenthSeats } from './spectatorStan
 const clothes=[0x132f57,0x244069,0xffffff,0xe7ecf3,0xb5cede,0x202028,0xc8443a,0xe9b5a4,0x1d795f,0x2382ad,0x808aa4,0x652746,0xddd6b1,0xf1f1ec]
 const pants=[0x404956,0x968d74,0xe3d2b2,0xc9ad7d,0x30323a,0x18191b,0x7d8798,0xffffff]
 const skins=[0xe3ac8d,0xa17054,0xc48b6d,0xd7946d,0x704631,0xe6bc9b,0xb5795c,0xf1c5a6]
+const denim=[0x3d5478,0x2c3d5c,0x5f7ca0,0x1f2a40,0x7f95ae,0x2a2c33]
 const summer=[0x9dd8ec,0xf2a9c2,0x376f84,0x245547,0x4155a0,0xe8dcca,0xf4f4ed,0x323342]
 const caps=[0xeeeeea,0xebe2d3,0x283c55,0x242527,0x4276a4,0xb7343f,0xe7e8e1]
 const pick=(a,rng)=>a[Math.floor(rng()*a.length)]
 
+// One set of figures: the ten dressed people for those near enough to have a
+// face, and one plain figure for the rest.
 export async function loadFans(){
-  const fetchPart=async name=>(await fetch(import.meta.env.BASE_URL+'assets/'+name+'.json')).json()
-  const [far,near,head]=await Promise.all([fetchPart('fan'),fetchPart('near'),
-    fetch(import.meta.env.BASE_URL+'assets/spectatorHead.bin')])
-  if(head.ok){
-    const portrait=readPortrait(await head.arrayBuffer())
-    portrait.footwear=true
-    portrait.map=texture('complexion.webp')
-    near.portrait=far.portrait=portrait
+  const path=import.meta.env.BASE_URL+'assets/'
+  const [plain,cast]=await Promise.all([fetch(path+'fan.json').then(r=>r.json()),fetch(path+'cast.bin')])
+  if(cast.ok){
+    plain.cast=readCast(await cast.arrayBuffer())
+    plain.cast.atlas={colour:texture('cast-albedo.webp',true,false),relief:texture('cast-normal.webp',false,false)}
+    for(const map of Object.values(plain.cast.atlas))map.flipY=false
   }
-  near.distant=far
-  return [far,near]
+  return plain
 }
 
 export function people(scene,items,model,rng,time,cheer,castShadow=false){
   if(!items.length)return
+  const {cast}=model
   const geometry=spectatorGeometry(model)
   const audience=new T.InstancedMesh(geometry,new T.MeshLambertMaterial(),items.length)
-  const attributes={trousers:[],complexion:[],hat:[],wardrobe:[],motion:[]}
+  const attributes={trousers:[],complexion:[],hat:[],wardrobe:[],motion:[],look:[]},who=[]
   const dummy=new T.Object3D(),color=new T.Color()
-  items.forEach(({x,y,z,yaw,exposure=1,seated=false,style},i)=>{
+  items.forEach(({x,y,z,yaw,exposure=1,seated=false,style={}},i)=>{
     // Keep the course generator on the same 13 samples per person. Draw
     // extra wardrobe choices from the spectator's own stream.
     const width=rng(),height=rng(),turn=rng(),stance=rng()
@@ -55,66 +58,65 @@ export function people(scene,items,model,rng,time,cheer,castShadow=false){
     const capped=rng()<.47,hat=pick(caps,rng)
     const phase=rng(),rest=rng(),reaction=rng(),pace=rng()
     const detail=random(Math.imul((phase*4294967296)^0x73a46fb1,0x9e3779b1))
-    const fitted=style?.fitted??detail()<.36
-    const shape=fitted?.72+detail()*.28:detail()*.82-.59
-    const hem=style?.hem??(fitted && !seated && detail()<.56?(detail()<.52?2:3):detail()<.41?1:0)
-    const sleeve=style?.sleeve??(fitted?detail():.16+detail()*.84)
-    const w=(.872+.282*width)*(1-.105*shape)
-    const h=style?.height??(seated?.89+.11*height:(.863+.201*height)*(1-.055*Math.max(0,shape)))
+    const outfit=outfits[who[i]=outfitFor(style,seated,detail)],woman=!!outfit.woman
+    // The real figures have their own build. Vary it only a little.
+    const h=(style.height??.9+.1*height)*(cast?1.83/stature(woman):1)*(seated&&!style.height?.99:1)
+    const w=cast?h*(.95+.1*width):(.872+.282*width)*(1-.105*outfit.shape)
     dummy.position.set(x,y-.017,z)
     dummy.scale.set(w,h,w)
     dummy.rotation.set(0,yaw+(seated?.22:.52)*(turn-.5),0)
     dummy.updateMatrix()
     audience.setMatrixAt(i,dummy.matrix)
-    audience.setColorAt(i,color.set(style?.shirt??(fitted && detail()<.68?pick(summer,detail):shirt)))
+    audience.setColorAt(i,color.set(style.shirt??(woman && detail()<.6?pick(summer,detail):shirt)))
     // Fourth channels carry hem style, hair shade, exposure and shirt
     // pattern. Their signs select sunglasses, a cap and dark shoes.
-    attributes.trousers.push(...color.set(style?.trousers??(hem===2?pick(summer,detail):bottom)).toArray(),hem)
-    attributes.complexion.push(...color.set(style?.skin??skin).toArray(),detail()*(detail()<.26?-1:1))
-    const wearsCap=style?.cap===undefined?capped:style.cap!==null
-    attributes.hat.push(...color.set(style?.cap??hat).toArray(),wearsCap?exposure:-exposure)
+    attributes.trousers.push(...color.set(style.trousers??(outfit.denim?pick(denim,detail):bottom)).toArray(),outfit.hem)
+    let shade=detail(),tone=color.set(style.skin??skin).toArray(),look=[0,0,1]
+    if(cast){
+      const faces=cast.faces[woman?'woman':'man'],face=faces[faceFor(faces,style.skin===undefined?null:tone,detail)]
+      const light=.9+.2*detail()
+      tone=face.tone.map(v=>v*light)
+      shade=face.hair[0]+(face.hair[1]-face.hair[0])*shade
+      look=[...face.at,light]
+    }
+    attributes.complexion.push(...tone,Math.max(.001,shade)*(detail()<.24?-1:1))
+    const wearsCap=style.cap===undefined?capped:style.cap!==null
+    attributes.hat.push(...color.set(style.cap??hat).toArray(),wearsCap?exposure:-exposure)
     // Values 2–4 encode the seated version of the -1 to 1 stance.
-    const pattern=style?.shirt===undefined?detail():.6
-    attributes.wardrobe.push(shape,stance*2-1+(seated?3:0),sleeve,pattern*(detail()<.31?-1:1))
-    attributes.motion.push(phase*2-1,style?.rest??rest,style?.reaction??reaction,pace)
+    const pattern=style.shirt===undefined?detail():.6
+    attributes.wardrobe.push(outfit.shape,stance*2-1+(seated?3:0),outfit.sleeve,pattern*(detail()<.31?-1:1))
+    attributes.motion.push(phase*2-1,style.rest??rest,style.reaction??reaction,pace)
+    attributes.look.push(...look,detail())
   })
-  for(const [key,value] of Object.entries(attributes)){
-    geometry.setAttribute(key,new T.InstancedBufferAttribute(new Float32Array(value),4))
+  const wear=(geometry,size,values)=>{
+    for(const name of Object.keys(attributes)){
+      geometry.setAttribute(name,new T.InstancedBufferAttribute(new Float32Array(values?attributes[name]:size*4),4))
+    }
   }
-  function animate(mesh,skin){
-    mesh.castShadow=castShadow
-    mesh.receiveShadow=true
-    dressSpectators(mesh,spectatorMotion(mesh,time,cheer),skin,time)
-  }
-  animate(audience)
-  if(!model.portrait){
+  wear(geometry,items.length,true)
+  audience.castShadow=castShadow
+  audience.receiveShadow=true
+  dressSpectators(audience,spectatorMotion(audience,time,cheer))
+  if(!cast){
     cullInstances(audience,.57)
     scene.add(audience)
     return
   }
-  const count=Math.min(portraitLimit,items.length)
-  const precise=spectatorGeometry(model.portrait)
-  for(const name of Object.keys(attributes)){
-    precise.setAttribute(name,new T.InstancedBufferAttribute(new Float32Array(count*4),4))
-  }
-  const tier=(geometry,size,skin)=>{
-    const mesh=new T.InstancedMesh(geometry,new T.MeshLambertMaterial(),size)
-    mesh.instanceColor=new T.InstancedBufferAttribute(new Float32Array(size*3),3)
-    animate(mesh,skin)
-    return mesh
-  }
-  const front=tier(precise,count,model.portrait.map)
-  const plain=(data,coarse)=>{
-    const geometry=spectatorGeometry(data,coarse)
-    for(const name of Object.keys(attributes)){
-      geometry.setAttribute(name,new T.InstancedBufferAttribute(new Float32Array(items.length*4),4))
-    }
-    return tier(geometry,items.length)
-  }
-  const far=model.distant??model,rest=[]
-  if(model.distant)rest.push({mesh:plain(far,false),below:plainer[0]})
-  rest.push({mesh:plain(far,true),below:plainer[1]})
-  scene.add(galleryLOD(audience,front,rest))
+  const figures=cast.people.map((person,k)=>{
+    const size=who.filter(w=>w===k).length
+    if(!size)return []
+    return person.geometries.map((shape,level)=>{
+      const geometry=shape.clone(),n=level?size:Math.min(size,portraitLimit)
+      wear(geometry,n)
+      const mesh=new T.InstancedMesh(geometry,new T.MeshLambertMaterial(),n)
+      mesh.instanceColor=new T.InstancedBufferAttribute(new Float32Array(n*3),3)
+      mesh.castShadow=castShadow
+      mesh.receiveShadow=true
+      dressCast(mesh,spectatorMotion(mesh,time,cheer,person.figure),cast.atlas,person)
+      return mesh
+    })
+  })
+  scene.add(galleryLOD(audience,who,figures))
 }
 
 export function signage(w,h,draw) {
@@ -213,7 +215,7 @@ export function fifteenthRope(c,d,row){
   return x-row*.76
 }
 
-function fifteenthGallery(scene,c,models,rng,far,time,cheer,shade){
+function fifteenthGallery(scene,c,model,rng,far,time,cheer,shade){
   const crowd=backBank(c,rng)
   function addFan(x,d,yaw){
     far.push({x,y:c.height(x,-d),z:-d,yaw,exposure:.72})
@@ -234,7 +236,7 @@ function fifteenthGallery(scene,c,models,rng,far,time,cheer,shade){
       if(rng()>.57)addFan(x,d,.17)
     }
   }
-  people(scene,crowd,models[1],rng,time,cheer,true)
+  people(scene,crowd,model,rng,time,cheer,true)
   const structures=new T.Group()
   const white=0xd8e0e8,steel=0x9ba6ad,glass=0x4d6271
   const board=standBoard()
@@ -477,7 +479,7 @@ export function doglegRope(c,d,row){
   return c.center(d)-c.width(d)-2.16-row*.72-4.48*smooth(354,299,d)
 }
 
-export function gallery(scene,c,models,shade){
+export function gallery(scene,c,model,shade){
   const rng=random(c.number*19223)
   const time={value:0},cheer={value:0,target:{value:new T.Vector3()}}
   const far=[],near=[]
@@ -844,7 +846,7 @@ export function gallery(scene,c,models,shade){
     }
     sixteenthGallery(scene,c,far,rng)
   }
-  if(c.number===15)fifteenthGallery(scene,c,models,rng,far,time,cheer,shade)
+  if(c.number===15)fifteenthGallery(scene,c,model,rng,far,time,cheer,shade)
   let teeStand,greenStand
   if(c.number===17){
     const seated=[]
@@ -853,9 +855,9 @@ export function gallery(scene,c,models,shade){
     scene.add(teeStand,greenStand)
     const rows=[]
     peninsula(greenStand,c,rows,rng)
-    people(greenStand,rows,models[0],rng,time,cheer)
+    people(greenStand,rows,model,rng,time,cheer)
     mergeStructures(teeStand,seatedStand(teeStand,seated,rng,teeSeats,signage(2048,292,drawSaluteBoard)))
-    people(teeStand,seated,models[1],rng,time,cheer)
+    people(teeStand,seated,model,rng,time,cheer)
     for(const {x,d,yaw} of teeRope())fan(x,d,yaw,undefined,1.11)
   }
   if(c.number===2){
@@ -871,8 +873,7 @@ export function gallery(scene,c,models,shade){
       }
     }
   }
-  people(scene,near,models[1],rng,time,cheer)
-  people(scene,far,models[0],rng,time,cheer)
+  people(scene,[...near,...far],model,rng,time,cheer)
   const sign=[3,5,6,17].includes(c.number)?null:signTexture(c),cube=signTexture(c,true)
   if(c.number===1){
     const shape=new RoundedBoxGeometry(.188,.188,.188,2,.003)
@@ -1236,7 +1237,7 @@ export function gallery(scene,c,models,shade){
     backing.material.emissive.setRGB(.037,.044,.019)
     mesh(low,new T.PlaneGeometry(6.77,2.07),boardMat,-20.41,2.29,-63.948).rotation.y=2.77
     scene.add(low)
-    return {time,cheer,teeStand,greenStand,seats:seatDetail(scene,c,rng,models[1],time,cheer)}
+    return {time,cheer,teeStand,greenStand,seats:seatDetail(scene,c,rng,model,time,cheer)}
   }
   if(c.number===3){
     thirdGallery(scene,c,cube)
@@ -2129,7 +2130,7 @@ function eighthGallery(scene,c,cube,sign){
 function seatDetail(scene,c,rng,model,time,cheer){
   const fans=[]
   const group=lowerSeats(scene,c,fans)
-  people(group,fans,{...model,footwear:true},rng,time,cheer)
+  people(group,fans,model,rng,time,cheer)
   return group
 }
 

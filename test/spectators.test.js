@@ -7,18 +7,17 @@ import {armZ,shoulderX,shoulderY,elbowY,wristY,texelsPerPose} from '../src/rende
 import {random} from '../src/game/course.js'
 import {smooth} from '../src/game/physics.js'
 
-const model=name=>JSON.parse(readFileSync(new URL('../public/assets/'+name+'.json',import.meta.url)))
-const near=model('near'),far=model('fan')
+const fan=JSON.parse(readFileSync(new URL('../public/assets/fan.json',import.meta.url)))
 function program(material,type){
   const shader={...T.ShaderLib[type],uniforms:{}}
   material.onBeforeCompile(shader)
   return shader
 }
-function spectators(count,{data=far,shadow=false,rng=random(37),spacing=0}={}){
+function spectators(count,{shadow=false,rng=random(37),spacing=0}={}){
   const scene=new T.Scene()
   const items=Array.from({length:count},(_,i)=>({x:i*spacing,y:0,z:0,yaw:0}))
   const time={value:0},cheer={value:0,target:{value:new T.Vector3(0,.1,10)}}
-  people(scene,items,data,rng,time,cheer,shadow)
+  people(scene,items,fan,rng,time,cheer,shadow)
   const [mesh]=scene.children
   const texture=program(mesh.material,'lambert').uniforms.fanPose.value
   const matrices=texture.image.data
@@ -29,26 +28,24 @@ function spectators(count,{data=far,shadow=false,rng=random(37),spacing=0}={}){
   return {mesh,time,cheer,texture,matrices,joint}
 }
 
-test('both crowd tiers use one indexed draw and preserve the course random stream',()=>{
-  for(const data of [near,far]){
-    const rng=random(19283),reference=random(19283)
-    const {mesh}=spectators(256,{data,rng})
-    for(let i=0;i<256*13;i++)reference()
-    assert.equal(reference(),rng())
-    assert.equal(mesh.parent.children.length,1)
-    assert.ok(mesh.isInstancedMesh)
-    assert.ok(mesh.geometry.index.count/3<=(data===near?2110:700))
-    const {trousers,wardrobe,motion}=mesh.geometry.attributes
-    const folded=Array.from({length:mesh.count},(_,i)=>i).filter(i=>motion.getY(i)<.26)
-    assert.ok(folded.some(i=>wardrobe.getX(i)>.6))
-    assert.ok(folded.some(i=>wardrobe.getX(i)<.6))
-    assert.deepEqual(new Set(Array.from({length:mesh.count},(_,i)=>trousers.getW(i))),new Set([0,1,2,3]))
-    for(let i=0;i<mesh.count;i++){
-      const m=new T.Matrix4()
-      mesh.getMatrixAt(i,m)
-      assert.ok(m.elements[1]===0)
-      assert.ok(m.elements[9]===0)
-    }
+test('a plain crowd uses one indexed draw and preserves the course random stream',()=>{
+  const rng=random(19283),reference=random(19283)
+  const {mesh}=spectators(256,{rng})
+  for(let i=0;i<256*13;i++)reference()
+  assert.equal(reference(),rng())
+  assert.equal(mesh.parent.children.length,1)
+  assert.ok(mesh.isInstancedMesh)
+  assert.ok(mesh.geometry.index.count/3<=400)
+  const {trousers,wardrobe,motion}=mesh.geometry.attributes
+  const folded=Array.from({length:mesh.count},(_,i)=>i).filter(i=>motion.getY(i)<.26)
+  assert.ok(folded.some(i=>wardrobe.getX(i)>.6))
+  assert.ok(folded.some(i=>wardrobe.getX(i)<.6))
+  assert.deepEqual(new Set(Array.from({length:mesh.count},(_,i)=>trousers.getW(i))),new Set([0,1,3]))
+  for(let i=0;i<mesh.count;i++){
+    const m=new T.Matrix4()
+    mesh.getMatrixAt(i,m)
+    assert.ok(m.elements[1]===0)
+    assert.ok(m.elements[9]===0)
   }
 })
 
@@ -185,7 +182,7 @@ test('culled rows, rewind and animated shadows all use the correct pose',()=>{
   assert.notDeepEqual(pan(3),start)
   time.value=0
   assert.deepEqual(pan(3),start)
-  const shaded=spectators(10,{data:near,shadow:true})
+  const shaded=spectators(10,{shadow:true})
   shaded.mesh.onBeforeShadow()
   const shadow=program(shaded.mesh.customDepthMaterial,'depth')
   assert.equal(shadow.uniforms.fanPose.value,shaded.texture)

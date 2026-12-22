@@ -6,15 +6,18 @@ import {clamp,smooth} from '../game/physics.js'
 export const shoulderX=.193, shoulderY=1.458, armZ=.019
 export const elbowY=1.154, wristY=.884
 export const seatDrop=.408
-const upper=shoulderY-elbowY, lower=elbowY-wristY
-const bones=8
-export const spectatorsPerRow=16, texelsPerPose=3*bones
+export const spectatorsPerRow=16, texelsPerPose=3*8
+const plain={shoulderX,shoulderY,armZ,elbowY,wristY,bones:8,neck:[0,1.568,.021],waist:.99,reach:1}
 
 // Solve once per visible spectator. A row-major affine transform takes
 // three RGBA texels. Bone 0 is the chest, 1 the
 // head, and 2–4 and 5–7 are upper arm, forearm and palm on either side.
-export function spectatorMotion(mesh,time,cheer){
-  const width=spectatorsPerRow*texelsPerPose
+// A `figure` from `castFigure.js` has its own proportions and more bones: it
+// adds the pelvis, both legs and a second forearm bone that shares the roll.
+export function spectatorMotion(mesh,time,cheer,figure=plain){
+  const {shoulderX,shoulderY,armZ,elbowY,wristY,neck,waist,reach:size}=figure
+  const upper=shoulderY-elbowY, lower=elbowY-wristY
+  const width=spectatorsPerRow*3*figure.bones
   const height=Math.ceil(mesh.count/spectatorsPerRow)
   const poses=new Float32Array(width*height*4)
   const texture=new T.DataTexture(poses,width,height,T.RGBAFormat,T.FloatType)
@@ -26,10 +29,12 @@ export function spectatorMotion(mesh,time,cheer){
   const motion=mesh.geometry.attributes.motion.array
   const wardrobe=mesh.geometry.attributes.wardrobe.array
   const actors=mesh.instanceMatrix.array
-  let offset=0
+  let offset=0,start=0
 
-  function store(matrix){
+  function store(bone,matrix){
+    if(figure.bind)matrix=figure.posed[bone].multiplyMatrices(matrix,figure.bind[bone])
     const m=matrix.elements
+    offset=start+bone*12
     for(let r=0;r<3;r++){
       poses[offset++]=m[r]
       poses[offset++]=m[r+4]
@@ -40,18 +45,18 @@ export function spectatorMotion(mesh,time,cheer){
 
   // The hinge axis is common to both arm segments. Their sleeve rings
   // meet at the elbow even when the hand travels above the shoulder.
-  function segment(point,bindY,direction,right){
+  function segment(bone,point,bindY,direction,right){
     y.copy(direction).normalize().negate()
     z.crossVectors(right,y).normalize()
     x.crossVectors(y,z)
     joint.makeBasis(x,y,z)
     temp.set(shoulder.x,bindY,armZ).applyMatrix4(joint)
     joint.setPosition(temp.subVectors(point,temp))
-    store(joint.premultiply(chest))
+    store(bone,joint.premultiply(chest))
   }
 
   function arm(side,phase,stance,gesture,pace,energy,sway,seated){
-    const s=side
+    const s=side,first=s>0?2:5
     shoulder.set(s*shoulderX,shoulderY,armZ)
     pole.set(s*.54,-1,-.44)
     palm.set(1,0,0)
@@ -135,6 +140,7 @@ export function spectatorMotion(mesh,time,cheer){
 
     // Law of cosines with a pole outside the ribcage. Project requests
     // onto the reach sphere before solving so the forearm never stretches.
+    if(size!==1)wrist.multiplyScalar(size)
     axis.subVectors(wrist,shoulder)
     const reach=axis.length()
     const distance=clamp(reach,.13,upper+lower-.002)
@@ -145,15 +151,16 @@ export function spectatorMotion(mesh,time,cheer){
     elbow.copy(shoulder).addScaledVector(axis,along)
       .addScaledVector(pole,Math.sqrt(upper*upper-along*along))
     u.crossVectors(axis,pole).normalize()
-    segment(shoulder,shoulderY,temp.subVectors(elbow,shoulder),u)
-    segment(elbow,elbowY,temp.subVectors(wrist,elbow),u)
-    segment(wrist,wristY,fingers,palm)
+    segment(first,shoulder,shoulderY,temp.subVectors(elbow,shoulder),u)
+    segment(first+1,elbow,elbowY,temp.subVectors(wrist,elbow),u)
+    segment(first+2,wrist,wristY,fingers,palm)
   }
 
   function pose(i,t,energy,watch){
     const j=i*4,a=i*16
     const phase=motion[j],stance=motion[j+1],gesture=motion[j+2],pace=motion[j+3]
     const seated=wardrobe[j+1]>=2
+    start=i*figure.bones*12
     const slow=Math.PI*phase+t*(.64+.54*pace)
     const sway=Math.sin(slow)
     let yaw=0,pitch=.03
@@ -171,18 +178,20 @@ export function spectatorMotion(mesh,time,cheer){
     const glance=.157*sway*smooth(.74,1,Math.cos((.42+.29*stance)*t+Math.PI*phase))
     const lean=.025+.029*phase+.023*Math.cos(.87*slow)+(seated?.134*stance-.046:0)
     chest.makeRotationFromEuler(angles.set(lean,.232*yaw+.041*sway,.039*phase+.028*sway))
-    temp.set(0,.99,0).applyMatrix4(chest).negate()
-    temp.y+=.99+.005*Math.sin(2.1*slow)+.014*energy*Math.sin(6*t+phase)
+    temp.set(0,waist,0).applyMatrix4(chest).negate()
+    temp.y+=waist+.005*Math.sin(2.1*slow)+.014*energy*Math.sin(6*t+phase)
     chest.setPosition(temp)
-    store(chest)
+    figure.stand?.(chest,store,phase,wardrobe[j+1],sway)
+    store(0,chest)
     joint.makeRotationFromEuler(angles.set(pitch-lean+.034*sway,.63*yaw+glance,.051*sway))
-    temp.set(0,1.568,.021).applyMatrix4(joint).negate()
-    temp.y+=1.568
-    temp.z+=.021
+    temp.fromArray(neck).applyMatrix4(joint).negate()
+    temp.y+=neck[1]
+    temp.z+=neck[2]
     joint.setPosition(temp)
-    store(joint.premultiply(chest))
+    store(1,joint.premultiply(chest))
     arm(1,phase,stance,gesture,pace,energy,sway,seated)
     arm(-1,phase,stance,gesture,pace,energy,sway,seated)
+    figure.roll?.(store)
   }
 
   // cullInstances compacts attributes in its frustum test. Evaluate that
@@ -206,7 +215,6 @@ export function spectatorMotion(mesh,time,cheer){
     const step=known&&elapsed>0&&elapsed<.03&&mesh.count>60?2:1
     turn=(turn+1)%step
     for(let i=turn;i<mesh.count;i+=step){
-      offset=i*texelsPerPose*4
       pose(i,lastTime,lastEnergy,focus)
     }
     texture.needsUpdate=true

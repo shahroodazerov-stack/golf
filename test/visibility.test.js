@@ -56,21 +56,16 @@ test('tile boundaries share normals and a broad view restores every triangle',()
   assert.deepEqual(geom.attributes.normal.array,normals)
 })
 
-test('the two spectator models share vertices without merging seams between clothing and skin',async()=>{
-  const {people}=await import('../src/render/gallery.js')
+test('the plain spectator shares vertices without merging seams between clothing and skin',async()=>{
+  const {spectatorGeometry}=await import('../src/render/spectatorGeometry.js')
   const {readFile}=await import('node:fs/promises')
-  for(const name of ['near','fan']){
-    const file=new URL('../public/assets/'+name+'.json',import.meta.url)
-    const data=JSON.parse(await readFile(file,'utf8'))
-    const root=new T.Scene()
-    people(root,[{x:0,y:0,z:0,yaw:0}],data,()=>.5,{value:1},{value:0})
-    const {index,attributes}=root.children[0].geometry
-    assert.ok(attributes.position.count<index.count/4)
-    for(let i=0;i<index.count;i+=3){
-      const region=attributes.region.getX(index.getX(i))
-      assert.equal(region,attributes.region.getX(index.getX(i+1)))
-      assert.equal(region,attributes.region.getX(index.getX(i+2)))
-    }
+  const data=JSON.parse(await readFile(new URL('../public/assets/fan.json',import.meta.url),'utf8'))
+  const {index,attributes}=spectatorGeometry(data)
+  assert.ok(attributes.position.count<index.count/3)
+  for(let i=0;i<index.count;i+=3){
+    const region=attributes.rig.getW(index.getX(i))
+    assert.equal(region,attributes.rig.getW(index.getX(i+1)))
+    assert.equal(region,attributes.rig.getW(index.getX(i+2)))
   }
 })
 

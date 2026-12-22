@@ -52,9 +52,11 @@ Use [MakeHuman data at a8bc2d5](https://github.com/makehumancommunity/makehuman/
 * `rigs/default.mhskel` and `rigs/default_weights.mhw`
 * The four files `african-male-young.target`, `asian-male-young.target`, `caucasian-male-young.target` and `universal-male-young-maxmuscle-averageweight.target` from `targets/macrodetails/`
 
-Run `python uniform.py` and `python crowd.py`. Both import `athlete.py`, which morphs the base mesh, sets the height to 1.83 m and reads the rig. The former exports `player.json` and `player.bin` as a pair. The latter outputs `fan.json` and `near.json`. Results go to `../golf/public/assets` beneath the scratch root.
+Run `python uniform.py` and `python crowd.py`. Both import `athlete.py`, which morphs the base mesh, sets the height to 1.83 m and reads the rig. The former exports `player.json` and `player.bin` as a pair. The latter outputs `fan.json`, the plain figure for distant crowds. Results go to `../golf/public/assets` beneath the scratch root.
 
 The player manifest has 16 named pivots and a list of groups with vertex and index counts. Each group's binary data contains float32 XYZ positions, float32 UV pairs, four uint8 bone indices per vertex, four float32 weights per vertex and uint32 triangle indices in that order. Multibyte values are little-endian. Check the reader in [golfer.js](../../src/render/golfer.js) before changing this format.
+
+The near gallery comes from the MakeHuman community's CC0 asset packs. Unpack the system assets, `skins01` to `skins03`, `shirts01`, `dress01`, `glasses01`, `hair01` and `shoes01` into one folder. Then run `python3 -I cast.py PACKS WORK` and, from a folder with `meshoptimizer` installed, `node cast.mjs WORK OUT`. Convert `cast-albedo.png` and `cast-normal.png` to WebP at quality 84 and 82. Some items in those packs still name another licence in their own header. Read it before using one.
 
 ## Landscape meshes and tree images
 

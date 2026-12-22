@@ -244,7 +244,7 @@ export function groveCamera(camera,age){
   camera.position.set(0,0,-50).addScaledVector(ray,-depth)
 }
 
-function grove(models){
+function grove(model){
   const scene=new T.Scene(),rng=random(13723),c=broadcastCourse(false)
   c.number=108
   c.length=136
@@ -288,7 +288,7 @@ function grove(models){
   for(let i=0;i<9;i++)tree(-27+rng()*5,20+rng()*12,11+rng()*7,2)
   for(const [x,d,h] of [[-31,66,12],[-35,67,15],[-26,69,11],[-11,65,11],[-2,66,12],[22,55,15],[9,75,13]])tree(x,d,h,2)
   const time={value:0}
-  people(scene,fans,models[0],rng,time,{value:0})
+  people(scene,fans,model,rng,time,{value:0})
   treeBatches(scene,trees)
   terrain(scene,c,shade)
   raise(scene)
@@ -296,8 +296,8 @@ function grove(models){
 }
 
 export class Broadcast {
-  constructor(name,models,rocks){
-    if(name==='grove'){Object.assign(this,grove(models));return}
+  constructor(name,model,rocks){
+    if(name==='grove'){Object.assign(this,grove(model));return}
     const lodge=name==='lodge'||name==='clubhouse'
     const scene=this.scene=new T.Scene()
     const objects=new T.Group(),trees=[],fans=[]
@@ -311,7 +311,7 @@ export class Broadcast {
       this.shade=shadeMap(c)
       forest(scene,c)
       foreground(scene,c)
-      gallery(scene,c,models,this.shade)
+      gallery(scene,c,model,this.shade)
       this.time=ocean(scene,c,sun.userData.direction)
       coast(scene,c,rocks)
       terrain(scene,c,this.shade)
@@ -346,7 +346,7 @@ export class Broadcast {
       this.time=ocean(scene,c)
       coast(scene,c,rocks)
       peninsula(scene,c,fans,random(8192))
-      people(scene,fans,models[0],random(19287),this.time,{value:0})
+      people(scene,fans,model,random(19287),this.time,{value:0})
       terrain(scene,c,this.shade)
       raise(scene)
       this.flag=new PinFlag(scene,c)
@@ -385,7 +385,7 @@ export class Broadcast {
       mesh(scene,ridge,headland(-60),0,0,-556,false)
     }
     this.time={value:0}
-    people(scene,fans,models[0],rng,this.time,{value:0})
+    people(scene,fans,model,rng,this.time,{value:0})
     batch(scene,objects)
     treeBatches(scene,trees)
     terrain(scene,c,shade)
