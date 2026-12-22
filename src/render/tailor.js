@@ -208,3 +208,35 @@ export function shoulderTargets(geo){
     targets.normal.push(facing)
   }
 }
+
+// A tucked shirt hangs from the shoulder blades to the belt. The figure
+// underneath hollows out in between, which would leave the trousers standing
+// open behind a player who bends over. Fill that hollow and let the tail
+// follow the hips a little further up the back.
+export function hangShirt(geo){
+  const {position,skinIndex,skinWeight}=geo.attributes
+  const belt=a=>Math.sign(a)*Math.abs(a)**.834
+  for(let i=0;i<position.count;i++){
+    const x=position.getX(i),y=position.getY(i),z=position.getZ(i)-.019
+    if(y>1.25||Math.abs(x)>.2)continue
+    const back=1-fade(-.02,.07,z)
+    const length=Math.hypot(x/.158,z/.108),sin=x/.158/length,cos=z/.108/length
+    const reach=Math.hypot(.158*belt(sin),.108*belt(cos)),radius=Math.hypot(x,z)
+    const amount=back*fade(1.026,1.052,y)*(1-fade(1.08,1.235,y))
+    const swell=1+amount*Math.max(0,reach/radius-1)
+    position.setX(i,x*swell)
+    position.setZ(i,.019+z*swell)
+    const hips=(1-fade(1.075,1.158+.075*back,y))*back
+    let slot=0,own=0
+    for(let j=0;j<4;j++){
+      if(skinIndex.getComponent(i,j)===0&&skinWeight.getComponent(i,j)>0){slot=j;own=skinWeight.getComponent(i,j);break}
+      if(skinWeight.getComponent(i,j)<skinWeight.getComponent(i,slot))slot=j
+    }
+    if(hips<=own)continue
+    let others=0
+    for(let j=0;j<4;j++)if(j!==slot)others+=skinWeight.getComponent(i,j)
+    for(let j=0;j<4;j++)if(j!==slot)skinWeight.setComponent(i,j,skinWeight.getComponent(i,j)*(1-hips)/others)
+    skinIndex.setComponent(i,slot,0)
+    skinWeight.setComponent(i,slot,hips)
+  }
+}

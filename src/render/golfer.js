@@ -9,7 +9,7 @@ import { iron } from './iron.js'
 import { putter } from './putter.js'
 import { Hand, handMaterial } from './hands.js'
 import { shoes, plantFoot } from './footwear.js'
-import { tailor, shoulderTargets } from './tailor.js'
+import { hangShirt, tailor, shoulderTargets } from './tailor.js'
 import { swingPose, jointBetween } from './swing.js'
 import { describe, wearing, recordedShapes } from './drape.js'
 
@@ -138,6 +138,7 @@ export function buildPlayer(rig,data,skinMap,drape=null,shapes=null){
       }
     }
     tailor(g,name)
+    if(name==='polo')hangShirt(g)
     if(name==='skin'){
       trimSkin(g,rig)
       sculptFace(g)

@@ -11,6 +11,7 @@ Use Node 22.12 or later and run `npm ci`, then `npm run dev`. Open the Vite addr
 | Input | Action |
 | --- | --- |
 | Tap the course or press Space | Hit at the selected power |
+| Pull down on the meter, then push up | Swing by hand: length sets power, speed the tempo, drift the path |
 | Hold Space or press and hold the meter | Release to set swing power |
 | Drag, arrows or WASD | Aim and adjust distance |
 | Shift + arrows | Fine adjustments |
@@ -20,7 +21,18 @@ Use Node 22.12 or later and run `npm ci`, then `npm run dev`. Open the Vite addr
 | V or tap the pin label | Inspect landing area |
 | Space during flight | Speed up |
 | H or Escape | Toggle controls |
+| P | Photo mode: drag to look, WASD and Q / E to move, wheel to zoom, Enter to save a PNG |
 | M | Toggle sound |
+
+Help holds the settings. Wind, fairway firmness and green speed apply to the round, Swing sets how much of a mistake counts, and Graphics picks a quality level. Auto watches the frame rate and lowers resolution, grass density and effects one step at a time until the game runs smoothly. The round in progress, the settings and the best score are kept in the browser. `?hole=7`, `?seed=5` and `?quality=low|medium|high|ultra` override them for one visit.
+
+Live rounds add what the recording could not show:
+
+* The wind gusts, turns, slows near the ground and dies behind trees. The dial shows it relative to the view, next to the height of the green and the distance the shot will play.
+* A ball settles into the grass or plugs in sand. The lie panel gives the expected share of ball speed, and slopes under the feet bend and raise or lower the shot.
+* Trees are solid. The ball strikes the same limbs that are drawn and loses pace in leaves. The flagstick can stop a ball or throw it off.
+* Strokes leave marks: divots with flying turf, pitch marks, craters and a tray of splashed sand.
+* A ball in the water is dropped where it crossed the edge.
 
 ## Replay
 
@@ -56,7 +68,9 @@ A click, tap or key press enables browser audio. Press M to mute or use the Soun
 
 ## Implementation
 
-The ball advances at 240 Hz in metres. The preview and live shot use the same equations for launch, aerodynamic drag, spin lift, impact, rolling friction, terrain slope and cup capture. The golfer uses a skinned mesh with a two-link solver for each limb. The terrain's height and distance fields drive both ball response and shading.
+The ball advances at 240 Hz in metres. The preview and live shot use the same equations for launch, aerodynamic drag, spin lift, impact, rolling friction, terrain slope and cup capture. The golfer uses a skinned mesh with a two-link solver for each limb. The terrain's height and distance fields drive both ball response and shading. The replay runs without the live conditions, so its 67 strokes stay exact to the bit.
+
+Frames are rendered in high dynamic range: photographed skies light the scene, one sun map covers trees and ground, and a lens model adds depth of field, motion blur, bloom and automatic exposure before the film curve. Turf is real blades close to the camera, the sea is a wave spectrum, trees are scans that turn into timber and leaves nearby, and clothing carries simulated folds.
 
 For repeatable camera comparisons, open `/?still&frame=465` at 640 × 360. The reference drive starts at frame 473. Impact falls between frames 498 and 499. Use `/?hole=7` to start from a different hole, or `/?still&hole=7&scout` for its landing view.
 

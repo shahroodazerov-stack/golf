@@ -382,7 +382,7 @@ function timber(bark){
 const aim=new T.Vector3()
 // Keep the view of the player clear before the stroke and of the ball after it.
 export function clearSight(r){
-  if(r.replay||r.scout||r.putt&&!r.ball){
+  if(!r||r.replay||r.scout||r.putt&&!r.ball){
     sightline.value.w=0
     return
   }

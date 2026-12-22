@@ -232,10 +232,14 @@ export function waistband(pelvis,leather,trim,slacks){
       .019+(.122-.002*h+extra)*signed(Math.cos(a))]
   }
   const belt=panel(80,4,(u,v)=>edge(2*Math.PI*u,v,.0016*Math.sin(Math.PI*v)))
-  const top=panel(80,1,(u,v)=>edge(2*Math.PI*u,1,-.026*v))
+  const top=panel(80,1,(u,v)=>edge(2*Math.PI*u,1,-.005*v))
   const bottom=panel(80,1,(u,v)=>edge(2*Math.PI*u,0,-.019*v),true)
   mesh(pelvis,mergeGeometries([belt,top,bottom]),strap(leather))
-  const loops=[]
+  // The waistband of the trousers fills the space between belt and shirt.
+  const loops=[panel(80,2,(u,v)=>{
+    const [x,y,z]=edge(2*Math.PI*u,1,-.004-.024*v)
+    return [x,y-.0035-.004*v,z]
+  })]
   for(const a of [-2.37,-1.32,-.614,.614,1.32,2.37]){
     loops.push(panel(5,12,(u,v)=>{
       const fold=.0049+.0015*Math.sin(Math.PI*v)-.033*(2*v-1)**8

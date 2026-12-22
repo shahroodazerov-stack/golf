@@ -325,7 +325,7 @@ const develop=/* glsl */`
     vec2 centre=at-.5;
     float field=dot(centre,centre);
     // Lateral colour of a zoom lens: a third of a pixel in the corners.
-    vec2 fringe=centre*field*pixel.y*3.;
+    vec2 fringe=centre*field*min(pixel.y*3.,.0024);
     vec3 col=vec3(texture2D(picture,at+fringe).r,texture2D(picture,at).g,texture2D(picture,at-fringe).b);
     // Restore the acutance lost to resolving and defocus.
     vec3 soft=texture2D(picture,at+vec2(pixel.x,0.)).rgb+texture2D(picture,at-vec2(pixel.x,0.)).rgb+

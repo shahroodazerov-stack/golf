@@ -66,6 +66,23 @@ Use the Poly Haven 1K glTF packages for `tree_small_02`, `island_tree_01`, `jaca
 
 Before replacing any tracked asset, compare your scratch output against the repository files. At handoff, a fresh run against the original working inputs reproduced all six geometry files byte for byte. The canopy bake was completed during development and was not repeated during handoff.
 
+## Scans, skies and cloth used by the current renderer
+
+These replaced the canopy bake above. All sources are listed in [credits](../../CREDITS.md). Keep downloads and work files outside the checkout.
+
+| Script | Output | Input |
+| --- | --- | --- |
+| `skies.py` | `sky-*.webp` | Poly Haven pure-sky HDRIs |
+| `materials.py` | `mat-*.webp` | Albedo and OpenGL normal maps of the scanned materials |
+| `trees.c`, `trees.py` | `trees-{albedo,normal,light}.webp` | The six tree scans at 1K |
+| `sprigs.c`, `grove.py`, `simplify.mjs` | `grove.{bin,json}`, `sprigs-*.webp` | The same scans |
+| `wood.py`, `simplify.mjs` | The timber in `grove.{bin,json}` | The `.mesh` files that `grove.py` leaves in its work directory |
+| `drape.mjs`, `drape.py` | `drape.{bin,json}`, `drape-*.webp` | The player mesh and the poses of the game |
+
+Run order for trees: compile the two C files with `gcc -O3 -march=native -fopenmp … -lm`, run `trees.py`, then `grove.py`, then `wood.py`. `simplify.mjs` needs the `meshoptimizer` package, so start `grove.py` and `wood.py` from a directory where it is installed. `wood.py` keeps the leaf clusters it finds and replaces only the timber, so it can be repeated on its own. The ball strikes this timber too: run `node --test test/grove.test.js test/live-camera.test.js test/live-round.test.js` afterwards.
+
+`drape.mjs` simulates each garment over the rig in the poses the game plays and takes several minutes. Run it again after changing the player mesh, the tailoring or the swing.
+
 ## Native-resolution comparisons
 
 The files in [docs/analysis](../../docs/analysis/) contain measurements only. All frame numbers are zero-based at 30 fps. Filename ranges are inclusive. Command end arguments are exclusive.
@@ -159,6 +176,10 @@ print([s["id"] for s in study["strokes"]])
 print(study["series"]["eagle-cup"]["columns"])
 PY
 ```
+
+### Scores of imperfect rounds
+
+`node tools/offline/rounds.mjs` plays live rounds with the errors of a crisp, a good and an average player and prints the scores, putts and penalties. Run it after changing lies, wind, greens or penalties.
 
 ### Smoke checks for the playable game
 

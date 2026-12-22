@@ -199,7 +199,7 @@ function renderView(showOverlay){
   const clip=r.replay?.highlight
   const player=cameraPose(camera,r)
   game.eye?.(camera,c)
-  clearSight(r)
+  clearSight(game.photo?.on?null:r)
   if(crowd.teeStand){
     const frame=r.replay?.frame
     const under=clip?.scene==='retake'&&!r.replay.alternate&&frame>=38233
