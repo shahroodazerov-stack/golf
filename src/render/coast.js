@@ -1,4 +1,4 @@
-import {cullInstances} from './visibility.js'
+import {inSections} from './visibility.js'
 import * as T from 'three'
 import { smooth } from '../game/physics.js'
 import { random } from '../game/course.js'
@@ -78,15 +78,13 @@ export function coast(scene,c,model){
       rubble.setMatrixAt(i,obj.matrix)
       rubble.setColorAt(i,color.setRGB(.196,.157,.113).multiplyScalar(.7+.7*scatter()))
     }
-    cullInstances(rubble)
-    scene.add(rubble)
+    scene.add(inSections(rubble))
   }
   const outcrops=new T.InstancedMesh(geo,stones,transforms.length)
   transforms.forEach((m,i)=>outcrops.setMatrixAt(i,m))
   outcrops.userData.reef=true
   outcrops.castShadow=outcrops.receiveShadow=true
-  cullInstances(outcrops)
-  scene.add(outcrops)
+  scene.add(inSections(outcrops))
   if(c.number===8){
     const island=new T.Group(),crowns=[]
     carmelBay(island,c,rng,t=>crowns.push(t))
@@ -126,8 +124,7 @@ export function coast(scene,c,model){
       blocks.setMatrixAt(i,obj.matrix)
       blocks.setColorAt(i,color.setRGB(.235,.218,.188).multiplyScalar(.55+.95*toss()**2))
     }
-    cullInstances(blocks)
-    scene.add(blocks)
+    scene.add(inSections(blocks))
     // Looking back toward the tee, the far shore is a low, dark ridge.
     const land=new T.PlaneGeometry(1590,281,245,14)
     land.rotateX(-Math.PI/2)
@@ -478,5 +475,5 @@ function tideline(scene,c,rng){
   stones.count=count
   stones.castShadow=stones.receiveShadow=true
   stones.userData.reef=true
-  scene.add(stones)
+  scene.add(inSections(stones,24))
 }

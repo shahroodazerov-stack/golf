@@ -5,6 +5,11 @@ import * as T from 'three'
 // separate fingers only when that figure fills a sixth of the frame.
 const portraitHeight=60
 export const portraitLimit=44
+// People shorter than this many lines of such a frame need no more than the
+// next plainer figure. Weaker machines change over sooner.
+export const plainer=[21,12]
+export const crowdDetail={scale:1}
+export const crowdScale={low:1.7,medium:1.25,high:1,ultra:.75}
 
 function attributes(mesh){
   return [mesh.instanceMatrix,mesh.instanceColor,
@@ -19,12 +24,14 @@ function mark(attribute,count){
 
 // Three updates this LOD before traversing its children and before
 // rendering shadow maps. Each person belongs to at most one draw and is
-// posed exactly once, with the same wardrobe and timing in both tiers.
-export function galleryLOD(base,detail){
+// posed exactly once, with the same wardrobe and timing in every tier.
+// `rest` holds the plainer figures, the plainest last, and for each the
+// height below which it takes over.
+export function galleryLOD(base,detail,rest=[]){
   const group=new T.LOD()
   const count=base.count
   const sources=attributes(base).map(a=>a.array.slice())
-  const meshes=[base,detail],destinations=meshes.map(attributes)
+  const meshes=[base,detail,...rest.map(r=>r.mesh)],destinations=meshes.map(attributes)
   group.add(...meshes)
   base.geometry.computeBoundingBox()
   base.computeBoundingSphere()
@@ -59,7 +66,8 @@ export function galleryLOD(base,detail){
       const a=i*16
       const depth=-(view[2]*actors[a+12]+view[6]*(actors[a+13]+.91)+view[10]*actors[a+14]+view[14])
       pixels[i]=1.8*actors[a+5]*focal/(camera.isPerspectiveCamera?Math.max(.05,depth):1)
-      if(pixels[i]>=portraitHeight)candidates.push(i)
+      if(pixels[i]>=portraitHeight*crowdDetail.scale)candidates.push(i)
+      else for(let k=0;k<rest.length;k++)if(pixels[i]<rest[k].below*crowdDetail.scale)choice[i]=k+3
     }
     if(candidates.length>portraitLimit)candidates.sort(compare)
     for(let i=0;i<Math.min(portraitLimit,candidates.length);i++)choice[candidates[i]]=2

@@ -262,28 +262,42 @@ function wrist(glove){
 // ellipse, and a point belongs to the nearest place along the centre line.
 const near=new Float64Array(5),pulp=new Float64Array(5),tube=new Float64Array(5)
 const sleeve=Array.from({length:rings+1},()=>({hub:V(),a:V(),b:V(),ra:0,rb:0}))
-const hub=V(),aa=V(),bb=V(),edge=V()
-function around(p,j){
-  let best=Infinity,at=0,part=0
-  for(let i=Math.max(0,j-7);i<Math.min(rings,j+7);i++){
-    edge.copy(sleeve[i+1].hub).sub(sleeve[i].hub)
-    const x=p.x-sleeve[i].hub.x,y=p.y-sleeve[i].hub.y,z=p.z-sleeve[i].hub.z
-    const t=T.MathUtils.clamp((x*edge.x+y*edge.y+z*edge.z)/(edge.lengthSq()||1),0,1)
-    const d=(x-t*edge.x)**2+(y-t*edge.y)**2+(z-t*edge.z)**2
-    if(d<best){best=d;at=i;part=t}
+// The centre line once more as plain numbers: a corner, the way to the next
+// and one over its squared length. The search below runs thousands of times
+// a frame.
+const line=new Float64Array(7*rings)
+function straighten(){
+  for(let i=0;i<rings;i++){
+    const {x,y,z}=sleeve[i].hub,to=sleeve[i+1].hub,o=7*i
+    const ex=to.x-x,ey=to.y-y,ez=to.z-z
+    line[o]=x;line[o+1]=y;line[o+2]=z
+    line[o+3]=ex;line[o+4]=ey;line[o+5]=ez
+    line[o+6]=1/(ex*ex+ey*ey+ez*ez||1)
   }
-  const from=sleeve[at],to=sleeve[at+1]
-  hub.copy(from.hub).lerp(to.hub,part)
-  aa.copy(from.a).lerp(to.a,part).normalize()
-  bb.copy(from.b).lerp(to.b,part).normalize()
-  const ra=T.MathUtils.lerp(from.ra,to.ra,part),rb=T.MathUtils.lerp(from.rb,to.rb,part)
-  const x=p.x-hub.x,y=p.y-hub.y,z=p.z-hub.z
-  const u=(x*aa.x+y*aa.y+z*aa.z)/ra,v=(x*bb.x+y*bb.y+z*bb.z)/rb,l=Math.hypot(u,v)||1
-  const gu=u/l/ra,gv=v/l/rb,slope=Math.hypot(gu,gv)||1
-  tube[0]=(l-1)/slope
-  tube[1]=(aa.x*gu+bb.x*gv)/slope
-  tube[2]=(aa.y*gu+bb.y*gv)/slope
-  tube[3]=(aa.z*gu+bb.z*gv)/slope
+}
+function around(p,j){
+  const px=p.x,py=p.y,pz=p.z
+  let best=Infinity,at=0,part=0,x=0,y=0,z=0
+  for(let i=j>7?j-7:0,end=j+7<rings?j+7:rings;i<end;i++){
+    const o=7*i,ex=line[o+3],ey=line[o+4],ez=line[o+5]
+    const dx=px-line[o],dy=py-line[o+1],dz=pz-line[o+2]
+    let t=(dx*ex+dy*ey+dz*ez)*line[o+6]
+    t=t<0?0:t>1?1:t
+    const qx=dx-t*ex,qy=dy-t*ey,qz=dz-t*ez,d=qx*qx+qy*qy+qz*qz
+    if(d<best){best=d;at=i;part=t;x=qx;y=qy;z=qz}
+  }
+  const {a:a0,b:b0,ra:r0,rb:s0}=sleeve[at],{a:a1,b:b1,ra:r1,rb:s1}=sleeve[at+1],w=1-part
+  let ax=a0.x*w+a1.x*part,ay=a0.y*w+a1.y*part,az=a0.z*w+a1.z*part
+  let bx=b0.x*w+b1.x*part,by=b0.y*w+b1.y*part,bz=b0.z*w+b1.z*part
+  const ka=1/(Math.sqrt(ax*ax+ay*ay+az*az)||1),kb=1/(Math.sqrt(bx*bx+by*by+bz*bz)||1)
+  ax*=ka;ay*=ka;az*=ka;bx*=kb;by*=kb;bz*=kb
+  const ra=r0*w+r1*part,rb=s0*w+s1*part
+  const u=(x*ax+y*ay+z*az)/ra,v=(x*bx+y*by+z*bz)/rb,l=Math.sqrt(u*u+v*v)||1
+  const gu=u/l/ra,gv=v/l/rb,slope=1/(Math.sqrt(gu*gu+gv*gv)||1)
+  tube[0]=(l-1)*slope
+  tube[1]=(ax*gu+bx*gv)*slope
+  tube[2]=(ay*gu+by*gv)*slope
+  tube[3]=(az*gu+bz*gv)*slope
 }
 
 // The skin of the wrist spreads over the heel of the hand and sinks in once
@@ -375,6 +389,7 @@ function bendWrist(part,start,arm,target,back,across,handle,hold,putter,palm){
     ring.ra=radius[j]*depth*1000
     ring.rb=radius[j]*width*1000
   }
+  straighten()
   for(let j=0;j<=rings;j++){
     const {center,tangent,axis,across,spread,width,depth,slope}=frames[j]
     for(let i=0;i<=sides;i++){

@@ -32,6 +32,7 @@ const occlusion=/* glsl */`
   ${depthLookup}
   uniform mat4 projection;
   uniform vec3 sunView;
+  uniform float sunHeight;
   uniform vec2 pixel;
   uniform float tall;
   float noise(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))));}
@@ -69,6 +70,10 @@ const occlusion=/* glsl */`
         vec3 da=pointAt(at+dir*s)-p,db=pointAt(at-dir*s)-p;
         float la=length(da),lb=length(db);
         float fa=clamp(1.-la/radius*.92,0.,1.),fb=clamp(1.-lb/radius*.92,0.,1.);
+        // The ground is made of flat triangles. The neighbour of a facet in
+        // a hollow rises a few degrees above it and must not shade it.
+        fa*=smoothstep(.05,.26,dot(da,n)/la);
+        fb*=smoothstep(.05,.26,dot(db,n)/lb);
         cosA=max(cosA,mix(-1.,dot(da/la,v),fa));
         cosB=max(cosB,mix(-1.,dot(db/lb,v),fb));
       }
@@ -79,8 +84,9 @@ const occlusion=/* glsl */`
     open/=float(SLICES);
     float sunlit=1.;
     float reach=.16+.012*-p.z;
-    // A side turned from the sun has no direct light to lose.
-    float lit=smoothstep(-.06,.12,dot(n,sunView));
+    // A side turned from the sun has no direct light to lose, and one that
+    // it only grazes has little. The facets of a bank would show there.
+    float lit=smoothstep(.16,.76,dot(n,sunView)/sunHeight);
     if(-p.z<34.&&lit>0.){
       float bias=.0012*-p.z;
       for(int j=0;j<CONTACT;j++){
@@ -156,8 +162,47 @@ const air=/* glsl */`
     gl_FragColor=vec4(min(col,vec3(600.)),1.);
   }`
 
-// The aperture blurs by depth. A pan smears by motion across the exposure.
+// The aperture blurs by depth. The alpha channel tells how many samples
+// reached the pixel.
 const lensShader=/* glsl */`
+  varying vec2 at;
+  uniform sampler2D picture;
+  uniform vec2 lens;
+  uniform vec2 depthTerms;
+  ${depthLookup}
+  float separation(vec2 uv){return depthTerms.x+texture2D(depths,uv).r*depthTerms.y;}
+  float noise(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))));}
+  void main(){
+    vec3 col=texture2D(picture,at).rgb;
+    float own=separation(at),radius=clamp(abs(own),0.,1.);
+    vec3 total=col;
+    float weight=1.,reached=0.;
+    float turn=6.2831853*noise(gl_FragCoord.xy);
+    vec2 offset=vec2(cos(turn),sin(turn));
+    for(int i=0;i<TAPS;i++){
+      float r=sqrt((float(i)+.5)/float(TAPS));
+      vec2 uv=at+offset*lens*max(radius,.04)*r;
+      float plane=separation(uv);
+      float spread=clamp(abs(plane),0.,1.);
+      // Take a sample when its own disc is wide enough to reach here.
+      // A sharp foreground never leaks into the soft background.
+      float reach=smoothstep(r*radius-.12,r*radius+.02,spread);
+      if(plane<=own)reach*=smoothstep(.03,.12,spread);
+      vec3 s=texture2D(picture,uv).rgb;
+      // Bright points hold their energy as they open into discs.
+      float w=reach*(1.+.35*min(6.,max(s.r,max(s.g,s.b))));
+      total+=s*w;
+      weight+=w;
+      reached+=reach;
+      offset=mat2(-.737369,.675490,-.675490,-.737369)*offset;
+    }
+    gl_FragColor=vec4(mix(col,total/weight,smoothstep(.03,.12,radius)),(reached+.5)/(float(TAPS)+.5));
+  }`
+
+// Neighbours sampled the disc at other angles. Any nine of them together
+// cover it evenly, so their mean turns the grain into a smooth disc. A pan
+// then smears the picture by its motion across the exposure.
+const settleShader=/* glsl */`
   varying vec2 at;
   uniform sampler2D picture;
   uniform vec2 lens;
@@ -170,32 +215,8 @@ const lensShader=/* glsl */`
   float separation(vec2 uv){return depthTerms.x+texture2D(depths,uv).r*depthTerms.y;}
   float noise(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))));}
   void main(){
-    vec3 col=texture2D(picture,at).rgb;
-    if(defocus>0.){
-      float own=separation(at),radius=clamp(abs(own),0.,1.);
-      vec3 total=col;
-      float weight=1.;
-      float turn=6.2831853*noise(gl_FragCoord.xy);
-      vec2 offset=vec2(cos(turn),sin(turn));
-      for(int i=0;i<TAPS;i++){
-        float r=sqrt((float(i)+.5)/float(TAPS));
-        vec2 uv=at+offset*lens*max(radius,.04)*r;
-        float plane=separation(uv);
-        float spread=clamp(abs(plane),0.,1.);
-        // Take a sample when its own disc is wide enough to reach here.
-        // A sharp foreground never leaks into the soft background.
-        float reach=smoothstep(r*radius-.12,r*radius+.02,spread);
-        if(plane>own)reach=min(reach,1.);
-        else reach*=smoothstep(.03,.12,spread);
-        vec3 s=texture2D(picture,uv).rgb;
-        // Bright points hold their energy as they open into discs.
-        float w=reach*(1.+.35*min(6.,max(s.r,max(s.g,s.b))));
-        total+=s*w;
-        weight+=w;
-        offset=mat2(-.737369,.675490,-.675490,-.737369)*offset;
-      }
-      col=mix(col,total/weight,smoothstep(.03,.12,radius));
-    }
+    vec4 here=texture2D(picture,at);
+    vec3 col=here.rgb;
     if(shutter>0.){
       float z=texture2D(depths,at).r;
       vec4 before=reproject*vec4(vec3(at,z)*2.-1.,1.);
@@ -206,8 +227,29 @@ const lensShader=/* glsl */`
         vec3 total=vec3(0.);
         float jitter=noise(gl_FragCoord.xy+11.);
         for(int i=0;i<10;i++)total+=texture2D(picture,at-move*((float(i)+jitter)/10.-.5)).rgb;
-        col=total/10.;
+        gl_FragColor=vec4(total/10.,1.);
+        return;
       }
+    }
+    if(defocus>0.){
+      float own=separation(at),radius=clamp(abs(own),0.,1.),wide=radius*lens.y/pixel.y;
+      float share=smoothstep(1.,2.5,wide);
+      vec3 total=vec3(0.),top=vec3(0.);
+      float weight=0.,behind=0.;
+      for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){
+        vec2 uv=at+vec2(float(i),float(j))*pixel;
+        vec4 s=texture2D(picture,uv);
+        float plane=separation(uv);
+        float w=s.a*smoothstep(.45,.8,clamp(abs(plane),0.,1.)/max(radius,.001));
+        total+=s.rgb*w;
+        weight+=w;
+        if(i!=0||j!=0)top=max(top,s.rgb);
+        behind=max(behind,plane-own);
+      }
+      // The outline of a sharp subject holds a share of what was behind it
+      // before the blur. A glint of sky there would stand out as a dot.
+      if(behind>.2)col=min(col,top);
+      if(weight>0.)col=mix(col,total/weight,share);
     }
     gl_FragColor=vec4(col,1.);
   }`
@@ -408,12 +450,14 @@ export class Pipeline{
     this.depth=depth
     const q=this.tier
     this.occlusionPass=this.pass(occlusion,{...depth,projection:{value:new T.Matrix4()},
-      sunView:{value:new T.Vector3()},pixel:{value:new T.Vector2()}},{SLICES:q.slices,STEPS:q.steps,CONTACT:Math.max(1,q.contact)})
+      sunView:{value:new T.Vector3()},sunHeight:{value:1},pixel:{value:new T.Vector2()}},{SLICES:q.slices,STEPS:q.steps,CONTACT:Math.max(1,q.contact)})
     this.smoothPass=this.pass(smoothOcclusion,{...depth,source:{value:null},pixel:{value:new T.Vector2()}})
     this.airPass=this.pass(air,{...depth,...sky,picture:{value:null},contact:{value:null},cameraWorld:{value:new T.Matrix4()},
       extinction:{value:new T.Vector3(...AIR)},occlude:{value:0},haze:{value:1}})
-    this.lensPass=this.pass(lensShader,{...depth,picture:{value:null},lens:{value:new T.Vector2()},depthTerms:{value:new T.Vector2()},
-      defocus:{value:0},shutter:{value:0},reproject:{value:new T.Matrix4()},pixel:{value:new T.Vector2()}},{TAPS:q.taps})
+    const optics={lens:{value:new T.Vector2()},depthTerms:{value:new T.Vector2()}}
+    this.lensPass=this.pass(lensShader,{...depth,...optics,picture:{value:null}},{TAPS:q.taps})
+    this.settlePass=this.pass(settleShader,{...depth,...optics,picture:{value:null},
+      defocus:{value:0},shutter:{value:0},reproject:{value:new T.Matrix4()},pixel:{value:new T.Vector2()}})
     this.downPass=this.pass(down,{picture:{value:null},pixel:{value:new T.Vector2()},first:{value:0}})
     this.upPass=this.pass(up,{picture:{value:null},detail:{value:null},pixel:{value:new T.Vector2()},spread:{value:.6}})
     this.meterPass=this.pass(meter,{picture:{value:null},previous:{value:null},rate:{value:-1},dt:{value:new T.Vector2()}})
@@ -524,7 +568,9 @@ export class Pipeline{
       const u=this.occlusionPass.uniforms
       u.projection.value.copy(camera.projectionMatrix)
       u.pixel.value.set(1/this.ao.width,1/this.ao.height)
-      u.sunView.value.copy(light?.userData.direction??this.point.set(0,1,0)).transformDirection(camera.matrixWorldInverse)
+      const sun=light?.userData.direction??this.point.set(0,1,0)
+      u.sunHeight.value=Math.max(.05,sun.y)
+      u.sunView.value.copy(sun).transformDirection(camera.matrixWorldInverse)
       this.draw(this.occlusionPass,this.ao)
       this.smoothPass.uniforms.source.value=this.ao.texture
       this.smoothPass.uniforms.pixel.value.set(1/this.ao.width,1/this.ao.height)
@@ -538,7 +584,7 @@ export class Pipeline{
     this.draw(this.airPass,this.lit)
     picture=this.lit.texture
 
-    const l=this.lensPass.uniforms
+    const l=this.settlePass.uniforms
     l.defocus.value=0
     l.shutter.value=0
     if(focus){
@@ -555,11 +601,19 @@ export class Pipeline{
       l.shutter.value=shutter*Math.min(1.5,1/60/dt*2)
       l.reproject.value.multiplyMatrices(this.previous,camera.matrixWorld).multiply(camera.projectionMatrixInverse)
     }
+    // The two passes hand the picture back and forth between two buffers.
+    let spare=this.lensed
+    if(l.defocus.value){
+      this.lensPass.uniforms.picture.value=picture
+      this.draw(this.lensPass,this.lensed)
+      picture=this.lensed.texture
+      spare=this.lit
+    }
     if(l.defocus.value||l.shutter.value){
       l.picture.value=picture
       l.pixel.value.set(1/width,1/height)
-      this.draw(this.lensPass,this.lensed)
-      picture=this.lensed.texture
+      this.draw(this.settlePass,spare)
+      picture=spare.texture
     }
 
     let source=picture

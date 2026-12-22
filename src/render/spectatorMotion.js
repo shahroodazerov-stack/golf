@@ -187,11 +187,12 @@ export function spectatorMotion(mesh,time,cheer){
 
   // cullInstances compacts attributes in its frustum test. Evaluate that
   // exact subset after the test, before either the shadow or colour pass.
-  let lastTime,lastEnergy,lastVersion,lastWatch
+  let lastTime,lastEnergy,lastVersion,lastWatch,turn=0
   const previous=v()
   function update(){
     const focus=cheer.target?.value
     if(focus)target.copy(focus).applyMatrix4(inverse.copy(mesh.matrixWorld).invert())
+    const elapsed=time.value-lastTime,known=lastVersion===mesh.instanceMatrix.version
     if(lastTime===time.value && lastEnergy===cheer.value &&
       lastVersion===mesh.instanceMatrix.version && lastWatch===!!focus && previous.equals(target))return
     lastTime=time.value
@@ -199,8 +200,15 @@ export function spectatorMotion(mesh,time,cheer){
     lastVersion=mesh.instanceMatrix.version
     lastWatch=!!focus
     previous.copy(target)
-    offset=0
-    for(let i=0;i<mesh.count;i++)pose(i,lastTime,lastEnergy,focus)
+    // In a running game a large crowd takes turns. Each person moves on
+    // every other frame, which nobody can tell among a hundred of them.
+    // After a cut or a jump in time everyone is posed at once.
+    const step=known&&elapsed>0&&elapsed<.03&&mesh.count>60?2:1
+    turn=(turn+1)%step
+    for(let i=turn;i<mesh.count;i+=step){
+      offset=i*texelsPerPose*4
+      pose(i,lastTime,lastEnergy,focus)
+    }
     texture.needsUpdate=true
   }
   mesh.onBeforeRender=update

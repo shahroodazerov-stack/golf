@@ -31,12 +31,26 @@ function joinNormals(geometry){
 }
 
 const fixed=[-1,-1,0],chest=[0,0,0],head=[1,1,0]
-const templates=new WeakMap()
+const fullTemplates=new WeakMap(),coarseTemplates=new WeakMap()
+
+// Rings that close to a point leave slivers which cover no pixel.
+function solid(points,faces){
+  const a=new T.Vector3(),b=new T.Vector3(),c=new T.Vector3(),kept=[]
+  for(let i=0;i<faces.length;i+=3){
+    const [p,q,r]=[a,b,c].map((v,k)=>v.fromArray(points,3*faces[i+k]))
+    if(q.sub(p).cross(r.sub(p)).lengthSq()>4e-9)kept.push(faces[i],faces[i+1],faces[i+2])
+  }
+  return kept
+}
 
 // Use the MakeHuman facial geometry at all three resolutions. Build
 // continuous clothing panels and arm rings in the bind pose so sleeve,
 // shorts and belt edges stay on a seam as the elbows and wrists move.
-export function spectatorGeometry(data){
+// A coarse figure keeps every garment and joint with three rows each and
+// the fewest sides that still make a tube. It serves people a few dozen
+// pixels tall, whose triangles would otherwise be finer than the pixels.
+export function spectatorGeometry(data,coarse=false){
+  const templates=coarse?coarseTemplates:fullTemplates
   if(templates.has(data))return templates.get(data).clone()
   const portrait=!!data.vertices,close=portrait || data.f.length>3000
   const points=[],bind=[],regions=[],details=[],faces=[]
@@ -53,6 +67,7 @@ export function spectatorGeometry(data){
   // centre, ambient occlusion and optional changes in width and depth.
   function panel(part,count,rows,bone,shape){
     const first=regions.length
+    if(coarse&&rows.length>3)rows=[rows[0],rows[rows.length>>1],rows.at(-1)]
     for(let j=0;j<rows.length;j++){
       const [y,rx,rz,cx=0,cz=0,ao=1,dx=0,dz=0]=rows[j]
       const joint=typeof bone==='function'?bone(y):bone
@@ -68,7 +83,7 @@ export function spectatorGeometry(data){
       }
     }
   }
-  const sides=portrait?16:close?12:6,limb=close?8:5
+  const sides=coarse?4:portrait?16:close?12:6,limb=coarse?4:close?8:5,facet=coarse?.085:.038
   // The lens under the stand sees bare legs from a metre away.
   const near=!!data.footwear,legs=near?10:limb
 
@@ -83,7 +98,7 @@ export function spectatorGeometry(data){
       if(tri.some(k=>data.v[k*3+1]<1.548))continue
       const face=tri.map(k=>{
         const [x,y,z]=data.v.slice(k*3,k*3+3)
-        const id=close?k:[x,y,z].map(v=>Math.round(v/.038)).join(',')
+        const id=close?k:[x,y,z].map(v=>Math.round(v/facet)).join(',')
         if(!ids.has(id))ids.set(id,vertex(surface.face,head,x,y,z,.76+.24*smooth(1.565,1.678,y)))
         return ids.get(id)
       })
@@ -326,7 +341,7 @@ export function spectatorGeometry(data){
   geometry.setAttribute('rig',new T.Float32BufferAttribute(bind,3))
   geometry.setAttribute('region',new T.Float32BufferAttribute(regions,1))
   geometry.setAttribute('detail',new T.Float32BufferAttribute(details,3))
-  geometry.setIndex(faces)
+  geometry.setIndex(coarse?solid(points,faces):faces)
   geometry.computeVertexNormals()
   if(portrait)joinNormals(geometry)
   templates.set(data,geometry)

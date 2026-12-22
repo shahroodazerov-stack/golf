@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import { Vector3 } from 'three'
 import { Course,random } from '../src/game/course.js'
-import { BallFlight,RADIUS,clubs,launch } from '../src/game/physics.js'
+import { BallFlight,RADIUS,YARD,clubs,launch } from '../src/game/physics.js'
 import { Day,readLie,relief,stance,strike,winds } from '../src/game/conditions.js'
 import { Grove,timber } from '../src/game/grove.js'
 
@@ -188,4 +188,24 @@ test('a live ball that comes down inside the rim drops straight in',()=>{
   assert.equal(land(.04).bounces,0)
   assert.equal(land(.2).phase,'rest')
   assert.ok(land(0,{cup:false}).bounces>0)
+})
+
+test('a live splash carries farther with every bit of swing, and the filmed one is untouched',()=>{
+  const flat={height:()=>0,normal:(x,z,n)=>n.set(0,1,0),surface:()=>'Green',pin:new Vector3(0,0,-900),sea:-50,coast:0,wind:new Vector3(),number:1}
+  const day=new Day(flat,{wind:'calm',seed:1})
+  day.speed=0
+  day.wind.set(0,0,0)
+  const carry=power=>{
+    const shot=launch({club:clubs[12],type:'Splash',power,lie:.72,open:true})
+    const ball=new BallFlight(new Vector3(0,RADIUS,0),shot,flat,{cup:false,day})
+    for(let i=0;i<2e4&&!ball.done;i++)ball.step()
+    return ball.carry/YARD
+  }
+  const list=[.2,.4,.6,.8,1].map(carry)
+  assert.ok(list[0]>2&&list[0]<8,`${list[0]} yards for a fifth of a swing`)
+  assert.ok(list[4]>24&&list[4]<32,`${list[4]} yards at full power`)
+  for(let i=1;i<list.length;i++)assert.ok(list[i]-list[i-1]>3&&list[i]-list[i-1]<9,list.join())
+  // The two splashes of the replay leave at the measured pace.
+  const filmed=launch({club:clubs[12],type:'Splash',power:.5,lie:.72}).v.length()
+  assert.ok(filmed<2)
 })

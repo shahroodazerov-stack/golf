@@ -317,7 +317,8 @@ export class Round {
   shot(power=this.power,face=this.face,path=this.path,dice) {
     const shot=launch({
       aim:this.aim,club:this.club,type:this.type,power,face,path,
-      loft:this.loft,profileLoft:this.profileLoft,shape:this.shape,lie: this.putt?1:lieFactor[this.lie]||1,wind:this.course.wind
+      loft:this.loft,profileLoft:this.profileLoft,shape:this.shape,lie: this.putt?1:lieFactor[this.lie]||1,wind:this.course.wind,
+      open:!!this.day
     })
     return this.day?strike(shot,{slope:this.slope,read:this.read,dice}):shot
   }

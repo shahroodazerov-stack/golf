@@ -2,6 +2,7 @@ import { material, prepareMaterials } from './materials.js'
 import { CanopyMap, underCanopy } from './shade.js'
 import { GrassField } from './grass.js'
 import { texture } from './common.js'
+import { crowdDetail, crowdScale } from './spectatorLOD.js'
 
 const detail={low:.5,medium:.75,high:1,ultra:1.5}
 
@@ -12,6 +13,7 @@ export class World{
     this.renderer=renderer
     this.detail=detail[tier]??1
     this.samples=tier==='low'?1:4
+    crowdDetail.scale=crowdScale[tier]??1
     this.field=new GrassField(renderer,tier)
   }
 

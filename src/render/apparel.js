@@ -218,11 +218,41 @@ function strap(leather){
   return hide(leather.clone(),'golfer-belt',{size:.11,finish:'outgoingLight-=totalSpecular*.45;',shade:`
     float edge=min(cut.y,1.-cut.y);
     float dash=fract(cut.x*270.);
-    float stitch=(1.-smoothstep(.01,.022,abs(edge-.1)))*smoothstep(.2,.3,dash)*(1.-smoothstep(.93,1.,dash));
-    diffuseColor.rgb*=1.-.3*(1.-smoothstep(.015,.05,abs(edge-.1)));
+    // Seen from afar the thread and its groove are thinner than a pixel.
+    float sewn=1.-smoothstep(.02,.07,fwidth(cut.y)),spaced=1.-smoothstep(.2,.6,fwidth(cut.x*270.));
+    float stitch=(1.-smoothstep(.01,.022,abs(edge-.1)))*mix(.7,smoothstep(.2,.3,dash)*(1.-smoothstep(.93,1.,dash)),spaced)*sewn;
+    diffuseColor.rgb*=1.-.3*sewn*(1.-smoothstep(.015,.05,abs(edge-.1)));
     diffuseColor.rgb*=1.-.4*(1.-smoothstep(.0,.07,edge));
     diffuseColor.rgb+=.035*stitch;
   `})
+}
+
+function sheltered(color){
+  const material=new T.MeshStandardMaterial({color,roughness:1,side:T.DoubleSide})
+  material.customProgramCacheKey=()=>'waistband-fold'
+  material.onBeforeCompile=shader=>{
+    shader.fragmentShader=shader.fragmentShader.replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
+      reflectedLight.directDiffuse*=.1;
+      reflectedLight.directSpecular*=0.;
+      reflectedLight.indirectDiffuse*=.45;
+      reflectedLight.indirectSpecular*=.2;`)
+  }
+  return material
+}
+
+// The edges of a small casting turn within a pixel. Spread the highlight
+// once they do, or it breaks into separate sparks.
+function polished(metal){
+  const material=metal.clone()
+  material.customProgramCacheKey=()=>'buckle'
+  material.onBeforeCompile=shader=>{
+    shader.fragmentShader=shader.fragmentShader.replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
+      float pixel=length(fwidth(vViewPosition.xy)),afar=smoothstep(.0003,.0026,pixel);
+      roughnessFactor=mix(roughnessFactor,.86,afar);
+      // The facets then share the direction of the whole.
+      normal=normalize(mix(normal,normalize(vViewPosition),.72*afar));`)
+  }
+  return material
 }
 
 // How far the trousers and the shirt reach from the middle of the waist at
@@ -275,12 +305,16 @@ export function waistband(pelvis,leather,trim,slacks){
     return edge(.41+(u-.5)*.075,.5+.545*t,.0052-.0085*t**10+.0006*Math.sin(Math.PI*u))
   })
   keeper.attributes.uv.array.fill(.5)
-  mesh(pelvis,mergeGeometries([belt,top,bottom,tongue,...rim,keeper]),strap(leather))
+  mesh(pelvis,mergeGeometries([belt,bottom,tongue,...rim,keeper]),strap(leather))
   // The waistband of the trousers fills the space between belt and shirt.
-  const loops=[panel(96,2,(u,v)=>{
+  // It lies under the hem together with the upper edge of the belt, in a gap
+  // too narrow for the shadow map. In full sun it would show as a row of
+  // bright dots.
+  mesh(pelvis,mergeGeometries([top,panel(96,2,(u,v)=>{
     const [x,y,z]=edge(2*Math.PI*u,1,-.004-.024*v)
     return [x,y-.0035-.004*v,z]
-  })]
+  })]),sheltered(slacks.color))
+  const loops=[]
   for(const a of [-2.37,-1.32,-.614,.98,1.62,2.37]){
     // Doubled cloth with a visible edge, sewn down above and below.
     loops.push(panel(9,18,(u,v)=>{
@@ -300,5 +334,5 @@ export function waistband(pelvis,leather,trim,slacks){
     new T.Vector3(0,.0675,.1474),new T.Vector3(.02,.0675,.1472),new T.Vector3(.0296,.0675,.1482)
   ]),20,.0019,8).toNonIndexed()
   const cap=new T.SphereGeometry(.0019,8,6).toNonIndexed().translate(.0296,.0675,.1482)
-  mesh(pelvis,mergeGeometries([frame,prong,cap]),trim)
+  mesh(pelvis,mergeGeometries([frame,prong,cap]),polished(trim))
 }

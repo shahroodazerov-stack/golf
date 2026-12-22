@@ -69,8 +69,13 @@ const vertexHead=/* glsl */`
     vec2 p=uv*fieldFit.w-.5;
     ivec2 a=ivec2(floor(p));
     vec2 f=p-vec2(a);
-    return mix(mix(texelFetch(fieldForm,a,0),texelFetch(fieldForm,a+ivec2(1,0),0),f.x),
-      mix(texelFetch(fieldForm,a+ivec2(0,1),0),texelFetch(fieldForm,a+ivec2(1,1),0),f.x),f.y);
+    vec4 nw=texelFetch(fieldForm,a,0),ne=texelFetch(fieldForm,a+ivec2(1,0),0);
+    vec4 sw=texelFetch(fieldForm,a+ivec2(0,1),0),se=texelFetch(fieldForm,a+ivec2(1,1),0);
+    vec4 here=mix(mix(nw,ne,f.x),mix(sw,se,f.x),f.y);
+    // Turf ends at a lip. Without this the last leaves shrink to crumbs.
+    float full=max(max(nw.y,ne.y),max(sw.y,se.y));
+    if(min(min(nw.y,ne.y),min(sw.y,se.y))<.002)here.y=here.y<.5*full?0.:full;
+    return here;
   }
 `
 const vertexBody=/* glsl */`
@@ -212,7 +217,7 @@ export class GrassField{
     mesh.receiveShadow=true
     mesh.renderOrder=2
     this.group.add(mesh)
-    return {spec,geometry,cells,mesh,own,blades,thick}
+    return {spec,geometry,cells,mesh,own,blades,thick,levels:new Map()}
   }
 
   // Plant a share of the blades. The rest grow a little wider to cover.
@@ -241,7 +246,7 @@ export class GrassField{
           void main(){
             Ground g=groundAt(vTerrain,normalize(vRise),vAreas,vShore,vLane);
             vec2 uv=(vTerrain.xz-shadeOffset)/shadeSize;
-            gl_FragColor=vec4(g.albedo,texture2D(shade,vec2(uv.x,1.-uv.y)).r);
+            gl_FragColor=vec4(mix(g.albedo,g.leaf.rgb,smoothstep(0.,.2,g.leaf.a)),texture2D(shade,vec2(uv.x,1.-uv.y)).r);
             fieldForm=vec4(vTerrain.y,g.tall*step(.4,g.grass)*step(.056,length(vTerrain.xz-cup.xz)),g.lean);
           }`
       })
@@ -278,6 +283,7 @@ export class GrassField{
     const fx=-ahead[8],fz=-ahead[10],flat=Math.hypot(fx,fz)||1
     const x=Math.round(camera.position.x+fx/flat*4),z=Math.round(camera.position.z+fz/flat*4)
     if(fresh||this.ground!==ground||Math.hypot(x-this.center.x,z-this.center.y)>3.4){
+      if(this.ground!==ground)for(const ring of this.rings)ring.levels.clear()
       this.ground=ground
       this.survey(ground,x,z)
     }
@@ -300,7 +306,11 @@ export class GrassField{
         const px=(cx+a)*size,pz=(cz+b)*size
         const mx=px+size/2,mz=pz+size/2,range=Math.hypot(mx-camera.position.x,mz-camera.position.z)
         if(range-size*.71>reach||range+size*.71<inner)continue
-        this.sphere.center.set(mx,ground.course.height(mx,mz)+.05,mz)
+        // The ground under a cell never changes. Ask for it once.
+        const key=(cx+a)*8192+cz+b
+        let level=ring.levels.get(key)
+        if(level===undefined)ring.levels.set(key,level=ground.course.height(mx,mz))
+        this.sphere.center.set(mx,level+.05,mz)
         this.sphere.radius=size*.78+.12
         if(!this.frustum.intersectsSphere(this.sphere))continue
         const turn=Math.abs(Math.imul(cx+a,73856093)^Math.imul(cz+b,19349663))%4

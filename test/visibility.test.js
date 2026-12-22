@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
-import {cullGrid,cullInstances} from '../src/render/visibility.js'
+import {cullGrid,cullInstances,inSections} from '../src/render/visibility.js'
 
 function cameraAt(x,z,width=4){
   const c=new T.OrthographicCamera(-width,width,width,-width,.1,18)
@@ -72,4 +72,30 @@ test('the two spectator models share vertices without merging seams between clot
       assert.equal(region,attributes.region.getX(index.getX(i+2)))
     }
   }
+})
+
+test('strips of rock keep every stone, its colour and its shadow',()=>{
+  const rocks=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshBasicMaterial(),200)
+  rocks.castShadow=rocks.receiveShadow=true
+  rocks.userData.reef=true
+  const m=new T.Matrix4(),c=new T.Color(),all=[]
+  for(let i=0;i<200;i++){
+    m.makeTranslation(i%7,0,-1.5*i)
+    rocks.setMatrixAt(i,m)
+    rocks.setColorAt(i,c.setRGB(i/200,.5,.25))
+    all.push([i%7,-1.5*i,i/200].map(v=>v.toFixed(3)).join())
+  }
+  const group=inSections(rocks,36),found=[]
+  assert.ok(group.children.length>=8)
+  for(const strip of group.children){
+    assert.ok(strip.castShadow&&strip.receiveShadow&&strip.userData.reef)
+    for(let i=0;i<strip.count;i++){
+      strip.getMatrixAt(i,m)
+      strip.getColorAt(i,c)
+      const at=new T.Vector3().setFromMatrixPosition(m)
+      found.push([at.x,at.z,c.r].map(v=>v.toFixed(3)).join())
+      assert.ok(strip.boundingSphere.containsPoint(at))
+    }
+  }
+  assert.deepEqual(found.sort(),all.sort())
 })

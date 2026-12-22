@@ -11,7 +11,7 @@ import { teeSpectators, retainingWall } from './firstTeeGallery.js'
 import { villa } from './villa.js'
 import { cypress } from './trees.js'
 import { mesh, box, texture } from './common.js'
-import { galleryLOD,portraitLimit } from './spectatorLOD.js'
+import { galleryLOD,plainer,portraitLimit } from './spectatorLOD.js'
 import { readPortrait } from './spectatorPortrait.js'
 import { spectatorGeometry } from './spectatorGeometry.js'
 import { spectatorMotion } from './spectatorMotion.js'
@@ -37,6 +37,7 @@ export async function loadFans(){
     portrait.map=texture('complexion.webp')
     near.portrait=far.portrait=portrait
   }
+  near.distant=far
   return [far,near]
 }
 
@@ -96,10 +97,24 @@ export function people(scene,items,model,rng,time,cheer,castShadow=false){
   for(const name of Object.keys(attributes)){
     precise.setAttribute(name,new T.InstancedBufferAttribute(new Float32Array(count*4),4))
   }
-  const front=new T.InstancedMesh(precise,new T.MeshLambertMaterial(),count)
-  front.instanceColor=new T.InstancedBufferAttribute(new Float32Array(count*3),3)
-  animate(front,model.portrait.map)
-  scene.add(galleryLOD(audience,front))
+  const tier=(geometry,size,skin)=>{
+    const mesh=new T.InstancedMesh(geometry,new T.MeshLambertMaterial(),size)
+    mesh.instanceColor=new T.InstancedBufferAttribute(new Float32Array(size*3),3)
+    animate(mesh,skin)
+    return mesh
+  }
+  const front=tier(precise,count,model.portrait.map)
+  const plain=(data,coarse)=>{
+    const geometry=spectatorGeometry(data,coarse)
+    for(const name of Object.keys(attributes)){
+      geometry.setAttribute(name,new T.InstancedBufferAttribute(new Float32Array(items.length*4),4))
+    }
+    return tier(geometry,items.length)
+  }
+  const far=model.distant??model,rest=[]
+  if(model.distant)rest.push({mesh:plain(far,false),below:plainer[0]})
+  rest.push({mesh:plain(far,true),below:plainer[1]})
+  scene.add(galleryLOD(audience,front,rest))
 }
 
 export function signage(w,h,draw) {

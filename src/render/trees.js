@@ -81,7 +81,7 @@ const leafLight=/* glsl */`
     // Bark is redder than it is green, and opaque.
     float leafy=smoothstep(.98,1.2,albedo.g/max(albedo.r,1e-4));
     vec3 glow=leafy*albedo*vec3(1.62,1.38,.52)*(.24*max(-face,0.)+1.15*through*open);
-    vec3 gloss=vec3(.021)*pow(max(0.,dot(normalize(toEye+toSun),n)),9.);
+    vec3 gloss=vec3(.012)*pow(max(0.,dot(normalize(toEye+toSun),n)),9.);
     return beam*open*(leaf+glow+gloss)*RECIPROCAL_PI;
   }
 `
@@ -107,8 +107,8 @@ function foliage(uniforms,{vertex,fragment,key}){
         vec3 inward=unturned(toSun,leafYaw,leafSide);
         float open=clamp(sky.x+dot(sky.yzw,inward),.015,1.);
         open*=canopySun(leafWorld+toSun*leafReach,6.2831853*fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))));
-        reflectedLight.directDiffuse=leafRadiance(diffuseColor.rgb,leafNormal,toEye,toSun,directLight.color,open);
-        reflectedLight.indirectDiffuse*=clamp(.16+1.2*sky.x,0.,1.);
+        reflectedLight.directDiffuse=leafRadiance(diffuseColor.rgb,leafNormal,toEye,toSun,directLight.color,open*crevice);
+        reflectedLight.indirectDiffuse*=clamp(.16+1.2*sky.x,0.,1.)*sqrt(crevice);
       `)
   }
   return material
@@ -195,6 +195,7 @@ function pictures(){
     vec3 leafNormal=turned(normalize(shape.xyz*2.-1.+1e-4),leafYaw,leafSide);
     vec3 toLens=normalize(vec3(cameraPosition.x-vPlant.x,0.,cameraPosition.z-vPlant.z));
     vec3 leafWorld=cameraPosition-vViewPosition*mat3(viewMatrix)+toLens*(shape.a-.5)*1.25*vBuild.x;
+    float crevice=1.;
     float leafReach=.52*vBuild.x;
   `}})
 }
@@ -303,6 +304,11 @@ function sprigs(){
     vec4 sky=vSky;
     // Leaves at the back of a sprig sit in the shade of those in front.
     sky*=.72+.38*smoothstep(-.7,.5,shape.z);
+    // In full sun the light above is at its limit and a crown would turn into
+    // one pale sheet. Between two sprigs there is still a gap that no sun
+    // reaches, and a sprig further in stands in the shade of the next.
+    float rank=fract(vSky.x*97.3+vOut.x*41.7+vOut.z*23.1);
+    float crevice=mix(.16,1.16,smoothstep(-.75,.5,shape.z))*mix(.55,1.16,rank);
     float leafReach=.52*vBuild.x;
   `}})
 }

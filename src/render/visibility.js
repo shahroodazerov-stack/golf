@@ -58,6 +58,39 @@ export function cullInstances(mesh,padding=0){
   })
 }
 
+// Batches that cast shadows are drawn from two cameras a frame, so one
+// compacted buffer cannot serve both. Cut them into strips along the hole
+// instead. Three tests each strip against either view on its own.
+export function inSections(mesh,length=36){
+  const strips=new Map(),matrix=new T.Matrix4()
+  for(let i=0;i<mesh.count;i++){
+    mesh.getMatrixAt(i,matrix)
+    const key=Math.floor(matrix.elements[14]/length)
+    if(!strips.has(key))strips.set(key,[])
+    strips.get(key).push(i)
+  }
+  if(strips.size<2)return mesh
+  const group=new T.Group()
+  group.name=mesh.name
+  for(const members of strips.values()){
+    const strip=new T.InstancedMesh(mesh.geometry,mesh.material,members.length)
+    if(mesh.instanceColor)strip.instanceColor=new T.InstancedBufferAttribute(new Float32Array(members.length*3),3)
+    members.forEach((from,to)=>{
+      for(const name of ['instanceMatrix','instanceColor']){
+        const source=mesh[name],size=source?.itemSize
+        for(let j=0;j<size;j++)strip[name].array[to*size+j]=source.array[from*size+j]
+      }
+    })
+    strip.castShadow=mesh.castShadow
+    strip.receiveShadow=mesh.receiveShadow
+    Object.assign(strip.userData,mesh.userData)
+    strip.computeBoundingSphere()
+    group.add(strip)
+  }
+  mesh.dispose()
+  return group
+}
+
 // A terrain tile contains whole quads with shared edge vertices. Compute
 // each bound from actual vertices, including the dogleg and any cliff.
 export function cullGrid(mesh,cols,rows,side=32){

@@ -47,7 +47,7 @@ export class SandSpray {
     geometry.setAttribute('grain',new T.InstancedBufferAttribute(new Float32Array(grain),4))
     geometry.instanceCount=GRAINS+DUST
     this.uniforms={
-      sandAge:{value:0},sandPace:{value:1},sandPixel:{value:.001},
+      sandAge:{value:0},sandPace:{value:1},sandPixel:{value:.001},sandShare:{value:1},
       sandUp:{value:new T.Vector3(0,1,0)},sandWind:{value:new T.Vector2()}
     }
     const material=new T.MeshLambertMaterial({transparent:true,depthWrite:false})
@@ -57,7 +57,7 @@ export class SandSpray {
       shader.vertexShader=shader.vertexShader.replace('#include <common>',`#include <common>
         attribute vec3 start,motion;
         attribute vec4 grain;
-        uniform float sandAge,sandPace,sandPixel;
+        uniform float sandAge,sandPace,sandPixel,sandShare;
         uniform vec3 sandUp;
         uniform vec2 sandWind;
         varying vec2 vGrain;
@@ -80,7 +80,7 @@ export class SandSpray {
           float least=range*sandPixel*.62,cover=min(1.,size/least);
           vShow=dust>.5?.017*smoothstep(0.,.06,t)*(1.-smoothstep(.35,1.5,t)):sqrt(cover)*.92;
           vShow*=smoothstep(-.012,.004,dot(p,sandUp))*(1.-smoothstep(${LASTS-.35},${LASTS},t));
-          size=max(size,least);
+          size=fract(grain.w*61.7)<sandShare?max(size,least):0.;
           vec3 transformed=p;`)
         .replace('#include <project_vertex>',`
           vec4 mvPosition=modelViewMatrix*vec4(transformed,1.);
@@ -112,7 +112,7 @@ export class SandSpray {
 
   update(r,height,fov=36){
     const t=r.swingTime+(r.state==='result'?r.elapsed:0)
-    this.spray.visible=r.lie==='Bunker'&&r.type==='Splash'&&t>=0&&t<LASTS
+    this.spray.visible=r.lie==='Bunker'&&(r.type==='Splash'||!!r.day&&!r.putt)&&t>=0&&t<LASTS
     if(!this.spray.visible)return
     const turn=Math.PI-r.aim,u=this.uniforms
     this.spray.position.copy(r.origin)
@@ -125,7 +125,11 @@ export class SandSpray {
     wind.applyAxisAngle(T.Object3D.DEFAULT_UP,-turn)
     u.sandWind.value.set(wind.x,wind.z)
     u.sandAge.value=t
-    u.sandPace.value=.71+.36*r.power
+    // Only a splash goes under the ball. A pitch or a full shot meets the
+    // ball first and brushes the sand after it, low and fast.
+    const {type}=r
+    u.sandShare.value=type==='Splash'?1:type==='Full'?.4:type==='Pitch'?.24:.09
+    u.sandPace.value=type==='Splash'?.71+.36*r.power:type==='Full'?.8+.75*r.power:.5+.35*r.power
     u.sandPixel.value=2*Math.tan(fov*Math.PI/360)/height
   }
 }

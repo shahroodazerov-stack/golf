@@ -13,7 +13,10 @@ const long=lie=>lie==='Rough'||lie==='Light Rough'
 
 // An iron meets the ball first and the turf after it.
 export function divot(r){
-  if(!r.ball||r.putt||r.type==='Chip'||r.club.index<2)return null
+  if(!r.ball||r.putt)return null
+  // From sand every stroke marks the ground, a pitch less than a splash.
+  if(r.lie==='Bunker'&&r.type!=='Splash')return r.day?{size:(r.type==='Chip'?.05:.1)+.06*clamp(r.power),aim:r.aim,back:.012}:null
+  if(r.type==='Chip'||r.club.index<2)return null
   // A splash takes a shallow tray of sand from well behind the ball.
   if(r.type==='Splash')return r.lie==='Bunker'?{size:.2+.09*clamp(r.power),aim:r.aim,back:.07}:null
   if(!['Fairway','Light Rough','Rough','Tee Box'].includes(r.lie))return null

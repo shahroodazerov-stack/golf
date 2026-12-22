@@ -283,7 +283,7 @@ export function puttSpeed(club,power){
 }
 
 export function launch({ club, power = 1, aim = 0, face = 0, path = 0,
-  loft = 0, profileLoft = 0, shape = 0, lie = 1, type = 'Full', wind = new Vector3() }) {
+  loft = 0, profileLoft = 0, shape = 0, lie = 1, type = 'Full', wind = new Vector3(), open = false }) {
   const putt = club.name === 'Putter'
   const full = type === 'Full' && !putt
   const chip = type === 'Chip', pitch = type === 'Pitch', splash = type === 'Splash'
@@ -339,7 +339,11 @@ export function launch({ club, power = 1, aim = 0, face = 0, path = 0,
   const retention=direct&&!flight ? Math.pow(lie,.75) : 1
   const strike = putt ? puttSpeed(club,power) :
     (chip ? 11.182 : splash ? 17 : pitch ? 24+adjustment : club.speed + 4.94*high + 4.54888386*check + adjustment) * scale * speedFactor
-  const speed = sand ? sand*sandSpeed(effort)+(1-sand)*strike : strike
+  // The film shows one stubbed splash and one clean one. Between them half
+  // a swing moves the ball by inches. A live player takes the same shallow
+  // cut of sand every time, so the carry grows evenly with the swing.
+  const blast = open ? 17.2*effort**.6 : sandSpeed(effort)
+  const speed = sand ? sand*blast+(1-sand)*strike : strike
   const v = new Vector3(Math.sin(heading), 0, -Math.cos(heading))
   v.multiplyScalar(speed * Math.cos(angle))
   v.y = speed * Math.sin(angle)

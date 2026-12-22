@@ -63,8 +63,17 @@ export function surfaceMesh(course) {
       lane[i*2]=cols[j]
       lane[i*2+1]=bend
       if(j && i>=cols.length) {
-        const a=i-cols.length
-        indices.push(a-1,a,i, a-1,i,i-1)
+        const a=i-cols.length,y=k=>xyz[k*3+1]
+        // Fold a twisted square along the diagonal that follows the ground,
+        // or a crease that runs the other way turns into a staircase.
+        const one=y(a-1)+y(i),two=y(a)+y(i-1)
+        let other=false
+        if(Math.abs(one-two)>.012&&Math.abs(cols[j])<68){
+          const middle=2*course.height((xyz[(a-1)*3]+xyz[i*3])/2,(xyz[(a-1)*3+2]+xyz[i*3+2])/2)
+          other=Math.abs(two-middle)<Math.abs(one-middle)
+        }
+        if(other)indices.push(a-1,a,i-1, a,i,i-1)
+        else indices.push(a-1,a,i, a-1,i,i-1)
       }
     }
   }
@@ -75,7 +84,34 @@ export function surfaceMesh(course) {
   geom.setAttribute('lane',new T.BufferAttribute(lane,2))
   geom.setIndex(indices)
   geom.computeVertexNormals()
+  easeSand(geom.attributes.normal,cut,cols.length,rows.length)
   return {geom,cols:cols.length,rows:rows.length}
+}
+
+// The foot of a bunker's bank is a crease narrower than the grid. Where it
+// runs across the columns the shade would step from one to the next and hang
+// in bars. Spread the turn over the neighbours, for the light alone.
+function easeSand(normal,cut,wide,long){
+  const n=normal.array,inside=[]
+  for(let i=wide;i<wide*(long-1);i++){
+    if(cut[i*4+2]<.5&&i%wide&&i%wide<wide-1)inside.push(i)
+  }
+  const next=new Float32Array(inside.length*3)
+  for(let pass=0;pass<3;pass++){
+    inside.forEach((i,k)=>{
+      // Leave the edge itself crisp.
+      const w=Math.min(1,(.5-cut[i*4+2])*1.6)
+      let length=0
+      for(let a=0;a<3;a++){
+        let sum=0
+        for(let v=-1;v<2;v++)for(let u=-1;u<2;u++)sum+=(u?1:2)*(v?1:2)*n[(i+v*wide+u)*3+a]
+        const value=next[k*3+a]=n[i*3+a]*(1-w)+w*sum/16
+        length+=value*value
+      }
+      for(let a=0;a<3;a++)next[k*3+a]/=Math.sqrt(length)
+    })
+    inside.forEach((i,k)=>{for(let a=0;a<3;a++)n[i*3+a]=next[k*3+a]})
+  }
 }
 
 const varyings=/* glsl */`
@@ -170,6 +206,13 @@ const lit=/* glsl */`
   #include <lights_fragment_end>
   vec3 toEye=normalize(cameraPosition-vTerrain);
   vec3 leafy=turfRadiance(g.albedo,bumped,riseWorld,toEye,lightDir,g.lean,g.grass);
+  // Where the ground turns from the sun, a grain that still faces it stands
+  // in the shade of the grains in front. Without this a bunker's far bank
+  // sparkles with lit specks along the edge of its own shadow.
+  float rake=dot(riseWorld,lightDir),facing=max(1e-3,dot(bumped,lightDir));
+  float grazed=min(1.,(1.55*max(0.,rake)+.035*smoothstep(-.05,.1,rake))/facing);
+  reflectedLight.directDiffuse*=mix(grazed,1.,g.rock);
+  reflectedLight.directSpecular*=mix(grazed,1.,g.rock);
   reflectedLight.directDiffuse=mix(reflectedLight.directDiffuse,directLight.color*leafy,g.grass)*sun;
   // Between standing leaves there is no smooth face to mirror the sky.
   reflectedLight.directSpecular*=sun*(1.-.9*g.grass);

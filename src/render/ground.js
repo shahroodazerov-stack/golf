@@ -110,6 +110,7 @@ export const groundCode=c=>/* glsl */`
     float hollow;   // occlusion of the sky
     float rock;     // tilts the relief onto steep faces
     vec3 relief;
+    vec4 leaf;      // the turf before any sand covers it, and how much does
   };
 
   float band(float value,float boundary){
@@ -355,6 +356,7 @@ export const groundCode=c=>/* glsl */`
     g.albedo=mix(g.albedo,vec3(.42,.395,.345)*(1.+.8*noise),kerb);
     g.tall*=1.-kerb;
     g.grass*=1.-kerb;
+    g.leaf=vec4(g.albedo,sandy);
     if(sandy>.001){
       vec3 grit=grain(sandGrain,q*2.1);
       vec2 ripple=texture2D(turf,q*.21).rg-vec2(.431,.378);

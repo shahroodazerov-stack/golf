@@ -95,3 +95,43 @@ test('the nearest spectators get portraits, and off-camera casters stay in the s
     assert.equal(base.count,shadow?points.length:0)
   }
 })
+
+test('people far away trade triangles for speed and keep their outfit',()=>{
+  const near={...JSON.parse(asset('near.json')),portrait:model.portrait,distant:model}
+  const count=data=>spectatorGeometry(...data).index.count/3
+  assert.ok(count([model,true])<.62*count([model]))
+  const scene=new T.Scene(),camera=new T.PerspectiveCamera(42,16/9,.05,800)
+  people(scene,[{x:0,y:0,z:0,yaw:0,style:{height:1}}],near,random(549),{value:4.1},{value:0})
+  scene.updateMatrixWorld()
+  const [group]=scene.children,seen=[]
+  for(const z of [5,16,60,150]){
+    camera.position.set(0,1,z)
+    camera.updateMatrixWorld()
+    group.update(camera)
+    const shown=group.children.filter(mesh=>mesh.count)
+    assert.equal(shown.length,1,`one figure at ${z} m`)
+    seen.push([shown[0].geometry.index.count,...shown[0].geometry.attributes.trousers.array.slice(0,4)])
+  }
+  for(let i=1;i<4;i++){
+    assert.ok(seen[i][0]<seen[i-1][0],'each step back is plainer')
+    assert.deepEqual(seen[i].slice(1),seen[0].slice(1))
+  }
+})
+
+test('a large crowd shares its movement between two frames and stays whole after a cut',()=>{
+  const {base,pan,time}=gallery(Array.from({length:90},(_,i)=>[i%15-7,-Math.floor(i/15)]))
+  pan(0,26)
+  assert.equal(base.count,90)
+  const shader={...T.ShaderLib.lambert,uniforms:{}}
+  base.material.onBeforeCompile(shader)
+  const {data}=shader.uniforms.fanPose.value.image,size=4*texelsPerPose
+  const pose=()=>{base.onBeforeRender();return Array.from({length:90},(_,i)=>data.slice(i*size,(i+1)*size).join())}
+  const moved=(a,b)=>a.filter((p,i)=>p!==b[i]).length
+  let last=pose()
+  const next=dt=>{time.value+=dt;const now=pose(),n=moved(now,last);last=now;return n}
+  assert.equal(next(1/60),45)
+  assert.equal(next(1/60),45)
+  assert.equal(next(.5),90)
+  // Both halves together are what a single pass would give, a frame apart.
+  assert.equal(next(-.2),90)
+})
