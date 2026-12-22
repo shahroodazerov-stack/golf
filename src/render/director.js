@@ -1422,6 +1422,114 @@ function shoreCamera(camera,r,elapsed){
   camera.rotation.set(clamp(high,angle-.21*zoom,angle+.217*zoom),-Math.atan2(dx,-dz),0)
 }
 
+// Setback and height of the lens over an approach, against the seconds from
+// the first bounce.
+const attack=[[-2.6,30,8.5],[-1.6,23,7.2],[-.7,16.5,5.6],[0,12.5,4.3],[.7,10.2,3.1],[1.6,8.8,2.45],[3,8.3,2.3]]
+const plans=new WeakMap()
+const STEP=.05
+// Weighted mean of a list around every entry. The ends hold their value.
+function ease(list,sigma,reach=Math.ceil(2.6*sigma/STEP)){
+  const weights=[]
+  let sum=0
+  for(let j=-reach;j<=reach;j++)sum+=weights[j+reach]=Math.exp(-.5*(j*STEP/sigma)**2)
+  return list.map((_,i)=>{
+    let n=0
+    for(let j=-reach;j<=reach;j++)n+=weights[j+reach]*list[clamp(i+j,0,list.length-1)]
+    return n/sum
+  })
+}
+// A smooth curve through evenly spaced values.
+function along(list,u){
+  const i=clamp(Math.floor(u),0,list.length-1),t=clamp(u-i),n=j=>list[clamp(j,0,list.length-1)]
+  const a=n(i-1),b=n(i),c=n(i+1),d=n(i+2)
+  return b+.5*t*(c-a+t*(2*a-5*b+4*c-d+t*(3*(b-c)+d-a)))
+}
+const turned=a=>Math.atan2(Math.sin(a),Math.cos(a))
+
+// A shot at the flag is about the flag. The lens follows behind the ball,
+// swings round until ball and flag stand one behind the other and tips so
+// that both stay in the picture from the top of the flight to the last roll.
+// Like an operator who has seen the shot, it knows the whole flight ahead
+// and starts early for every bank it has to rise above.
+function planAttack(r){
+  const {predicted,course:c,line}=r,{pin}=c,rest=predicted.position
+  const left=Math.hypot(pin.x-rest.x,pin.z-rest.z)
+  if(predicted.phase==='penalty'||r.putt||left>42||left>.6*r.distance+6)return null
+  const dx=pin.x-rest.x,dz=pin.z-rest.z,sine=Math.sin(r.aim),cosine=Math.cos(r.aim)
+  const beyond=dx*sine-dz*cosine,across=dx*cosine+dz*sine
+  // Where the ball runs past, the lens comes round until the flag stands
+  // before the ball, stays behind it and zooms. After a wild miss there is
+  // nothing but the ball to show.
+  const past=beyond<0,near=past?smooth(26,21,left):1
+  const side=(past?clamp(Math.atan2(-across,-beyond),-1.3,1.3):clamp(Math.atan2(across,beyond),-1.05,1.05))*smooth(1.5,8,left)*near
+  const stay=past?near*(left+5):0,zoom=[]
+  const bounce=predicted.firstBounce??predicted.time,start=cutTime(r)
+  const x=ease(line.map(p=>p.x),.3),y=ease(line.map(p=>p.y),.3),z=ease(line.map(p=>p.z),.3)
+  const rise=line.map((ball,i)=>{
+    const time=i*STEP,sec=time-bounce,[,setback,high]=samplePath(attack,clamp(sec,attack[0][0],attack.at(-1)[0]))
+    const aim=r.aim+side*smooth(start-.4,bounce+1.1,time)
+    const back=setback*clamp(r.distance/90,.62,1)
+    const away=back+Math.max(0,stay-back)*smooth(-1.6,1,sec)
+    zoom[i]=stay?Math.min(1,1+(Math.max(.55,16/away)-1)*smooth(-1.6,1,sec)):1
+    x[i]-=away*Math.sin(aim);z[i]+=away*Math.cos(aim);y[i]+=high*clamp(r.distance/90,.72,1)
+    // Look over a lip or a bank between the lens and the ball.
+    let need=c.height(x[i],z[i])+1.05
+    for(let j=1;j<24;j++){
+      const t=j/24,bank=c.height(x[i]+t*(ball.x-x[i]),z[i]+t*(ball.z-z[i]))
+      need=Math.max(need,(bank+.05-(ball.y+.03)*t)/(1-t))
+    }
+    return clamp(need-y[i],0,9)
+  })
+  // The mean of the highest need within reach never falls below the need.
+  const reach=11,raise=ease(rise.map((_,i)=>Math.max(...rise.slice(Math.max(0,i-reach),i+reach+1))),.24,reach)
+  return {x,y:y.map((h,i)=>h+raise[i]),z,zoom}
+}
+
+// Where to point the lens along that path. A tall screen sees less across.
+const HALF=18*Math.PI/180
+function frameAttack({x,y,z,zoom},{line,course:{pin}},aspect){
+  const yaws=[],pitches=[]
+  line.forEach((ball,i)=>{
+    const half=HALF*zoom[i],wide=Math.atan(Math.tan(half)*aspect)
+    const look=(p,up)=>{
+      const dx=p.x-x[i],dz=p.z-z[i]
+      return [Math.atan2(dx,-dz),Math.atan2(p.y+up-y[i],Math.hypot(dx,dz))]
+    }
+    const [yaw,tilt]=look(ball,0),[flagYaw,flagTilt]=look(pin,1.7),off=turned(flagYaw-yaw)
+    // The ball sits a little below the middle. It gives way to the flag as
+    // far as the edge of the picture allows.
+    pitches.push(clamp(clamp(tilt+.24*half,flagTilt-.8*half,flagTilt+.72*half),tilt-.62*half,tilt+.7*half))
+    const pan=yaw+clamp(.5*off,-.42*wide,.42*wide)*smooth(1.1,.5,Math.abs(off))
+    yaws.push(i?yaws[i-1]+turned(pan-yaws[i-1]):pan)
+  })
+  return {yaws:ease(yaws,.3),pitches:ease(pitches,.3)}
+}
+
+function attackPin(camera,r,elapsed){
+  let plan=plans.get(r)
+  if(plan?.line!==r.line){
+    plan={line:r.line,track:planAttack(r),views:new Map()}
+    plans.set(r,plan)
+  }
+  const {track,views}=plan
+  if(!track)return false
+  let view=views.get(camera.aspect)
+  if(!view){
+    // Dragging the edge of a window passes through many shapes.
+    if(views.size>3)views.clear()
+    views.set(camera.aspect,view=frameAttack(track,r,camera.aspect))
+  }
+  const u=elapsed/STEP,eye=camera.position,ball=r.current
+  const half=HALF*along(track.zoom,u),wide=Math.atan(Math.tan(half)*camera.aspect)
+  eye.set(along(track.x,u),along(track.y,u),along(track.z,u))
+  const dx=ball.x-eye.x,dz=ball.z-eye.z
+  const yaw=Math.atan2(dx,-dz),tilt=Math.atan2(ball.y-eye.y,Math.hypot(dx,dz))
+  const pan=yaw+clamp(turned(along(view.yaws,u)-yaw),-.8*wide,.8*wide)
+  camera.fov=half*360/Math.PI
+  camera.rotation.set(clamp(along(view.pitches,u),tilt-.84*half,tilt+.84*half),-pan,0)
+  return true
+}
+
 function chase(camera,r,elapsed){
   if(r.replay?.index===62)return trackingCamera(camera,r,eighteenthDrive,v(91.128419,-.185204,140.79543),437.86)
   if(r.replay?.index===63)return trackingCamera(camera,r,eighteenthIron,v(1.38007,3.44798,-17.55801),520)
@@ -1466,6 +1574,7 @@ function chase(camera,r,elapsed){
       (r.predicted.lie==='Rocks'||r.predicted.lie==='Water')){
     return shoreCamera(camera,r,elapsed)
   }
+  if(!r.replay&&attackPin(camera,r,elapsed))return
   const wedge=r.ball.high>.5||r.ball.check>.5
   const path=wedge?approach:follow
   const bounce=r.ball.firstBounce??r.predicted.firstBounce??r.predicted.time
