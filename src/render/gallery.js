@@ -1030,40 +1030,21 @@ function spectators(scene,c,model,shade){
       roof.rotation.y=Math.PI*.25
       for(const sx of [-1,1])for(const sz of [-1,1])box(pieces,0xe1e0d5,x+sx*w*.49,y+1.11,-d+sz*w*.49,.067,2.54,.067)
     }
-    for(const [x,d,w,yaw,tall] of [
+    // Homes along both sides of the dogleg. Each looks at the fairway from the
+    // side that a player walking up it sees.
+    const homes=hamlet(scene,c)
+    for(const [x,d,width,yaw,tall] of [
       [29.88,238.89,10.32,-1.91],[29.22,251.29,9.47,-1.78],
       [154,395,14.1,-2.65,true],[83.6,345.6,15.47,-.76],[95,334.6,12.53,-.68],
       [136,385,10.2,-2.89],[144,389,7.42,-2.67],[166,388,15.1,3.23],
       [180,389,12.3,3.02],[174,407,13.14,3.44],[20,41,15.7,-.57]
     ]){
-      const y=c.height(x,-d)
-      const house=new T.Group()
-      pieces.add(house)
-      house.position.set(x,y,-d)
-      house.rotation.y=yaw
-      const facade=tall?0x999f9a:x<100?0xb6b9b4:0x909493
-      house.scale.y=tall?1.23:x<100?.61:.56
-      box(house,facade,0,.63,0,w,6.93,8)
-      const gable=new T.CylinderGeometry(4.62,4.62,w,3)
-        .rotateX(-Math.PI*.5).rotateY(Math.PI*.5).scale(1,.173,1)
-      mesh(house,gable,facade,0,4.3,0)
-      for(const k of [-1,1]){
-        const roof=box(house,0x4c4b40,0,4.54,k*2.14,w+.7,.24,4.63)
-        roof.rotation.x=k*.284
-      }
-      for(const side of [-1,1]){
-        const z=4*side
-        for(const q of [-.38,-.16,.08,.34]){
-          const width=w*.168
-          box(house,0x354344,w*q,2.83,z*1.01,width,1.49,.11)
-          for(const k of [-1,1])box(house,0x274657,w*q+k*width*.236,2.85,z*1.02,width*.43,1.27,.05)
-          box(house,facade,w*q,2.02,z*1.036,width+.12,.098,.31)
-        }
-        box(house,0x423d35,0,3.87,z*1.042,w+.28,.14,.36)
-        for(const k of [-1,1])box(house,0x5a3329,w*k*.219,.62,z*1.015,2.41,2.54,.067)
-      }
-      box(house,0xccc3a8,w*.26,5,.63,1.2,2.5,1.48)
+      const back=(c.center(d-45)-x)*Math.sin(yaw)+45*Math.cos(yaw)<0
+      const dim=tall?.55:x<100?.86:.62
+      homes.cottage(x,d,back?yaw+Math.PI:yaw,{width,depth:8,eave:tall?5.1:2.75,tint:[dim,dim*1.01,dim*.99],
+        style:tall||x===20?'mission':width>12?'slate':'ranch'})
     }
+    homes.finish()
     for(const side of [-1,1]){
       const right=side>0
       const banner=tournamentBanner()
@@ -1102,18 +1083,10 @@ function spectators(scene,c,model,shade){
     scoringTower(scene,c,c.turn+4.18,c.length+24.14,-.2,13,.823)
     scoringTower(scene,c,19.75,29.9,-.34,12,.57)
     const pieces=new T.Group()
-    for(const [dx,dz,w] of [[11,29,10.13],[41,-40,19.8]]){
-      const x=c.turn+dx,z=-c.length-dz,y=c.height(x,z)
-      box(pieces,0xdddace,x,y+.11,z,w,6.42,7.8)
-      const roof=mesh(pieces,new T.ConeGeometry(1,2.24,4),0x4c4a47,x,y+4.38,z)
-      roof.rotation.y=Math.PI/4
-      roof.scale.set((w+.68)*.707,1,6.15)
-      box(pieces,0xc6b7a1,x+w*.27,y+4.82,z,1.04,2.21,1.1)
-      for(const offset of [-.32,-.06,.16,.37]){
-        box(pieces,0x293130,x+w*offset,y+2.11,z+3.91,1.54,1.13,.075)
-        for(const side of [-1,1])box(pieces,0xc3d3cc,x+w*offset+side*.35,y+2.11,z+3.96,.64,.94,.049)
-      }
-    }
+    const homes=hamlet(scene,c)
+    homes.cottage(c.turn+11,c.length+29,0,{width:12.4,depth:7.8,eave:3.2,style:'mission'})
+    homes.cottage(c.turn+41,c.length-40,-.25,{width:19.8,depth:7.8,eave:3.2,style:'ranch'})
+    homes.finish()
     for(const [dx,dz] of [[-.2,43.7],[-14.4,32.9]]){
       const x=c.turn+dx,z=-c.length-dz,y=c.height(x,z)
       const shade=mesh(pieces,new T.ConeGeometry(2.75,1.36,4),0xeeeeee,x,y+3.07,z)

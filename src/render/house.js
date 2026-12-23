@@ -54,7 +54,7 @@ export function raise(parent,[x,y,z],yaw,build,{scale,tint,rng=random(17)}={}){
     const a=[-r,0,b],e=[r,0,b],f=[r,0,-b],g=[-r,0,-b]
     const i=[-u,h,0],j=[u,h,0]
     faces(color,x,y,z,[a,e,j,i],[e,f,j],[f,g,i,j],[g,a,i])
-    block(trim,x,y-.107,z,w,.178,d)
+    block(trim,x,y-.084,z,w,.178,d)
     block(cap,x,y+h,z,u*2+.19,.16,.17)
     if(color!==clay)return
     // Individual pantile ridges on the sun-facing side of each hip.
@@ -200,7 +200,7 @@ export function cottage(parent,at,yaw,{width:w,depth:d,eave=2.9,style='ranch',se
 export function hamlet(scene,c){
   const homes=new T.Group()
   return {
-    cottage:(x,d,yaw,options)=>cottage(homes,[x,c.height(x,-d),-d],yaw,{seed:Math.round(Math.abs(x*31+d*7)),...options}),
+    cottage:(x,d,yaw,{y=c.height(x,-d),...options})=>cottage(homes,[x,y,-d],yaw,{seed:Math.round(Math.abs(x*31+d*7)),...options}),
     finish(){
       homes.updateMatrixWorld(true)
       const parts=homes.children.map(({geometry,material,matrixWorld})=>{

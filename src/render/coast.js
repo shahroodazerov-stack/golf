@@ -6,6 +6,7 @@ import { mesh, texture } from './common.js'
 import { boulder, fractal, headland, ridgeTrees, weathered } from './stone.js'
 import { plant } from './trees.js'
 import { cliffs } from './cliff.js'
+import { hamlet } from './house.js'
 
 export function coast(scene,c,model){
   if(!c.coast)return
@@ -299,20 +300,13 @@ function cove(scene,c){
   ridgeTrees(land,c.sea,520,5519+c.number,t=>plant(scene,t),{low:c.number===9?18:6,
     keep:p=>Math.hypot(p.x-base.x,p.z-base.z)>(c.number===10?170:175)})
   if(c.number===9||c.number===10)return
+  const homes=hamlet(scene,c)
   for(const [a,width] of c.number===5?[[.57,6],[.18,9]]:[[.84,7],[1.337,7],[1.388,6],[.241,9]]){
-    const r=flank(a)+7
-    const x=base.x+Math.sin(a)*r,z=base.z-Math.cos(a)*r
-    const y=base.y+top(a)
-    const wall=mesh(scene,new T.BoxGeometry(width,3.16,6),0xe4e5dc,x,y+1.97,z,false)
-    wall.rotation.y=-a
-    const roof=mesh(scene,new T.BoxGeometry(width+.48,.42,6.21),0x353938,x,y+3.66,z,false)
-    roof.rotation.y=-a
-    for(const side of [-1,1]){
-      const window=mesh(scene,new T.BoxGeometry(width*.32,1.57,.12),0x364139,
-        x+side*width*.22*Math.cos(a)-Math.sin(a)*3.06,y+2.16,z+side*width*.22*Math.sin(a)+3.06*Math.cos(a),false)
-      window.rotation.y=-a
-    }
+    const r=flank(a)+9
+    homes.cottage(base.x+Math.sin(a)*r,-(base.z-Math.cos(a)*r),-a,{y:base.y+top(a)+.3,width:width*2,depth:8.4,
+      eave:width>7?5.6:3.2,style:width===7?'mission':width>7?'slate':'ranch',garden:false})
   }
+  homes.finish()
 }
 
 // Tall, broken tufts along the sand cap. One draw call, with the roots
