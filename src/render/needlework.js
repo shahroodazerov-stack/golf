@@ -71,7 +71,8 @@ const detail=/* glsl */`
 // shade the reflection, but light from below the surface hardly sees them.
 export const flesh=/* glsl */`
   // The sky behind an outline is hidden by the next part of the body.
-  outgoingLight-=totalSpecular*.75*(1.-smoothstep(0.,.42,dot(calm,geometryViewDir)));
+  // No more can be taken away than there was, or an outline turns orange.
+  outgoingLight=max(outgoingLight-totalSpecular*.75*(1.-smoothstep(0.,.42,dot(calm,geometryViewDir))),totalDiffuse);
   #if NUM_DIR_LIGHTS > 0
   {
     vec3 L=directionalLights[0].direction,sun=directionalLights[0].color*RECIPROCAL_PI;

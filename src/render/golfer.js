@@ -1,13 +1,14 @@
 import * as T from 'three'
 import { mesh, texture, disposeScene } from './common.js'
-import { poloMaterial, pantsMaterial, collar, waistband } from './apparel.js'
+import { poloMaterial, pantsMaterial, waistband } from './apparel.js'
+import { collarMaterial, collarShape } from './collar.js'
 import { cap, complexion, fair, sculptFace, smoothSkin } from './portrait.js'
 import { facialTargets, Expression } from './expression.js'
 import { driver, threeWood } from './woods.js'
 import { holdClub, holdShaft, setDelivery } from './club-fit.js'
 import { iron } from './iron.js'
 import { putter } from './putter.js'
-import { Hand, handMaterial } from './hands.js'
+import { Hand, handMaterial, CUFF } from './hands.js'
 import { shoes, plantFoot } from './footwear.js'
 import { footAt } from './footwork.js'
 import { clearTrunk } from './ribs.js'
@@ -76,9 +77,9 @@ function trimSkin(geo,rig){
     if(y>1.56&&uv.getX(a)>.75&&uv.getY(a)<.14)continue
     faces.push(a,index[i+1],index[i+2])
   }
-  geo.setIndex(faces)
-  // Leave the open ends of the forearms on the lower arm bones. The
-  // fitted wrists bridge to the moving palms and cover these edges.
+  // Each forearm ends in one flat ring on the lower arm bone. The skin of the
+  // fitted wrist starts from the same points, so the two are sewn together.
+  const beyond=new Set(),cuffs={}
   for(const side of ['L','R']){
     const hand=rig.names.indexOf('hand'+side),arm=rig.names.indexOf('lower'+side)
     const end=V(...rig.pivots[hand])
@@ -93,6 +94,9 @@ function trimSkin(geo,rig){
       p.copy(end).addScaledVector(axis,depth).add(out)
       position.setXYZ(i,p.x,p.y,p.z)
     }
+    const ring=[],side1=V(),side2=V()
+    side1.crossVectors(V(0,1,0),axis).normalize()
+    side2.crossVectors(axis,side1)
     for(let i=0;i<position.count;i++){
       let wrist=false
       for(let j=0;j<4;j++)if(skinIndex.getComponent(i,j)===hand){
@@ -103,18 +107,32 @@ function trimSkin(geo,rig){
       const p=V().fromBufferAttribute(position,i)
       const depth=p.clone().sub(end).dot(axis)
       if(depth>-.05&&depth<-.029){
-        p.sub(end).projectOnPlane(axis).setLength(.02555).addScaledVector(axis,-.036).add(end)
-      }else p.lerp(end,T.MathUtils.smoothstep(depth,-.036,-.009))
+        p.sub(end).projectOnPlane(axis).setLength(.02555).addScaledVector(axis,-CUFF)
+        ring.push({p:p.clone(),angle:Math.atan2(p.dot(side2),p.dot(side1))})
+        p.add(end)
+      }else if(depth>=-.029)beyond.add(i)
       position.setXYZ(i,p.x,p.y,p.z)
     }
+    // Points on both sides of the texture's seam stand in one place.
+    ring.sort((a,b)=>a.angle-b.angle)
+    cuffs[side]=ring.filter(({angle},i)=>!i||angle-ring[i-1].angle>1e-4)
   }
+  const kept=[]
+  for(let i=0;i<faces.length;i+=3){
+    if(!beyond.has(faces[i])&&!beyond.has(faces[i+1])&&!beyond.has(faces[i+2]))kept.push(faces[i],faces[i+1],faces[i+2])
+  }
+  geo.setIndex(kept)
+  return cuffs
 }
 
 // The arm and the sleeve around it are nearly the same width just above the
 // hem, and specks of skin show through the cloth. Slim what is hidden and
-// let the cuff stand a little way off.
+// let the cuff stand a little way off. No one can see the skin farther up, and
+// in a full finish a shoulder would come through the shirt, so leave it out.
 function clearSleeves(skin,polo,rig){
   const p=V(),{position}=skin.attributes,cloth=polo.attributes.position
+  const covered=new Uint8Array(position.count)
+  for(let i=0;i<position.count;i++)covered[i]=position.getY(i)<1.462&&Math.abs(position.getX(i))<.2?1:0
   for(const side of ['L','R']){
     const from=V(...rig.pivots[rig.names.indexOf('upper'+side)])
     const axis=V(...rig.pivots[rig.names.indexOf('lower'+side)]).sub(from).normalize()
@@ -132,15 +150,22 @@ function clearSleeves(skin,polo,rig){
     }
     for(let i=0;i<position.count;i++){
       const depth=p.fromBufferAttribute(position,i).sub(from).dot(axis)
+      if(p.x*axis.x>-.09*Math.abs(axis.x)&&p.y>-.3&&p.y<.1&&depth<hem-.055)covered[i]=1
       p.addScaledVector(axis,-depth)
       if(depth<.09||depth>hem||p.length()>.075)continue
       p.multiplyScalar(1-.17*T.MathUtils.smoothstep(hem-depth,-.004,.02)).addScaledVector(axis,depth).add(from)
       position.setXYZ(i,p.x,p.y,p.z)
     }
   }
+  const index=skin.index.array,seen=[]
+  for(let i=0;i<index.length;i+=3){
+    if(!covered[index[i]]||!covered[index[i+1]]||!covered[index[i+2]])seen.push(index[i],index[i+1],index[i+2])
+  }
+  skin.setIndex(seen)
 }
 
 export function buildPlayer(rig,data,skinMap,drape=null,shapes=null){
+  let cuffs
   let offset=0
   function read(type,count,n) {
     const arr=new type(data,offset,count*n)
@@ -184,7 +209,7 @@ export function buildPlayer(rig,data,skinMap,drape=null,shapes=null){
     tailor(g,name)
     if(name==='polo')hangShirt(g)
     if(name==='skin'){
-      trimSkin(g,rig)
+      cuffs=trimSkin(g,rig)
       sculptFace(g)
     }
     g.computeVertexNormals()
@@ -195,12 +220,15 @@ export function buildPlayer(rig,data,skinMap,drape=null,shapes=null){
       for(const side of ['L','R']){
         const end=V(...rig.pivots[rig.names.indexOf('hand'+side)])
         const axis=end.clone().sub(V(...rig.pivots[rig.names.indexOf('lower'+side)])).normalize()
-        const v=V()
+        const v=V(),n=V()
         for(let i=0;i<position.count;i++){
           v.fromBufferAttribute(position,i).sub(end)
-          if(v.lengthSq()>.06**2||Math.abs(v.dot(axis)+.036)>.000001)continue
-          v.projectOnPlane(axis).normalize().addScaledVector(axis,.1).normalize()
-          normal.setXYZ(i,v.x,v.y,v.z)
+          const depth=v.dot(axis),round=T.MathUtils.smoothstep(depth,-.088,-.058)
+          if(v.lengthSq()>.1**2||!round||depth>-.03)continue
+          // The light must run on into the skin of the wrist without a step.
+          v.projectOnPlane(axis).normalize().addScaledVector(axis,.02)
+          n.fromBufferAttribute(normal,i).lerp(v,round).normalize()
+          normal.setXYZ(i,n.x,n.y,n.z)
         }
       }
       facialTargets(g)
@@ -209,8 +237,9 @@ export function buildPlayer(rig,data,skinMap,drape=null,shapes=null){
   }
   clearSleeves(geometry.skin,geometry.polo,rig)
   if(shapes)recordedShapes(geometry,drape,shapes)
+  geometry.collar=collarShape(geometry.polo)
   swayShapes(geometry,rig)
-  return {rig,geometry,skinMap,drape}
+  return {rig,geometry,skinMap,drape,cuffs}
 }
 
 export class Golfer {
@@ -237,7 +266,7 @@ export class Golfer {
     const slacks=pantsMaterial(drape,caddie?{color:0xa9adaf,shorts:true}:{})
     const leather=mat(0x0f0f10,.6),trim=mat(0x9a9ca0,.3,1),glove=mat(0xefefed)
     const skin=complexion(asset.skinMap,caddie?fair:null)
-    this.materials={polo:red,pants:slacks,skin}
+    this.materials={polo:red,pants:slacks,skin,collar:collarMaterial(caddie?0x6c93ad:0x690708)}
     const loose=[]
     for(const [name,g] of Object.entries(geometry)){
       const material=this.materials[name]
@@ -245,7 +274,9 @@ export class Golfer {
       const m=new T.SkinnedMesh(g,material)
       m.bind(skeleton,new T.Matrix4())
       if(name==='polo')this.yoke=m.morphTargetInfluences
-      if(name!=='skin'&&drape)(this.drapes??=[]).push({material,shape:m.morphTargetInfluences,first:name==='polo'?2:0})
+      // The collar goes wherever the shirt goes.
+      if(name==='collar')m.morphTargetInfluences=this.yoke
+      else if(name!=='skin'&&drape)(this.drapes??=[]).push({material,shape:m.morphTargetInfluences,first:name==='polo'?2:0})
       if(name!=='skin')loose.push(m)
       else this.expression=new Expression(this.bones.head,m)
       m.frustumCulled=false
@@ -268,9 +299,8 @@ export class Golfer {
       const tag=side===1?'L':'R'
       this.contacts[tag]=shoes(this.bones['foot'+tag],side,caddie)
       if(caddie)mesh(this.bones['foot'+tag],new T.CylinderGeometry(.053,.047,.066,24),glove,0,.047,.006)
-      this.hands[tag]=new Hand(this.root,this.bones['hand'+tag],side,caddie,handSkin,handGlove)
+      this.hands[tag]=new Hand(this.root,this.bones['hand'+tag],side,caddie,handSkin,handGlove,asset.cuffs?.[tag])
     }
-    collar(torso,caddie)
     waistband(pelvis,leather,trim,caddie?leather:slacks)
     this.club=new T.Group()
     this.root.add(this.club)
@@ -472,7 +502,7 @@ export class Golfer {
       }
       segment(upper,lower,shoulder,elbow,torsoQ)
       segment(lower,hand,elbow,wrist,b[upper].quaternion)
-      this.hands[side].fit(elbow,from(lower,hand),handGrip,club.index,pose)
+      this.hands[side].fit(elbow,from(lower,hand),b[lower].quaternion,handGrip,club.index,pose)
     }
     if(this.drapes){
       const now=describe(b)

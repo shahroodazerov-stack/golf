@@ -81,6 +81,10 @@ export function poloMaterial(drape,{color=0x6a0608,badge=true}={}){
     float raised=rest.x>0.?armRaise.x:armRaise.y;
     float height=0.;
     float dye=1.;
+    // Little sky reaches the cloth where the sleeve folds against the chest,
+    // nor the turned edges of the open neck under the chin.
+    float pit=exp(-pow(length((vec3(x,y,z)-vec3(.207,1.375,.056))/vec3(.021,.03,.026)),2.));
+    float throat=smoothstep(1.462,1.485,y)*(1.-smoothstep(.05,.08,x))*smoothstep(.05,.08,z);
     // Topstitching around the cuff and the set-in sleeve seam.
     float along=.65765*(x-.197251)-.753324*(y-1.457957);
     float across=.753324*(x-.197251)+.65765*(y-1.457957);
@@ -118,8 +122,8 @@ export function poloMaterial(drape,{color=0x6a0608,badge=true}={}){
     if(abs(yoke.x)<1.&&abs(yoke.y)<1.4)emblem=back*embroidery(yoke);
     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.68,.66,.6),emblem);
     height+=emblem*.0005;`:''}
-  `,shaded+'const float nap=.34;'+fuzz,cloth+thread+'uniform vec2 armRaise;\n'+pieces('polo','pique',drape),
-  wearDrape('polo','pique','.105','.62')+'roughnessFactor=mix(roughnessFactor,.34,button);')
+  `,shaded+'float nap=.34*(1.-.85*throat)*(1.-.8*pit);outgoingLight-=(outgoingLight-totalEmissiveRadiance)*.55*pit;'+fuzz,cloth+thread+'uniform vec2 armRaise;\n'+pieces('polo','pique',drape),
+  wearDrape('polo','pique','.074','.6')+'roughnessFactor=mix(roughnessFactor,.34,button);')
   dressed(polo,'polo','pique',drape)
   const compile=polo.onBeforeCompile
   const raised=polo.userData.raised=new T.Vector2()
@@ -160,59 +164,6 @@ export function pantsMaterial(drape,{color=0x232324,shorts=false}={}){
       roughnessFactor=.55;
     }`:''))
   return dressed(pants,'pants','twill',drape)
-}
-
-// Patterns measured in millimetres in the bind pose. A stand behind the
-// fall closes the shirt all the way around the back of the neck.
-const inner=[[2,1503,99],[29,1527,92],[54,1547,78],[79,1563,46],
-  [84,1561,11],[74,1554,-16],[45,1550,-37],[0,1549,-41]]
-const roll=[[34,1542,99],[47,1551,90],[66,1568,65],[80,1580,35],
-  [82,1588,9],[72,1591,-16],[42,1592,-34],[0,1592,-39]]
-const points=[[74,1510,97],[89,1517,84],[101,1528,66],[110,1537,38],
-  [106,1541,5],[86,1543,-33],[48,1546,-55],[0,1547,-53]]
-
-export function collar(torso,caddie){
-  const pieces=[]
-  for(const side of [-1,1]){
-    function curve(path){
-      return new T.CatmullRomCurve3(path.map(([x,y,z])=>
-        new T.Vector3(side*x*.001,y*.001-.976473,z*.001-.002685)))
-    }
-    const stand=curve(inner),fold=curve(roll),lapel=curve(points)
-    pieces.push(panel(40,4,(u,v)=>{
-      const p=stand.getPoint(u).lerp(fold.getPoint(u),v)
-      return [...p.toArray(),.6+.29*v]
-    },side>0))
-    pieces.push(panel(40,12,(u,v)=>{
-      const p=fold.getPoint(u).lerp(lapel.getPoint(u),v)
-      const curl=.002*Math.sin(Math.PI*v)
-      p.x+=side*curl*Math.sin(Math.PI*u)
-      p.z+=curl*Math.cos(Math.PI*u)
-      return [...p.toArray(),1-.05*v-(v===1?.12:0)]
-    },side<0))
-    // Fold the leading edge of each point back into the placket.
-    pieces.push(panel(8,3,(u,v)=>{
-      const p=fold.getPoint(0).lerp(lapel.getPoint(0),u)
-      return [p.x-side*.0028*v,p.y-.003*v,p.z-.005*v,.41]
-    },side>0))
-    pieces.push(panel(40,1,(u,v)=>{
-      const p=lapel.getPoint(u)
-      return [p.x*(1-.085*v),p.y-.003*v,p.z*(1-.089*v),.37]
-    },side<0))
-  }
-  // Ribbed knit, with the ribs running down from the fold.
-  const band=surface(new T.MeshStandardMaterial({
-    color:caddie?0x6c93ad:0x660708,roughness:.86,vertexColors:true,side:T.DoubleSide
-  }),'golfer-collar',`
-    float rib=cut.x*190.;
-    float seen=1.-smoothstep(.1,.32,fwidth(rib));
-    diffuseColor.rgb*=1.-.13*seen*(.5+.5*cos(TAU*rib));
-    diffuseColor.rgb*=1.-.2*exp(-pow((cut.y-.9)/.03,2.));
-  `,'const float nap=.5;'+fuzz,'const float TAU=6.2831853;\n',`
-    float height=.00018*seen*cos(TAU*rib);
-    float closeup=1.;
-  `+relief)
-  mesh(torso,mergeGeometries(pieces),band)
 }
 
 function strap(leather){

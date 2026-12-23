@@ -53,7 +53,7 @@ test('skin and cloth keep their shaders and exposure across arbitrary pose chang
     assert.equal(shader.uniforms.sunlight.value,.21)
     actor.setExposure(1)
   }
-  assert.equal(keys.size,3)
+  assert.equal(keys.size,Object.keys(actor.materials).length)
   const left=actor.bones.handL.position.clone()
   const folds=actor.materials.polo.userData.raised.clone()
   const armsUp=swingPose(-1,club,'Normal',1,0)
@@ -384,22 +384,24 @@ test('the gloved hand turns about the shaft while the blade and free hand keep t
   assert.ok(grip.equals(left.matrixWorld))
 })
 
-test('the embroidered closure stays just above the glove through all stages of release',()=>{
-  const actor=new Golfer(new Scene(),asset)
-  const club=clubs[12],pose=swingPose(-1,club,'Full',1,RADIUS)
-  const {glove,flap}=actor.hands.L
-  for(const leftRelaxAmount of [0,1/6,1/3,.5,2/3,5/6,1]){
-    actor.update(new Vector3(),0,club,'Full',0,1,0,{...pose,leftRelaxAmount})
+// The two skins share their points, so no light can show between them however
+// the wrist bends.
+test('the skin of the wrist starts from the last ring of the forearm',()=>{
+  const actor=new Golfer(new Scene(),asset),a=new Vector3(),b=new Vector3()
+  const arm=actor.root.children.find(m=>m.isSkinnedMesh&&m.geometry===asset.geometry.skin)
+  const used=[...new Set(arm.geometry.index.array)]
+  for(const frame of [-30,-18,-6,0,8,18,60,105]){
+    actor.update(new Vector3(0,RADIUS,0),Math.PI/2,clubs[11],'Full',frame/30,1,0)
     actor.root.updateMatrixWorld(true)
-    const direction=new Vector3(-1,0,0).transformDirection(glove.matrixWorld)
-    for(const y of [-.015,0,.014])for(const z of [-.013,0,.011]){
-      const start=glove.localToWorld(new Vector3(.09,y,z))
-      const ray=new Raycaster(start,direction)
-      const [strap]=ray.intersectObject(flap,false)
-      const [body]=ray.intersectObject(glove,false)
-      assert.ok(strap&&body)
-      const gap=body.distance-strap.distance
-      assert.ok(gap>0&&gap<.0022,'leather gap '+gap)
+    for(const side of ['L','R']){
+      const {position}=actor.hands[side][side==='L'?'band':'bareWrist'].geometry.attributes
+      a.fromBufferAttribute(position,0)
+      const near=used.map(i=>arm.getVertexPosition(i,new Vector3())).filter(p=>p.distanceTo(a)<.07)
+      assert.ok(near.length>40)
+      for(let i=0;i<=20;i++){
+        b.fromBufferAttribute(position,i)
+        assert.ok(Math.min(...near.map(p=>p.distanceTo(b)))<1e-5,side+' at '+frame)
+      }
     }
   }
 })

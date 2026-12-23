@@ -121,6 +121,8 @@ export function complexion(map,tone=null){
     vec3 reach=vec3(abs(rest.x),rest.yz)-vec3(.3725,1.2572,.016);
     float down=dot(reach,ALONG),bare=1.-head;
     vec3 outward=normalize(reach-down*ALONG);
+    // Towards the wrist, which has a skin of its own, both take on one tone.
+    float ending=smoothstep(.185,.234,down);
     float angle=atan(dot(outward,AROUND),dot(outward,BACK)),across=angle*.036;
     float behindArm=.5+.5*cos(angle);
     if(bare>.01){
@@ -132,14 +134,17 @@ export function complexion(map,tone=null){
       arm*=mix(vec3(1.08,1.1,1.12),vec3(1.),smoothstep(-.09,.02,down));
       arm*=1.+vec3(.05,.09,.1)*blood.x+.05*mottle.x;
       arm*=1.-.16*smoothstep(.3,.5,bumps(rest*430.).x);
-      float grown=smoothstep(-.012,.055,down)*(1.-smoothstep(.195,.24,down))*smoothstep(.34,.72,behindArm);
+      float grown=smoothstep(-.012,.055,down)*(1.-smoothstep(.18,.23,down))*smoothstep(.34,.72,behindArm);
       float strand=texture2D(fleece,vec2(across,down)/.06).r;
       arm=mix(arm,vec3(.021,.013,.009),.86*strand*grown);
+      arm=mix(arm,vec3(.262,.106,.055)*(1.+.05*mottle.x),ending);
       diffuseColor.rgb=mix(diffuseColor.rgb,arm,bare);
     }
     float hair=0.;
     float ear=0.;
     float stubble=0.;
+    // How far the parting of the lips and the corners of the eyes lie in.
+    float hollow=0.;
     if(head>0.){
       // At the UV border beneath the ear the two islands have different
       // baked ambient occlusion. Carry one tone over both sides of the cut.
@@ -159,19 +164,19 @@ export function complexion(map,tone=null){
       float front=smoothstep(81.,100.,p.z);
       float mouth=p.y+36.-.0035*x*x;
       float lips=(1.-smoothstep(7.,13.,abs(mouth)))*(1.-smoothstep(16.,30.,x))*front;
+      hollow=(1.-smoothstep(.6,3.6,abs(mouth-.4)))*(1.-smoothstep(25.,31.,x))*front;
+      hollow=max(hollow,.75*exp(-min(dot(vec2(x-19.8,p.y-47.),vec2(x-19.8,p.y-47.))/9.,dot(vec2(x-43.5,p.y-46.5),vec2(x-43.5,p.y-46.5))/12.))*front);
       float beard=smoothstep(-4.,13.,-p.y-.38*x)*front*(1.-lips);
       stubble=beard+.5*smoothstep(48.,62.,x)*smoothstep(4.,30.,-p.y)*smoothstep(-80.,-60.,p.y)*smoothstep(0.,30.,p.z)*(1.-ear);
       float browY=54.+5.*cos((x-35.)*.096);
       float brow=smoothstep(11.,21.,x)*(1.-smoothstep(39.,56.,x))*
         (1.-smoothstep(1.,5.,abs(p.y-browY)+grain*1.8))*smoothstep(75.,88.,p.z);
       diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(1.18,1.06,.91)+vec3(.024,.006,.002),ear);
-      diffuseColor.rgb*=mix(vec3(1.),vec3(.78,.61,.82),lips);
+      diffuseColor.rgb*=mix(vec3(1.),vec3(.84,.62,.66),lips);
       float groove=abs(x-20.+.33*(p.y+9.));
       float fold=(1.-smoothstep(.3,3.4,groove))*smoothstep(-39.,-24.,p.y)*(1.-smoothstep(-15.,4.,p.y));
       diffuseColor.rgb*=1.-.78*brow-.118*beard-.155*fold*front;
     }
-    float wrist=smoothstep(448.,493.,x)*smoothstep(47.,124.,p.z);
-    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.262,.106,.055),wrist);
     // Blood sits closer to the surface on the nose, cheeks and ears.
     float flush=head*(1.-hair)*max(ear*.8,max(
       smoothstep(98.,114.,p.z)*(1.-smoothstep(8.,24.,x))*smoothstep(-20.,-4.,p.y)*(1.-smoothstep(10.,26.,p.y)),
@@ -185,7 +190,7 @@ export function complexion(map,tone=null){
     // Only the rim and the lobe of an ear are thin enough to glow.
     float soft=1.-hair,thin=.75*ear*smoothstep(77.,87.,x)*(1.-hair);
     outgoingLight-=totalSpecular*(.2+.5*hair);
-  `+flesh,forearm+`
+  `+flesh+'outgoingLight*=1.-.8*hollow;',forearm+`
     // Pores and fine lines that the photograph shows as darker skin.
     float pore(sampler2D skin,vec2 uv){
       return dot(texture2D(skin,uv).rgb-textureLod(skin,uv,3.6).rgb,vec3(.4,.5,.1));
@@ -194,7 +199,7 @@ export function complexion(map,tone=null){
     if(bare>.01){
       // Veins over the back of the forearm, the groove between its two
       // muscles, and the tendons that run on to the hand.
-      float s=down/.285,shown=bare*smoothstep(-.02,.06,down)*(1.-smoothstep(.21,.25,down));
+      float s=down/.285,shown=bare*smoothstep(-.02,.06,down)*(1.-smoothstep(.18,.232,down));
       vec2 h=ridge(across-.021+.012*s-.0035*sin(9.*s),.00062,.0023);
       h+=ridge(across+.006+.017*(s-.5)+.003*sin(11.*s+1.),.0005,.002)*smoothstep(.2,.4,s);
       h+=ridge(across-.004-.05*max(0.,s-.45),.00045,.0019)*smoothstep(.42,.6,s);
@@ -217,8 +222,18 @@ export function complexion(map,tone=null){
       vec4 pores=bumps(rest*1150.),lines=bumps(rest*vec3(340.,520.,340.));
       normal=bend(normal,(pores.yzw*.085+lines.yzw*.05)*fine);
       roughnessFactor+=.07*pores.x*fine;
-      // Shaved hair shows as dark points, one in every other pore.
-      diffuseColor.rgb*=1.-.42*min(stubble,1.)*fine*smoothstep(.12,.34,pores.x);
+      // Shaved hair shows as dark points a tenth of a millimetre wide. From
+      // farther off they run together to a shade.
+      if(stubble>.02){
+        vec3 field=rest*1500.,spot=floor(field);
+        float dots=0.;
+        for(int k=0;k<8;k++){
+          vec3 cell=spot+vec3(k&1,(k>>1)&1,(k>>2)&1)-step(fract(field),vec3(.5));
+          dots=max(dots,1.-smoothstep(.17,.34,length(field-cell-.5-.32*scatter3(cell))));
+        }
+        float close=1.-smoothstep(.00009,.00036,grainSize());
+        diffuseColor.rgb*=1.-min(stubble,1.)*mix(.2,.66*dots,close);
+      }
       if(hair>.01){
         // Clipped hair lies down and back in strands a fraction of a
         // millimetre wide, over a scalp that shows between them.

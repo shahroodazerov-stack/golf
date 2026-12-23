@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {mesh} from './common.js'
-import {panel,surface,thread,flesh} from './needlework.js'
+import {panel,surface,flesh} from './needlework.js'
 import {material as scanned} from './materials.js'
 import {fair} from './portrait.js'
 import {chain,ellipsoid,handField,join,settle} from './handField.js'
@@ -213,48 +213,40 @@ function carryBall(){
   return shape
 }
 
-// Place the closure on the back of the glove. Start from the reciprocal
-// power of the palm cross-section, then lay all of it on the knit skin.
-function closure(stage=0){
-  const [px,py,pz,rx,ry,rz]=metacarpals(stage),{field}=held(1,stage)
-  const power=2/.79,touch=new Float64Array(5)
-  return panel(20,16,(u,v)=>{
-    const y=(v-.5)*46,z=(u-.5)*(42-3*(2*v-1)**4)
-    const r=1-Math.abs(y/ry)**power-Math.abs(z/rz)**power
-    const hem=Math.min(u,1-u,v,1-v)
-    const rise=fade(hem,0,.099)
-    let x=px+rx*r**(1/power)
-    for(let i=0;i<5;i++){
-      field(x,py+y,pz+z,touch)
-      x-=T.MathUtils.clamp((touch[0]-.35-.8*rise)/Math.max(.3,touch[1]),-4,4)
-    }
-    return [x*.001,(py+y)*.001,(pz+z)*.001,.62+.38*rise]
-  },true)
-}
-
 function morphs(geo,pattern){
   const stages=[1,2,3,4].map(pattern)
   for(const key of ['position','normal'])geo.morphAttributes[key]=stages.map(g=>g.attributes[key])
   return geo
 }
 
+const anchored=geo=>geo.setAttribute('anchor',geo.attributes.position).setAttribute('place',geo.attributes.position)
+
+// How far above the joint of the hand the skin of the forearm ends.
+export const CUFF=.046
+// As many sides as the ring of points at the end of the forearm.
 const rings=26,sides=20
-const circle=Array.from({length:sides+1},(_,i)=>{
-  const a=i/sides*PI*2
-  return [sin(a),cos(a),cos(a*3+.54)]
+// A figure without skin still has hands. Its wrists start from even points.
+const even=Array.from({length:sides},(_,i)=>{
+  const angle=2*PI*i/sides
+  return {p:V(.0255*cos(angle),.0255*sin(angle),0),angle}
 })
 
 function wrist(glove){
   const geo=panel(sides,rings,(_,v)=>[0,v,0])
-  // The first ring starts inside the forearm, so the skins cross where both
-  // have the same slope.
-  const profile=[25.1,25.6,25.9,25.7,25.4,24.8,24.3,23.8,23.4,23.5,24.1,25,26.4,25.4,22,17.8,13]
+  // The first ring is the last one of the forearm.
+  const profile=[25.55,25.55,25.55,25.5,25.3,24.8,24.3,23.8,23.4,23.5,24.1,25,26.4,25.4,22,17.8,13]
     .map((mm,i)=>.001*(mm+(glove&&i===8?3.2:glove&&(i===9||i===10)?2:0)))
   geo.userData.radius=Array.from({length:rings+1},(_,j)=>{
     const at=j/rings*(profile.length-1),i=Math.min(profile.length-2,Math.floor(at))
     return T.MathUtils.lerp(profile[i],profile[i+1],at-i)
   })
   for(const key of ['position','normal'])geo.attributes[key].setUsage(T.DynamicDrawUsage)
+  // Pores keep to a cylinder at rest. The moving surface would slide under them.
+  const {uv}=geo.attributes,rest=new Float32Array(uv.count*3)
+  for(let i=0;i<uv.count;i++)rest.set([.025*sin(2*PI*uv.getX(i)),.025*cos(2*PI*uv.getX(i)),.11*uv.getY(i)],3*i)
+  geo.setAttribute('anchor',new T.BufferAttribute(rest,3))
+  // Veins, and what is sewn on the back of the glove, run on from the hand.
+  geo.setAttribute('place',new T.BufferAttribute(new Float32Array(uv.count*3),3).setUsage(T.DynamicDrawUsage))
   return tile(geo,3)
 }
 
@@ -338,13 +330,13 @@ function heel(surface,n,j,palm){
 // A small cubic transition fills the bend from the two arm bones into
 // the sculpted palm. Transport one frame down the centre line, so the
 // wrist turns smoothly even as the elbow crosses the line of the club.
-function bendWrist(part,start,arm,target,back,across,handle,hold,putter,palm){
+function bendWrist(part,start,arm,cuff,target,back,across,handle,hold,putter,palm){
   const shaft=across.clone(),delta=V()
   // Include the rig's vertical scale and the flatter, wider paddle.
   const butt=putter?-.148:-.146,gripRadius=putter?.0185:.017
   const taper=putter?.176:.155
   const {geometry}=part
-  const {position,normal}=geometry.attributes
+  const {position,normal,place}=geometry.attributes
   const {radius}=geometry.userData
   const length=start.distanceTo(target)
   const a=start.clone().addScaledVector(arm,Math.min(.043,length*.46))
@@ -366,9 +358,9 @@ function bendWrist(part,start,arm,target,back,across,handle,hold,putter,palm){
     // the two skins. A low sun shows a few degrees there as a step.
     const straight=1-fade(v,.08,.34)
     if(straight){
-      axis.copy(start).addScaledVector(d1,3*v)
-      center.lerp(axis,straight)
-      tangent.lerp(axis.copy(d1).multiplyScalar(3),straight)
+      const pace=3*d1.length()
+      center.lerp(axis.copy(start).addScaledVector(arm,pace*v),straight)
+      tangent.lerp(axis.copy(arm).multiplyScalar(pace),straight)
     }
     const speed=Math.max(.004,tangent.length())
     tangent.normalize()
@@ -380,7 +372,7 @@ function bendWrist(part,start,arm,target,back,across,handle,hold,putter,palm){
     const width=1+.18*spread,depth=1-.33*spread
     // Where the forearm ends, its skin still narrows a little. Start with
     // that slope, so light runs across the joint without a step.
-    const slope=T.MathUtils.lerp(-.1,(radius[Math.min(rings,j+1)]-radius[Math.max(0,j-1)])*rings/(2*speed),fade(v,.08,.4))
+    const slope=T.MathUtils.lerp(-.02,(radius[Math.min(rings,j+1)]-radius[Math.max(0,j-1)])*rings/(2*speed),fade(v,.08,.4))
     frames.push({center,tangent:tangent.clone(),axis:axis.clone(),across:across.clone(),spread,width,depth,slope})
     const ring=sleeve[j]
     ring.hub.copy(center).sub(palm.origin).applyQuaternion(palm.inverse).multiplyScalar(1000)
@@ -390,11 +382,15 @@ function bendWrist(part,start,arm,target,back,across,handle,hold,putter,palm){
     ring.rb=radius[j]*width*1000
   }
   straighten()
+  // Start from the points of the forearm, wherever it has turned to, and even
+  // out the steps between them on the way to the palm.
+  const first=Math.atan2(cuff[0].dot(frames[0].axis),cuff[0].dot(frames[0].across))
   for(let j=0;j<=rings;j++){
-    const {center,tangent,axis,across,spread,width,depth,slope}=frames[j]
+    const {center,tangent,axis,across,spread,width,depth,slope}=frames[j],level=fade(j/rings,0,.4)
     for(let i=0;i<=sides;i++){
-      const [x,z,ripple]=circle[i],index=j*(sides+1)+i
-      const r=radius[j]+.00068*ripple*spread
+      const index=j*(sides+1)+i,a=first+cuff.turns[i]*(1-level)+2*PI*i/sides*level
+      const x=sin(a),z=cos(a)
+      const r=radius[j]+.00068*cos(a*3+.54)*spread
       surface.copy(center).addScaledVector(axis,depth*r*x).addScaledVector(across,width*r*z)
       n.copy(axis).multiplyScalar(x/depth).addScaledVector(across,z/width).addScaledVector(tangent,-slope).normalize()
       if(j>rings*.3)heel(surface,n,j,palm)
@@ -409,9 +405,13 @@ function bendWrist(part,start,arm,target,back,across,handle,hold,putter,palm){
       }
       position.setXYZ(index,surface.x,surface.y,surface.z)
       normal.setXYZ(index,n.x,n.y,n.z)
+      if(!place)continue
+      surface.sub(palm.origin).applyQuaternion(palm.inverse)
+      place.setXYZ(index,surface.x,surface.y,surface.z)
     }
   }
   position.needsUpdate=normal.needsUpdate=true
+  if(place)place.needsUpdate=true
   part.frustumCulled=false
 }
 
@@ -432,6 +432,13 @@ export function handMaterial(caddie=false,glove=false,skinMap=null){
     float digit=step(.5,zone)*(1.-step(2.5,zone));
     float wrist=1.-step(.25,abs(zone-3.));
     float arm=0.;
+    // Height of folds, seams and veins in metres, and where the back of a
+    // digit is. The joints lie a third and two thirds down each one.
+    float height=0.;
+    float nailAxis=zone<1.5?.25:.75;
+    float turned=abs(fract(handUV.x-nailAxis+.5)-.5);
+    float dorsal=digit*(1.-smoothstep(.1,.24,turned));
+    float fromJoint=80.*(cut.y-(cut.y<.516?.352:.68));
   `
   const palm=surface(material,glove?'golfer-glove':caddie?'caddie-palm':'golfer-palm',tags+(glove?`
     arm=wrist*(1.-smoothstep(.455,.478,cut.y));
@@ -443,30 +450,104 @@ export function handMaterial(caddie=false,glove=false,skinMap=null){
     float field=smoothstep(.27,.33,tile.y/15.)*(1.-smoothstep(.65,.71,tile.y/15.));
     float visible=1.-smoothstep(.35,.98,length(fwidth(tile)));
     diffuseColor.rgb*=1.-.44*(1.-smoothstep(.05,.18,length(vent)))*field*visible*digit;
+    float worn=1.-arm;
+    // Leather folds over the joints and creases where the hand closes.
+    vec4 crumple=bumps(onHand*vec3(70.,170.,42.)+3.);
+    float wander=1.4*crumple.x;
+    float folds=crest(fromJoint+2.6+wander,.7)+crest(fromJoint+.2-wander,.9)+.8*crest(fromJoint-2.4+wander,.7);
+    height-=.00042*folds*dorsal;
+    diffuseColor.rgb*=1.-.13*folds*dorsal;
+    // Slack leather gathers across the hand, in some places more than others.
+    float slack=worn*(1.-digit)*smoothstep(-.12,.3,bumps(onHand*vec3(40.,34.,40.)+7.).x);
+    float crease=pow(1.-min(1.,abs(crumple.x+.03)*2.6),2.);
+    height-=(.0011*crease-.0012*crumple.x)*slack;
+    diffuseColor.rgb*=1.-.07*crease*slack;
+    // Fourchettes are sewn in along both sides of every finger.
+    float side=80.*.11*(turned-.25);
+    float sewn=digit*smoothstep(.2,.3,cut.y)*(1.-smoothstep(.86,.93,cut.y))*crest(side,.22);
+    height-=.0003*sewn;
+    diffuseColor.rgb*=1.-.24*sewn;
+    // The closure: a tab with a bound edge and one row of stitches, over a slit
+    // that runs up into the cuff.
+    vec2 spot=1000.*vec2(onHand.z-.001,onHand.y-.0335);
+    float back=worn*(1.-digit)*step(.004,onHand.x);
+    vec2 corner=abs(spot)-vec2(20.,15.5)+5.;
+    float rim=length(max(corner,0.))+min(max(corner.x,corner.y),0.)-5.;
+    float tab=back*(1.-smoothstep(-.35,.35,rim));
+    height+=.0009*back*(1.-smoothstep(-.9,.5,rim));
+    diffuseColor.rgb*=1.-.3*back*exp(-pow((rim-.7)/.75,2.));
+    diffuseColor.rgb*=1.-.1*tab;
+    float run=abs(corner.x)>abs(corner.y)?spot.y:spot.x;
+    float dash=smoothstep(.18,.3,abs(fract(run/2.1)-.5));
+    float thread=back*crest(rim+2.4,.34);
+    height+=.00022*thread*(1.-dash)-.0002*thread*dash;
+    diffuseColor.rgb*=1.-.3*thread*mix(.55,1.,dash);
+    float slit=back*crest(spot.x+4.5,.5)*smoothstep(15.5,17.,spot.y);
+    height-=.0007*slit;
+    diffuseColor.rgb*=1.-.45*slit;
+    // Elastic gathers the leather on the little finger's side of it.
+    float gathers=back*smoothstep(16.5,18.5,spot.y)*(1.-smoothstep(27.,30.,spot.y))*smoothstep(-5.5,-8.,spot.x);
+    height+=.00034*gathers*sin(2.7*spot.y+2.*crumple.x);
+    diffuseColor.rgb*=1.-.1*gathers*(.5-.5*sin(2.7*spot.y+2.*crumple.x));
+    // A glove that has been round the course is not one clean white.
+    float grubby=smoothstep(-.12,.3,bumps(onHand*52.+11.).x);
+    diffuseColor.rgb*=mix(vec3(1.),vec3(.93,.915,.875),grubby*worn);
   `:`
     vec2 cell=floor(handUV*vec2(76.,120.));
     float grain=fract(52.9829189*fract(dot(cell,vec2(.06711,.00584))))-.5;
     // Blood shows in patches that ignore where one part ends.
-    float warmth=wrist>.5?.5:.5+.8*bumps(rest*48.).x;
+    float warmth=.5+.8*bumps(onHand*48.).x;
     float closeup=1.-smoothstep(.04,.35,length(fwidth(cut)));
     diffuseColor.rgb*=1.+grain*.072*closeup+.069*warmth;
     float band=abs(fract(3.04*cut.y+.14+.026*sin(6.283*cut.x))-.5);
-    float flex=(1.-smoothstep(.01,.05,band))*digit*smoothstep(.27,.36,cut.y);
-    float nailAxis=zone<1.5?.25:.75;
+    float flex=(1.-smoothstep(.01,.05,band))*digit*smoothstep(.27,.36,cut.y)*(1.-dorsal);
+    // Loose skin lies in fine folds across the back of a joint, darker and
+    // redder than the skin on either side.
+    float wander=1.1*bumps(rest*210.).x+.35*sin(30.*handUV.x);
+    float major=cut.y<.516?1.:.62;
+    float folds=(.55*crest(fromJoint+3.7+wander,.34)+crest(fromJoint+1.9-.6*wander,.42)+crest(fromJoint+.2+.8*wander,.5)+
+      .9*crest(fromJoint-1.6-wander,.4)+.5*crest(fromJoint-3.2+wander,.34))*dorsal*major;
+    float joint=exp(-fromJoint*fromJoint/30.)*dorsal*major;
+    height-=.00025*folds;
+    diffuseColor.rgb*=mix(vec3(1.),vec3(.93,.8,.76),.75*joint)*(1.-.17*folds*closeup);
+    // Veins show faintly under the back of a closed hand and sink before the
+    // wrist. Where the skin is slack they do not show at all.
+    if(digit<.5){
+      vec3 h=1000.*onHand+3.*bumps(onHand*60.+5.).xyz;
+      float open=smoothstep(10.,20.,h.x)*(1.-wrist);
+      float veins=exp(-pow((h.y-9.-.28*h.z-2.4*sin(.11*h.z+1.))/2.1,2.))+.8*exp(-pow((h.y+7.+.33*h.z+2.*sin(.13*h.z))/1.9,2.));
+      height+=.00026*veins*open;
+      diffuseColor.rgb*=1.-vec3(.05,.015,.0)*veins*open;
+    }
     float nail=length((handUV-vec2(nailAxis,.824))/vec2(.103,.076));
     float plate=1.-smoothstep(.82,1.,nail);
     float rim=1.-smoothstep(.01,.135,abs(nail-1.));
     diffuseColor.rgb*=1.-.18*flex*closeup-.12*rim*digit*closeup;
     diffuseColor.rgb+=vec3(.055,.04,.031)*plate*digit*closeup;
+    height+=(.0003*plate-.00025*rim)*digit;
     arm=wrist*(1.-smoothstep(.19,.67,cut.y));
     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.262,.106,.055)*(1.+grain*.06),arm);
     ${caddie?`diffuseColor.rgb*=vec3(${fair.map(v=>v.toFixed(3))});`:''}
   `),glove?`
     float soft=arm,thin=0.;
+    outgoingLight-=totalSpecular*.2*arm;
   `+flesh:`
     float soft=1.,thin=.25*digit*smoothstep(.35,.75,cut.y);
     outgoingLight-=totalSpecular*.2;
-  `+flesh,glove?'uniform sampler2D leather;\n':'',glove?`
+  `+flesh,(glove?'uniform sampler2D leather;\n':'')+`varying vec3 onHand;
+  // A narrow crest or groove, spread over a pixel once it is finer than one.
+  float crest(float d,float w){float wide=max(w,.75*fwidth(d)),x=d/wide;return exp(-x*x)*w/wide;}
+`,glove?`
+    // Tilt the light across the slopes of what was drawn above.
+    {
+      float seen=1.-smoothstep(.0004,.0022,grainSize());
+      if(seen>0.){
+        vec3 ds=dFdx(-vViewPosition),dt=dFdy(-vViewPosition),rs=cross(dt,normal),rt=cross(normal,ds);
+        float det=dot(ds,rs);
+        vec3 tilt=sign(det)*(dFdx(height)*rs+dFdy(height)*rt)*seen;
+        if(abs(det)>1.e-12)normal=normalize(abs(det)*normal-tilt);
+      }
+    }
     float near=(1.-smoothstep(.0011,.005,grainSize()))*(1.-arm);
     vec4 pores=swatch(leather,.075,lay);
     normal=bend(normal,faceDirection*pores.xyz*.42*near);
@@ -480,12 +561,28 @@ export function handMaterial(caddie=false,glove=false,skinMap=null){
     }
     roughnessFactor=mix(roughnessFactor,.5,arm);
   `:`
+    // Tilt the light across the slopes of what was drawn above.
+    {
+      float seen=1.-smoothstep(.0004,.0022,grainSize());
+      if(seen>0.){
+        vec3 ds=dFdx(-vViewPosition),dt=dFdy(-vViewPosition),rs=cross(dt,normal),rt=cross(normal,ds);
+        float det=dot(ds,rs);
+        vec3 tilt=sign(det)*(dFdx(height)*rs+dFdy(height)*rt)*seen;
+        if(abs(det)>1.e-12)normal=normalize(abs(det)*normal-tilt);
+      }
+    }
     float fine=1.-smoothstep(.0005,.003,grainSize());
     vec4 pores=bumps(rest*1150.),lines=bumps(rest*vec3(340.,520.,340.));
     normal=bend(normal,faceDirection*(pores.yzw*.095+lines.yzw*.06)*fine);
     roughnessFactor+=.07*pores.x*fine;
     roughnessFactor=mix(roughnessFactor,.34,plate*digit*closeup);
   `)
+  // Detail is anchored to the hand at rest, not to the moving wrist.
+  const place=palm.onBeforeCompile
+  palm.onBeforeCompile=shader=>{
+    place(shader)
+    shader.vertexShader='attribute vec3 anchor;\n'+'attribute vec3 place;\nvarying vec3 onHand;\n'+shader.vertexShader.replace('rest=position; cut=uv; lay=normal;','onHand=place;rest=anchor; cut=uv; lay=uv.x>5.5&&uv.x<7.5?vec3(normalize(anchor.xy),0.):normal;')
+  }
   if(glove){
     const compile=palm.onBeforeCompile,grain=scanned('leather')
     palm.onBeforeCompile=shader=>{
@@ -494,16 +591,15 @@ export function handMaterial(caddie=false,glove=false,skinMap=null){
     }
   }
   if(material.map){
-    // Wrap a patch from the arm's original atlas around the wrist. The
-    // cyclic coordinate brings the two sides of the seam back together.
+    // Wrap a patch from the arm's original atlas around the hand and wrist.
     const compile=palm.onBeforeCompile
     palm.onBeforeCompile=shader=>{
       compile(shader)
       shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
-        // Elsewhere the patch follows the place on the hand, so that parts
-        // that share a surface also share its tint.
-        vec2 onHand=cut.x<5.5||cut.x>7.5?vec2(17.*sin(71.*rest.x+40.*rest.z),17.5+17.5*sin(53.*rest.y+31.*rest.z)):vec2(17.*cos(6.283185*cut.x),35.*cut.y);
-        vec2 skinPatch=(vec2(723.,835.)+onHand)/1024.;
+        // The patch follows the place on the hand, so that parts that share a
+        // surface also share its tint.
+        vec2 shift=vec2(17.*sin(71.*onHand.x+40.*onHand.z),17.5+17.5*sin(53.*onHand.y+31.*onHand.z));
+        vec2 skinPatch=(vec2(723.,835.)+shift)/1024.;
         diffuseColor.rgb=mix(diffuseColor.rgb,texture2D(map,skinPatch).rgb,.55);
       `)
     }
@@ -514,12 +610,15 @@ export function handMaterial(caddie=false,glove=false,skinMap=null){
 // None of the grip pieces change the arm target, hand bone or club axis.
 // The glove is worn on the lead hand until the putter comes out.
 export class Hand {
-  constructor(root,bone,side,caddie,skin,glove){
+  constructor(root,bone,side,caddie,skin,glove,cuff=even){
+    this.cuff=cuff.map(({p})=>p)
+    this.ring=this.cuff.map(p=>p.clone())
+    this.ring.turns=[...cuff.map(({angle})=>angle-cuff[0].angle),2*PI]
     this.left=side===1
     this.bone=bone
     this.closed=new T.Group()
     bone.add(this.closed)
-    const wrapped=held(side).shape.clone()
+    const wrapped=anchored(held(side).shape.clone())
     if(!caddie)morphs(wrapped,i=>held(side,i).shape)
     this.palm=mesh(this.closed,wrapped,skin)
     this.wrist=new T.Group()
@@ -528,16 +627,8 @@ export class Hand {
     if(caddie)return
     if(side===1){
       this.glove=mesh(this.closed,wrapped,glove)
-      const leather=surface(new T.MeshStandardMaterial({
-        color:0xc9cdd0,vertexColors:true,roughness:.8
-      }),'golfer-strap',`
-        vec2 badge=(cut-.5)/vec2(.307,.112);
-        float stamp=abs(badge.x)<1.?embroidery(badge):0.;
-        diffuseColor.rgb*=1.-.88*stamp;
-      `,'',thread)
-      this.flap=mesh(this.glove,morphs(closure(),closure),leather)
       this.band=mesh(this.wrist,wrist(true),glove)
-      this.carry=mesh(bone,carryBall(),skin)
+      this.carry=mesh(bone,anchored(carryBall()),skin)
     }
   }
 
@@ -573,7 +664,7 @@ export class Hand {
     if(excess>0)wrist.lerp(shoulder,.58*excess/(.589+excess)*this.hold)
   }
 
-  fit(elbow,end,handle,index,pose){
+  fit(elbow,end,turned,handle,index,pose){
     const putter=index===13
     const {position:palm,quaternion}=this.bone
     const bare=putter||!this.glove
@@ -606,7 +697,7 @@ export class Hand {
         const steel=fade(-socket.y,.128,.197)*(1-fade(Math.hypot(socket.x,socket.z),.014,.042))
         flex[3]=steel*Math.max(0,1-3*open)
         for(let i=0;i<4;i++){
-          this.glove.morphTargetInfluences[i]=this.flap.morphTargetInfluences[i]=flex[i]
+          this.glove.morphTargetInfluences[i]=flex[i]
         }
       }
     }
@@ -641,7 +732,8 @@ export class Hand {
     }
     if(this.left&&open)this.closed.position.add(V(.031*open,0,0).applyQuaternion(this.closed.quaternion))
     const arm=end.clone().sub(elbow).normalize()
-    const start=end.clone().addScaledVector(arm,-.047)
+    const start=end.clone().addScaledVector(arm,-CUFF)
+    this.cuff.forEach((p,i)=>this.ring[i].copy(p).applyQuaternion(turned))
     const target=palm.clone()
     const q=quaternion.clone().multiply(this.closed.quaternion)
     // The forearm meets a closed fist on the back of its heel, at a slant.
@@ -687,6 +779,6 @@ export class Hand {
       }
     }
     const heelOf={origin:this.closed.visible?origin:palm,turn,inverse:turn.clone().invert(),field}
-    bendWrist(bare?this.bareWrist:this.band,start,arm,target,back,across,handle,hold*(1-open),putter,heelOf)
+    bendWrist(bare?this.bareWrist:this.band,start,arm,this.ring,target,back,across,handle,hold*(1-open),putter,heelOf)
   }
 }
