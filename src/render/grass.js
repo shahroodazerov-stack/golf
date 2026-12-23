@@ -12,8 +12,8 @@ import { insideTriangles } from './shade.js'
 const SPAN=76,TEXELS=1024
 const rings=[
   // patch size, patches across, blades per patch, joints, reach, width
-  {size:.46,across:16,blades:760,joints:2,reach:3.4,width:1},
-  {size:1.25,across:18,blades:1150,joints:2,reach:10.4,width:1.45},
+  {size:.46,across:16,blades:1050,joints:2,reach:3.4,width:1},
+  {size:1.25,across:18,blades:1300,joints:2,reach:10.4,width:1.6},
   {size:3.6,across:18,blades:1150,joints:1,reach:32,width:3.1},
   // The lens stands well back from the player. Where the shoes and the ball
   // rest the turf is planted as thick as it grows.
@@ -131,11 +131,16 @@ const vertexBody=/* glsl */`
       tall*=1.-d.x*step(d.y*.8-.1,dice.w);
     }
     if(tall>.0013){
-      float a=dice.y*6.2831853,wide=mix(.00105,.0036,smoothstep(.004,.06,shape.y))*(.7+.6*dice.z);
+      vLeaf.z=smoothstep(.012,.05,shape.y);
+      float a=dice.y*6.2831853,wide=mix(.00105,.0023,smoothstep(.004,.06,shape.y))*(.6+.8*dice.z);
       wide=max(wide*ring.y,range*pixel*.72)*step(shape.y*.02,tall);
       if(ring.z>.5)wide*=thicket.w;
       vec2 face=vec2(cos(a),sin(a));
-      vec2 tip=vec2(cos(dice.w*6.2831853),sin(dice.w*6.2831853))*(.22+.5*dice.x)+shape.zw*.55+shoe.yz*.8*(1.-smoothstep(0.,.03,shoe.x));
+      // Long grass grows in tufts: neighbours lean the same way and part from
+      // the next tuft.
+      vec2 tuft=vec2(sin(spot.x*43.+2.3*sin(spot.y*29.)+1.7),sin(spot.y*47.+2.1*sin(spot.x*31.+.6)))+
+        .6*vec2(sin(spot.y*17.+1.9*sin(spot.x*11.)),sin(spot.x*19.+1.7*sin(spot.y*13.)));
+      vec2 tip=vec2(cos(dice.w*6.2831853),sin(dice.w*6.2831853))*(.22+.5*dice.x)*mix(1.,.72,vLeaf.z)+tuft*.34*vLeaf.z+shape.zw*.55+shoe.yz*.8*(1.-smoothstep(0.,.03,shoe.x));
       float gust=.5+.5*sin(clock*1.3+dot(spot,normalize(breeze+1e-4))*-.55+dice.w*.8);
       float stir=smoothstep(.025,.12,shape.y);
       tip+=breeze*(.25+.75*gust)*stir*(.075+.03*sin(clock*7.+dice.z*40.));
@@ -145,8 +150,9 @@ const vertexBody=/* glsl */`
       transformed.y-=.0012;
       vec3 flat1=vec3(face.x,0.,face.y);
       float towards=dot(flat1,cameraPosition-transformed)<0.?-1.:1.;
-      leafNormal=normalize(vec3(0.,1.05,0.)+flat1*towards*.72+vec3(tip.x,0.,tip.y)*.5*t);
-      vec3 old=vec3(.15,.12,.052)*(.5+dot(tone.rgb,vec3(3.2)));
+      // A leaf is folded along its middle, so that its halves differ.
+      leafNormal=normalize(vec3(0.,1.05,0.)+flat1*towards*.72+vec3(tip.x,0.,tip.y)*.5*t+vec3(-face.y,0.,face.x)*blade.x*.42);
+      vec3 old=vec3(.155,.129,.069)*(.5+dot(tone.rgb,vec3(3.2)));
       vTone=mix(tone.rgb*vec3(1.+.32*(dice.z-.5),1.+.1*(dice.x-.5),1.-.3*(dice.z-.5)),old,step(.9,dice.w)*mix(.2,.62,smoothstep(.01,.03,shape.y)));
       vLean=vec3(shape.zw,1.-.8*exp(-max(0.,shoe.x)/.035)*(1.-.35*t));
       vLeaf=vec4(t,tone.a,smoothstep(.003,.05,shape.y),dice.z);

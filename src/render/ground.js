@@ -2,6 +2,7 @@ import { Vector4 } from 'three'
 import { texture } from './common.js'
 import { material } from './materials.js'
 import { SCARS } from './debris.js'
+import { fieldCode, wearOf } from '../game/divots.js'
 
 export const SOLES=4
 
@@ -88,20 +89,8 @@ const features={
 const aerial=`
     pad=max(pad,1.-smoothstep(8.7,9.3,max(abs(rel.x+11.-.135*rel.y),abs(rel.y+25.)*1.3)));`
 
-// Where the field has played from this week: how far the drives finish, how
-// wide they spread, how often a second shot is laid up, and whether irons are
-// hit from the tee.
-export function wearOf(c){
-  if(c.par===3)return new Vector4(0,1,0,1)
-  // Drives are laid up short of a cliff or a bunker that crosses the hole.
-  const mown=d=>c.surface(c.center(d),-d)==='Fairway'
-  let drive=Math.min(258,c.length-72)
-  while(drive>200&&![-20,-10,0,10,20].every(d=>mown(drive+d)))drive-=5
-  return new Vector4(drive,c.par===5?42:34,c.par===5?.85:.3,0)
-}
-
 export const groundUniforms=c=>({
-  wear:{value:wearOf(c)},
+  wear:{value:new Vector4(...wearOf(c))},
   turf:{value:texture('turf.webp',false)},shortTurf:material('short'),longTurf:material('long'),
   sandGrain:material('sand'),stoneGrain:material('stone'),litterGrain:material('litter'),
   cup:{value:c.pin},tide:{value:c.sea??-99},coastal:{value:Number(!!c.coast||[11,14,16].includes(c.number))},
@@ -115,20 +104,7 @@ export const divots=/* glsl */`
   uniform sampler2D turf;
   uniform vec3 cup;
   uniform vec4 wear;
-  vec3 lots(vec2 p){
-    vec3 h=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));
-    h+=dot(h,h.yxz+33.33);
-    return fract((h.xxy+h.yzz)*h.zyx);
-  }
-  // Share of square metres with a divot in them.
-  float struck(vec2 q){
-    float r=distance(q,cup.xz),d=(-q.y-wear.x)/wear.y,l=(r-86.)/24.;
-    float often=.05+.8*exp(-d*d)+wear.z*.55*exp(-l*l)+.2*smoothstep(44.,24.,r);
-    // On a short hole they lie in rows behind and before today's markers.
-    if(wear.w>.5)often=.05*smoothstep(60.,30.,r)+.95*smoothstep(1.5,2.4,length(q))*smoothstep(9.,5.,abs(q.y))*smoothstep(4.4,2.6,abs(q.x));
-    float herd=textureLod(turf,q*.043+.21,1.).g-.378;
-    return often*mix(.22,1.,max(smoothstep(-.04,.05,herd),.4*wear.w));
-  }
+  ${fieldCode}
   // Share of an interval that a pixel sees, so a far divot fades to its mean
   // and does not flicker.
   float seenOf(float at,float half1,float wide){
@@ -236,6 +212,50 @@ export const groundCode=c=>/* glsl */`
   // Fescue and sedge left to themselves grow in tussocks: mounds that lean on
   // each other with dark gaps between. Slope of the mounds, their height and
   // a shade of their own. Below a few pixels only the mean is left.
+  // Asphalt: stones the size of a pea in a binder that the sun has bleached.
+  // Colour in rgb of tone, slope in xy of relief, and the gloss in its z.
+  void pavement(vec2 q,float path,float noise,float broad,float mottling,out vec3 tone,out vec3 relief){
+    float seen=1.-smoothstep(.0022,.0075,length(fwidth(q)));
+    // Wheels and shoes keep the middle clean. Dust gathers along the edge.
+    float track=exp(-pow((path+.92)/.3,2.)),rim=smoothstep(-.42,-.02,path+.5*noise);
+    tone=mix(vec3(.108,.101,.091),vec3(.136,.127,.113),track)*(1.+.42*noise+.5*broad+.5*mottling);
+    tone*=mix(1.,.8+.4*patches(q*31.),.6*seen+.2);
+    relief=vec3(0.,0.,.9);
+    if(seen>.004){
+      vec2 p=q*158.+.55*vec2(sin(q.y*161.)+sin(q.x*47.),sin(q.x*187.)+sin(q.y*53.)),cell=floor(p),f=p-cell,lean=vec2(0.);
+      float high=0.,kind=.5;
+      for(int j=0;j<=1;j++)for(int i=0;i<=1;i++){
+        vec2 o=vec2(float(i),float(j))-step(f,vec2(.5));
+        vec3 h=lots(cell+o+31.);
+        vec2 d=f-o-.22-.56*h.xy;
+        float wide=.38+.3*h.z,y=1.-dot(d,d)/(wide*wide);
+        if(y>high){high=y;kind=fract(h.z*31.7);lean=d/wide;}
+      }
+      // A few stones are pale quartz or rust, most are the grey of the rest.
+      vec3 stone=mix(vec3(.72,.73,.76),vec3(1.5,1.47,1.4),kind*kind)*mix(vec3(1.),vec3(1.2,.95,.74),step(.88,fract(kind*7.3)));
+      float bare=smoothstep(.05,.4,high);
+      tone*=mix(vec3(1.),mix(vec3(.7),stone,bare*.8),seen);
+      relief.xy=lean*bare*.13*seen;
+      relief.z=mix(.9,.8,bare*seen);
+    }
+    // Old cracks run across it every few steps, and along the crown in places.
+    float bent=1.5*patches(q*.7+3.)+.5*patches(q*2.9)+.16*patches(q*9.1),along=(q.y+bent)/5.7,span=length(fwidth(q));
+    float cross_=abs(fract(along)-.5)*5.7,lot=lots(vec2(floor(along),19.)).x;
+    float crack=(1.-smoothstep(.0015,.0045+.6*span,cross_*.8))*step(lot,.42)*smoothstep(-.1,-.5,path+lot*3.);
+    float crown=(1.-smoothstep(.0015,.004+.6*span,abs(path+1.45+.32*(bent-1.))*.8))*smoothstep(.56,.66,patches(vec2(3.,q.y*.11)));
+    tone*=1.-.7*max(crack,crown)*min(1.,.006/(.0045+.6*span)+.12);
+    // Damp and oil leave darker places.
+    tone*=1.-.2*smoothstep(.58,.8,patches(q*.63+21.))-.12*smoothstep(.6,.75,patches(q*3.7));
+    vec3 dust=vec3(.19,.158,.112)*(1.+1.4*noise);
+    tone=mix(tone,dust,.62*rim*smoothstep(.2,.75,patches(q*5.3)+.6*rim));
+    // Needles and small leaves blow against the turf.
+    vec2 at=q*17.,home=floor(at);
+    vec3 fall=lots(home+77.);
+    vec2 d=fract(at)-.25-.5*fall.xy;
+    float a=fall.z*40.,leafy=length(vec2(dot(d,vec2(cos(a),sin(a)))*.62,dot(d,vec2(-sin(a),cos(a)))*2.1));
+    float lies=(1.-smoothstep(.13,.17,leafy))*step(fract(fall.z*17.3),.05+.34*rim*rim);
+    tone=mix(tone,mix(vec3(.16,.095,.04),vec3(.21,.17,.075),fract(fall.z*5.1)),.85*lies*(1.-smoothstep(.006,.02,length(fwidth(q)))));
+  }
   vec4 tussocks(vec2 q,float size){
     float seen=1.-smoothstep(.2,.66,length(fwidth(q))/size);
     if(seen<.004)return vec4(0.,0.,.62,.5);
@@ -489,13 +509,18 @@ export const groundCode=c=>/* glsl */`
     if(bare>.001){
       vec3 grit=grain(sandGrain,q*1.7),lump=grain(stoneGrain,q*.41);
       vec3 dirt=vec3(.205,.163,.112)*(1.+1.9*noise+1.2*mottling)*grit.z*mix(1.,lump.z,.4);
-      vec3 tar=vec3(.098,.094,.089)*(1.+.7*noise+.6*broad)*grit.z;
+      vec3 tar=dirt,laid=vec3(grit.xy*1.4+lump.xy*.3*earth,.88);
+      if(asphalt>.001){
+        vec3 relief;
+        pavement(q,path,noise,broad,mottling,tar,relief);
+        laid=mix(laid,relief,asphalt);
+      }
       g.albedo=mix(g.albedo,mix(dirt,tar,asphalt),bare);
-      g.bump=mix(g.bump,grit.xy*1.4+lump.xy*.3*earth,bare);
+      g.bump=mix(g.bump,laid.xy,bare);
       g.grass*=1.-bare;
       g.tall*=1.-bare;
       g.lean*=1.-bare;
-      g.gloss=mix(g.gloss,.88,bare);
+      g.gloss=mix(g.gloss,laid.z,bare);
     }
     g.albedo=mix(g.albedo,vec3(.42,.395,.345)*(1.+.8*noise),kerb);
     g.tall*=1.-kerb;

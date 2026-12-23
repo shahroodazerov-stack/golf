@@ -14,7 +14,11 @@ exports.open=async(browser,query,{width=1280,height=720,scale=1,problems=[]}={})
   page.on('console',m=>{if(m.type()==='error')problems.push(m.text().replace(/\s+/g,' ').slice(0,400))})
   page.on('response',r=>{if(r.status()>=400)problems.push(r.status()+' '+r.url())})
   await page.goto(URL+'?'+query)
-  await page.waitForFunction('window.golf',null,{timeout:180000})
+  // A module that fails to load would otherwise be waited for in vain.
+  await Promise.race([
+    page.waitForFunction('window.golf',null,{timeout:180000}),
+    new Promise((_,no)=>page.once('pageerror',e=>no(e)))
+  ])
   await page.waitForTimeout(1200)
   // Helpers for the code that runs in the page.
   await page.evaluate(()=>{

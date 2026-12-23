@@ -56,7 +56,7 @@ Run `python uniform.py` and `python crowd.py`. Both import `athlete.py`, which m
 
 The player manifest has 16 named pivots and a list of groups with vertex and index counts. Each group's binary data contains float32 XYZ positions, float32 UV pairs, four uint8 bone indices per vertex, four float32 weights per vertex and uint32 triangle indices in that order. Multibyte values are little-endian. Check the reader in [golfer.js](../../src/render/golfer.js) before changing this format.
 
-The near gallery comes from the MakeHuman community's CC0 asset packs. Unpack the system assets, `skins01` to `skins03`, `shirts01`, `dress01`, `glasses01`, `hair01` and `shoes01` into one folder. Then run `python3 -I cast.py PACKS WORK` and, from a folder with `meshoptimizer` installed, `node cast.mjs WORK OUT`. Convert `cast-albedo.png` and `cast-normal.png` to WebP at quality 84 and 82. Some items in those packs still name another licence in their own header. Read it before using one.
+The near gallery comes from the MakeHuman community's CC0 asset packs. Unpack the system assets, `skins01` to `skins03`, `shirts01`, `dress01`, `glasses01`, `hair01` and `shoes01` into one folder. Then run `python3 -I cast.py PACKS WORK` and, from a folder with `meshoptimizer` installed, `node cast.mjs WORK OUT`. Convert `cast-albedo.png` and `cast-normal.png` to WebP at quality 84 and 82. The alpha of the first holds the distance to the edge for hair and the beard for skin, so keep it. Some items in those packs still name another licence in their own header. Read it before using one.
 
 ## Landscape meshes and tree images
 
@@ -83,6 +83,8 @@ These replaced the canopy bake above. All sources are listed in [credits](../../
 | `bleed.py` | `complexion.webp` | The original skin image. It overwrites its input, so run it once per original |
 
 Run order for trees: compile the two C files with `gcc -O3 -march=native -fopenmp … -lm`, run `trees.py`, then `grove.py`, then `wood.py`. `simplify.mjs` needs the `meshoptimizer` package, so start `grove.py` and `wood.py` from a directory where it is installed. `wood.py` keeps the leaf clusters it finds and replaces only the timber, so it can be repeated on its own. The ball strikes this timber too: run `node --test test/grove.test.js test/live-camera.test.js test/live-round.test.js` afterwards.
+
+`jolts.mjs [hole] [least]` prints how hard hands and elbows kick after the strike.
 
 `drape.mjs` simulates each garment over the rig in the poses the game plays and takes several minutes. Run it again after changing the player mesh, the tailoring or the swing. The shirt is cut 5% wider and up to 8% longer than the tailored mesh, so that it blouses over the belt. `leash` limits how far the cloth may hang from that mesh. The three poses taken in full motion (away, down and through) are not left to settle. They get a few smoothing passes instead, as the jagged small wrinkles of cloth at speed catch the light as streaks.
 

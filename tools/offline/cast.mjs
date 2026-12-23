@@ -10,7 +10,7 @@ await simplifier.ready
 const [,,work,out]=process.argv
 const raw=readFileSync(join(work,'cast-full.bin')),{people,faces}=JSON.parse(readFileSync(join(work,'cast-full.json')))
 const buffer=raw.buffer.slice(raw.byteOffset,raw.byteOffset+raw.length)
-const width=16,levels=3,span=2.2
+const width=17,levels=3,span=2.2
 const vertices=[],indices=[],cast=[]
 let vertexCount=0
 
@@ -60,6 +60,8 @@ vertices.forEach(({v,region},i)=>{
   data.setInt16(o+6,region,true)
   for(let k=0;k<2;k++)data.setUint16(o+8+k*2,Math.round(Math.max(0,Math.min(1,v[6+k]))*65535),true)
   for(let k=0;k<3;k++)data.setInt8(o+12+k,Math.round(v[3+k]*127))
+  // Skin away from the hair has none, and everything that is not skin has all.
+  data.setInt8(o+15,Math.round(v[16]*127))
   let left=255
   for(let k=3;k>=0;k--){
     const w=k?Math.round(v[12+k]*255):left

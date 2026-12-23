@@ -1038,7 +1038,15 @@ export class BallFlight {
       const from=this.film.greenResistance??surfaces.Green[1]
       friction=from+(surfaces.Fringe[1]-from)*smooth(-width,width,edge)
     }
-    if(this.day)friction*=this.day.drag(this.lie)
+    if(this.day){
+      friction*=this.day.drag(this.lie)
+      // A ball without the pace to climb out again stays in a divot. Rolling
+      // energy is seven tenths of m v².
+      if(this.lie==='Fairway'&&v.lengthSq()<.19){
+        const hole=this.day.divot?.(p.x,p.z)
+        if(hole&&.7*v.lengthSq()<GRAVITY*hole.drop)friction*=7
+      }
+    }
     v.addScaledVector(slope, dt*5/7)
     if(this.rim){
       // Grass drag slows the centre before the rim has gripped, even

@@ -2,8 +2,9 @@ import * as T from 'three'
 import {castFigure} from './castFigure.js'
 
 // WebGL allows 16 attributes. The region of a vertex shares a byte with its
-// first joint, in steps of this many.
-export const packing=20
+// first joint, in steps of this many. The fourth weight is what the others
+// leave, so its place carries how thick hair grows at the vertex.
+export const packing=17
 const phone=8,cup=9,pack=10,lens=11
 
 // What people carry, as pieces of their own that the shader hides from anybody
@@ -67,7 +68,7 @@ export function readCast(buffer){
         for(let k=0;k<2;k++)uv[i*2+k]=data.getUint16(o+8+2*k,true)
         for(let k=0;k<4;k++){
           joint[i*4+k]=data.getUint8(o+16+k)+(k?0:region*packing)
-          grip[i*4+k]=data.getUint8(o+20+k)
+          grip[i*4+k]=k<3?data.getUint8(o+20+k):data.getInt8(o+15)*2
         }
       }
       const faces=Array.from(order.subarray(level.index,level.index+level.indices))
@@ -87,7 +88,9 @@ export function readCast(buffer){
       g.setIndex(new T.BufferAttribute(Uint16Array.from(faces),1))
       return g
     })
-    return {name,woman,joints,geometries,figure,head:new T.Vector4(band,joints.neck[2],joints.skull[2],0)}
+    return {name,woman,joints,geometries,figure,
+      // Last, where the ribbon of a ticket goes under the collar.
+      head:new T.Vector4(band,joints.neck[2],joints.skull[2],name==='shirt'?.05:.095)}
   })
   return {people,faces:file.faces}
 }

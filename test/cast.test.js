@@ -29,8 +29,9 @@ test('ten dressed people keep sound joints, weights and seams at three levels',(
       assert.ok(box.max.y>1.6 && box.max.y<1.95,name)
       assert.ok(joints.skull[1]<box.max.y && joints.ankle[1]>0)
       for(let i=0;i<position.count;i++){
-        const sum=grip.array.slice(i*4,i*4+4).reduce((a,b)=>a+b,0)
-        assert.ok(Math.abs(sum-255)<=2,`${name} weights ${sum}`)
+        // The fourth weight is the rest of three. Hair grows in its place.
+        const sum=grip.array.slice(i*4,i*4+3).reduce((a,b)=>a+b,0)
+        assert.ok(sum>0&&sum<=256,`${name} weights ${sum}`)
         for(let k=0;k<4;k++)assert.ok(joint.array[i*4+k]%packing<castBones)
         assert.ok(Math.hypot(normal.getX(i),normal.getY(i),normal.getZ(i))>.8)
         assert.ok(uv.getX(i)>=0 && uv.getX(i)<=1 && uv.getY(i)>=0 && uv.getY(i)<=1)
@@ -63,6 +64,34 @@ function pose(mesh){
 const worn=mesh=>['trousers','complexion','hat','wardrobe','motion','look']
   .map(name=>Array.from(mesh.geometry.attributes[name].array.slice(0,4)))
   .concat([Array.from(mesh.instanceColor.array.slice(0,3))])
+
+test('hair thins out over the skin beside it and no other skin grows any',()=>{
+  for(const {name,geometries:[g],joints} of cast.people){
+    const {position:p,joints:j,grip}=g.attributes
+    let hairline=0,bald=0
+    for(let i=0;i<p.count;i++)if(Math.floor(j.array[i*4]/packing)===0){
+      const growth=grip.array[i*4+3]/255
+      if(growth>.1&&growth<.9)hairline++
+      if(p.getY(i)<joints.neck[1]-.12){bald++;assert.equal(growth,0,`${name} hair on the body`)}
+    }
+    assert.ok(hairline>20&&bald>200,`${name} ${hairline} ${bald}`)
+  }
+})
+
+test('a cap closes on its band and both eyes carry their own drawing',()=>{
+  for(const {name,geometries:[g],joints} of cast.people){
+    const {position:p,uv,joints:j}=g.attributes,eyes=[],side=[]
+    for(let i=0;i<p.count;i++){
+      const part=Math.floor(j.array[i*4]/packing),x=p.getX(i),y=p.getY(i),z=p.getZ(i)
+      if(part===12)eyes.push([x,uv.getX(i),uv.getY(i)])
+      // The old peak hung down like a wall in front of the temples.
+      if(part===5&&Math.abs(x)>.07&&z>joints.skull[2]&&z<joints.skull[2]+.05)side.push(y)
+    }
+    assert.ok(eyes.some(e=>e[0]>0)&&eyes.some(e=>e[0]<0),name)
+    assert.ok(eyes.some(e=>Math.hypot(e[1]-.5,e[2]-.5)<.12),`${name} looks nowhere`)
+    assert.ok(Math.min(...side)>joints.skull[1]+.055,`${name} peak at ${Math.min(...side)-joints.skull[1]}`)
+  }
+})
 
 test('stepping back changes the figure but nothing the person wears or does',()=>{
   const {pan,time}=gallery([{x:0,z:0,style:{height:1}}])

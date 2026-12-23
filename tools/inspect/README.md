@@ -24,6 +24,7 @@ export NODE_PATH=~/inspect/node_modules
 | `holes.cjs` | `DIR [quality] [from] [to] [width] [height]` | The next address after the suggested first shot |
 | `around.cjs` | `DIR HOLE...` | Five views around a green, with crowd and buildings |
 | `look.cjs` | `DIR QUERY NAME:CODE...` | One picture per piece of code. `SIZE=900x900` and `SCALE=2` set the frame |
+| `spot.cjs` | `OUT.png HOLE X UP Z TX TUP TZ [fov] [quality]`, or `@FILE DIR [quality]` | One picture from any point of a hole towards another. A file holds one view per line, with a name in front |
 | `cost.cjs` | `QUALITY HOLE...` | Draw calls, triangles and script time, then the slowest functions |
 | `input.cjs` | | Plays two strokes with key and mouse events in real time |
 | `production.cjs` | `DIR` | Opens a build. Run `npm run build` and `npm run preview -- --port 4173 --host 127.0.0.1`, then set `URL=http://127.0.0.1:4173/` |

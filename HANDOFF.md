@@ -8,7 +8,7 @@
 | --- | --- |
 | Branch | Everything is on `main`. Work was done on `claude/magical-johnson-vggv1p`, which points at the same commit. Nothing is held back and no pull request is open from this work. |
 | Game | 18 holes, playable from tee to scorecard with a mouse, a touch screen or the keyboard. A separate replay reproduces a recorded round of 67. |
-| Tests | 508 of 508 pass. The production build works and all 18 holes load without an error. Details in [section 8](#8-what-was-checked-and-what-was-not). |
+| Tests | 515 of 515 pass. The production build completes. Holes 1 to 12 load without an error on this exact code. All 18 were last confirmed one commit earlier, on b67b8a7. Details in [section 8](#8-what-was-checked-and-what-was-not). |
 | Public site | **Not updated.** The last recorded public version is 34, at [e2b2520](https://github.com/shahroodazerov-stack/golf/commit/e2b2520). None of the work since then is on it. See [section 11](#11-publishing). |
 | Biggest unknown | **Nobody has run this on a real graphics card or a phone.** Every picture came from a software renderer at a few frames a minute. Frame rate and the feel of the swing are unmeasured. |
 
@@ -16,12 +16,13 @@ The goal was hyperrealism: a normal broadcast view that passes for a photograph 
 
 | Close to it | Still looks modelled |
 | --- | --- |
-| Sky, light and haze | Trousers up close: too smooth, with a crumpled patch at the crotch |
-| Sea, wet rock and surf from normal distances | Spectators within about 10 m of the lens |
-| Greens, fairways and rough around the player | Leaves and long grass within a few metres |
-| Woods from 40 m on | The older buildings on 15, and the clubhouse in the replay |
-| Tents, suites and houses beside the course | The fingers of the glove seen from the player's side |
-| The player at address, including shirt, collar, hands and face | Cliff faces lit by a low sun |
+| Sky, light and haze | The clubhouse in the replay |
+| Sea, wet rock and surf from normal distances | Cliff faces lit by a low sun |
+| Greens, fairways, paths and rough, down to half a metre | Hedges within a few metres |
+| Woods from 40 m on, and most crowns from 5 m | Pine sprigs under strong zoom |
+| Tents, suites, stands and houses beside the course | Clothes of the crowd within 2 m: folds are few and soft |
+| The player, with cloth, shoes, hands, gloves and face | Cloth in the armpit of the player at extreme close range |
+| Spectators from about 1.5 m on | |
 
 ## 2. Run it
 
@@ -134,12 +135,13 @@ The game is about 33,000 lines without a framework. `three` is its only dependen
 | Body and fit | `golfer.js`, `tailor.js` | Loads the mesh, solves the limbs and dresses the figure. `trimSkin` cuts the arms at the wrist and returns the last ring (`cuffs`). `clearSleeves` drops skin that the shirt hides. The root has a vertical scale of .906, so lengths in the rig are not world lengths. |
 | Hands | `hands.js`, `handField.js` | `handField.js` blends palm, digits and wrist into one skin. The shader finds the part of a pixel by its uv column, so each part owns an even column. `bendWrist` starts the wrist from the very points of the forearm (`CUFF`, 46 mm above the hand), so there is no seam to hide. The measured gap is 0.0001 mm. Glove tab, stitches, slit, creases, knuckles, nails and veins are drawn in the shader from `onHand`, the position in the hand's own frame. |
 | Collar | `collar.js` | One closed piece with stand, roll, fall and hem. It is laid on the shirt at load time in about 60 ms and takes its bones and morphs from the nearest points of the shirt. It shares the shirt's `morphTargetInfluences`. The points of the collar stand up to 3.4 mm further off, over the folds of the chest. |
+| Legs and shoes | `legs.js`, `footwear.js` | `legs.js` builds the bare legs, socks and shorts of the caddie. The hem of the trousers was simulated over the shoes, so a change to a shoe needs a new recording: `drape.mjs`, then `drape.py`, which also takes a folder with one garment and keeps the other. |
 | Cloth | `apparel.js`, `drape.js`, `sway.js` | `drape.js` blends the simulated folds of eight recorded poses. `sway.js` adds what a recording can't hold: loose cloth is late for the turn, flies out at impact and stirs in the wind. Morphs 0 and 1 of the shirt raise the shoulders, the recorded poses follow, then sway. |
 | Skin and face | `portrait.js`, `needlework.js`, `expression.js` | The skin photograph has about 100 px for an arm, so only the broad tone comes from it. Pores, veins, single hairs and stubble are built in the shader. `flesh` scatters light under the skin. It removes no more highlight than there is, or outlines turn orange. |
 | Swing | `swing.js`, `wood.js`, `iron*.js`, `wedge.js`, `lob.js`, `chip.js`, `putter.js`, `woods.js`, `club-fit.js` | Poses measured from the film, and the clubs. `lengthen` corrects the arms along the line of play, which the film could not show. |
 | Live stroke | `stroke.js` | `LiveStroke` starts the downswing from where the club was let go. `sizes` shortens the swing with the power: half power stops with the hands at the hip, 70% with the lead arm level. The strike keeps the measured pose. |
 | Between strokes | `footwork.js`, `moments.js`, `life.js` | Live play only. The player walks into the address, steps up after the finish and reacts to the result. The root moves and `pose.step` holds each shoe in its print. |
-| Setup | `stance.js`, `ribs.js` | Live play only. `takeStance` places the ball by club, from 20 cm forward with a driver to the middle with a wedge. `clearTrunk` turns an elbow until the arm lies on the shirt. |
+| Setup | `stance.js`, `ribs.js` | Live play only. `takeStance` places the ball by club, from 20 cm forward with a driver to the middle with a wedge. `clearTrunk` turns an elbow until the arm lies on the shirt. For a splash the hips go back and down and the chest tips by `TIP`. After the finish `ROOM` leads the club around the shoulders: on the straight way a hand passed 6 cm from the joint and the elbow flipped. |
 | Film gestures | `turn.js`, `first-reactions.js`, `putt-reaction.js`, `opening.js`, `highlight.js` | Replay only. |
 | Caddie | `Caddie` in `opening.js`, `caddie-kit.js` | Replay only. Shares body, collar and hands with the player. |
 
@@ -148,13 +150,13 @@ The game is about 33,000 lines without a framework. `three` is its only dependen
 | Area | Where | Notes |
 | --- | --- | --- |
 | Frame | `pipeline.js`, `sky.js`, `shade.js`, `world.js`, `governor.js` | See section 4. The levels are the `tiers` in `pipeline.js`. The governor runs only with Graphics on Auto. |
-| Ground and grass | `terrain.js`, `ground.js`, `grass.js`, `materials.js` | One shader for all turf, sand and rock. Marks arrive in the `scars` uniform. `clones` lays patches of poa annua on a green, `played` the trodden ring and old cup plugs, `divots` the week's divots. The single blades ask the same function, so none grow in an open divot. `turfRadiance` lights terrain and blades alike. Blades next to bare ground stand at full height or not at all. |
+| Ground and grass | `terrain.js`, `ground.js`, `grass.js`, `materials.js` | One shader for all turf, sand and rock. Marks arrive in the `scars` uniform. `clones` lays patches of poa annua on a green, `played` the trodden ring and old cup plugs, `divots` the week's divots, `pavement` the asphalt of the paths. The single blades ask the same function, so none grow in an open divot. `divots.js` in `src/game` works out the same divots for the ball, in 32-bit floats like the shader: the two have to change together. Long grass grows in tufts that share a lean. `turfRadiance` lights terrain and blades alike. Blades next to bare ground stand at full height or not at all. |
 | Shade | `CanopyMap`, `GroundLight`, `structureCaster`, `crowdCaster` in `shade.js` | One map for the whole hole with trees, buildings and people. The ordinary shadow map reaches only the player's surroundings and the green. Whoever adds people outside `people()` has to set `userData.crowd`. |
 | Trees | `trees.js`, `species.js`, `woodland.js` | Eight scans: pictures far away, timber and sprigs nearby. `crevice` darkens the inside of a crown. `grownWithin` keeps a tree in timber as long as its picture would have to be enlarged. |
 | Sea and rocks | `ocean.js`, `coast.js`, `stone.js`, `cliff.js` | A wave spectrum. Rock faces are sheets of their own along the shore. `inSections` in `visibility.js` cuts long rows of stones into strips. The eighth has the most rock, 183,000 triangles. |
 | Bluffs and far shores | `scrub.js`, `tussocks` in `ground.js`, `ridgeTrees` in `stone.js` | Fescue and coyote brush. Woods across the water stay low where the wind comes off the sea. |
-| Crowd | `gallery.js`, `cast.js`, `castFigure.js`, `castMaterial.js`, `wardrobe.js`, `spectator*.js` | Ten dressed people in three levels of detail, each with one of 15 faces and its own colours. Up to 44 get the finest level. Under 12 lines tall everybody shares one draw of a plain figure. Crowds over 60 move half of their people each frame. Belongings are pieces of every figure that the shader folds away from whoever has none. |
-| Buildings | `built.js`, `marquee.js`, `house.js`, and `hospitality`, `terrace` and `wrap` in `gallery.js` | `hamlet` in `house.js` lays out the houses of a hole in three styles. `built.js` picks the finish of a surface by its colour: `CANVAS` lets the sun through, `SCRIM` is windscreen fabric, and a slope in a roof colour gets tiles, shakes or slates. `suite` and `studio` return places for guests, which `gallery()` fills once everything else stands. |
+| Crowd | `gallery.js`, `cast.js`, `castFigure.js`, `castMaterial.js`, `wardrobe.js`, `spectator*.js` | Ten dressed people in three levels of detail, each with one of 15 faces and its own colours. Up to 44 get the finest level. Under 12 lines tall everybody shares one draw of a plain figure. Crowds over 60 move half of their people each frame. Belongings are pieces of every figure that the shader folds away from whoever has none. The fourth weight of a vertex is the rest of the other three, and its place holds how thick hair grows there. Beards sit in the alpha of the skin pictures. Eyes are drawn by formula in `castMaterial.js`. |
+| Buildings | `built.js`, `marquee.js`, `house.js`, and `hospitality`, `terrace` and `wrap` in `gallery.js` | `hamlet` in `house.js` lays out the houses of a hole in three styles. `built.js` picks the finish of a surface by its colour: `CANVAS` lets the sun through, `SCRIM` is windscreen fabric, and a slope in a roof colour gets tiles, shakes or slates. `suite` and `studio` return places for guests, which `gallery()` fills once everything else stands. `scaffold`, `stairs` and `footing` in `marquee.js` carry anything raised and find the ground under each post. |
 | Camera | `director.js`, `clearSight` in `trees.js` | The film's lenses, and for live play `standClear` and `stepAside` around obstacles and `attackPin` for shots that finish near the flag. |
 | Impacts | `debris.js`, `sand.js`, `swoosh.js`, `water-impact.js`, `ball.js` | Functions of the event log and the clock. |
 
@@ -172,10 +174,12 @@ In order, newest last. Each commit message says more.
 * **Surroundings:** real people in the gallery with habits and belongings, tents, suites, houses, viewing decks, woods on the far shores, shade behind everything.
 * **Tools for speed:** six governor steps and the speed test.
 * **The last round (f09a754):** wrists sewn to the forearms, a detailed glove and bare hand, a real collar, no hidden skin under the shirt, no orange outline on skin, better mouth, stubble and arm tone, and `tools/inspect`.
+* **After that (b67b8a7):** trousers cut and simulated again over new shoes, the wrist bends over its whole length, seams in the glove, legs for the caddie, scaffold, stairs and suites on 3, 6 and 15.
+* **Now (the commit that brought this line):** a ball that rolls into a divot stays there and plays worse, a real bunker stance, no flipping elbow after any club, spectators with hairlines, beards, eyes and proper caps, asphalt paths, and long grass in tufts of narrower blades.
 
 ## 7. Figures to compare against
 
-**Cost of a frame** at high quality with seed 3, from `tools/inspect/cost.cjs` on a virtual machine with four slow cores:
+**Cost of a frame** at high quality with seed 3, from `tools/inspect/cost.cjs` on a virtual machine with four slow cores. These figures are from f09a754. Since then the two nearest rings of grass hold 38% and 13% more blades, and scaffold, stairs and new shoes were added, so measure again before comparing:
 
 | Hole | Draw calls | Triangles | Script time to draw | Round tick |
 | --- | --- | --- | --- | --- |
@@ -204,16 +208,25 @@ Over all twelve clubs the carry is within 7 yards, the peak within 2.5 yards and
 
 ## 8. What was checked, and what was not
 
-Checked on the code of f09a754, the last commit that changed the game:
+Checked on the code of the commit that brought this line:
 
 | Check | Result |
 | --- | --- |
-| `node --test --test-concurrency=3` | 508 pass, none fail or skipped, in under 4 minutes |
-| `npm run build`, then `production.cjs` | Live round and replay open without an error or a missing file |
+| `node --test --test-concurrency=3` | 515 pass, none fail or skipped, in 4 to 5 minutes |
+| `npm run build` | Completes |
+| `holes.cjs` at medium | Holes 1 to 12, first shot and next address, no page or shader errors. The run over 13 to 18 was stopped: 13 to 17 were drawn, but its error report never came |
+| `look.cjs` | Bunker shot on 14, crowd from 0.6 to 14 m on 1 and 3, paths and rough on 2, 10 and 14, all at high, no errors |
+
+Checked on b67b8a7, one commit earlier, and **not repeated since**:
+
+| Check | Result |
+| --- | --- |
+| `holes.cjs` at medium | All 18 holes, no errors |
+| `production.cjs` on the built site | Live round and replay open without an error or a missing file |
 | `input.cjs` | A held Space and a stroke drawn on the meter both play, in real time |
-| `holes.cjs` at medium | All 18 holes, first shot and next address, no page or shader errors |
-| `golfer.cjs` | Player, hands, collar, top of the backswing and caddie looked at up close. Low was viewed on 7 and ultra on 14 just before the last two small fixes, to the veins and the edge of the collar |
-| `playthrough.mjs` | All 18 holes finish |
+| `cost.cjs` at high on 1, 3, 6, 15 and 18 | No errors. Its table was not written down |
+
+Run those four first when you pick this up. They take about half an hour in software.
 
 **Not checked:**
 
@@ -223,7 +236,8 @@ Checked on the code of f09a754, the last commit that changed the game:
 * Safari and Firefox. Only Chromium was used.
 * A full live round by a person from the first tee to the last green.
 * The whole replay as a film since the rebuild. Single frames and sequences were viewed, and the ball is tested throughout.
-* The newer crowd and buildings on every hole at low and ultra.
+* The newer crowd, trousers, paths and buildings at low and ultra.
+* `playthrough.mjs` and `rounds.mjs` since the divots began to matter. The scores in section 7 are from before.
 
 ## 9. Known faults
 
@@ -233,28 +247,23 @@ Worst first within each group.
 
 | Fault | Where to start |
 | --- | --- |
-| Trousers look like smooth rubber within 2 m, with a crumpled patch at the crotch | `apparel.js` for the weave and small folds. `drape.js` leaves the seat chart at .9 m because it sees the inside of the other thigh. `tools/offline/drape.mjs` can simulate finer cloth |
-| The wrist bends in one place, a little like an elbow | `bendWrist` in `hands.js`. Let `spread` flatten earlier, from about .04 to .62 instead of .15 to .83, then run `test/grip.test.js` |
-| The fingers of the glove are smooth beads from the player's side | The glove branch of the shader in `hands.js` has no seams or creases on the inner digits |
 | Cloth crumples in the armpit at extreme close range | `drape.js`. It is only shaded now (`pit` in `apparel.js`) |
 | Small bright streaks along the V of the neck | The placket edge in `apparel.js` |
-| The right elbow jerks slightly as the club comes down after one 9 iron, on 11 | `pass` in `stroke.js` |
-| The squat in the bunker stance is too deep | `stance.js` and the height for `Splash` in `main.js` |
+| The right elbow still swings fast (120 m/s²) when the right hand lets go after a full 9 iron | The straight way of the free palm to the hip in `Golfer.update` leads past the shoulder. A detour of the palm alone made other irons worse. `tools/offline/jolts.mjs` measures it |
+| The first frame of a splash shows the sand as a crown of white spikes | `sand.js` |
 
 ### The surroundings
 
 | Fault | Where to start |
 | --- | --- |
-| The suites along 15 are plain boxes | `pavilion()` in `gallery.js`. Replace with `suite` from `marquee.js`, as on the other holes |
 | The clubhouse and the peninsula in the replay's cutaways are plain | `clubhouse.js`, `broadcast.js`, `peninsula.js` |
-| The viewing platforms on 6 are dark boxes | `terrace` in `gallery.js` builds a better one |
-| The green back of the stand on 3 is one flat wall beside the player | `wrap` in `gallery.js`: sag, eyelets, see-through edges |
+| The far row of hospitality tents and some houses on 6 are white boxes | The row at x = −38.64 and `remote` in `gallery.js` |
 | Sunlit cliffs show streaks, and wet slivers at their foot are too bright | `facing` and the wet edge in `cliff.js` and `coast.js` |
 | The far bank on 8 looks rippled | `cliff.js`, `stone.js` |
 | Pine sprigs show a dither pattern under strong zoom | The fade in `trees.js` |
 | Hedges are lumpy up close | `vegetation.js` |
 | On 3, 39 trees taller than 34 m stand far behind the tee | `landscape.js` |
-| A ball can lie on a painted divot and still read 100% | `divotAt` in `ground.js` is only drawn. `readLie` in `conditions.js` does not know about it |
+| Lips of some spectators show a bright line within 1 m | The gap of the mouth in `cast.py`, `inside` in `skin()` |
 
 Differences from the film, hole by hole, are in the [archived notes](HANDOFF-92720be.md#current-measurements).
 
@@ -265,9 +274,24 @@ Differences from the film, hole by hole, are in the [archived notes](HANDOFF-927
 3. **Watch the replay from start to end** in real time once a machine can run it. Look for pops at cuts, now that collar, wrists and crowd are new.
 4. **Decide about the sponsor boards** before showing the game more widely.
 5. **Publish** ([section 11](#11-publishing)).
-6. **Then the picture again,** in this order: trousers, the suites on 15, the crowd within 10 m, near leaves and grass, the wrist, the cliffs.
+6. **Then the picture again,** in this order: the cliffs under a low sun, hedges, the clubhouse and the peninsula in the replay, folds in the clothes of the near crowd.
 
 For any visual change: photograph the fault first, change one thing, photograph it from the same place, and compare the two side by side. Look at a second hole with other light too. The collar looked finished on 3 and was jagged on 14.
+
+### If you go on with the near crowd
+
+The figures are built offline. The source packs are not in the repository. Section "near gallery" of the [offline README](tools/offline/README.md) names them.
+
+1. `python3 -I tools/offline/cast.py PACKS WORK` dresses the ten people and paints the atlas (two and a half minutes).
+2. `node tools/offline/cast.mjs WORK public/assets`, from a folder with `meshoptimizer`, thins them out to three levels.
+3. Save `cast-albedo.png` as WebP at quality 84 and `cast-normal.png` at 82, with alpha.
+4. `node --test test/cast.test.js`. It limits a figure to 8,500 triangles and checks hairlines, caps and eyes.
+
+Growth of hair, beards, eyes, pores, straps and tickets are drawn in `castMaterial.js` and need no rebuild.
+
+### If you go on with the swing
+
+`takeStance` in `stance.js` is the last word on a live pose. After any change run `jolts.mjs` on 11, 2 and 9, then `test/between-strokes.test.js`, `test/live-setup.test.js` and `test/every-club.test.js`. The film never passes through `takeStance`, so the replay is safe there.
 
 ## 11. Publishing
 
@@ -288,7 +312,9 @@ The repository does not record how the public site is uploaded. It only records 
 | `node tools/inspect/holes.cjs OUT medium 1 6` | A range of holes after the first shot, with any errors |
 | `node tools/inspect/around.cjs OUT 14` | Crowd and buildings around a green |
 | `node tools/inspect/look.cjs OUT 'hole=7&seed=3' 'tee:run(1)'` | Any picture you can describe in code |
+| `node tools/inspect/spot.cjs OUT.png 3 9 1.6 -20 7 1 -24` | From one point of a hole to another, or a list of such views in a file |
 | `node tools/inspect/cost.cjs high 1 6 18` | Calls, triangles and script time |
+| `node tools/offline/jolts.mjs 11 70` | How hard hands and elbows kick after the strike, for every club and power. Needs no browser |
 | `node tools/inspect/input.cjs` | Two strokes with real key and mouse events |
 | `URL=http://127.0.0.1:4173/ node tools/inspect/production.cjs OUT` | The built site |
 | `python3 tools/inspect/sheet.py OUT.jpg 3 760 OUT/*.png` | Pictures side by side |
@@ -314,6 +340,10 @@ The repository does not record how the public site is uploaded. It only records 
 * `cullInstances` cannot trim anything that casts a shadow, since WebGL objects upload once a frame. Use `inSections`.
 * The fourth ring of blades in `grass.js` stands only around the shoes and the ball. Its tint matches the shaded ground and it thins outward, so its edge does not show.
 * `test/between-strokes.test.js` films six lies and limits how hard a joint may kick. When a pose changes, try more lies than those. The faults showed on steep ground and at part power.
+* A hand that moves smoothly can still throw its elbow about. The elbow lies off the line from shoulder to wrist, and that line turns fast when the hand passes close to the shoulder. Measure the distance first.
+* Leaves shaded by the ground they stand on need the real width of a leaf. `wide` in `grass.js` is half of it.
+* Level lines of noise make loops. Cracks need a coordinate that runs along the path, bent by noise.
+* Hair ends in strands only if the picture knows how far its edge is. `cast.py` stores that distance as alpha, and the shader cuts it with noise along the strand.
 * Tests that build a `Golfer` without skin pass `geometry:{}`. New parts must cope with that, as `Hand` does with its default ring.
 
 ## 14. Older notes

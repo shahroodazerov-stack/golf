@@ -32,6 +32,7 @@ FACES={
   ('middleage_asian_female',(.52,.29,.18),(0,.12)),('young_african_female',(.2,.09,.053),(0,.06)),
   ('middleage_african_female',(.13,.06,.037),(0,.1))]}
 SKIN,SHIRT,TROUSERS,SHOE,HAIR,CAP,FIXED,GLASSES=range(8)
+EYE,COLLAR=12,13   # 8 to 11 are the belongings that cast.js adds
 BONES=['chest','head','upper+','fore+','palm+','upper-','fore-','palm-','pelvis','thigh+','shin+','foot+','thigh-','shin-','foot-','twist+','twist-']
 bone=BONES.index
 smooth=lambda a,b,x:(lambda t:t*t*(3-2*t))(np.clip((np.asarray(x,float)-a)/(b-a),0,1))
@@ -71,7 +72,7 @@ class Part:
         s.V,s.UV,s.F,s.FT,s.region,s.image=V.copy(),UV,F,FT,region,image
         s.sheet=FT   # the whole layout, so that people share the tiles of a garment
         s.normal=k.get('normal');s.density=k.get('density',250);s.look=k.get('look','plain');s.name=k.get('name','')
-        s.budget=k.get('budget',(400,100,30));s.alpha=k.get('alpha',False);s.weights=None;s.focus=k.get('focus',[]);s.loose=not k.get('fits',False);s.trim=False
+        s.budget=k.get('budget',(400,100,30));s.alpha=k.get('alpha',False);s.weights=None;s.growth=None;s.focus=k.get('focus',[]);s.loose=not k.get('fits',False);s.trim=False
     def keep(s,mask):
         s.F,s.FT=s.F[mask],s.FT[mask]
         return s
@@ -273,11 +274,13 @@ def eyes(body,colour):
     V,UV,F,FT=load(str(PACKS/'eyes/low-poly/low-poly.obj'))
     image=str(PACKS/f'eyes/materials/{colour}_eye.png')
     man=body.kind=='man'
-    centre=np.array([.317,8.152,1.268]) if man else np.array([.31,6.75,1.09]);radius=.141 if man else .138
+    centre=np.array([.317,8.16,1.262]) if man else np.array([.31,6.758,1.084]);radius=.137 if man else .134
     for s in (1,-1):
         side=V[:,0]*s>0;c=(V[side].max(0)+V[side].min(0))/2;r=(V[side].max(0)-V[side].min(0)).max()/2;c[2]=V[side][:,2].max()-r
         V[side]=(V[side]-c)*radius/r+centre*[s,1,1]
-    p=Part(V,UV,F,FT,FIXED,(image,None),density=900,look='eye',name='eyes',budget=(84,28,0))
+    p=Part(V,UV,F,FT,EYE,(image,None),density=60,look='photo',name='eyes',budget=(124,28,0))
+    # The shader draws the iris. It needs the place on the ball, not a picture.
+    p.local=np.clip(np.where(V[:,:1]>0,V-centre,V-centre*[-1,1,1])[:,:2]/radius*.5+.5,0,1)
     f=p.V[p.F].mean(1);z=np.where(f[:,0]>0,centre[2],centre[2])
     return p.keep(f[:,2]>z+.02)
 
@@ -288,12 +291,6 @@ def atlasLook(part):
     if im.shape[2]==4:alpha=im[...,3]/255.;im=im[...,:3]
     rgb=(im[...,::-1]/255.)**2.2
     if part.look=='photo':out=rgb
-    elif part.look=='eye':
-        # The lids shade the white, and the upper one throws a dark edge.
-        h,w=rgb.shape[:2];y,x=np.mgrid[0:h,0:w]/h;out=rgb*np.array([.62,.6,.58])
-        for cx,cy in ((.293,.703),(.705,.293)):
-            d=np.hypot(x-cx,y-cy);up=(cy-y)/.29
-            out=np.where((d<.3)[...,None],out*(1-.88*smooth(.02,.3,up)-.25*smooth(.05,.3,-up))[...,None],out)
     else:
         L=rgb@np.array([.2126,.7152,.0722])
         used=np.zeros(L.shape,np.uint8);h,w=L.shape
@@ -401,7 +398,14 @@ class Atlas:
             part=t['part'];k=(part.image[0],part.look)
             if k not in looks:looks[k]=atlasLook(part)
             im,al=looks[k];put(colour,im,t,t['at'])
-            if al is not None:put(alpha,al,t,t['at'])
+            if al is not None:
+                put(alpha,al,t,t['at'])
+                # The distance to the edge, within five texels of it. The
+                # shader breaks the edge into strands with it.
+                x,y=t['at']-PAD;w,h=t['size']+2*PAD;cut_=(alpha[y:y+h,x:x+w]>.5).astype(np.uint8)
+                if 0<cut_.mean()<1:
+                    far=lambda m:cv2.distanceTransform(m,cv2.DIST_L2,5)
+                    alpha[y:y+h,x:x+w]=np.clip(.5+(far(cut_)-far(1-cut_))/10,0,1)
             if part.normal:put(normal,cv2.imread(part.normal)[...,::-1]/255.,t,t['at'])
         for kind,tiles in s.skins.items():
             cheeks=next(t for k,t in tiles.items() if k[0]=='face' and t['hi'][0]>.9)
@@ -414,7 +418,9 @@ class Atlas:
                 hair_=np.array([grey,grey*(.92 if grey>.1 else .62),grey*(.8 if grey>.1 else .38)])
                 for mask,much in ((brows(kind,[1,5,9,3,8,12,4,10][n] if kind=='man' else [2,6,7,11,4,2,6][n]),.92),(brows(kind,1+n%4,'eyelashes/eyelashes%02d'),.6 if kind=='man' else .9)):
                     im=im+(np.minimum(im,hair_)-im)*np.clip(cv2.GaussianBlur(mask,(0,0),1.6)*1.7,0,1)[...,None]*much
-                for t in tiles.values():put(colour,im,t,at+t['at'])
+                rough=beard(kind)
+                for t in tiles.values():
+                    put(colour,im,t,at+t['at']);put(alpha,1-.8*rough,t,at+t['at'])
         # The pictures have a background around each panel, which would show as a
         # bright thread along the seams. Spread the panels over it and the gaps.
         for part in s.parts:
@@ -425,6 +431,8 @@ class Atlas:
         for kind in FACES:
             for x,y in s.face[kind]:w,h=s.sheets[kind];solid[y:y+h,x:x+w]=True
         gap=tuple(distance_transform_edt(~solid,return_distances=False,return_indices=True))
+        for kind in FACES:
+            for x,y in s.face[kind]:w,h=s.sheets[kind];used[y:y+h,x:x+w]=1
         return colour[gap],np.where(used>0,alpha,1),normal[gap]
     def map(s,part):
         """New coordinates for every corner of a part. Skin uses the first face."""
@@ -433,6 +441,31 @@ class Atlas:
             t=(s.skins[part.kind] if skin else s.tiles)[key]
             c[k]=(base+t['at']+np.c_[(c[k][:,0]-t['lo'][0])/(t['hi'][0]-t['lo'][0]),(t['hi'][1]-c[k][:,1])/(t['hi'][1]-t['lo'][1])]*t['size'])/[s.w,s.h]
         return c
+
+def beard(kind):
+    """Where a beard grows, over the layout of the skin."""
+    out=np.zeros((2048,2048),np.float32)
+    if kind!='man':return out
+    body=PLAIN[kind];x,y,z=abs(body.V[:,0]),body.V[:,1],body.V[:,2]
+    line=7.72+.42*smooth(.5,.95,x)            # from the corner of the mouth up to the ear
+    cheek=smooth(.24,-.2,y-line)*smooth(6.9,7.26,y)*smooth(.25,.5,z)
+    burns=smooth(.62,.78,x)*smooth(.98,.8,z)*smooth(.42,.56,z)*smooth(8.3,8.1,y)*smooth(7.4,7.6,y)
+    lip=smooth(.42,.32,x)*smooth(7.71,7.75,y)*smooth(7.9,7.84,y)*smooth(1.1,1.3,z)
+    bare=np.exp(-(x/.27)**4-((y-7.63)/.085)**4)*smooth(1.1,1.3,z)
+    much=np.clip(np.maximum(np.maximum(cheek,burns),lip)*(1-bare),0,1);much[body.weights[:,bone('head')]+body.weights[:,bone('chest')]<.7]=0
+    for f,ft in zip(body.F,body.FT):
+        m=much[f]
+        if m.max()<.01:continue
+        t=body.UV[ft]*[2048,-2048]+[0,2048]
+        x0,y0=np.floor(t.min(0)).astype(int)-1;x1,y1=np.ceil(t.max(0)).astype(int)+2
+        if max(x1-x0,y1-y0)>200:continue
+        gx,gy=np.meshgrid(np.arange(x0,x1)+.5,np.arange(y0,y1)+.5);a,b,c=t
+        det=(b[1]-c[1])*(a[0]-c[0])+(c[0]-b[0])*(a[1]-c[1])
+        if abs(det)<1e-9:continue
+        u=((b[1]-c[1])*(gx-c[0])+(c[0]-b[0])*(gy-c[1]))/det;v=((c[1]-a[1])*(gx-c[0])+(a[0]-c[0])*(gy-c[1]))/det;w=1-u-v
+        on=(u>-.05)&(v>-.05)&(w>-.05);box=out[y0:y1,x0:x1]
+        box[on]=np.maximum(box[on],(u*m[0]+v*m[1]+w*m[2])[on])
+    return np.clip(cv2.GaussianBlur(out,(0,0),4),0,1)
 
 def brows(kind,n,what='eyebrows/eyebrow%03d'):
     """How much of each texel of a skin lies under the brows or lashes of the pack."""
@@ -479,13 +512,16 @@ def skin(body,covers,bare,locks):
         image=cv2.imread(locks[0].image[0],cv2.IMREAD_UNCHANGED);a=cv2.GaussianBlur(image[...,3].astype(np.float32),(0,0),12);at=np.unravel_index(a.argmax(),a.shape)
         h,w=a.shape;q=p.normals();V=p.V+q*.035;uv=np.c_[at[1]/w+(V[:,0])*.02,1-at[0]/h+(V[:,2]-.4)*.02]
         cap_=Part(V,uv,p.F[crown],p.F[crown],HAIR,locks[0].image,look='hair',density=60,budget=(170,60,26),name='scalp',alpha=True);cap_.weights=p.weights;parts.append(cap_)
+        # Next to it single hairs grow from the skin, fewer and fewer.
+        roots=np.zeros(len(V0),bool);roots[p.F[crown]]=True
+        if roots.any():p.growth=1-smooth(.06,.34,cKDTree(V0[roots]).query(p.V)[0])
         p.keep(~crown);face,hand,chest,leg=(m[~crown] for m in (face,hand,chest,leg));y=y[~crown]
     e,m=(np.array([.317,8.152,1.38]),np.array([0,7.63,1.5])) if body.kind=='man' else (np.array([.31,6.75,1.2]),np.array([0,6.24,1.32]))
     focus=[e,e*[-1,1,1],m]
     for name,mask,density,budget in (('face',face,760,(1650,300,64)),('chest',chest,150,(240,60,14)),('hands',hand,250,(900,190,36)),('legs',leg,150,(420,120,30))):
         if name=='legs' and not bare:continue
         if mask.sum()<20:continue
-        q=Part(p.V,p.UV,p.F[mask],p.FT[mask],SKIN,p.image,look='photo',density=density,budget=budget,name=name,focus=focus if name=='face' else []);q.weights=p.weights;q.whole=body.FT;parts.append(q)
+        q=Part(p.V,p.UV,p.F[mask],p.FT[mask],SKIN,p.image,look='photo',density=density,budget=budget,name=name,focus=focus if name=='face' else []);q.weights=p.weights;q.whole=body.FT;q.growth=p.growth if name=='face' else None;parts.append(q)
     return parts
 
 def place(part,frm,to):
@@ -547,11 +583,19 @@ def cap(body):
             i,j=k*n+a,k*n+(a+1)%n;F+=[[i,j,i+n],[j,j+n,i+n]]
     Q=[];G=[];U=np.linspace(-1,1,17)
     for v in np.linspace(0,1,5):
-        for u in U:
-            a=u*1.12;z=c+rz*np.cos(a);reach=.86*(1-abs(u)**3.2)**.62
-            Q.append([rx*np.sin(a)*(1-.03*v),band(z)+.05-.2*v-.17*u*u*v-.07*v*v,z-.03+reach*v])
+        for u in np.sign(U)*abs(U)**.8:
+            a=u*1.2;z=c+rz*np.cos(a);reach=.86*(1-abs(u)**3.2)**.62
+            # The drop follows the reach, so that both ends close on the band.
+            far=v*reach/.86
+            Q.append([rx*np.sin(a)*(1+.012*(1-v)),band(z)+.045-.13*far-.09*far*far-.3*u*u*far,z-.025+reach*v])
     for i in range(4*17):
         if i%17<16:G+=[[i,i+17,i+1],[i+1,i+17,i+18]]
+    top_=len(P)
+    for q,h in ((1,0),(.96,.028),(.6,.05),(0,.058)):   # the covered button
+        for a in np.arange(n)*2*np.pi/n:P.append([.085*q*np.sin(a),crown-.012+h,c+.085*q*np.cos(a)])
+    for k in range(3):
+        for a in range(n):
+            i,j=top_+k*n+a,top_+k*n+(a+1)%n;F+=[[i,j,i+n],[j,j+n,i+n]]
     cloth=garment('clothes/namuhekam_male_polo_shirt',CAP).image[0]
     make=lambda V,F,name,budget:Part(np.array(V),np.full((1,2),.5),np.array(F),np.zeros_like(F),CAP,(cloth,None),look='plain',density=60,budget=budget,name=name)
     return [make(P,F,'cap',(700,190,40)),make(Q,G,'peak',(128,56,16))]
@@ -561,7 +605,9 @@ def polo(body):
     whole=raised(suit('namuhekam_male_polo_shirt',None,SHIRT,look='plain',**TOP),.34);clear(whole,body.V,body.normals(),.05)
     l=pieces(whole.F,len(whole.V))[whole.F[:,0]];out=[]
     for name,which,budget in (('polo',[1],TOP['budget']),('collar',[0],(600,150,40)),('buttons',[3,4],(24,0,0)),('band',[2],(600,100,30))):
-        q=copy.deepcopy(whole);q.keep(np.isin(l,which));q.name=name;q.budget=budget;q.loose=False;q.trim=name!='polo';out.append(q)
+        q=copy.deepcopy(whole);q.keep(np.isin(l,which));q.name=name;q.budget=budget;q.loose=False;q.trim=name!='polo'
+        if name=='collar':q.region=COLLAR
+        out.append(q)
     return out
 
 def glasses(body):
@@ -614,12 +660,17 @@ def cast():
         parts=[*skin(body,layers,bare,locks),*layers,eyes(body,'brown'),*locks,*cap(body),glasses(body)]
         for p in parts:
             if p.weights is None:body.fit(p,False)
-            if p.region in(HAIR,CAP,GLASSES) or p.name=='eyes':
+            if p.region in(HAIR,CAP,GLASSES,EYE):
                 W=np.zeros_like(p.weights);W[:,1]=1
                 if p.region==HAIR:   # Long hair rests on the shoulders.
                     low=smooth(body.joint['neck'][1]+.35,body.joint['neck'][1]-1.2,p.V[:,1])*.75;W[:,1]-=low;W[:,0]=low
                 p.weights=W
             warp(p,body,**build)
+        for p in locks:
+            # Locks thin out towards the open edges of their mesh.
+            e=np.sort(np.vstack([p.F[:,[0,1]],p.F[:,[1,2]],p.F[:,[2,0]]]),1);u,k=np.unique(e,axis=0,return_counts=True);rim=u[k==1]
+            t=np.linspace(0,1,5)[:,None,None];line=(p.V[rim[:,0]]*(1-t)+p.V[rim[:,1]]*t).reshape(-1,3)
+            p.growth=smooth(0,.13,cKDTree(line).query(p.V)[0]) if len(rim) else None
         out.append(dict(name=name,body=body,parts=parts,build=build))
     shorts=lambda p,b,y:cut(p,y,.17,[b.joint['knee'][0],0,.2])
     person('tee',man,[suit('male_casualsuit06',[0],SHIRT,fits=True,look='plain',**TOP)],jeans(),shoes(man,'shoes05',look='soft'),[hair(man,'short02')],dict(long=.05,nose=.05,jaw=-.05,smile=.07,brow=.03))
@@ -668,11 +719,11 @@ def main():
         k,foot=q['parts'][0].scale,skeleton(q['body'],q['build'])[2];entry=dict(name=q['name'],woman=q['body'].kind=='woman',joints=q['joints'],parts=[])
         for p in q['parts']:
             if not len(p.F):continue
-            uv=atlas.map(p).reshape(-1,2);vid=p.F.reshape(-1);n=even(p) if p.region in(SHIRT,TROUSERS) and not p.trim else p.normals()
+            uv=(p.local[p.F] if p.region==EYE else atlas.map(p)).reshape(-1,2);vid=p.F.reshape(-1);n=even(p) if p.region in(SHIRT,TROUSERS) and not p.trim else p.normals()
             key=np.c_[vid,np.round(uv*65535)].astype(np.int64);_,first,inv=np.unique(key,axis=0,return_index=True,return_inverse=True)
             v=vid[first];w=p.weights[v];order=np.argsort(-w,1)[:,:4];top=np.take_along_axis(w,order,1);top/=top.sum(1,keepdims=True)
             P=(p.V[v]-[0,foot,0])*k
-            rows=np.c_[P,n[v],uv[first],order,top].astype(np.float32);index=inv.reshape(-1).astype(np.uint32)
+            rows=np.c_[P,n[v],uv[first],order,top,np.full(len(v),float(p.region!=SKIN)) if p.growth is None else p.growth[v]].astype(np.float32);index=inv.reshape(-1).astype(np.uint32)
             entry['parts'].append(dict(name=p.name,region=p.region,vertices=len(rows),indices=len(index),budget=p.budget,focus=[[float(v) for v in (np.array(f)-[0,foot,0])*k] for f in p.focus],at=len(blob)));blob+=rows.tobytes()+index.tobytes()
         print(q['name'],[(p['name'],p['indices']//3) for p in entry['parts']]);head.append(entry)
     (WORK/'cast-full.bin').write_bytes(bytes(blob));(WORK/'cast-full.json').write_text(json.dumps(dict(people=head,faces={kind:[dict(tone=tone,hair=hair,

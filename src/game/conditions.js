@@ -1,5 +1,6 @@
 import { Vector3 } from 'three'
 import { random } from './course.js'
+import { divotField } from './divots.js'
 import { clamp, smooth } from './physics.js'
 
 // What a live round adds to the ball: moving air, the way the ball sits in
@@ -103,6 +104,11 @@ export class Day {
     return !!this.grove?.meet(ball,from,ball.dice)
   }
 
+  // The divot under a ball on cut turf, or null.
+  divot(x,z){
+    return (this.divots??=divotField(this.course))(x,z)
+  }
+
   // How the ball came to rest. A steep landing sinks into long grass and
   // plugs in sand. One that rolled to a stop sits up.
   settle(ball,origin,lie){
@@ -113,7 +119,11 @@ export class Day {
     const direct=!!ball&&ball.bounces<=1
     const steep=ball?clamp((ball.entry??0)/.9):.4
     let deep
-    if(lie==='Fairway')deep=.1*u
+    if(lie==='Fairway'){
+      const hole=this.divot(origin.x,origin.z)
+      if(hole)return {deep:{filled:.3,old:.26,open:.62}[hole.kind]+.12*u,mean,divot:hole.kind}
+      deep=.1*u
+    }
     else if(lie==='Bunker')deep=direct&&steep>.5&&dice()<.35+this.ground.plug?.62+.38*u:.22*u
     else deep=clamp(mean+1.05*(u-.5)+(direct?.2*(steep-.3):-.05))
     return {deep,mean}
@@ -134,19 +144,19 @@ const words=[[.16,'Clean'],[.34,'Sitting up'],[.56,'Settled'],[.78,'Nestled down
 // What the club can do with that lie, relative to the usual one.
 export function readLie(lay,lie,factor=1){
   if(!lay)return {energy:1,spin:1,rise:0,shut:0,spread:0,turn:0,percent:Math.round(100*factor),word:lie==='Tee Box'?'Teed':'Clean'}
-  const {deep,mean}=lay,over=deep-mean
+  const {deep,mean,divot}=lay,over=deep-mean
   const long=lie==='Rough'||lie==='Light Rough'
   const sand=lie==='Bunker'
   // Blades between the face and a ball that sits up act like water on a
   // tyre. The shot jumps out with little spin.
   const flyer=long?smooth(.08,.24,deep)*smooth(.52,.34,deep):0
-  const energy=clamp(1-(sand?.42:long?.34:.08)*over+.035*flyer,.45,1.12)
-  const spin=clamp(1-.4*flyer-(long?.55:.3)*Math.max(0,over),.3,1.05)
+  const energy=clamp(1-(sand?.42:long?.34:divot?.24:.08)*over+.035*flyer,.45,1.12)
+  const spin=clamp(1-.4*flyer-(long||divot?.55:.3)*Math.max(0,over),.3,1.05)
   const percent=clamp(Math.round(100*factor*energy),20,100)
-  const spread=(long||sand?.012+.055*deep:.004)
+  const spread=(long||sand||divot?.012+.055*deep:.004)
   return {energy,spin,flyer,rise:RAD*(1.3*flyer-2.4*Math.max(0,over)),shut:long?RAD*2.6*Math.max(0,deep-.45):0,
-    spread,turn:RAD*(long||sand?.35+1.5*deep:.08),percent,
-    word:sand&&deep>.6?'Plugged':flyer>.6?'Flyer lie':words.find(([limit])=>deep<limit)[1]}
+    spread,turn:RAD*(long||sand||divot?.35+1.5*deep:.08),percent,
+    word:divot?{filled:'Sanded divot',old:'Old divot',open:'In a divot'}[divot]:sand&&deep>.6?'Plugged':flyer>.6?'Flyer lie':words.find(([limit])=>deep<limit)[1]}
 }
 
 // Grade of the ground under the ball, seen along the line of play. The first

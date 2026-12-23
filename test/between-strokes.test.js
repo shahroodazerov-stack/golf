@@ -177,3 +177,15 @@ test('the hips follow shoes that stand below the ball',()=>{
   // The hands stay with the ball.
   assert.ok(Math.abs(slope.grip.y-plain.grip.y)<.01)
 })
+
+test('the club comes down round the shoulders after a wood or a short iron',()=>{
+  for(const [club,charge] of [[1,.5],[1,.7],[0,.6],[3,.4],[4,.4]]){
+    const r=place(new Round(2,{seed:4}),'Fairway',170)
+    r.changeClub(club-r.club.index)
+    const rows=film(r,{charge})
+    // On the straight way down the left elbow of the woods flipped with 400.
+    for(let i=1;i<rows.length-1;i++)if(rows[i].t>1.2&&rows[i].state!=='aim'&&rows[i].state!=='charge')for(const n of ['lowerL','lowerR','handL','handR']){
+      assert.ok(jolt(rows,i,n)<115,`${r.club.name} ${charge}: ${n} ${jolt(rows,i,n).toFixed(0)} m/s² at ${rows[i].t.toFixed(2)}`)
+    }
+  }
+})
