@@ -5,7 +5,7 @@ import {daylight} from './spectatorMaterial.js'
 import {packing} from './cast.js'
 
 // The order of `tools/offline/cast.py`.
-const pieces=['skin','shirt','trousers','shoe','hair','cap','fixed','glasses','phone']
+const pieces=['skin','shirt','trousers','shoe','hair','cap','fixed','glasses','phone','cup','pack','lens']
 const names=pieces.map((n,i)=>'#define cast_'+n+' '+i+'.').join('\n')
 // Cloth and hair lie in the atlas in one grey, so that each person can have
 // a colour of their own.
@@ -34,7 +34,10 @@ const rig=/* glsl */`
   void poseCast(inout vec3 p,inout vec3 n){
     bool capped=hat.a>=0.;
     vec4 id=vec4(joints.x-region*${packing}.,joints.yzw);
-    if((region==cast_cap && !capped)||(region==cast_glasses && complexion.a>=0.)||(region==cast_phone && motion.y<=.93)){
+    float rest=motion.y>1.?floor(motion.y*10.-9.5):0.;
+    if((region==cast_cap && !capped)||(region==cast_glasses && (complexion.a>=0.||rest==4.))||
+      (region==cast_phone && (motion.y<=.93||rest>0.&&rest!=3.))||(region==cast_cup && rest!=2.)||
+      (region==cast_pack && look.w<2.)||(region==cast_lens && rest!=4.)){
       p=vec3(0.);
       return;
     }
@@ -60,6 +63,11 @@ const colours=/* glsl */`
   #include <color_vertex>
   vCast=vec4(position,region);
   vCastStyle=vec3(wardrobe.w,look.w,motion.x);
+  float shoe=look.w-2.*step(2.,look.w);
+  mat3 view=mat3(modelViewMatrix)*mat3(instanceMatrix);
+  mat3x4 skull=bone(1.);
+  vCastFront=vec4(normalize(view*(vec4(0.,0.,1.,0.)*skull)),step(0.,hat.a));
+  vCastUp=normalize(view*(vec4(0.,1.,0.,0.)*skull));
   float shade=abs(complexion.a);
   vec3 locks=mix(vec3(.011,.008,.007),vec3(.29,.143,.055),pow(shade,2.8));
   if(shade>.89)locks=mix(vec3(.19),vec3(.58,.556,.48),(shade-.89)*9.);
@@ -68,10 +76,12 @@ const colours=/* glsl */`
   else if(region==cast_trousers)vColor.rgb=trousers.rgb/${grey};
   else if(region==cast_hair)vColor.rgb=locks/${grey};
   else if(region==cast_cap)vColor.rgb=hat.rgb/${grey};
-  else if(region==cast_shoe)vColor.rgb=(look.w<.5?vec3(.66,.65,.61):look.w<.8?vec3(.035,.034,.036):vec3(.19,.088,.042))/${grey};
-  else if(region==cast_glasses||region==cast_phone)vColor.rgb=vec3(.02,.023,.028);
+  else if(region==cast_shoe)vColor.rgb=(shoe<.5?vec3(.66,.65,.61):shoe<.8?vec3(.035,.034,.036):vec3(.19,.088,.042))/${grey};
+  else if(region==cast_cup)vColor.rgb=shoe<.35?vec3(.62,.61,.57):shoe<.7?vec3(.42,.23,.045):vec3(.03,.16,.1);
+  else if(region==cast_pack)vColor.rgb=shoe<.35?vec3(.03,.034,.04):shoe<.6?vec3(.035,.06,.12):shoe<.8?vec3(.14,.15,.13):vec3(.17,.06,.035);
+  else if(region==cast_glasses||region==cast_phone||region==cast_lens)vColor.rgb=vec3(.02,.023,.028);
   else vColor.rgb=vec3(1.);
-  float exposure=(.69+.23*motion.y)*abs(hat.a);
+  float exposure=(.69+.23*(motion.y>1.?.5:motion.y))*abs(hat.a);
   vColor.rgb*=(.68+.19*position.y)*exposure;
 `
 const details=/* glsl */`
@@ -79,6 +89,14 @@ const details=/* glsl */`
   #include <color_fragment>
   vec3 p=vCast.xyz;
   float part=vCast.w,ax=abs(p.x),style=vCastStyle.x;
+  if(part>7.5)diffuseColor=vec4(vColor.rgb,1.);
+  if(abs(part-cast_pack)<.3){
+    // Zips, and a pocket in front.
+    float y=p.y-castShoulder.y,fine=1.-smoothstep(.003,.012,fwidth(p.y));
+    float seam=min(abs(y+.27+.6*p.x*p.x),abs(y+.09-1.4*p.x*p.x));
+    diffuseColor.rgb*=1.-.55*fine*(1.-smoothstep(.003,.007,seam))*step(ax,.115);
+  }
+  if(abs(part-cast_cup)<.3)diffuseColor.rgb*=.8+.2*smoothstep(-.4,.5,vNormal.y);
   if(abs(part-cast_shirt)<.3){
     // Printed and woven patterns, laid over the cloth as it was cut.
     float fine=1.-smoothstep(.004,.03,fwidth(p.y));
@@ -88,11 +106,14 @@ const details=/* glsl */`
       vec2 check=smoothstep(vec2(.16),vec2(.24),abs(fract(vec2(p.x*17.+p.z*9.,p.y*17.))-.5));
       diffuseColor.rgb*=mix(.86,.62+.24*(check.x+check.y),fine);
     }
+    // The straps of a backpack.
+    float strap=abs(ax-.118+.05*smoothstep(-.16,.05,p.y-castShoulder.y));
+    if(vCastStyle.y>=2. && p.y>castShoulder.y-.3)diffuseColor.rgb=mix(diffuseColor.rgb*(1.-.35*(1.-smoothstep(.02,.034,strap))),vec3(.028,.031,.037),1.-smoothstep(.018,.021,strap));
     // A ticket on a ribbon.
     if(vCastStyle.z>.32 && p.z>.02){
       float hang=(castShoulder.y-.255)-.02*vCastStyle.z,up=(castShoulder.y+.075)-hang;
       float line=ax-.086*clamp((p.y-hang)/up,0.,1.);
-      vec3 ribbon=vCastStyle.y<.4?vec3(.03,.09,.24):vCastStyle.y<.7?vec3(.5,.5,.48):vec3(.02,.21,.22);
+      vec3 ribbon=mod(vCastStyle.y,2.)<.4?vec3(.03,.09,.24):mod(vCastStyle.y,2.)<.7?vec3(.5,.5,.48):vec3(.02,.21,.22);
       if(p.y>hang && p.y<(castShoulder.y+.075)+.02)diffuseColor.rgb=mix(diffuseColor.rgb*(1.-.3*(1.-smoothstep(.006,.014,abs(line)))),ribbon,1.-smoothstep(.0045,.0065,abs(line)));
       vec2 card=abs(vec2(p.x,p.y-hang+.052))-vec2(.034,.05);
       if(max(card.x,card.y)<0.){
@@ -146,6 +167,7 @@ const folds=/* glsl */`
 `
 const creased=/* glsl */`
   #include <normal_fragment_maps>
+  if(vCast.w>7.5)normal=nonPerturbedNormal;
   float fine=1.-smoothstep(.0035,.017,fwidth(vCast.y));
   if(fine>0. && abs(vCast.w-cast_shirt)<.3){
     // Evaluate the folds one pixel to the side and one below. Screen
@@ -164,6 +186,25 @@ const creased=/* glsl */`
   }
 `
 
+// What the peak of a cap takes from the face below. Follow the ray towards the
+// sun up to the level of the peak and see whether it comes out under it.
+const peak=/* glsl */`
+  if(vCastFront.w>.5 && vCast.y<castHead.x+.012 && vCast.y>castHead.x-.2 && (fanSkin||fanHair||abs(vCast.w-cast_glasses)<.3)){
+    float below=castHead.x+.012-vCast.y;
+    vec2 out_=vCast.xz-vec2(0.,castHead.z);
+    float open=smoothstep(.0,.075,below)*.62+.38,sunny=1.;
+    #if NUM_DIR_LIGHTS > 0
+      vec3 ray=directionalLights[0].direction,ahead=normalize(vCastFront.xyz),above=normalize(vCastUp);
+      float rise=dot(ray,above);
+      if(rise>.02){
+        vec2 meet=out_+below/rise*vec2(dot(ray,cross(above,ahead)),dot(ray,ahead));
+        sunny=smoothstep(.94,1.08,length(meet/vec2(.088,meet.y>0.?.172:.1)));
+      }
+    #endif
+    outgoingLight-=reflectedLight.directDiffuse*(1.-sunny)+reflectedLight.indirectDiffuse*(1.-open)*smoothstep(-.02,.06,out_.y);
+  }
+`
+
 export function dressCast(mesh,texture,atlas,person){
   const {material}=mesh,{shoulder,elbow}=person.joints
   const from=new T.Vector3(...shoulder),arm=new T.Vector3(...elbow).sub(from)
@@ -174,7 +215,7 @@ export function dressCast(mesh,texture,atlas,person){
   material.customProgramCacheKey=()=>'cast'
   material.onBeforeCompile=shader=>{
     Object.assign(shader.uniforms,uniforms)
-    const varying='varying vec4 vCast;\nvarying vec3 vCastStyle;\n'
+    const varying='varying vec4 vCast;\nvarying vec3 vCastStyle;\nvarying vec4 vCastFront;\nvarying vec3 vCastUp;\n'
     shader.vertexShader=rig+varying+shader.vertexShader
       .replace('#include <uv_vertex>','#include <uv_vertex>\nif(region==cast_skin)vMapUv+=look.xy;')
       .replace('#include <color_vertex>',colours)
@@ -190,6 +231,7 @@ export function dressCast(mesh,texture,atlas,person){
       .replace('#include <normal_fragment_maps>',creased)
       .replace('#include <opaque_fragment>',`
         bool fanSkin=abs(vCast.w-cast_skin)<.3,fanHair=abs(vCast.w-cast_hair)<.3;
+        ${peak}
         ${daylight}
         #include <opaque_fragment>
       `)

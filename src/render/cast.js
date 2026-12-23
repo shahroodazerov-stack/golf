@@ -4,25 +4,56 @@ import {castFigure} from './castFigure.js'
 // WebGL allows 16 attributes. The region of a vertex shares a byte with its
 // first joint, in steps of this many.
 export const packing=20
-const phone=8
+const phone=8,cup=9,pack=10,lens=11
 
-// Ten dressed people in three levels of detail. See `tools/offline/cast.py`.
-// A telephone in the right hand, given where the hand hangs at rest.
-function telephone(figure){
-  const g=new T.BoxGeometry(.094,.15,.018).translate(figure.shoulderX-.052,figure.wristY-.065,figure.armZ+.019)
-  return g.applyMatrix4(figure.bind[4].clone().invert())
+// What people carry, as pieces of their own that the shader hides from anybody
+// without them. Things for the right hand are given where it hangs at rest.
+function belongings({shoulderX,shoulderY,wristY,armZ,bind},{eyes,back}){
+  const parts=[]
+  const add=(region,bone,g)=>{
+    const {position:p,normal:n}=g.attributes
+    if(bind[bone])g.applyMatrix4(bind[bone].clone().invert())
+    parts.push({region,bone,position:p,normal:n,index:Array.from(g.index.array)})
+  }
+  add(phone,4,new T.BoxGeometry(.076,.15,.014).translate(shoulderX-.052,wristY-.065,armZ+.019))
+  // The thumb of a hand held forward points up, along the axis of the cup.
+  add(cup,4,new T.CylinderGeometry(.043,.033,.13,9).rotateX(Math.PI/2).translate(shoulderX-.06,wristY-.092,armZ+.012))
+  const bag=new T.BoxGeometry(.29,.43,.15,4,4,1),{position}=bag.attributes
+  for(let i=0;i<position.count;i++){
+    // A soft bag bulges, and its pocket hangs at the bottom.
+    const x=position.getX(i)/.145,y=position.getY(i)/.215,z=position.getZ(i)/.075
+    const round=1-.16*(x*x*y*y+y*y*z*z+x*x*z*z),low=Math.max(0,-y)*(1-x*x*.6)
+    position.setXYZ(i,.145*x*round*(1-.1*Math.max(0,y)),.215*y*round,.075*z*round*(z<0?1+.5*low:1)-(z<0?.025*(1-x*x)*(1-y*y):0))
+  }
+  bag.computeVertexNormals()
+  add(pack,0,bag.translate(0,shoulderY-.215,back-.058))
+  for(const s of [1,-1])add(lens,1,new T.CylinderGeometry(.021,.027,.115,7).rotateX(-Math.PI/2).translate(s*.033,eyes[0],eyes[1]+.055))
+  add(lens,1,new T.BoxGeometry(.05,.022,.05).translate(0,eyes[0],eyes[1]+.045))
+  return parts
 }
 
+// Ten dressed people in three levels of detail. See `tools/offline/cast.py`.
 export function readCast(buffer){
   const length=new DataView(buffer).getUint32(0,true)
   const file=JSON.parse(new TextDecoder().decode(new Uint8Array(buffer,4,length)))
   const {span,stride,vertices,indices}=file,start=4+length
   const data=new DataView(buffer,start,vertices*stride),order=new Uint16Array(buffer,start+vertices*stride,indices)
+  // Measure where the glasses sit and how far the back of the shirt goes.
+  function carried(figure,joints,level){
+    let front=-1,back=1,sum=0,lenses=0
+    for(let i=0;i<level.vertices;i++){
+      const o=(level.vertex+i)*stride,[x,y,z]=[0,2,4].map(k=>data.getInt16(o+k,true)/32767*span),region=data.getInt16(o+6,true)
+      if(region===7&&z>joints.skull[2]+.06){front=Math.max(front,z);sum+=y;lenses++}
+      if(region===1&&Math.abs(x)<.12&&Math.abs(y-joints.shoulder[1]+.2)<.16)back=Math.min(back,z)
+    }
+    const extras=belongings(figure,{eyes:lenses?[sum/lenses,front]:[joints.skull[1]+.04,joints.skull[2]+.12],back})
+    return {extras,count:extras.reduce((n,e)=>n+e.position.count,0)}
+  }
   const people=file.cast.map(({name,woman,joints,levels})=>{
-    const figure=castFigure(joints),extra=telephone(figure)
+    const figure=castFigure(joints),{extras,count}=carried(figure,joints,levels[0])
     let band=9
     const geometries=levels.map((level,tier)=>{
-      const own=level.vertices,n=own+(tier<2?extra.attributes.position.count:0),position=new Float32Array(n*3),normal=new Int8Array(n*4),uv=new Uint16Array(n*2)
+      const own=level.vertices,n=own+(tier<2?count:0),position=new Float32Array(n*3),normal=new Int8Array(n*4),uv=new Uint16Array(n*2)
       const joint=new Uint8Array(n*4),grip=new Uint8Array(n*4)
       for(let i=0;i<own;i++){
         const o=(level.vertex+i)*stride
@@ -39,18 +70,21 @@ export function readCast(buffer){
           grip[i*4+k]=data.getUint8(o+20+k)
         }
       }
-      for(let i=own;i<n;i++){
-        const {position:p,normal:q}=extra.attributes
-        position.set([p.getX(i-own),p.getY(i-own),p.getZ(i-own)],i*3)
-        normal.set([q.getX(i-own)*127,q.getY(i-own)*127,q.getZ(i-own)*127],i*4)
-        joint[i*4]=phone*packing+4
-        grip[i*4]=255
+      const faces=Array.from(order.subarray(level.index,level.index+level.indices))
+      let at=own
+      for(const {region,bone,position:p,normal:q,index} of tier<2?extras:[]){
+        for(const i of index)faces.push(at+i)
+        for(let i=0;i<p.count;i++,at++){
+          position.set([p.getX(i),p.getY(i),p.getZ(i)],at*3)
+          normal.set([q.getX(i)*127,q.getY(i)*127,q.getZ(i)*127],at*4)
+          joint[at*4]=region*packing+bone
+          grip[at*4]=255
+        }
       }
-      const faces=order.slice(level.index,level.index+level.indices)
       const g=new T.BufferGeometry(),add=(key,array,size,unit)=>g.setAttribute(key,new T.BufferAttribute(array,size,unit))
       add('position',position,3);add('normal',normal,4,true);add('uv',uv,2,true)
       add('joints',joint,4);add('grip',grip,4,true)
-      g.setIndex(new T.BufferAttribute(n>own?Uint16Array.from([...faces,...Array.from(extra.index.array,i=>i+own)]):faces,1))
+      g.setIndex(new T.BufferAttribute(Uint16Array.from(faces),1))
       return g
     })
     return {name,woman,joints,geometries,figure,head:new T.Vector4(band,joints.neck[2],joints.skull[2],0)}

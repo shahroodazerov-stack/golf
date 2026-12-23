@@ -93,6 +93,52 @@ export function structureCaster(scene){
   },dispose:()=>material.dispose()}
 }
 
+// Every spectator as a flat outline that faces the sun, in metres for somebody
+// of 1.83 m. The map has room for a head, a trunk and two legs, no more. The
+// outline stands in the middle of the body, so nobody shades their own chest.
+const outline=[[[-.075,1.6],[.075,1.6],[.1,1.7],[.06,1.83],[-.06,1.83],[-.1,1.7]],
+  [[-.2,.86],[.2,.86],[.27,1.12],[.225,1.47],[.06,1.61],[-.06,1.61],[-.225,1.47],[-.27,1.12]],
+  [[-.19,0],[-.07,0],[-.015,.87],[-.2,.87]],[[.07,0],[.19,0],[.2,.87],[.015,.87]]]
+export function crowdCaster(scene){
+  const list=[],at=new T.Vector3()
+  scene.updateMatrixWorld(true)
+  scene.traverse(object=>{
+    const {crowd}=object.userData
+    for(const p of crowd??[]){
+      at.set(p.x,p.y-p.drop,p.z).applyMatrix4(object.matrixWorld)
+      list.push(at.x,at.y,at.z,p.tall/1.83)
+    }
+  })
+  const corners=[]
+  for(const part of outline)for(let i=2;i<part.length;i++)for(const [x,y] of [part[0],part[i-1],part[i]])corners.push(x,y,0)
+  const geometry=new T.InstancedBufferGeometry()
+  geometry.setAttribute('position',new T.Float32BufferAttribute(corners,3))
+  geometry.setAttribute('person',new T.InstancedBufferAttribute(new Float32Array(list),4))
+  geometry.instanceCount=list.length/4
+  const toSun={value:new T.Vector3()},stage=new T.Scene()
+  const material=new T.ShaderMaterial({uniforms:{toSun},side:T.DoubleSide,colorWrite:false,
+    vertexShader:`uniform vec3 toSun;attribute vec4 person;
+      void main(){
+        vec2 across=normalize(vec2(toSun.z,-toSun.x));
+        vec3 p=person.xyz+person.w*vec3(across.x*position.x,position.y,across.y*position.x);
+        gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
+      }`,
+    fragmentShader:'void main(){gl_FragColor=vec4(1.);}'})
+  const crowd=new T.Mesh(geometry,material)
+  crowd.frustumCulled=false
+  stage.add(crowd)
+  return {count:geometry.instanceCount,cast(renderer,camera,direction){
+    if(!geometry.instanceCount)return
+    toSun.value.copy(direction)
+    renderer.autoClear=false
+    renderer.render(stage,camera)
+    renderer.autoClear=true
+  },dispose(){
+    geometry.dispose()
+    material.dispose()
+  }}
+}
+
 export class CanopyMap{
   constructor(course,detail=1){
     this.detail=detail

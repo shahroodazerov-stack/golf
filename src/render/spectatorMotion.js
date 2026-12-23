@@ -6,6 +6,8 @@ import {clamp,smooth} from '../game/physics.js'
 export const shoulderX=.193, shoulderY=1.458, armZ=.019
 export const elbowY=1.154, wristY=.884
 export const seatDrop=.408
+// Resting poses besides those between 0 and 1.
+export const rests={pockets:1.1,cup:1.2,reading:1.3,binoculars:1.4}
 export const spectatorsPerRow=16, texelsPerPose=3*8
 const plain={shoulderX,shoulderY,armZ,elbowY,wristY,bones:8,neck:[0,1.568,.021],waist:.99,reach:1}
 
@@ -24,6 +26,7 @@ export function spectatorMotion(mesh,time,cheer,figure=plain){
   const v=()=>new T.Vector3()
   const shoulder=v(),elbow=v(),wrist=v(),pole=v(),fingers=v(),palm=v()
   const axis=v(),u=v(),x=v(),y=v(),z=v(),temp=v(),target=v()
+  const hips=v(),untwist=new T.Matrix4(),gaze=new T.Matrix4()
   const chest=new T.Matrix4(),joint=new T.Matrix4(),inverse=new T.Matrix4()
   const angles=new T.Euler(0,0,0,'YXZ')
   const motion=mesh.geometry.attributes.motion.array
@@ -60,7 +63,38 @@ export function spectatorMotion(mesh,time,cheer,figure=plain){
     shoulder.set(s*shoulderX,shoulderY,armZ)
     pole.set(s*.54,-1,-.44)
     palm.set(1,0,0)
-    if(stance<.26){
+    const free=stance>1&&s<0&&phase>0
+    if(stance===rests.pockets || stance<rests.binoculars && free){
+      // The hand itself disappears in the cloth.
+      wrist.set(s*.197,.985+.012*s*phase,.045)
+      pole.set(s*1.1,-.2,-.9)
+      fingers.set(-s*.2,-1,.16)
+      palm.set(.5,0,s*.86)
+      // Trousers do not turn with the chest.
+      wrist.multiplyScalar(size).add(hips).applyMatrix4(untwist.copy(chest).invert()).divideScalar(size)
+      fingers.transformDirection(untwist)
+      palm.transformDirection(untwist)
+    }else if(stance===rests.cup && s>0){
+      wrist.set(.135+.04*phase,1.12+.05*pace+.004*sway,.262)
+      pole.set(.5,-1,-.35)
+      fingers.set(-.42,.12,1)
+    }else if(stance===rests.reading && (s>0||phase<=-.3)){
+      wrist.set(s>0?.075:-.05,1.2,.3)
+      pole.set(s*.62,-1,-.2)
+      fingers.set(-s*.24,.86,.5)
+    }else if(stance===rests.binoculars){
+      wrist.set(s*.088,1.6,.2)
+      pole.set(s*1.1,-1,.1)
+      fingers.set(-s*.3,1,.16)
+      palm.set(.7,0,-s*.7)
+      wrist.multiplyScalar(size).applyMatrix4(gaze).divideScalar(size)
+      fingers.transformDirection(gaze)
+      palm.transformDirection(gaze)
+    }else if(stance>1){
+      wrist.set(s*(.245+.009*sway),.916+.009*s*phase,.09+.016*sway)
+      pole.set(s*.17,-.04,-1)
+      fingers.set(-s*.11,-1,.09)
+    }else if(stance<.26){
       // Arms folded, one hand cradling the opposite upper arm.
       wrist.set(-s*.03,1.311+s*.053,.218)
       pole.set(s*.99,-1,.14)
@@ -110,7 +144,7 @@ export function spectatorMotion(mesh,time,cheer,figure=plain){
       :clamp((energy-.012-.097*pace)/(.423+.167*pace))
     const rear=!seated && stance>=.72 && stance<.805
     if(rear)amount=high?energy:clamp((energy-.01*pace)/.64)
-    if(stance>.93 || gesture<.17)amount=0
+    if(stance>.93 && stance!==rests.pockets || gesture<.17)amount=0
     if(gesture>.76 && amount>0){
       // A wave, a single raised arm, or both hands up for a big finish.
       if(gesture<.89 && s*phase<0)amount=0
@@ -158,13 +192,16 @@ export function spectatorMotion(mesh,time,cheer,figure=plain){
 
   function pose(i,t,energy,watch){
     const j=i*4,a=i*16
-    const phase=motion[j],stance=motion[j+1],gesture=motion[j+2],pace=motion[j+3]
+    const phase=motion[j],gesture=motion[j+2],pace=motion[j+3]
+    // A 32-bit float holds 1.2 only nearly.
+    const stance=motion[j+1]>1?Math.round(motion[j+1]*10)/10:motion[j+1]
     const seated=wardrobe[j+1]>=2
     start=i*figure.bones*12
     const slow=Math.PI*phase+t*(.64+.54*pace)
     const sway=Math.sin(slow)
     let yaw=0,pitch=.03
-    if(watch){
+    if(stance===rests.reading)pitch=.5+.05*phase
+    else if(watch){
       const dx=target.x-actors[a+12],dz=target.z-actors[a+14]
       const dy=target.y-actors[a+13]-(seated?1.69-seatDrop:1.69)*actors[a+5]
       const range=Math.max(.1,Math.sqrt(dx*dx+dz*dz))
@@ -181,13 +218,16 @@ export function spectatorMotion(mesh,time,cheer,figure=plain){
     temp.set(0,waist,0).applyMatrix4(chest).negate()
     temp.y+=waist+.005*Math.sin(2.1*slow)+.014*energy*Math.sin(6*t+phase)
     chest.setPosition(temp)
+    hips.setFromMatrixPosition(chest).negate()
     figure.stand?.(chest,store,phase,wardrobe[j+1],sway)
+    hips.add(temp.setFromMatrixPosition(chest))
     store(0,chest)
     joint.makeRotationFromEuler(angles.set(pitch-lean+.034*sway,.63*yaw+glance,.051*sway))
     temp.fromArray(neck).applyMatrix4(joint).negate()
     temp.y+=neck[1]
     temp.z+=neck[2]
     joint.setPosition(temp)
+    gaze.copy(joint)
     store(1,joint.premultiply(chest))
     arm(1,phase,stance,gesture,pace,energy,sway,seated)
     arm(-1,phase,stance,gesture,pace,energy,sway,seated)

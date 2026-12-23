@@ -9,6 +9,8 @@ import {castBones} from '../src/render/castFigure.js'
 import {outfits,outfitFor,faceFor} from '../src/render/wardrobe.js'
 import {spectatorGeometry} from '../src/render/spectatorGeometry.js'
 import {portraitLimit} from '../src/render/spectatorLOD.js'
+import {rests} from '../src/render/spectatorMotion.js'
+import {crowdCaster} from '../src/render/shade.js'
 
 const asset=name=>readFileSync(new URL('../public/assets/'+name,import.meta.url))
 const cast=readCast(Uint8Array.from(asset('cast.bin')).buffer)
@@ -179,4 +181,62 @@ test('a large crowd shares its movement between two frames and stays whole after
   assert.equal(next(.5),90)
   // Both halves together are what a single pass would give, a frame apart.
   assert.equal(next(-.2),90)
+})
+
+test('hands go where a pocket, a cup, a telephone or binoculars are',()=>{
+  const men=[0,1,2,3,4,5]
+  for(const [name,rest] of Object.entries(rests)){
+    const {pan,cheer}=gallery(men.map(i=>({x:i*.7-1.75,z:0,style:{rest,outfit:i,reaction:.4,height:1}})),{level:0})
+    let first
+    for(const level of [0,1]){
+      cheer.value=level
+      for(const mesh of pan(0,5)){
+        const {joints:J,name:who}=cast.people.find(p=>p.geometries.some(g=>g.index.count===mesh.geometry.index.count))
+        const data=pose(mesh),hand=new T.Vector3(...J.knuckle),palm=move(data,0,4,hand),eyes=move(data,0,1,new T.Vector3(0,J.skull[1]+.04,J.skull[2]+.09))
+        if(level)continue
+        // The trunk leans over one leg, so measure from the hip.
+        const hip=move(data,0,9,new T.Vector3(...J.hip))
+        if(name==='pockets')assert.ok(palm.y<.95&&palm.y>.72&&palm.x-hip.x<.13&&palm.x>hip.x,`${who} ${palm.x-hip.x}`)
+        if(name==='cup'||name==='reading')assert.ok(palm.z>.22&&palm.y>.98&&palm.y<1.42,`${who} ${name} ${palm.toArray()}`)
+        if(name==='binoculars')assert.ok(palm.distanceTo(eyes)<.16,`${who} ${palm.distanceTo(eyes)}`)
+        first??=palm
+      }
+    }
+    // Whoever holds something keeps holding it. Empty hands applaud.
+    const [mesh]=pan(0,5),J=cast.people.find(p=>p.geometries.some(g=>g.index.count===mesh.geometry.index.count)).joints
+    const moved=move(pose(mesh),0,4,new T.Vector3(...J.knuckle)).distanceTo(first)
+    assert.ok(name==='pockets'?moved>.3:moved<.08,`${name} moved ${moved}`)
+  }
+})
+
+test('some people carry something, in pieces that belong to one bone',()=>{
+  for(const {geometries} of cast.people){
+    const [near,middle,far]=geometries.map(g=>new Set(Array.from({length:g.attributes.position.count},(_,i)=>Math.floor(g.attributes.joints.getX(i)/packing))))
+    for(const region of [8,9,10,11]){
+      assert.ok(near.has(region)&&middle.has(region))
+      assert.ok(!far.has(region))
+    }
+  }
+  const {group}=gallery([...Array(400)].map((_,i)=>({x:i%20*.7-7,z:-Math.floor(i/20)})))
+  const {motion,look}=group.children[0].geometry.attributes,count=n=>[...Array(400)].filter((_,i)=>Math.round(motion.getY(i)*10)/10===n&&motion.getY(i)>1).length
+  assert.ok(count(rests.pockets)>40&&count(rests.cup)>15&&count(rests.reading)>8)
+  const packs=[...Array(400)].filter((_,i)=>look.getW(i)>=2).length
+  assert.ok(packs>25&&packs<90,`${packs} backpacks`)
+})
+
+test('every spectator throws a shadow from where they stand, turned to the sun',()=>{
+  const {group}=gallery([{x:3,z:-4,y:1.2,style:{height:1}},{x:5,z:-4,y:1.2,seated:true,style:{height:1}}])
+  const scene=group.parent
+  scene.position.set(10,0,0)
+  const crowd=crowdCaster(scene)
+  assert.equal(crowd.count,2)
+  let stage
+  crowd.cast({render:s=>{stage=s}},null,new T.Vector3(.6,.8,0))
+  const {person,position}=stage.children[0].geometry.attributes
+  assert.deepEqual([person.getX(0),person.getZ(0)],[13,-4])
+  assert.ok(Math.abs(person.getY(0)-1.2)<1e-6&&person.getY(1)<.9,'a seated person is lower')
+  assert.ok(Math.abs(person.getW(0)-1)<1e-6)
+  const top=Math.max(...Array.from({length:position.count},(_,i)=>position.getY(i)))
+  assert.ok(Math.abs(top-1.83)<1e-6)
+  crowd.dispose()
 })

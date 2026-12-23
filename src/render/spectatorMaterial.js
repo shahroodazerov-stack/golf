@@ -28,7 +28,7 @@ const rig=/* glsl */`
     bool cover=hat.a>=0.;
     if((region==fan_cap && hat.a<0.) || (region==fan_hair && cover) ||
       (region==fan_tail && (wardrobe.x<.6 || motion.x>.55)) ||
-      (region==fan_skirt && trousers.a<2.) || (region==fan_phone && motion.y<=.93)){
+      (region==fan_skirt && trousers.a<2.) || (region==fan_phone && (motion.y<=.93 || motion.y>1.))){
       p=vec3(0.);
       return;
     }
@@ -114,14 +114,14 @@ const fabric=/* glsl */`
     if(trousers.a<3.)vColor.rgb=trousers.rgb;
   }
   if(region==fan_skin || region==fan_face || region==fan_neck || bare)vColor.rgb=pigment;
-  if(region==fan_shoe)vColor.rgb=look.w<.5?vec3(.66,.65,.61):look.w<.8?vec3(.035,.034,.036):vec3(.19,.088,.042);
+  if(region==fan_shoe)vColor.rgb=mod(look.w,2.)<.5?vec3(.66,.65,.61):mod(look.w,2.)<.8?vec3(.035,.034,.036):vec3(.19,.088,.042);
   if(region==fan_face){
     float fringe=max(smoothstep(1.735,1.777,position.y),smoothstep(1.61,1.726,position.y)*(1.-smoothstep(.036,.122,position.z)));
     fringe*=1.-smoothstep(.073,.083,abs(position.x));
     vColor.rgb=mix(pigment,hairColor,fringe);
     vColor.rgb*=1.-.47*step(0.,hat.a)*smoothstep(1.624,1.716,position.y);
   }
-  float exposure=(.69+.23*motion.y)*abs(hat.a);
+  float exposure=(.69+.23*(motion.y>1.?.5:motion.y))*abs(hat.a);
   vColor.rgb*=detail.x*(.68+.19*position.y)*exposure;
 `
 

@@ -16,6 +16,7 @@ import { mesh, box, texture } from './common.js'
 import { galleryLOD,portraitLimit } from './spectatorLOD.js'
 import { readCast } from './cast.js'
 import { dressCast } from './castMaterial.js'
+import { rests,seatDrop } from './spectatorMotion.js'
 import { outfits,outfitFor,faceFor,stature } from './wardrobe.js'
 import { spectatorGeometry } from './spectatorGeometry.js'
 import { spectatorMotion } from './spectatorMotion.js'
@@ -24,7 +25,7 @@ import { lowerSeats } from './spectatorChairs.js'
 import { tournamentSeal, drawTeeWall, drawTeeMat, drawSaluteBoard } from './teeSigns.js'
 import { backBank, seatedStand, teeSeats, fifteenthSeats } from './spectatorStands.js'
 
-const clothes=[0x132f57,0x244069,0xffffff,0xe7ecf3,0xb5cede,0x202028,0xc8443a,0xe9b5a4,0x1d795f,0x2382ad,0x808aa4,0x652746,0xddd6b1,0xf1f1ec]
+const clothes=[0x132f57,0x244069,0xffffff,0xe7ecf3,0xb5cede,0x202028,0xc8443a,0xe9b5a4,0x1d795f,0x2382ad,0x808aa4,0x501f2c,0xddd6b1,0xf1f1ec]
 const pants=[0x404956,0x968d74,0xe3d2b2,0xc9ad7d,0x30323a,0x18191b,0x7d8798,0xffffff]
 const skins=[0xe3ac8d,0xa17054,0xc48b6d,0xd7946d,0x704631,0xe6bc9b,0xb5795c,0xf1c5a6]
 const denim=[0x3d5478,0x2c3d5c,0x5f7ca0,0x1f2a40,0x7f95ae,0x2a2c33]
@@ -45,12 +46,27 @@ export async function loadFans(){
   return plain
 }
 
+// People come in pairs and small parties. Some stand half turned to whoever is
+// beside them, and only their heads follow the play.
+function company(items,i,yaw){
+  const roll=k=>{const v=Math.sin(items[k].x*91.7+items[k].z*47.3)*43758.5453;return v-Math.floor(v)}
+  for(const k of [i+1,i-1]){
+    const other=items[k]
+    if(!other||other.seated||roll(Math.min(i,k))>.2)continue
+    const dx=other.x-items[i].x,dz=other.z-items[i].z
+    if(Math.hypot(dx,dz)>1.5)continue
+    const turn=Math.atan2(dx,dz)-yaw
+    return Math.max(-.95,Math.min(.95,.62*Math.atan2(Math.sin(turn),Math.cos(turn))))
+  }
+  return 0
+}
+
 export function people(scene,items,model,rng,time,cheer,castShadow=false){
   if(!items.length)return
   const {cast}=model
   const geometry=spectatorGeometry(model)
   const audience=new T.InstancedMesh(geometry,new T.MeshLambertMaterial(),items.length)
-  const attributes={trousers:[],complexion:[],hat:[],wardrobe:[],motion:[],look:[]},who=[]
+  const attributes={trousers:[],complexion:[],hat:[],wardrobe:[],motion:[],look:[]},who=[],crowd=[]
   const dummy=new T.Object3D(),color=new T.Color()
   items.forEach(({x,y,z,yaw,exposure=1,seated=false,style={}},i)=>{
     // Keep the course generator on the same 13 samples per person. Draw
@@ -60,13 +76,15 @@ export function people(scene,items,model,rng,time,cheer,castShadow=false){
     const capped=rng()<.47,hat=pick(caps,rng)
     const phase=rng(),rest=rng(),reaction=rng(),pace=rng()
     const detail=random(Math.imul((phase*4294967296)^0x73a46fb1,0x9e3779b1))
-    const outfit=outfits[who[i]=outfitFor(style,seated,detail)],woman=!!outfit.woman
+    const outfit=outfits[who[i]=style.outfit??outfitFor(style,seated,detail)],woman=!!outfit.woman
     // The real figures have their own build. Vary it only a little.
-    const h=(style.height??.9+.1*height)*(cast?1.83/stature(woman):1)*(seated&&!style.height?.99:1)
+    const own=!Object.keys(style).length
+    const h=(style.height??.9+.1*height)*(cast?1.83/stature(woman):1)*(seated&&!style.height?.99:1)*(own?woman?.95:1.025:1)
     const w=cast?h*(.95+.1*width):(.872+.282*width)*(1-.105*outfit.shape)
+    crowd.push({x,y,z,tall:h*(cast?stature(woman):1.83),drop:seated?seatDrop*h:0})
     dummy.position.set(x,y-.017,z)
     dummy.scale.set(w,h,w)
-    dummy.rotation.set(0,yaw+(seated?.22:.52)*(turn-.5),0)
+    dummy.rotation.set(0,yaw+(seated?.22:.52)*(turn-.5)+(own&&!seated?company(items,i,yaw):0),0)
     dummy.updateMatrix()
     audience.setMatrixAt(i,dummy.matrix)
     audience.setColorAt(i,color.set(style.shirt??(woman && detail()<.6?pick(summer,detail):shirt)))
@@ -87,8 +105,9 @@ export function people(scene,items,model,rng,time,cheer,castShadow=false){
     // Values 2–4 encode the seated version of the -1 to 1 stance.
     const pattern=style.shirt===undefined?detail():.6
     attributes.wardrobe.push(outfit.shape,stance*2-1+(seated?3:0),outfit.sleeve,pattern*(detail()<.31?-1:1))
-    attributes.motion.push(phase*2-1,style.rest??rest,style.reaction??reaction,pace)
-    attributes.look.push(...look,detail())
+    const shoes=detail(),idle=own&&!seated?detail():1
+    attributes.motion.push(phase*2-1,style.rest??(idle<.22?outfit.hem===3?rest:rests.pockets:idle<.32?rests.cup:idle<.38?rests.reading:idle<.405?rests.binoculars:rest),style.reaction??reaction,pace)
+    attributes.look.push(...look,shoes+(own&&!seated&&detail()<.13?2:0))
   })
   const wear=(geometry,size,values)=>{
     for(const name of Object.keys(attributes)){
@@ -101,6 +120,7 @@ export function people(scene,items,model,rng,time,cheer,castShadow=false){
   dressSpectators(audience,spectatorMotion(audience,time,cheer))
   if(!cast){
     cullInstances(audience,.57)
+    audience.userData.crowd=crowd
     scene.add(audience)
     return
   }
@@ -118,7 +138,9 @@ export function people(scene,items,model,rng,time,cheer,castShadow=false){
       return mesh
     })
   })
-  scene.add(galleryLOD(audience,who,figures))
+  const standing=galleryLOD(audience,who,figures)
+  standing.userData.crowd=crowd
+  scene.add(standing)
 }
 
 export function signage(w,h,draw) {

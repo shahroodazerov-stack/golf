@@ -1,5 +1,5 @@
 import { material, prepareMaterials } from './materials.js'
-import { CanopyMap, structureCaster, underCanopy } from './shade.js'
+import { CanopyMap, crowdCaster, structureCaster, underCanopy } from './shade.js'
 import { GrassField } from './grass.js'
 import { texture } from './common.js'
 import { crowdDetail, crowdScale } from './spectatorLOD.js'
@@ -31,7 +31,8 @@ export class World{
     if(ready){
       data.canopy??=new CanopyMap(ground.course,this.detail)
       data.structures??=structureCaster(scene)
-      fresh=data.canopy.update(this.renderer,[...(stand?[stand]:[]),data.structures].map(from=>from.cast.bind(from)),direction)
+      data.audience??=crowdCaster(scene)
+      fresh=data.canopy.update(this.renderer,[...(stand?[stand]:[]),data.structures,data.audience].map(from=>from.cast.bind(from)),direction)
       data.canopy.apply()
       if(fresh)ground.baked.bake(this.renderer,ground.mesh,direction)
     }
@@ -43,13 +44,14 @@ export class World{
 
   // Release what a scene keeps outside of its own objects.
   static release(scene){
-    const {canopy,ground,stand,ocean,structures}=scene.userData
+    const {canopy,ground,stand,ocean,structures,audience}=scene.userData
     canopy?.dispose()
     structures?.dispose()
+    audience?.dispose()
     ground?.baked.dispose()
     stand?.dispose()
     ocean?.dispose()
-    for(const key of ['canopy','structures','ground','stand','ocean','trees','dressed'])delete scene.userData[key]
+    for(const key of ['canopy','structures','audience','ground','stand','ocean','trees','dressed'])delete scene.userData[key]
   }
 }
 
