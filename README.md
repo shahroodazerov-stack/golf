@@ -78,4 +78,6 @@ The original course survey, animation and physics data are unavailable. The mode
 
 ## Development handoff
 
-Start with [HANDOFF.md](HANDOFF.md) for the current checkpoint, verification results, frame measurements and next tasks. The [original handoff](HANDOFF-85930a9.md) preserves the earlier 85930a9 baseline. The [offline tools](tools/offline/README.md) preserve the original mesh export, tree baking and frame analysis workflows. The game runs with the assets already in this repository.
+Start with [HANDOFF.md](HANDOFF.md). It covers the current state, the rules that keep the replay exact, a map of the code, known faults and what to do next. The [earlier notes](HANDOFF-92720be.md) hold the measurements of every filmed shot, and the [original handoff](HANDOFF-85930a9.md) preserves the 85930a9 baseline.
+
+[tools/inspect](tools/inspect/README.md) photographs and measures the running game. The [offline tools](tools/offline/README.md) preserve the original mesh export, tree baking and frame analysis workflows. The game runs with the assets already in this repository.
