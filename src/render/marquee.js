@@ -203,6 +203,102 @@ export function suite(put,{width:w,levels=1,seed=1}){
   return guests
 }
 
+// A viewing deck on wrapped scaffold under one roof of cloth. It looks towards
+// +z and is open there and at both ends. `floor` is the height of the boards
+// and `foot` how far the scaffold reaches below the origin.
+// Returns places for guests at the rails.
+export function deck(put,{width:w,depth:d,floor,foot=0,tall=3.1,seed=1}){
+  const {block,bar,curtain,valance,table}=kit(put),rng=random(seed),guests=[]
+  const half=w/2,deep=d/2,eave=floor+tall,rise=d*.17
+  const lifts=(length,at)=>{
+    const n=Math.max(2,Math.round(length/2.6))
+    for(let i=0;i<=n;i++)at(-length/2+i*length/n,length/n,i<n)
+  }
+  // The windscreen stops short of the ground, where the feet of the scaffold
+  // stand on their base plates.
+  block(SCRIM,0,(floor-.3-foot+.35)/2,0,w-.12,floor-.3+foot-.35,d-.12)
+  for(const s of [-1,1]){
+    lifts(w,x=>block(metal,x,(floor-foot)/2-.2,s*(deep-.02),.06,floor+foot-.2,.06))
+    lifts(d,z=>block(metal,s*(half-.02),(floor-foot)/2-.2,z,.06,floor+foot-.2,.06))
+    block(white,0,floor-.2,s*(deep+.03),w+.14,.34,.07)
+    block(white,s*(half+.03),floor-.2,0,.07,.34,d+.14)
+    // Posts carry an eave beam all the way round.
+    lifts(w,x=>block(white,x,floor+tall/2,s*(deep-.07),.11,tall,.11))
+    lifts(d,z=>block(white,s*(half-.07),floor+tall/2,z,.11,tall,.11))
+    block(metal,0,eave-.05,s*(deep-.07),w,.14,.08)
+    block(metal,s*(half-.07),eave-.05,0,.08,.14,d)
+  }
+  block(plank,0,floor-.02,0,w+.08,.08,d+.08)
+  // Rails on the open sides: a round top bar, wires and a kick plate.
+  const rail=(length,out,yaw)=>{
+    lifts(length,(x,bay,more)=>{
+      block(metal,x,floor+.55,out,.05,1.1,.05,yaw)
+      if(more)block(metal,x+bay/2,floor+.55,out,.035,1.06,.035,yaw)
+    })
+    block(metal,0,floor+1.09,out,length,.055,.075,yaw)
+    block(metal,0,floor+.1,out,length,.12,.025,yaw)
+    for(const h of [.32,.5,.68,.86])block(metal,0,floor+h,out,length,.014,.014,yaw)
+  }
+  rail(w,deep-.03,0)
+  for(const s of [-1,1])rail(d,half-.03,s*Math.PI/2)
+  // The back is laced shut behind a bar with a lit wall of bottles and screens.
+  curtain(-half+.1,half-.1,floor,eave-.1,-deep+.16)
+  block(white,0,floor+.56,-deep+2.1,w*.5,1.08,.62)
+  block(plank,0,floor+1.12,-deep+2.1,w*.5+.12,.05,.74)
+  block(dark,0,floor+1.15,-deep+.55,w*.46,2.1,.4)
+  for(const s of [-1,1])block(glass,s*w*.12,floor+1.95,-deep+.77,1.5,.84,.05)
+  // Cloth over trusses sags in every bay and hangs over the eaves.
+  const bays=Math.max(2,Math.round(w/3)),over=.24
+  for(const s of [1,-1]){
+    put(CANVAS,sheet(bays*4,5,(u,v)=>{
+      const sag=.055*Math.sin(Math.PI*u*bays)**2*Math.sin(Math.PI*(.1+.84*v))
+      return [(2*u-1)*(half+over)*s,eave+.05+rise*v-sag,s*(deep+over)*(1-v)]
+    }))
+    put(CANVAS,sheet(14,1,(u,v)=>{
+      const z=(1-2*u)*(deep+over)*s
+      return [s*(half+.1),eave-.02+v*(.06+rise*(1-Math.abs(z)/(deep+over))),z]
+    }))
+    valance(-half-over,half+over,eave+.06,deep+over+.004,s>0?0:Math.PI)
+    valance(-deep-over,deep+over,eave+.06,half+over+.004,s*Math.PI/2)
+    for(let i=0;i<=bays;i++)bar(metal,[-half+i*w/bays,eave,s*deep*.98],[-half+i*w/bays,eave-.03+rise,0],.07)
+  }
+  // Guests line the rails in twos and threes, thickest at the front.
+  const line=(length,out,yaw,gap)=>{
+    const c=Math.cos(yaw),q=Math.sin(yaw)
+    for(let x=-length/2+.5+1.2*rng();x<length/2-.5;x+=gap*(.6+rng())){
+      const party=1+Math.floor(rng()*3.2)
+      for(let i=0;i<party&&x<length/2-.4;i++){
+        const z=out-.42-.6*rng()**2
+        guests.push({x:x*c+z*q,y:floor+.02,z:z*c-x*q,yaw:yaw+(party>1?.7*((party-1)/2-i):0)+(rng()-.5)*.6})
+        if(i<party-1)x+=.58+.2*rng()
+      }
+    }
+  }
+  line(w,deep,0,1.1)
+  for(const s of [-1,1])line(d-1.6,half,s*Math.PI/2,2.6)
+  for(let x=-half+1.3+rng();x<half-1.2;x+=2+1.8*rng())table(x,floor,deep-1.7-(d-4.6)*rng()*.8)
+  // Heaters stand between the tables.
+  for(const s of [-1,1]){
+    const x=s*half*.52,z=deep-2.6
+    put(metal,new T.CylinderGeometry(.045,.05,1.7,8).translate(x,floor+1.05,z))
+    put(metal,new T.CylinderGeometry(.23,.25,.4,12).translate(x,floor+.22,z))
+    put(metal,new T.ConeGeometry(.42,.16,16).translate(x,floor+2.12,z))
+  }
+  // Stairs down the back, one flight to a landing for every three metres.
+  const drop=floor+foot-.1,steps=Math.max(3,Math.round(drop/.19)),run=.27
+  for(let i=0;i<steps;i++)block(metal,half-1.4-i*run,floor-(i+1)*drop/steps,-deep-.62,.29,.05,1.05)
+  for(const e of [-.54,.54]){
+    const a=[half-1.3,floor,-deep-.62+e],b=[half-1.3-steps*run,floor-drop,-deep-.62+e]
+    bar(metal,a,b,.09)
+    bar(metal,[a[0],a[1]+.98,a[2]],[b[0],b[1]+.98,b[2]],.05)
+    for(let i=0;i<=5;i++){
+      const p=a.map((v,k)=>v+(b[k]-v)*i/5)
+      bar(metal,p,[p[0],p[1]+.98,p[2]],.04)
+    }
+  }
+  return guests
+}
+
 // A commentary booth on scaffold: glass on three sides, a balcony for the
 // camera and lamps along the roof. It looks towards +z from its front at z=0.
 export function studio(put,{width:w,depth:d,floor,seed=1}){

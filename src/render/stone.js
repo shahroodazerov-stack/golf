@@ -131,7 +131,7 @@ export function headland(sea,{wooded=1}={}){
         vec3 rock=mix(vec3(.178,.150,.112),vec3(.112,.105,.094),smoothstep(-.1,.12,crown.g))*face.w*mix(1.,coarse,.7);
         rock*=mix(.42,1.,smoothstep(.4,2.,high));
         vec3 meadow=mix(vec3(.11,.115,.042),vec3(.18,.15,.07),smoothstep(-.08,.1,crown.g));
-        vec3 wood=vec3(.030,.050,.019)*(1.+2.6*crown.g+2.2*twig.g);
+        vec3 wood=vec3(.015,.022,.010)*(1.+2.6*crown.g+2.2*twig.g);
         diffuseColor.rgb=mix(mix(meadow,wood,trees),rock,bare);
         vec3 bumped=normalize(landUp+bare*face.xyz*.9+trees*vec3(crown.r+.8*twig.r,.2,crown.b*2.+twig.b*1.6)*3.1);
         normal=normalize(mat3(viewMatrix)*bumped);`)
@@ -144,14 +144,34 @@ export function ridgeTrees(mesh,sea,count,seed,plant,{low=3,tall=[7,14],keep=()=
   const {position,normal}=mesh.geometry.attributes
   mesh.updateMatrixWorld()
   const rand=random(seed),p=new T.Vector3(),n=new T.Vector3()
+  // Crowns close over the wood, so no two trees stand in the same spot. A
+  // grid of cells finds the neighbours of a new one.
+  const cell=4,taken=new Map()
+  const crowded=(x,z,gap)=>{
+    const a=Math.floor(x/cell),b=Math.floor(z/cell)
+    for(let i=-1;i<2;i++)for(let j=-1;j<2;j++){
+      for(const [u,v] of taken.get((a+i)*8191+b+j)??[])if(Math.hypot(u-x,v-z)<gap)return true
+    }
+    return false
+  }
   let placed=0
-  for(let tries=0;tries<count*30&&placed<count;tries++){
+  for(let tries=0;tries<count*40&&placed<count;tries++){
     const i=Math.floor(rand()*position.count)
     p.fromBufferAttribute(position,i).applyMatrix4(mesh.matrixWorld)
     n.fromBufferAttribute(normal,i)
     if(p.y<sea+low||Math.abs(n.y)<.55||!keep(p))continue
-    const h=tall[0]+(tall[1]-tall[0])*rand()
-    plant({x:p.x+3*(rand()-.5),y:p.y-.6,z:p.z+3*(rand()-.5),h,w:h*(.8+.5*rand()),light:.8+.4*rand()})
+    const x=p.x+3*(rand()-.5),z=p.z+3*(rand()-.5)
+    if(crowded(x,z,3.6))continue
+    const key=Math.floor(x/cell)*8191+Math.floor(z/cell)
+    taken.set(key,[...taken.get(key)??[],[x,z]])
+    // The wind off the water keeps the first rows low and broad. Pines rise
+    // behind them.
+    const shelter=Math.min(1,Math.max(0,(p.y-sea-low)/5.5))
+    // Trees of one age stand together, so height and kind change in patches.
+    const age=fractal(x*.031+seed,z*.031),stand=fractal(x*.017,z*.017+seed)
+    const h=(tall[0]+(tall[1]-tall[0])*(.15+.85*shelter)*(.3+.7*rand()))*Math.min(1.35,Math.max(.62,1+1.1*age))
+    const pine=rand()<.25+.5*shelter+1.4*stand
+    plant({x,y:p.y-.6,z,h,w:h*(pine?.55+.25*rand():.85+.5*rand()),kind:pine?'pine':undefined,light:Math.max(.2,.35+.55*rand()+.8*stand)})
     placed++
   }
   return placed

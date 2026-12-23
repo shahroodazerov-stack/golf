@@ -1,4 +1,4 @@
-import {peakedTent,studio,suite} from './marquee.js'
+import {deck,peakedTent,studio,suite} from './marquee.js'
 import {cullInstances} from './visibility.js'
 import { smooth } from '../game/physics.js'
 import * as T from 'three'
@@ -233,6 +233,27 @@ function hospitality(scene,c,x,d,width,levels=1,yaw=0,yard=scene.isScene&&scene)
   if(yard)invite(yard,places,parts)
   if(scene.isScene)village.add(parts)
   else mergeStructures(scene,parts)
+}
+
+// A sponsor's board that repeats along a band in its own proportions.
+function repeated(board,width,height){
+  board.map.wrapS=T.RepeatWrapping
+  board.map.repeat.x=Math.max(1,Math.round(width/height/3.7))
+  return board
+}
+
+// A deck under canvas at (x,z), with its boards at the height `floor`.
+function terrace(scene,c,x,z,yaw,{width,depth,floor,board}){
+  const site=new T.Group(),low=[]
+  site.position.set(x,floor,z)
+  site.rotation.y=yaw
+  for(const i of [-1,1])for(const j of [-1,1])low.push(c.height(x+i*width/2*Math.cos(yaw)+j*depth/2*Math.sin(yaw),z+j*depth/2*Math.cos(yaw)-i*width/2*Math.sin(yaw)))
+  const places=deck((color,geometry)=>mesh(site,geometry,color),{width,depth,floor:0,foot:floor-Math.min(...low),seed:Math.round(width*31+depth*17+Math.abs(z))})
+  invite(scene,places,site)
+  village.add(site)
+  if(!board)return
+  const sign=mesh(scene,new T.PlaneGeometry(width-.2,1.1),repeated(board,width,1.1),x+(depth/2+.02)*Math.sin(yaw),floor-1,z+(depth/2+.02)*Math.cos(yaw))
+  sign.rotation.y=yaw
 }
 
 // Spectators form two ropes behind the green. Limit dynamic shadows to
@@ -799,7 +820,7 @@ function spectators(scene,c,model,shade){
       shade.shadow(x,-d,1.71,.38)
     }
     for(let j=0;j<4;j++)for(let d=11;d<27;d+=.62+.11*rng()){
-      near.push({x:-14.8-j*.76,y:2.87+j*.39,z:-d,yaw:1.61+rng()*.66})
+      near.push({x:-14.36-j*.85,y:2.87+j*.42,z:-d,yaw:1.61+rng()*.66})
     }
   }
   if(c.number===8){
@@ -1955,33 +1976,10 @@ function seventhGallery(scene,c,cube,sign){
   }
   rail(-5.14,6.37,1.92,0,5)
   rail(4.46,6.37,0,-2.24,13)
-  box(pieces,cream,-17.79,1.01,-19,7,3.68,17.2)
-  const steel=0x7b8182
-  for(let j=0;j<4;j++)box(pieces,cream,-14.96-j*.76,2.74+j*.39,-19,.81,.27,16.93)
-  for(let j=0;j<44;j++){
-    box(pieces,steel,-14.29,3.23,-10.53-j*.393,.044,1.03,.049)
-  }
-  for(let j=0;j<3;j++)box(pieces,steel,-14.29,3.02+j*.35,-19,.067,.05,17.14)
-  const roof=(x,d,y,w,l)=>{
-    const dark=0x252727
-    box(pieces,dark,x,y-2,-d,w,4,l)
-    box(pieces,steel,x,y,-d,w+.16,.21,l+.16)
-    for(let j=0;j<=4;j++){
-      const a=x-w/2+j*w/4
-      for(const side of [-1,1])box(pieces,cream,a,y+1.64,-d+side*l/2,.1,3.28,.1)
-    }
-    for(let j=0;j<=5;j++)for(const side of [-1,1]){
-      box(pieces,cream,x+side*w/2,y+1.64,-d-l/2+j*l/5,.11,3.28,.11)
-    }
-    for(const side of [-1,1]){
-      box(pieces,cream,x+side*w*.25,y+3.67,-d,w*.527,.13,l+.5).rotation.z=-side*.24
-      box(pieces,steel,x,y+.82,-d+side*l/2,w,.081,.07)
-    }
-  }
-  roof(-18.1,32.6,1.3,8.3,10)
-  const floor=c.height(-29,-58)+3.42
-  box(pieces,0x252727,-29,floor-4.21,-58,10.83,6.93,11.2)
-  roof(-29,58,floor,10.83,11.2)
+  // The low stand and two decks beside the path up to the tee.
+  grandstand(scene,[],random(711),-14.36,1.11,-19,Math.PI/2,17.2,4,repeated(tournamentBanner(),17.2,1.56),3.6)
+  terrace(scene,c,-18.1,-32.6,Math.PI/2,{width:10,depth:8.3,floor:1.4,board:tournamentBanner()})
+  terrace(scene,c,-29,-58,Math.PI/2,{width:11.2,depth:10.8,floor:c.height(-29,-58)+3.42})
   scoringTower(scene,c,-16.9,41.67,.22,0,.87)
   mergeStructures(scene,pieces)
 }
@@ -2011,7 +2009,7 @@ function wrap(frame,width,front,foot,profile){
   }
 }
 
-export function grandstand(scene,fans,rng,x,y,z,yaw,width,rows,board){
+export function grandstand(scene,fans,rng,x,y,z,yaw,width,rows,board,foot=1.1){
   const frame=new T.Group(),structure=new T.Group()
   frame.position.set(x,y,z)
   frame.rotation.y=yaw
@@ -2019,7 +2017,7 @@ export function grandstand(scene,fans,rng,x,y,z,yaw,width,rows,board){
   const ivory=0xe0e1d8,steel=0x909892,depth=.85,rise=.42
   for(let j=0;j<rows;j++){
     const top=1.76+rise*j,back=-depth*j
-    box(frame,ivory,0,(top-1.1)/2,back,width,top+1.1,depth+.03)
+    box(frame,ivory,0,(top-foot)/2,back,width,top+foot,depth+.03)
     box(frame,steel,0,top-.05,back+.31,width,.091,.17)
     for(let side of [-1,1]){
       const end=side*(width/2-.09)
@@ -2032,7 +2030,7 @@ export function grandstand(scene,fans,rng,x,y,z,yaw,width,rows,board){
       fans.push({x:x+Math.cos(yaw)*s+Math.sin(yaw)*back,y:y+top,z:z+Math.cos(yaw)*back-Math.sin(yaw)*s,yaw:yaw+rng()*.21-.1})
     }
   }
-  wrap(frame,width,.44,-1.1,Array.from({length:rows},(_,j)=>[-depth*j-.44,1.66+rise*j]))
+  wrap(frame,width,.44,-foot,Array.from({length:rows},(_,j)=>[-depth*j-.44,1.66+rise*j]))
   for(let k=0;k<2;k++){
     const d=k?depth*(.5-rows):.46,top=k?1.76+rise*(rows-1):1.76
     for(let j=-width/2;j<=width/2;j+=.29)box(frame,steel,j,top+.51,d,.033,1.04,.034)
@@ -2092,43 +2090,17 @@ function eighthGallery(scene,c,cube,sign){
   const pieces=new T.Group()
   box(pieces,0x133947,2.81,ground+.848,2.63,.88,1.67,.19).rotation.y=-2.48
   for(const x of [-1.61,1.61])box(scene,cube,x,c.height(x,-19)+.092,-19,.18,.18,.18)
-  const dark=0x222324,cream=0xe9e7dd
-  box(pieces,dark,-18.56,ground+2.08,-20.2,13.5,5.53,11.32)
-  box(pieces,0x3f494d,-18.56,ground+6.22,-20.2,12.1,3.7,9.22)
-  for(let j=0;j<8;j++){
-    box(pieces,cream,-25.04+1.85*j,ground+6.59,-14.55,.089,3.89,.11)
-    box(pieces,cream,-11.87,ground+6.59,-14.55-j*1.57,.11,3.89,.089)
-  }
-  for(const side of [-1,1]){
-    box(pieces,cream,-18.56+3.42*side,ground+9.04,-20.2,7.06,.18,11.86).rotation.z=-.21*side
-  }
-  // White canvas and a glazed facade on the cart-path side.
-  const suites=new T.Group()
-  for(let j=0;j<4;j++){
-    const x=-50.8+3.17*j,d=301+.24*j
-    const y=c.height(x,-d)
-    box(suites,0x555e63,x,y+1.47,-d,3.2,4.2,10.1)
-    for(let side of [-1,1]){
-      box(suites,0xd7d9d6,x+side*.82,y+3.72,-d,1.79,.16,10.26).rotation.z=-side*.31
-      box(suites,0x899095,x+side*1.54,y+1.61,-d+5.12,.12,3.66,.11)
-      box(suites,0x43484c,x+side*.62,y+2.19,-d+5.08,.54,.84,.1)
-    }
-  }
-  const x=-28.81,d=310.3,y=c.height(x,-d)
-  box(suites,0x848789,x,y+1.61,-d,11.83,4.58,11)
-  box(suites,0x283c4e,x,y+1.52,-d+5.54,10.69,1.72,.14)
-  box(suites,0x21374e,x,y+3.19,-d+5.54,10.69,.72,.14)
-  for(let j=0;j<6;j++)box(suites,0xa7adb1,x-5.39+2.16*j,y+1.78,-d+5.63,.19,3.56,.22)
-  for(let side of [-1,1]){
-    box(suites,0xcdccca,x+side*3,y+4.02,-d,6.34,.21,11.27).rotation.z=-side*.148
-  }
-  hospitality(suites,c,-31.2,323.8,11.6)
-  mergeStructures(scene,suites)
+  terrace(scene,c,-18.56,-20.2,Math.PI/2,{width:11.3,depth:13.4,floor:ground+4.85,board:tournamentBanner()})
+  // Suites on the cart-path side of the second shot.
+  hospitality(scene,c,-46,301.5,12.7,1,.06)
+  hospitality(scene,c,-28.8,310.3,11.8,2)
+  hospitality(scene,c,-31.2,323.8,11.6)
   scoringTower(scene,c,c.turn+3.54,c.length+20.68,-.09,8,1.26)
   for(let j=0;j<3;j++){
-    const x=c.turn-9-j*6.7,d=c.length+32+1.23*j,y=c.height(x,-d)
-    box(pieces,cream,x,y+.86,-d,6.26,2.24,4.56)
-    for(const side of [-1,1])box(pieces,cream,x+side*1.6,y+2.74,-d,3.74,.12,5.12).rotation.z=-side*.38
+    const x=c.turn-9-j*6.7,d=c.length+32+1.23*j,site=new T.Group()
+    site.position.set(x,c.height(x,-d),-d)
+    peakedTent((color,geometry)=>mesh(site,geometry,color),{width:5.4,open:j!==1,seed:81+j})
+    village.add(site)
   }
   mergeStructures(scene,pieces)
 }

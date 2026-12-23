@@ -25,7 +25,7 @@ export function shotReport(r){
 const notes={wood:'Off the timber',stick:'Off the flagstick',leaves:'Through the leaves'}
 
 export class LiveHud {
-  constructor(settings,{change,restart}){
+  constructor(settings,{change,restart,measure}){
     const root=document.querySelector('#broadcast')
     const add=(tag,id,html)=>{
       const el=document.createElement(tag)
@@ -48,9 +48,10 @@ export class LiveHud {
     form.innerHTML=Object.entries(choices).map(([key,{label,options}])=>
       '<fieldset><legend>'+label+'</legend>'+Object.entries(options).map(([value,o])=>
         '<label><input type="radio" name="'+key+'" value="'+value+'"'+(settings[key]===value?' checked':'')+'><span>'+o.label+'</span></label>').join('')+'</fieldset>').join('')+
-      '<button type="button" id="restart">Start a new round</button>'
+      '<button type="button" id="measure">Test the speed of this computer</button><button type="button" id="restart">Start a new round</button>'
     form.addEventListener('change',e=>change(e.target.name,e.target.value))
     form.querySelector('#restart').addEventListener('click',restart)
+    form.querySelector('#measure').addEventListener('click',measure)
     form.addEventListener('submit',e=>e.preventDefault())
     const panel=document.querySelector('#instructions')
     panel.classList.add('live')

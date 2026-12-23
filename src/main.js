@@ -42,6 +42,7 @@ import { Dissolve } from './render/dissolve.js'
 import { Sound } from './audio/sound.js'
 import { HUD } from './ui/hud.js'
 import { LiveHud } from './ui/live.js'
+import { SpeedTest, address, visits } from './ui/speed.js'
 import { Grove } from './game/grove.js'
 import { loadSettings, saveSettings, loadRound, saveRound, recordBest, skills } from './game/settings.js'
 import { PhotoMode } from './render/photo.js'
@@ -97,8 +98,16 @@ if(!playback){
     restart(){
       saveRound(null)
       location.href=location.pathname
+    },
+    measure(){
+      keep()
+      location.search=address(0)
     }
   })
+  game.choose=(key,value)=>{
+    settings[key]=value
+    saveSettings(settings)
+  }
 }
 function keep(){
   if(!playback&&!params.has('hole')&&!params.has('frame'))saveRound(round.save())
@@ -374,10 +383,11 @@ function sunOf(scene){
 
 // Seconds since the last presented frame. Undefined for a seek or a still,
 // which must not carry motion or exposure over from an unrelated view.
-let last,step,stage
+let last,step,stage,speed
 function animate(now) {
   const span=last?now-last:0,dt=Math.min(.25,span/1000)
   last=now
+  speed?.begin(span)
   step=game.replay?.paused?undefined:dt
   if(game.help){
     governor?.hold()
@@ -388,7 +398,7 @@ function animate(now) {
   if(game.replay)game.replay.tick(dt)
   else {
     if(!game.photo.on)round.tick(dt)
-    input(dt,now)
+    if(!speed)input(dt,now)
     for(const event of round.events){
       game.live.announce(event,round.time)
       if(event.type==='hit'||event.type==='hole'||event.type==='score')keep()
@@ -406,6 +416,7 @@ function animate(now) {
   sound.tick(round)
   draw()
   step=undefined
+  speed?.end()
 }
 function ready(){
   T.DefaultLoadingManager.onLoad=()=>{if(params.has('still')||game.replay?.paused)draw()}
@@ -418,6 +429,7 @@ function ready(){
   draw()
   round.events.length=0
   window.golf=game
+  if(!playback&&visits[params.get('speed')])speed=new SpeedTest(game,+params.get('speed'))
   if(!params.has('still'))renderer.setAnimationLoop(animate)
 }
 T.DefaultLoadingManager.onLoad=ready

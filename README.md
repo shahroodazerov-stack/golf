@@ -24,7 +24,7 @@ Use Node 22.12 or later and run `npm ci`, then `npm run dev`. Open the Vite addr
 | P | Photo mode: drag to look, WASD and Q / E to move, wheel to zoom, Enter to save a PNG |
 | M | Toggle sound |
 
-Help holds the settings. Wind, fairway firmness and green speed apply to the round, Swing sets how much of a mistake counts, and Graphics picks a quality level. Auto watches the frame rate and lowers resolution, grass density and effects one step at a time until the game runs smoothly. The round in progress, the settings and the best score are kept in the browser. `?hole=7`, `?seed=5` and `?quality=low|medium|high|ultra` override them for one visit.
+Help holds the settings. Wind, fairway firmness and green speed apply to the round, Swing sets how much of a mistake counts, and Graphics picks a quality level. Auto watches the frame rate and lowers resolution, grass density and effects one step at a time until the game runs smoothly. *Test the speed of this computer* plays two demanding holes on every level, which takes two to three minutes, then recommends a level and shows a report to copy. The round in progress, the settings and the best score are kept in the browser. `?hole=7`, `?seed=5` and `?quality=low|medium|high|ultra` override them for one visit.
 
 Live rounds add what the recording could not show:
 

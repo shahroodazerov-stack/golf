@@ -158,7 +158,16 @@ dd{color:#a9c7e1;font-weight:400}
 #instructions.live #settings{grid-column:2;margin:.8em 0 1em}
 #instructions.live #sound,#instructions.live #resume{grid-column:2}
 @media(max-width:46em),(max-aspect-ratio:1/1){#instructions.live>div{display:block}#instructions.live dl{margin:1em 0}}
-#restart{background:#ffffff12;padding:.6em 1.5em;font-weight:700}
+#restart,#measure{background:#ffffff12;padding:.6em 1.5em;font-weight:700}
+#trial{position:fixed;z-index:4;left:50%;top:1.2em;transform:translateX(-50%);display:flex;align-items:center;gap:1.4em;padding:.55em .6em .55em 1.3em;background:#0d2039ef;border-top:3px solid #54c5e8;color:white;font:500 clamp(13px,1vw,20px) Arial;white-space:nowrap}
+#trial p{margin:0}
+#trial button{background:#ffffff1c;color:white;border:0;padding:.5em 1.2em;font:700 1em Arial;cursor:pointer}
+#trial.result{display:block;top:50%;transform:translate(-50%,-50%);padding:1.3em 1.8em;max-width:94vw;max-height:92vh;overflow:auto;box-sizing:border-box;white-space:normal}
+#trial.result p{margin:.5em 0 1em;color:#c3d2da}
+#trial h2{margin:0;font-size:1.5em}
+#trial pre{margin:0 0 1.2em;padding:1em;overflow:auto;background:#0006;font:.86em/1.5 ui-monospace,Menlo,Consolas,monospace}
+#trial.result div{display:flex;flex-wrap:wrap;gap:.6em}
+#trial .use{background:#1f7fb4}
 .photo #broadcast{display:none}
 .photo #course{cursor:grab}
 @media(max-aspect-ratio:1/1){#stance{right:3%;bottom:calc(5% + 9.8em)}#report{bottom:calc(5% + 3.4em)}#wind{right:3%}}

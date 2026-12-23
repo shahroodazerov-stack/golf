@@ -78,6 +78,8 @@ const domeShader=/* glsl */`
     vec3 d=normalize(ray);
     // Below the grain of the photograph the edge of a cloud keeps curling.
     vec2 curl=vec2(puff(d*410.)+.55*puff(d*930.),puff(d*410.+37.)+.55*puff(d*930.+19.));
+    // Clouds low over the sea are seen from the side, as flat bands.
+    curl.y*=min(1.,.05+3.4*max(0.,d.y));
     vec3 col=skyGain*skyDecode(cubicSky(skyUV(d)+curl*vec2(.00052,.0019)));
     // The disc is a quarter of a degree in radius, darker at the limb.
     float r=acos(clamp(dot(d,skySun),-1.,1.))/.00465;

@@ -143,15 +143,15 @@ export function coast(scene,c,model){
     land.computeVertexNormals()
     const hill=headland(c.sea)
     const back=mesh(scene,land,hill,-101,c.sea,164,false)
-    ridgeTrees(back,c.sea,420,8821,t=>plant(scene,t))
+    ridgeTrees(back,c.sea,850,8821,t=>plant(scene,t))
     const bluff=new T.SphereGeometry(1,96,48)
     const point=mesh(scene,bluff,hill,-237,-10.33,-535,false)
     point.scale.set(119,10.5,72)
     const spit=mesh(scene,bluff,hill,-318,-11.7,-449,false)
     spit.rotation.y=-.19
     spit.scale.set(148,12.64,35)
-    ridgeTrees(point,c.sea,190,8822,t=>plant(scene,t),{low:5,tall:[6,12]})
-    ridgeTrees(spit,c.sea,140,8823,t=>plant(scene,t),{low:5,tall:[6,12]})
+    ridgeTrees(point,c.sea,360,8822,t=>plant(scene,t),{low:5,tall:[6,12]})
+    ridgeTrees(spit,c.sea,260,8823,t=>plant(scene,t),{low:5,tall:[6,12]})
     return
   }
   if(c.number===9)return ninthHills(scene,rng)
@@ -196,7 +196,7 @@ function ninthHills(scene,rng){
   slopes.setAttribute('color',new T.Float32BufferAttribute(colors,3))
   slopes.computeVertexNormals()
   const land=mesh(scene,slopes,headland(-31),0,0,0,false)
-  ridgeTrees(land,-31,620,9173,t=>plant(scene,t),{low:9,keep:p=>p.z<-690})
+  ridgeTrees(land,-31,1200,9173,t=>plant(scene,t),{low:9,keep:p=>p.z<-690})
 }
 
 // Across the fourth green, the skyline and the near bluff move at different
@@ -297,7 +297,7 @@ function cove(scene,c){
   geometry.setAttribute('rockFace',new T.Float32BufferAttribute(type,1))
   geometry.computeVertexNormals()
   const land=mesh(scene,geometry,headland(c.sea),0,0,0,false)
-  ridgeTrees(land,c.sea,520,5519+c.number,t=>plant(scene,t),{low:c.number===9?18:6,
+  ridgeTrees(land,c.sea,1300,5519+c.number,t=>plant(scene,t),{low:c.number===9?7:6,
     keep:p=>Math.hypot(p.x-base.x,p.z-base.z)>(c.number===10?170:175)})
   if(c.number===9||c.number===10)return
   const homes=hamlet(scene,c)
@@ -495,7 +495,7 @@ function carmelBay(scene,c,rng,grow=t=>plant(scene,t)){
   }
   land.computeVertexNormals()
   const ridge=mesh(scene,land,headland(c.sea),0,0,0,false)
-  ridgeTrees(ridge,c.sea,460,7907,t=>grow(t),{low:3.5,tall:[6,13]})
+  ridgeTrees(ridge,c.sea,900,7907,t=>grow(t),{low:3.1,tall:[6,15]})
 }
 
 // Scattered facets break up the line where the bluff meets the water.

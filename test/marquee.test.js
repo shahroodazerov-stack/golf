@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
-import {peakedTent,suite} from '../src/render/marquee.js'
+import {deck,peakedTent,suite} from '../src/render/marquee.js'
 import {CANVAS,built,finishOf} from '../src/render/built.js'
 
 function pitch(build,options){
@@ -61,4 +61,22 @@ test('tent cloth is a single sheet that lets some sun through',()=>{
   const shader={...T.ShaderLib.standard,uniforms:{}}
   material.onBeforeCompile(shader)
   assert.match(shader.fragmentShader,/behind/)
+})
+
+test('guests of a viewing deck stand under its roof and inside its rails',()=>{
+  for(const [width,depth,foot] of [[10,8.3,5],[11.2,10.8,4],[11.3,13.4,7]]){
+    const options={width,depth,floor:0,foot,seed:5},{places,box,triangles}=pitch(deck,options)
+    assert.ok(triangles<8000,`${triangles} triangles`)
+    assert.ok(places.length>8)
+    for(const p of places){
+      assert.ok(Math.abs(p.x)<width/2-.3&&Math.abs(p.z)<depth/2-.3)
+      assert.ok(p.y>=0&&p.y<box.max.y-2.2,'room to stand')
+    }
+    for(let i=0;i<places.length;i++)for(let j=0;j<i;j++){
+      assert.ok(Math.hypot(places[i].x-places[j].x,places[i].z-places[j].z)>.3,'nobody stands inside another')
+    }
+    // The scaffold reaches the lowest ground and goes no deeper than a foot.
+    assert.ok(box.min.y<-foot+.25&&box.min.y>-foot-.3)
+    assert.deepEqual(pitch(deck,options).places,places)
+  }
 })

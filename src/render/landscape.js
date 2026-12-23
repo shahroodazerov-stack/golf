@@ -7,7 +7,7 @@ import { aboveFifteenth, fifteenthGrove } from './fifteenthGrove.js'
 import { skyDome } from './sky.js'
 import { plant } from './trees.js'
 import { Ocean } from './ocean.js'
-import { headland as distantLand, ridgeTrees } from './stone.js'
+import { fractal, headland as distantLand, ridgeTrees } from './stone.js'
 import { onFirstApproach, woodland, firstRidge } from './woodland.js'
 
 export function lighting(scene,c) {
@@ -442,11 +442,14 @@ export function forest(scene,c) {
       forest.push({x,d,y:c.height(x,-d)-1,h,w:h*(.75+.53*rng()),type:j%3,light:.91})
     }
     for(let i=0;i<270;i++){
-      const x=-188-1.13*i,d=432+54*rng()-.41*i,h=18+rng()*18
-      forest.push({x,d,y:-5.6,h,w:h*1.2,type:i%3,light:.54})
+      // The first few stand on the near shore beside the green, where the size
+      // of a cypress can be judged. The wood across the water is taller.
+      const x=-188-1.13*i,d=432+54*rng()-.41*i,grown=18+rng()*18
+      const h=grown*(.42+.36*smooth(24,120,i))*(1+.55*fractal(i*.21,d*.05))
+      forest.push({x,d,y:-5.6,h,w:h*(.8+.5*Math.abs(fractal(i*.7,3.1))),type:i%3,light:.54})
     }
     for(let j=0;j<311;j++){
-      const d=476+92*rng(),x=-309+j*1.16,h=12+rng()*18
+      const d=476+92*rng(),x=-309+j*1.16,h=(12+rng()*18)*(.78+.5*fractal(x*.05,d*.05))
       forest.push({x,d,y:-4+.035*(d-475),h,w:h*(.76+.4*rng()),type:j%3,light:.81})
     }
     for(let j=0;j<156;j++){
@@ -633,9 +636,10 @@ export function forest(scene,c) {
     heights.computeVertexNormals()
     mesh(scene,heights,distantLand(c.sea),0,0,164,false)
     for(let row=0;row<6;row++)for(let j=0;j<87;j++){
-      const x=-392+10.1*j+rng()*9, d=-115-20*row-rng()*9
+      // Patches of old and young trees, and no straight rows between them.
+      const at=-392+10.1*j+rng()*9,x=at+13*fractal(at*.31,row*3.7),d=-115-20*row-rng()*9-14*fractal(at*.27+9,row*2.9)
       const y=ridge(x,-d-164)-1
-      const h=20+2.11*row+Math.sin(.015*x)*1.68+rng()*8.7+13*smooth(243,-229,x)
+      const h=(20+2.11*row+Math.sin(.015*x)*1.68+rng()*8.7+13*smooth(243,-229,x))*Math.min(1.16,Math.max(.58,.93+.75*fractal(x*.024,row*1.3)+.3*fractal(x*.4,row*5.1)))
       forest.push({x,d,h,w:h*.79,type:j%3,y,distant:true,light:.87+rng()*.42})
     }
   }
