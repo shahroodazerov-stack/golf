@@ -20,7 +20,7 @@ export NODE_PATH=~/inspect/node_modules
 
 | Script | Arguments | Output |
 | --- | --- | --- |
-| `golfer.cjs` | `DIR SET [hole] [quality]` | Close pictures of the player. `SET` is `body`, `hands`, `collar`, `top` (of the backswing) or `caddie` |
+| `golfer.cjs` | `DIR SET [hole] [quality]` | Close pictures of the player. `SET` is `body`, `hands`, `collar`, `legs`, `shoes`, `top` (of the backswing) or `caddie` |
 | `holes.cjs` | `DIR [quality] [from] [to] [width] [height]` | The next address after the suggested first shot |
 | `around.cjs` | `DIR HOLE...` | Five views around a green, with crowd and buildings |
 | `look.cjs` | `DIR QUERY NAME:CODE...` | One picture per piece of code. `SIZE=900x900` and `SCALE=2` set the frame |

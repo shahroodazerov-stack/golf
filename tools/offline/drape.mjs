@@ -15,6 +15,7 @@ import {Matrix4,Quaternion,Scene,Texture,Vector3} from 'three'
 import {buildPlayer,Golfer} from '../../src/render/golfer.js'
 import {describe,charts} from '../../src/render/drape.js'
 import {swingPose} from '../../src/render/swing.js'
+import {shoeForm} from '../../src/render/footwear.js'
 import {walkIn} from '../../src/render/opening.js'
 import {aceSalute} from '../../src/render/turn.js'
 import {Round} from '../../src/game/round.js'
@@ -173,11 +174,21 @@ const garments={
     drag:([x,y])=>smooth(1.1,1.07,y)
   },
   pants:{
-    stiff:.1,
-    ease:([,y])=>.0045+.0085*smooth(.93,.72,y)+.005*smooth(.45,.2,y),
-    length:y=>1+.035*smooth(.34,.2,y)*smooth(.09,.13,y)+.02*smooth(.66,.58,y)*smooth(.44,.5,y),
-    width:()=>1.012,
-    leash:()=>.03,
+    stiff:.05,
+    ease:([,y])=>.0045+.0085*smooth(.93,.72,y)+.005*smooth(.45,.2,y)+.007*smooth(.96,.8,y),
+    // Slack in the length gathers in front of the hip, behind the knee and
+    // where the hem meets the shoe.
+    length:y=>1+1.3*(.016*smooth(.34,.2,y)*smooth(.09,.13,y)+.035*smooth(.68,.58,y)*smooth(.42,.5,y)+.03*smooth(.99,.95,y)*smooth(.74,.84,y)),
+    // Straight golf trousers are cut wider than the leg from the seat down.
+    width:y=>1.012+.07*smooth(.985,.9,y),
+    leash:([,y])=>.03+.02*smooth(.95,.85,y)-.029*smooth(.24,.1,y),
+    shoes:true,
+    // Only the shin and the ankle fill the wide end of the leg.
+    slim:p=>{
+      const [x,y,z]=p,k=1-.42*smooth(.36,.13,y),open=smooth(.34,.06,y)**1.35
+      const cx=Math.sign(x)*(.2055+.0045*open),cz=.018-.013*open
+      if(y<.36){p[0]=cx+(x-cx)*k;p[2]=cz+(z-cz)*k}
+    },
     pin:([,y])=>y>.985,
     drag:([,y])=>smooth(.95,.985,y)
   }
@@ -205,7 +216,9 @@ function simulate(name){
   const core=new Float64Array(3*n)
   m.points.forEach((p,i)=>{
     const e=spec.ease(p)
-    for(let k=0;k<3;k++)core[3*i+k]=base[3*i+k]-e*facing[3*i+k]
+    const inner=[0,1,2].map(k=>base[3*i+k]-e*facing[3*i+k])
+    spec.slim?.(inner)
+    core.set(inner,3*i)
   })
   const pairs=new Map(),neighbours=Array.from({length:n},()=>[])
   for(let i=0;i<faces.length;i+=3)for(let k=0;k<3;k++){
@@ -238,7 +251,11 @@ function simulate(name){
     const seen=new Map(),N=1e6
     for(const f of faces)for(let k=0;k<3;k++){
       const a=f[k],b=f[(k+1)%3],c=f[(k+2)%3],id=Math.min(a,b)*N+Math.max(a,b)
-      if(seen.has(id))stays.push([seen.get(id),c,measure(seen.get(id),c),spec.stiff*(level?1:.6)])
+      if(seen.has(id)){
+        // A hem is sewn double and keeps its round shape.
+        const hem=name==='pants'?.3*smooth(.13,.1,base[3*c+1]):0
+        stays.push([seen.get(id),c,measure(seen.get(id),c),spec.stiff*(level?1:.6)+hem])
+      }
       else seen.set(id,c)
     }
   })
@@ -331,6 +348,45 @@ function simulate(name){
       x[k]+=g*ox;x[k+1]+=g*oy;x[k+2]+=g*oz
     }
   }
+  // The hem rests on the shoes. Follow the nearest point of the one below.
+  const low=[],boots=spec.shoes?['L','R'].map((side,k)=>{
+    const form=shoeForm(k?-1:1),count=form.attributes.position.count
+    return {bone:rig.names.indexOf('foot'+side),rest:form.attributes.position.array,out:form.attributes.normal.array,count,
+      at:new Float64Array(3*count),n:new Float64Array(3*count),move:new Float64Array(3*count),fresh:true}
+  }):[]
+  if(boots.length)m.points.forEach((p,i)=>{if(p[1]<.3)low.push(i)})
+  const over=new Int32Array(n).fill(-1)
+  function step(){
+    for(const boot of boots){
+      const e=mats[boot.bone].elements,o=rig.pivots[boot.bone]
+      for(let i=0;i<boot.count;i++){
+        const k=3*i,[px,py,pz]=[boot.rest[k]+o[0],boot.rest[k+1]+o[1],boot.rest[k+2]+o[2]],[nx,ny,nz]=[boot.out[k],boot.out[k+1],boot.out[k+2]]
+        for(let r=0;r<3;r++){
+          const to=e[r]*px+e[4+r]*py+e[8+r]*pz+e[12+r]
+          boot.move[k+r]=boot.fresh?0:to-boot.at[k+r]
+          boot.at[k+r]=to
+          boot.n[k+r]=e[r]*nx+e[4+r]*ny+e[8+r]*nz
+        }
+      }
+      boot.fresh=false
+    }
+    for(const i of low){
+      const {at,count}=boots[base[3*i]>0?0:1]
+      let best=.0016,j=-1
+      for(let k=0;k<count;k++){
+        const d=(x[3*i]-at[3*k])**2+(x[3*i+1]-at[3*k+1])**2+(x[3*i+2]-at[3*k+2])**2
+        if(d<best){best=d;j=k}
+      }
+      over[i]=j
+    }
+  }
+  function tread(i){
+    const boot=boots[base[3*i]>0?0:1],k=3*i,j=3*over[i],{at,n:N,move}=boot
+    const depth=(x[k]-at[j])*N[j]+(x[k+1]-at[j+1])*N[j+1]+(x[k+2]-at[j+2])*N[j+2]-.0018
+    if(depth>=0)return
+    for(let r=0;r<3;r++)x[k+r]-=depth*N[j+r]
+    for(let r=0;r<3;r++)x[k+r]-=.2*(x[k+r]-was[k+r]-move[j+r]/SUB)
+  }
   const SUB=14,FPS=90,dt=1/(FPS*SUB)
   function frame(calm){
     const damp=Math.exp(-calm*dt)
@@ -393,6 +449,7 @@ function simulate(name){
           const g=Math.min(1,(far-free)/.03)*(far-free)/far*.5
           x[k]-=g*ex;x[k+1]-=g*ey;x[k+2]-=g*ez
         }
+        if(over[i]>=0)tread(i)
         const w=pull[i]*.2
         if(w)for(let r=0;r<3;r++)x[k+r]+=w*(target[k+r]-x[k+r])
         for(let r=0;r<3;r++)v[k+r]=(x[k+r]-was[k+r])/dt
@@ -406,6 +463,7 @@ function simulate(name){
     reach(a,b,t)
     for(let i=0;i<n;i++){const j=3*touch[i];for(let r=0;r<3;r++)drift[3*i+r]=body[j+r]-before[j+r]}
     track()
+    if(boots.length)step()
     frame(calm)
   }
   const results=[]
@@ -416,6 +474,7 @@ function simulate(name){
       now=act.from
       x.set(base);v.fill(0);touch.forEach((_,i)=>{touch[i]=i})
       dress(pose(now,now,0))
+      for(const boot of boots)boot.fresh=true
     }
     const steps=act.steps??[act.to],frames=Math.round(act.travel*FPS/steps.length)
     for(const step of steps){
@@ -427,7 +486,7 @@ function simulate(name){
     // Carry the settled cloth back through the skin into the bind pose.
     const N=new Float64Array(3*n),shape=new Float32Array(3*n),bent=new Float32Array(3*n)
     // Caught in flight, the cloth still shivers at the scale of its mesh.
-    if(!act.settle)for(let pass=0;pass<4;pass++){
+    if(!act.settle)for(let pass=0;pass<(name==='pants'?14:4);pass++){
       const was=x.slice()
       for(let i=0;i<n;i++)for(let r=0;r<3;r++){
         let sum=0
@@ -449,7 +508,7 @@ function simulate(name){
     let far=0
     for(let i=0;i<n;i++)far=Math.max(far,Math.hypot(...[0,1,2].map(r=>x[3*i+r]-target[3*i+r])))
     console.log(name,act.name,'furthest',(far*1000).toFixed(1),'mm')
-    results.push({name:act.name,pose:now.pose,shape,bent,posed:Float32Array.from(x)})
+    results.push({name:act.name,pose:now.pose,shape,bent,posed:Float32Array.from(x),shoes:boots.flatMap(b=>[...b.at])})
   }
   return {m,n,faces,results,neighbours}
 }
@@ -546,12 +605,14 @@ function bake(name,sim){
       }
       return now
     }
-    const near=blur(move,5*4**(levels-1)),far=blur(near,22*4**(levels-1))
+    const close=blur(move,6),near=blur(close,5*4**(levels-1)-6),far=blur(near,22*4**(levels-1))
     for(let i=0;i<sim.n;i++){
       const N=m.normal[i]
       let d=0
       for(let k=0;k<3;k++)d+=(near[3*i+k]-far[3*i+k])*N[k]
-      for(let k=0;k<3;k++)r.shape[3*i+k]=m.flat[i][k]+far[3*i+k]+d*N[k]
+      // The hem has to clear the shoe, so it keeps its own shape.
+      const shoe=name==='pants'?smooth(.26,.14,m.flat[i][1]):0
+      for(let k=0;k<3;k++)r.shape[3*i+k]=m.flat[i][k]+(1-shoe)*(far[3*i+k]+d*N[k])+shoe*close[3*i+k]
     }
   }
   const count=m.map.length,delta=new Int16Array(3*count*results.length)
@@ -564,7 +625,12 @@ function bake(name,sim){
   writeFileSync(`${out}/${name}-shape.bin`,Buffer.from(delta.buffer))
   writeFileSync(`${out}/${name}.json`,JSON.stringify({size:S,vertices:count,poses:results.map(({name,pose})=>({name,pose:pose.map(v=>+v.toFixed(4))}))}))
   if(process.env.PREVIEW){
-    writeFileSync(`${out}/${name}-preview.json`,JSON.stringify({faces:[...faces],shapes:results.map(r=>[...r.posed].map(v=>+v.toFixed(5)))}))
+    writeFileSync(`${out}/${name}-preview.json`,JSON.stringify({
+      faces:[...faces,...(garments[name].shoes?[1,-1].flatMap((side,k)=>{
+        const form=shoeForm(side)
+        return [...form.index.array].map(i=>i+m.points.length+k*form.attributes.position.count)
+      }):[])],
+      shapes:results.map(r=>[...r.posed,...r.shoes].map(v=>+v.toFixed(5)))}))
   }
 }
 

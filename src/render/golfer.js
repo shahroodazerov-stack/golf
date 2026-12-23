@@ -17,6 +17,7 @@ import { hangShirt, tailor, shoulderTargets } from './tailor.js'
 import { swingPose, jointBetween } from './swing.js'
 import { describe, wearing, recordedShapes } from './drape.js'
 import { Sway, swayShapes } from './sway.js'
+import { caddieLegs, legMaterials } from './legs.js'
 
 const V=(...a)=>new T.Vector3(...a)
 const up=V(0,1,0)
@@ -244,7 +245,8 @@ export function buildPlayer(rig,data,skinMap,drape=null,shapes=null){
 
 export class Golfer {
   constructor(scene,asset,caddie=false) {
-    const {rig,geometry}=asset
+    const {rig}=asset
+    const geometry=caddie&&asset.geometry.pants?{...asset.geometry,...caddieLegs(asset)}:asset.geometry
     this.root=new T.Group()
     scene.add(this.root)
     this.bones={}
@@ -264,9 +266,9 @@ export class Golfer {
     const {drape}=asset
     const red=poloMaterial(drape,caddie?{color:0x7ba3bc,badge:false}:{})
     const slacks=pantsMaterial(drape,caddie?{color:0xa9adaf,shorts:true}:{})
-    const leather=mat(0x0f0f10,.6),trim=mat(0x9a9ca0,.3,1),glove=mat(0xefefed)
+    const leather=mat(0x0f0f10,.6),trim=mat(0x9a9ca0,.3,1)
     const skin=complexion(asset.skinMap,caddie?fair:null)
-    this.materials={polo:red,pants:slacks,skin,collar:collarMaterial(caddie?0x6c93ad:0x690708)}
+    this.materials={polo:red,pants:slacks,skin,collar:collarMaterial(caddie?0x6c93ad:0x690708),...(caddie&&legMaterials(fair))}
     const loose=[]
     for(const [name,g] of Object.entries(geometry)){
       const material=this.materials[name]
@@ -276,9 +278,9 @@ export class Golfer {
       if(name==='polo')this.yoke=m.morphTargetInfluences
       // The collar goes wherever the shirt goes.
       if(name==='collar')m.morphTargetInfluences=this.yoke
-      else if(name!=='skin'&&drape)(this.drapes??=[]).push({material,shape:m.morphTargetInfluences,first:name==='polo'?2:0})
+      else if((name==='polo'||name==='pants')&&drape)(this.drapes??=[]).push({material,shape:m.morphTargetInfluences,first:name==='polo'?2:0})
       if(name!=='skin')loose.push(m)
-      else this.expression=new Expression(this.bones.head,m)
+      if(name==='skin')this.expression=new Expression(this.bones.head,m)
       m.frustumCulled=false
       m.castShadow=m.receiveShadow=true
       this.root.add(m)
@@ -298,7 +300,6 @@ export class Golfer {
     for(let side of [-1,1]) {
       const tag=side===1?'L':'R'
       this.contacts[tag]=shoes(this.bones['foot'+tag],side,caddie)
-      if(caddie)mesh(this.bones['foot'+tag],new T.CylinderGeometry(.053,.047,.066,24),glove,0,.047,.006)
       this.hands[tag]=new Hand(this.root,this.bones['hand'+tag],side,caddie,handSkin,handGlove,asset.cuffs?.[tag])
     }
     waistband(pelvis,leather,trim,caddie?leather:slacks)

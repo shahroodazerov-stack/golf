@@ -1,4 +1,4 @@
-import {deck,peakedTent,studio,suite} from './marquee.js'
+import {deck,peakedTent,scaffold,stairs,studio,suite} from './marquee.js'
 import {cullInstances} from './visibility.js'
 import { smooth } from '../game/physics.js'
 import * as T from 'three'
@@ -242,17 +242,23 @@ function repeated(board,width,height){
   return board
 }
 
+// The height of the turf over the origin of a site, at a place in its own axes.
+function turf(c,site){
+  const {x,y,z}=site.position,cos=Math.cos(site.rotation.y),sin=Math.sin(site.rotation.y)
+  return (a,b)=>c.height(x+a*cos+b*sin,z+b*cos-a*sin)-y
+}
+
 // A deck under canvas at (x,z), with its boards at the height `floor`.
-function terrace(scene,c,x,z,yaw,{width,depth,floor,board}){
+function terrace(scene,c,x,z,yaw,{width,depth,floor,board,bare}){
   const site=new T.Group(),low=[]
   site.position.set(x,floor,z)
   site.rotation.y=yaw
   for(const i of [-1,1])for(const j of [-1,1])low.push(c.height(x+i*width/2*Math.cos(yaw)+j*depth/2*Math.sin(yaw),z+j*depth/2*Math.cos(yaw)-i*width/2*Math.sin(yaw)))
-  const places=deck((color,geometry)=>mesh(site,geometry,color),{width,depth,floor:0,foot:floor-Math.min(...low),seed:Math.round(width*31+depth*17+Math.abs(z))})
+  const places=deck((color,geometry)=>mesh(site,geometry,color),{width,depth,floor:0,foot:floor-Math.min(...low)+.25,bare,ground:turf(c,site),seed:Math.round(width*31+depth*17+Math.abs(z))})
   invite(scene,places,site)
   village.add(site)
   if(!board)return
-  const sign=mesh(scene,new T.PlaneGeometry(width-.2,1.1),repeated(board,width,1.1),x+(depth/2+.02)*Math.sin(yaw),floor-1,z+(depth/2+.02)*Math.cos(yaw))
+  const sign=mesh(scene,new T.PlaneGeometry(width-.2,1.1),repeated(board,width,1.1),x+(depth/2+.13)*Math.sin(yaw),floor-1,z+(depth/2+.13)*Math.cos(yaw))
   sign.rotation.y=yaw
 }
 
@@ -289,54 +295,33 @@ function fifteenthGallery(scene,c,model,rng,far,time,cheer,shade){
   }
   people(scene,crowd,model,rng,time,cheer,true)
   const structures=new T.Group()
-  const white=0xd8e0e8,steel=0x9ba6ad,glass=0x4d6271
   const board=standBoard()
   board.color.setRGB(.69,.8,.95)
+  // Two long suites look over the fairway from scaffold. (x,d) is the middle
+  // of the front rail.
+  const boards=[]
   function pavilion(x,d,length,base,lower=false){
-    const angle=lower?.26:0
-    const scale=lower?1.22:1.19
-    const reach=lower?1:4.45
-    const span=length-2*reach
-    const frame=new T.Group()
-    frame.position.set(x,base,-d)
-    frame.rotation.y=angle
-    frame.scale.y=scale
-    structures.add(frame)
-    box(frame,white,-5,.16,0,10,4.62,length)
-    box(frame,glass,-6,4.42,0,7.84,4.06,span)
-    // Cross ribs and end walls under a low pitched canvas roof.
-    for(const side of [-1,1]){
-      const roof=box(frame,white,-6+side*2.09,7.13,0,4.61,.135,span+.56)
-      roof.rotation.z=-side*.344
-      for(let z=-span/2;z<=span/2+.01;z+=span/Math.ceil(span/4.54)){
-        const rib=box(frame,steel,-6+side*2.09,7.216,z,4.61,.086,.143)
-        rib.rotation.z=-side*.344
-      }
-      const end=side*(span*.5+.07)
-      for(let k=0;k<9;k++)box(frame,white,-6,6.46+k*.166,end,8.39-.912*k,.19,.072)
-      box(frame,white,-6,4.47,end,7.93,4.11,.084)
-      if(!lower)box(frame,glass,-3.42,4.33,end+.07*side,2.57,3.78,.087)
-    }
-    for(let i=0;i<=length;i++){
-      const z=i-length/2
-      if(Math.abs(z)<span/2&&i%3===1)box(frame,white,-2.07,4.42,z,.12,4.12,.12)
-      box(frame,steel,-.08,3.019,z,.053,1.12,.056)
-      if(rng()<.67){
-        const p=frame.localToWorld(new T.Vector3(-.51-rng()*.39,2.47,z))
-        far.push({x:p.x,y:p.y,z:p.z,yaw:1.52+angle,exposure:lower?.86:.5})
-      }
-    }
-    for(const y of [2.62,3.55])box(frame,steel,-.08,y,0,.068,.063,length)
-    for(const y of [2.88,4.65,6.39])box(frame,white,-2.05,y,0,.11,.078,span)
-    if(lower){
-      for(let i=0;i<length;i+=6.38)box(frame,steel,.01,1.24,i-length/2,.062,2.4,.123)
-    }else{
-      const wall=mesh(scene,new T.PlaneGeometry(length,2.35),board,x+.017,base+1.69,-d)
-      wall.rotation.y=Math.PI/2
-    }
+    const angle=lower?.26:0,floor=lower?2.99:2.92,rim=4.35
+    const site=new T.Group()
+    site.rotation.y=Math.PI/2+angle
+    const ahead=[Math.sin(site.rotation.y),Math.cos(site.rotation.y)]
+    site.position.set(x-rim*ahead[0],base,-d-rim*ahead[1])
+    const places=suite((color,geometry)=>mesh(site,geometry,color),{
+      width:length,seed:Math.round(length*7),back:-5.4,floor,storey:lower?4.3:4.1,foot:2.7,ground:turf(c,site)
+    })
+    invite(scene,places,site)
+    village.add(site)
+    // The rest of the hole still draws the numbers that once placed guests.
+    for(let i=0;i<=length;i++)if(rng()<.67)rng()
+    const tall=lower?1.15:1.75
+    const sheet1=new T.PlaneGeometry(length-.3,tall),uv=sheet1.attributes.uv
+    for(let i=0;i<4;i++)uv.setX(i,uv.getX(i)*Math.max(1,Math.round((length-.3)/tall/12.8)))
+    boards.push(sheet1.rotateY(site.rotation.y).translate(x+.14*ahead[0],base+floor-.42-tall/2,-d+.14*ahead[1]))
   }
   pavilion(-32.05,321.19,35,-9.11)
   pavilion(-31.77,186.59,54,-5.57,true)
+  board.map.wrapS=T.RepeatWrapping
+  mesh(scene,mergeGeometries(boards),built(board.clone(),'PRINT'),0,0,0)
   const banner=built(board.clone(),'PRINT')
   banner.color.setRGB(.326,.416,.54)
   structures.add(seatedStand(scene,far,rng,fifteenthSeats(c),banner))
@@ -1668,6 +1653,14 @@ function tournamentBanner(side=0){
   })
 }
 
+// What stands behind a wrapped stand: scaffold, stairs up to the last row and
+// a sponsor's band.
+function backstage(stage,width,z,top,ground,color){
+  const put=(tint,geometry)=>mesh(stage,geometry,tint)
+  scaffold(put,{length:width,foot:-.7,top:top-.05,out:-z,yaw:Math.PI,color,ground:x=>ground(-x,z)})
+  stairs(put,{x:width/2-1.6,y:top,z:z-.85,color,ground})
+}
+
 function thirdGallery(scene,c,cube){
   const structures=new T.Group()
   const cream=0xfffbed,dark=0x26333a,gray=0x888b87
@@ -1709,13 +1702,15 @@ function thirdGallery(scene,c,cube){
       for(let s of [-1,1])box(stage,gray,6.92*s,level+.52,-i,.041,1,.041)
     }
     wrap(stage,14,.535,-.7,Array.from({length:7},(_,i)=>[-i-.535,1+i*.54]))
-    box(stage,dark,0,5.47,-6.47,14,.064,.064)
+    // The back rail leaves a gate at the head of the stairs.
+    for(const [from,to] of [[-7,4.85],[5.95,7]])for(const [y,thick] of [[5.47,.064],[5.09,.022],[4.72,.022]])box(stage,y>5.2?dark:gray,(from+to)/2,y,-6.47,to-from,thick,thick)
     for(let side of [-1,1]){
       box(stage,gray,6.92*side,5.47,-6.03,.057,.081,.92)
       const rail=box(stage,gray,6.92*side,3.66,-2.51,.057,.086,6.96)
       rail.rotation.x=.494
     }
-    for(let i=-6;i<=6;i++)box(stage,gray,i,5.03,-6.47,.036,.92,.036)
+    for(let i=-7;i<=7;i++)box(stage,gray,i===5?4.85:i===6?5.95:i*.99,4.91,-6.47,.036,1.14,.036)
+    backstage(stage,14,-7.03,4.24,turf(c,stage),gray)
   }
   stand(-59.9,220.17,-1.905)
   stand(c.turn-28,c.length-32,1.7)
@@ -1886,29 +1881,8 @@ function sixthGallery(scene,c,cube){
   // Terrace and access ramp beyond the green, behind the flag.
   const z=-c.length-18.38
   const base=c.rise+.066
-  const watch=random(6113)
-  for(const [x,w] of [[-1.19,2.79],[8.21,10.9]]){
-    const deck=new T.Group()
-    deck.position.set(c.turn+x,base,z)
-    deck.rotation.y=.21
-    pieces.add(deck)
-    // Scaffold in windscreen cloth, a floor of planks and a white fascia.
-    mesh(deck,new T.PlaneGeometry(w,4.16),SCRIM,0,.92,1.55)
-    for(const side of [-1,1])mesh(deck,new T.PlaneGeometry(3.1,4.16),SCRIM,side*w/2,.92,0).rotation.y=side*Math.PI/2
-    mesh(deck,new T.PlaneGeometry(w,4.16),SCRIM,0,.92,-1.55).rotation.y=Math.PI
-    box(deck,0x84745c,0,2.96,0,w+.1,.1,3.2)
-    for(const side of [-1,1])box(deck,frost,0,2.83,side*1.6,w+.16,.31,.06)
-    for(const side of [-1,1])box(deck,frost,side*(w/2+.05),2.83,0,.06,.31,3.2)
-    const bays=Math.round(w/1.8)
-    for(let j=0;j<=bays;j++)for(const side of [-1,1])box(deck,rail,-w/2+w*j/bays,3.53,side*1.5,.05,1.1,.05)
-    for(const h of [.55,1.08])for(const side of [-1,1]){
-      box(deck,rail,0,3+h,side*1.5,w,.045,.05)
-      box(deck,rail,side*w/2,3+h,0,.05,.045,3)
-    }
-    for(let u=-w/2+.4+.4*watch();u<w/2-.3;u+=.58+1.1*watch()**2){
-      const back=watch()<.3?-.7:0,at=1.1-.3*watch()+back
-      guests.push({x:c.turn+x+Math.cos(.21)*u+Math.sin(.21)*at,y:base+3.01,z:z+Math.cos(.21)*at-Math.sin(.21)*u,yaw:.21+(watch()-.5)*.6})
-    }
+  for(const [x,width] of [[-1.19,2.79],[8.21,10.9]]){
+    terrace(scene,c,c.turn+x,z,.21,{width,depth:3.2,floor:base+3,bare:true,board:width>5&&tournamentBanner()})
   }
   for(let j=0;j<18;j++){
     const y=base+j*.052,d=z+5.91-j*.312

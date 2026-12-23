@@ -110,7 +110,8 @@ export const flesh=/* glsl */`
 // Loose fibres on cloth catch light at grazing angles.
 export const fuzz=/* glsl */`
   {
-    float edge=pow(1.-saturate(dot(normal,geometryViewDir)),3.2);
+    // Only along an outline, not in every fold that turns aside.
+    float edge=pow(1.-saturate(max(dot(normal,geometryViewDir),dot(calm,geometryViewDir))),3.2);
     vec3 fall=(reflectedLight.directDiffuse+reflectedLight.indirectDiffuse)/max(diffuseColor.rgb,vec3(.004));
     outgoingLight+=fall*mix(vec3(dot(diffuseColor.rgb,vec3(.333))),diffuseColor.rgb,.8)*edge*nap;
   }

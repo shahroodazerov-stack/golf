@@ -108,6 +108,51 @@ function fitSleeve({position,skinIndex,skinWeight},i,skin){
   }
 }
 
+// How far the seat and the front of the trousers stand out at the hips, by
+// height. Cloth under tension spans the hollows between the two sides.
+const hull=[[.8,-.047,.119],[.84,-.056,.12],[.86,-.062,.12],[.88,-.069,.119],[.9,-.078,.119],[.92,-.084,.119],[.94,-.088,.12],[.98,-.092,.127],[1.02,-.085,.134]]
+function span(y,back){
+  let i=0
+  while(i<hull.length-2&&y>hull[i+1][0])i++
+  const [a,b]=[hull[i],hull[i+1]],t=MathUtils.clamp((y-a[0])/(b[0]-a[0]),0,1),k=back?1:2
+  return a[k]+(b[k]-a[k])*t
+}
+function bridge({position}){
+  for(let i=0;i<position.count;i++){
+    const x=Math.abs(position.getX(i)),y=position.getY(i),z=position.getZ(i)
+    const near=1-fade(.018,.078,x),back=z<.02
+    const amount=near*(back?.86*fade(.8,.87,y)*(1-fade(.99,1.03,y)):.74*fade(.79,.86,y)*(1-fade(.95,1,y)))
+    if(amount<=0)continue
+    const goal=span(y,back)
+    if(back?z>goal:z<goal)position.setZ(i,z+(goal-z)*amount*fade(.02,.06,Math.abs(z-.02)))
+  }
+}
+
+// A straight leg opens towards the hem, which covers the back of the shoe
+// and rests on the laces in front.
+const hemline=z=>.052+.32*(z+.075)
+function hem(geo){
+  const {position}=geo.attributes,index=geo.index.array
+  const key=i=>[position.getX(i),position.getY(i),position.getZ(i)].map(v=>Math.round(v*2e4)).join()
+  const names=Array.from({length:position.count},(_,i)=>key(i)),sides=new Map()
+  for(let i=0;i<index.length;i+=3)for(let k=0;k<3;k++){
+    const a=names[index[i+k]],b=names[index[i+(k+1)%3]],id=a<b?a+'|'+b:b+'|'+a
+    sides.set(id,(sides.get(id)??0)+1)
+  }
+  const border=new Set()
+  for(const [id,count] of sides)if(count===1)for(const name of id.split('|'))border.add(name)
+  for(let i=0;i<position.count;i++){
+    let x=position.getX(i),y=position.getY(i),z=position.getZ(i)
+    if(y>.34)continue
+    const side=Math.sign(x),open=1-fade(.06,.34,y),wide=open**1.35
+    x=side*(.2055+.0045*wide+(Math.abs(x)-.2055)*(1+.17*wide))
+    z=.018-.013*wide+(z-.018)*(1+.44*wide)
+    const line=hemline(z)
+    y=border.has(names[i])?line:Math.max(line+.004,y+(line-.068)*(1-fade(.07,.26,y)))
+    position.setXYZ(i,x,y,z)
+  }
+}
+
 // Taper each leg around its own axis. Above the inseam the two sides
 // share vertices, so narrow the seat around the centre of the pelvis.
 export function tailor(geo,part){
@@ -170,6 +215,10 @@ export function tailor(geo,part){
       }
     }
     position.setXYZ(i,x,y,z)
+  }
+  if(part==='pants'){
+    bridge(geo.attributes)
+    hem(geo)
   }
 }
 

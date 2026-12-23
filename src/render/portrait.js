@@ -259,6 +259,42 @@ export function complexion(map,tone=null){
   return skin
 }
 
+// The same skin on a leg: paler than an arm behind the knee, redder at the
+// front of it, with hair on the shin and the calf.
+export function bareLeg(tone=[1,1,1]){
+  const skin=surface(new T.MeshStandardMaterial({roughness:.5}),'caddie-leg',`
+    vec4 blood=bumps(rest*28.),mottle=bumps(rest*140.);
+    float round=cut.x*6.2831853,behind=.5-.5*cos(round);
+    vec3 leg=vec3(.255,.107,.057)*mix(vec3(1.05,1.03,1.),vec3(.98,1.02,1.06),behind);
+    leg*=1.+vec3(.06,.1,.11)*blood.x+.05*mottle.x-.13*smoothstep(.3,.5,bumps(rest*400.).x);
+    float knee=exp(-pow((rest.y-.528)/.03,2.))*smoothstep(.35,.95,cos(round));
+    leg*=mix(vec3(1.),vec3(1.06,.86,.82),knee);
+    // The hem shades the thigh under it.
+    leg*=1.-.5*smoothstep(.55,.59,rest.y);
+    float grown=smoothstep(.16,.23,rest.y)*(1.-smoothstep(.42,.5,rest.y))*(.55+.45*cos(round*2.));
+    leg=mix(leg,vec3(.024,.014,.009),.62*texture2D(fleece,vec2(cut.x*.3,-rest.y)/.07).r*grown);
+    diffuseColor.rgb=leg*vec3(${tone.map(v=>v.toFixed(3))});
+  `,`
+    float soft=1.,thin=0.;
+    outgoingLight-=totalSpecular*.3;
+  `+flesh,'uniform sampler2D fleece;\n',`
+    float fine=1.-smoothstep(.0005,.0032,grainSize());
+    if(fine>0.){
+      vec4 pores=bumps(rest*1050.),lines=bumps(rest*vec3(320.,480.,320.));
+      normal=bend(normal,(pores.yzw*.085+lines.yzw*.05)*fine);
+      roughnessFactor+=.07*pores.x*fine;
+    }
+    vec4 firm=bumps(rest*vec3(44.,20.,44.));
+    normal=bend(normal,firm.yzw*.035);
+  `)
+  const compile=skin.onBeforeCompile
+  skin.onBeforeCompile=shader=>{
+    compile(shader)
+    shader.uniforms.fleece={value:fleece()}
+  }
+  return skin
+}
+
 // The iris, pupil, limbal ring and corneal reflection all sit behind the
 // actual lid openings. The existing socket mesh forms their dark recess.
 export function eyes(head){

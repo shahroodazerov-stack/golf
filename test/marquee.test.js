@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
-import {deck,peakedTent,suite} from '../src/render/marquee.js'
+import {deck,peakedTent,scaffold,stairs,suite} from '../src/render/marquee.js'
 import {CANVAS,built,finishOf} from '../src/render/built.js'
 
 function pitch(build,options){
@@ -79,4 +79,39 @@ test('guests of a viewing deck stand under its roof and inside its rails',()=>{
     assert.ok(box.min.y<-foot+.25&&box.min.y>-foot-.3)
     assert.deepEqual(pitch(deck,options).places,places)
   }
+})
+
+test('a raised suite and an open deck stand on sloping ground',()=>{
+  const hill=(x,z)=>-1.4+.05*x-.09*z
+  for(const [build,options,rails] of [
+    [suite,{width:35,back:-5.4,floor:2.9,storey:4.1,foot:2.9,ground:hill},{x:17.5,from:3,to:4.1}],
+    [deck,{width:10.9,depth:3.2,floor:0,foot:2.2,bare:true,ground:(x,z)=>hill(x,z)-.4},{x:5.45,from:-1.3,to:1.3}]
+  ]){
+    const {places,parts,box,triangles}=pitch(build,{...options,seed:9})
+    assert.ok(triangles<17000,`${triangles} triangles`)
+    assert.ok(places.length>6)
+    for(const p of places)assert.ok(Math.abs(p.x)<rails.x-.3&&p.z>rails.from&&p.z<rails.to&&p.y>=options.floor)
+    assert.ok(box.min.y>-options.foot-1,'nothing hangs far below the ground')
+    assert.ok(parts.length>50)
+  }
+  // The boards under the standards lie on the turf.
+  let feet=0
+  scaffold((color,g)=>{
+    g.computeBoundingBox()
+    const {min,max}=g.boundingBox,wide=max.x-min.x
+    if(Math.abs(wide-.46)>1e-4)return
+    feet++
+    const x=(min.x+max.x)/2
+    assert.ok(Math.abs(min.y-hill(x,1))<.02)
+  },{length:12,foot:-3,top:2,out:1,ground:x=>hill(x,1)})
+  assert.equal(feet,7)
+  // The lowest step of a flight is within a step of the turf.
+  let lowest=[0,99]
+  stairs((color,g)=>{
+    g.computeBoundingBox()
+    const {min,max}=g.boundingBox
+    if(max.y-min.y<.05&&max.z-min.z>1&&min.y<lowest[1])lowest=[(min.x+max.x)/2,min.y]
+  },{x:5,y:3,z:-2,ground:hill})
+  const over=lowest[1]-hill(lowest[0],-2)
+  assert.ok(over>0&&over<.4,`${over}`)
 })

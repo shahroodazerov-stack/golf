@@ -140,8 +140,9 @@ function grip(side,stage=0){
     // A partly released finger swings out from the knuckle before it
     // straightens. Preserve the length through the two middle poses.
     const path=[
-      [[22,y,-9],[15,y,-19],[1,y,-23],[-16,y+1,-15],
-        [-21,y+2,-1],[-17,y+3,11*length],[-10,y+4,18*length]],
+      // The fingers close up towards their tips.
+      [[22,y,-9],[15,y,-19],[1,y,-23],[-16,y*.97+1,-15],
+        [-21,y*.93+2,-1],[-17,y*.89+3,11*length],[-10,y*.87+4,18*length]],
       [[20,y,-13],[13,y,-27],[-1,y,-34],[-18,y+1,-31],
         [-32,y+2,-21],[-36,y+3,-6],[-30,y+4,8*length]],
       [[12,y,-20],[10,y,-37],[-3,y*1.05,-52],[-23,y*1.09,-61],
@@ -368,7 +369,9 @@ function bendWrist(part,start,arm,cuff,target,back,across,handle,hold,putter,pal
     if(axis.lengthSq()<1.e-7)axis.crossVectors(tangent,Math.abs(tangent.x)<.9?V(1,0,0):up)
     axis.normalize()
     across.crossVectors(axis,tangent).normalize()
-    const spread=fade(v,.15,.83)
+    // A wrist is half as wide again as it is thick, and so is the end of the
+    // forearm. Only the joint of the two skins is round.
+    const spread=fade(v,.03,.5)
     const width=1+.18*spread,depth=1-.33*spread
     // Where the forearm ends, its skin still narrows a little. Start with
     // that slope, so light runs across the joint without a step.
@@ -464,9 +467,21 @@ export function handMaterial(caddie=false,glove=false,skinMap=null){
     diffuseColor.rgb*=1.-.07*crease*slack;
     // Fourchettes are sewn in along both sides of every finger.
     float side=80.*.11*(turned-.25);
-    float sewn=digit*smoothstep(.2,.3,cut.y)*(1.-smoothstep(.86,.93,cut.y))*crest(side,.22);
-    height-=.0003*sewn;
-    diffuseColor.rgb*=1.-.24*sewn;
+    float reach=digit*smoothstep(.2,.3,cut.y),end=1.-smoothstep(.955,.985,cut.y);
+    // The two seams meet over the tip, where the leather is gathered in.
+    float sewn=reach*end*crest(side,.26);
+    height-=.00045*sewn;
+    height+=.0003*reach*end*(crest(side-.75,.5)+crest(side+.75,.5));
+    float stitches=reach*end*crest(abs(side)-1.15,.2)*smoothstep(.15,.3,abs(fract(cut.y*52.)-.5))*(1.-smoothstep(.0003,.0011,grainSize()));
+    height-=.0002*stitches;
+    diffuseColor.rgb*=1.-.2*sewn-.12*stitches;
+    float tuck=digit*smoothstep(.8,.9,cut.y);
+    height+=.00006*tuck*sin(handUV.x*88.+9.*crumple.x)*(1.-smoothstep(.0004,.0016,grainSize()));
+    // The inside of a bent finger folds as well, in fewer and deeper lines.
+    float inner=digit*(1.-dorsal)*(crest(fromJoint+.9+2.*wander,.7)+.7*crest(fromJoint-1.5-2.*wander,.6)+.4*crest(fromJoint-5.+2.*wander,.5));
+    height-=.0002*inner*(zone>1.5?.35:1.);
+    diffuseColor.rgb*=1.-.05*inner;
+    height+=.0006*digit*crumple.x;
     // The closure: a tab with a bound edge and one row of stitches, over a slit
     // that runs up into the cuff.
     vec2 spot=1000.*vec2(onHand.z-.001,onHand.y-.0335);

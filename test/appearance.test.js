@@ -276,8 +276,8 @@ test('the cleats sink until the sole rests on a slope, through address, lift and
   const club=clubs[11],origin=new Vector3(-4,0,31)
   const y=course.height(origin.x,origin.z)
   origin.y=y+RADIUS
-  const clearance=(side,index)=>{
-    const part=actor.bones['foot'+side].children[index]
+  const clearance=(side,name)=>{
+    const part=actor.bones['foot'+side].getObjectByName(name)
     const position=part.geometry.attributes.position
     const p=new Vector3()
     let gap=Infinity
@@ -295,7 +295,7 @@ test('the cleats sink until the sole rests on a slope, through address, lift and
   for(const heel of [0,.12,.42,.8,1]){
     apply(heel)
     for(const side of ['L','R']){
-      const leather=clearance(side,0),sole=clearance(side,2),studs=clearance(side,3)
+      const leather=clearance(side,'leather'),sole=clearance(side,'sole'),studs=clearance(side,'cleats')
       assert.ok(leather>0,`leather ${leather}`)
       const depth=-Math.min(sole,studs)
       assert.ok(depth<BITE+.0001&&depth>BITE*.3,`depth ${depth}`)
@@ -306,8 +306,8 @@ test('the cleats sink until the sole rests on a slope, through address, lift and
     }
   }
   apply(0,(sign,ankle)=>{if(sign<0)ankle.y+=.096})
-  assert.ok(clearance('R',3)>.084-BITE)
-  assert.ok(Math.abs(clearance('L',3)+BITE)<.0001)
+  assert.ok(clearance('R','cleats')>.084-BITE)
+  assert.ok(Math.abs(clearance('L','cleats')+BITE)<.0001)
 })
 
 test('bent wrists join their forearms and palms without changing when seeking back',()=>{

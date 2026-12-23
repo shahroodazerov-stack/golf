@@ -67,7 +67,9 @@ const measure=/* glsl */`
       float level=abs(face.y),wall=1.-smoothstep(.12,.3,level),slope=(1.-wall)*(1.-smoothstep(.985,.998,level));
       across=normalize(across);along=normalize(along);
       float near=1.-smoothstep(.01,.06,pixel),mid=1.-smoothstep(.05,.3,pixel);
-      vec2 seed=floor(size*13.);
+      // Wide classes of size: with narrow ones the measuring error of a long
+      // wall would change the seed from pixel to pixel.
+      vec2 seed=floor(log2(size)*7.31+40.37);
       #ifdef BUILT_SCRIM
       {
         // The scaffold has a standard every two metres and a ledger every

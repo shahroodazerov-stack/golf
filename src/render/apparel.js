@@ -4,7 +4,6 @@ import {mesh} from './common.js'
 import {panel,surface,thread,fuzz,hide,woven} from './needlework.js'
 import {layered,material as scanned} from './materials.js'
 import {drapeCode} from './drape.js'
-import {fair} from './portrait.js'
 
 // Use the actual surface derivatives to tilt the lighting normals across
 // a crease. Heights are in metres, so the detail fades with projected size.
@@ -42,14 +41,21 @@ const wearDrape=(part,scan,size,depth)=>`
     diffuseColor.rgb*=1.+thread.w*fine;
   }
 `+relief+`
+  // A fold that turns its back to the lens is hidden by the one before it.
+  // Drawn on a smooth surface it would only mirror the sky at a glancing angle.
+  {
+    vec3 lens=normalize(vViewPosition);
+    float own=dot(plain,lens),seen=min(.3,.85*own);
+    normal=normalize(normal+lens*max(0.,seen-dot(normal,lens)));
+  }
   // Little light reaches the bottom of a fold, and what does is coloured
   // by the cloth on either side.
   vec3 deep=pow(vec3(gather),mix(vec3(1.5),vec3(.8),diffuseColor.rgb/(max(diffuseColor.r,max(diffuseColor.g,diffuseColor.b))+.001)));
 `
-const shaded=`
+const shaded=(gloss=.38)=>`
   float folded=mix(1.,gather,.85);
   outgoingLight=outgoingLight-reflectedLight.indirectDiffuse+reflectedLight.indirectDiffuse*deep;
-  outgoingLight-=totalSpecular*(1.-.38*folded);
+  outgoingLight-=totalSpecular*(1.-${gloss}*folded);
 `
 
 // Connect the drape sheet and the weights of the key poses to a garment.
@@ -122,7 +128,7 @@ export function poloMaterial(drape,{color=0x6a0608,badge=true}={}){
     if(abs(yoke.x)<1.&&abs(yoke.y)<1.4)emblem=back*embroidery(yoke);
     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.68,.66,.6),emblem);
     height+=emblem*.0005;`:''}
-  `,shaded+'float nap=.34*(1.-.85*throat)*(1.-.8*pit);outgoingLight-=(outgoingLight-totalEmissiveRadiance)*.55*pit;'+fuzz,cloth+thread+'uniform vec2 armRaise;\n'+pieces('polo','pique',drape),
+  `,shaded()+'float nap=.34*(1.-.85*throat)*(1.-.8*pit);outgoingLight-=(outgoingLight-totalEmissiveRadiance)*.55*pit;'+fuzz,cloth+thread+'uniform vec2 armRaise;\n'+pieces('polo','pique',drape),
   wearDrape('polo','pique','.074','.6')+'roughnessFactor=mix(roughnessFactor,.34,button);')
   dressed(polo,'polo','pique',drape)
   const compile=polo.onBeforeCompile
@@ -135,7 +141,7 @@ export function poloMaterial(drape,{color=0x6a0608,badge=true}={}){
 }
 
 export function pantsMaterial(drape,{color=0x232324,shorts=false}={}){
-  const pants=surface(new T.MeshStandardMaterial({color,roughness:.74}),shorts?'caddie-shorts':'golfer-trousers',`
+  const pants=surface(new T.MeshStandardMaterial({color,roughness:.84}),shorts?'caddie-shorts':'golfer-trousers',`
     float x=abs(rest.x),y=rest.y,z=rest.z;
     float closeup=1.-smoothstep(.002,.014,length(fwidth(rest)));
     float axis=.219-.109*y-.022*smoothstep(.45,.83,y);
@@ -150,19 +156,10 @@ export function pantsMaterial(drape,{color=0x232324,shorts=false}={}){
     float fly=ridge(x-.018-.3*max(0.,.93-y),.0016)*smoothstep(.06,.09,z)*smoothstep(.88,.9,y)*step(0.,rest.x);
     float height=-.0006*seam+.0014*press-.0019*pocket-.0013*welt-.0006*fly;
     diffuseColor.rgb*=1.-.2*seam-.42*pocket-.4*welt-.22*fly-.25*ridge(y-1.019,.015);
-    ${shorts?`float bare=1.-smoothstep(.588,.591,rest.y);
-    // Hems shade the knee, and the shin carries less blood than the calf.
-    vec3 leg=vec3(.255,.104,.054)*vec3(${fair.map(v=>v.toFixed(3))})*(1.-.42*smoothstep(.56,.59,rest.y))*(1.+.07*sin(rest.y*31.+rest.x*40.));
-    diffuseColor.rgb=mix(diffuseColor.rgb*(1.-.3*ridge(rest.y-.606,.0016)),leg,bare);`:''}
-  `,shaded+(shorts?'float nap=.3*(1.-bare);':'const float nap=.3;')+fuzz,cloth+pieces('pants','twill',drape),
-  wearDrape('pants','twill','.19','.8')+(shorts?`
-    if(bare>.5){
-      vec4 pores=bumps(rest*900.);
-      normal=bend(plain,faceDirection*pores.yzw*.08*(1.-smoothstep(.0005,.003,grainSize())));
-      deep=vec3(1.);
-      gather=1.;
-      roughnessFactor=.55;
-    }`:''))
+${shorts?`diffuseColor.rgb*=1.-.3*ridge(rest.y-.604,.0016);
+    height+=.0007*(1.-smoothstep(.6032,.6048,rest.y));`:''}
+  `,shaded(.24)+'const float nap=.34;'+fuzz,cloth+pieces('pants','twill',drape),
+  wearDrape('pants','twill','.19','.8'))
   return dressed(pants,'pants','twill',drape)
 }
 
