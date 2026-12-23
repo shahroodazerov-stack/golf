@@ -71,8 +71,7 @@ const colours=/* glsl */`
   else if(region==cast_shoe)vColor.rgb=(look.w<.5?vec3(.66,.65,.61):look.w<.8?vec3(.035,.034,.036):vec3(.19,.088,.042))/${grey};
   else if(region==cast_glasses||region==cast_phone)vColor.rgb=vec3(.02,.023,.028);
   else vColor.rgb=vec3(1.);
-  float sunlit=smoothstep(25.,92.,-instanceMatrix[3].z);
-  float exposure=mix(.19+.13*motion.z,.69+.23*motion.y,sunlit)*abs(hat.a);
+  float exposure=(.69+.23*motion.y)*abs(hat.a);
   vColor.rgb*=(.68+.19*position.y)*exposure;
 `
 const details=/* glsl */`

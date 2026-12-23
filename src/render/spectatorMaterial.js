@@ -121,8 +121,7 @@ const fabric=/* glsl */`
     vColor.rgb=mix(pigment,hairColor,fringe);
     vColor.rgb*=1.-.47*step(0.,hat.a)*smoothstep(1.624,1.716,position.y);
   }
-  float sunlit=smoothstep(25.,92.,-instanceMatrix[3].z);
-  float exposure=mix(.19+.13*motion.z,.69+.23*motion.y,sunlit)*abs(hat.a);
+  float exposure=(.69+.23*motion.y)*abs(hat.a);
   vColor.rgb*=detail.x*(.68+.19*position.y)*exposure;
 `
 
@@ -145,12 +144,14 @@ export const daylight=/* glsl */`
   // A low sun behind the gallery catches the grazing folds and
   // shoulders even when the front is lit almost wholly by the sky.
   #if NUM_DIR_LIGHTS > 0
+    // What trees and buildings leave of the sun, as the lights above found it.
+    float open=min(1.,directLight.color.g/max(1e-4,directionalLights[0].color.g));
     vec3 eyeDir=normalize(vViewPosition);
     vec3 sunDir=directionalLights[0].direction;
     float back=smoothstep(.21,.86,-dot(eyeDir,sunDir));
     float rim=pow(max(0.,1.-dot(normal,eyeDir)),2.);
     float grazing=smoothstep(-.48,.4,dot(normal,sunDir));
-    outgoingLight+=back*(diffuseColor.rgb*(.054+.41*rim)+vec3(.12,.107,.08)*rim*grazing);
+    outgoingLight+=open*back*(diffuseColor.rgb*(.054+.41*rim)+vec3(.12,.107,.08)*rim*grazing);
   #endif
   float distanceFade=smoothstep(6.,25.,length(vViewPosition));
   float luma=dot(outgoingLight,vec3(.2126,.7152,.0722));
@@ -163,7 +164,7 @@ export const daylight=/* glsl */`
       vec3 along=normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz+.35*normal);
       vec3 middle=normalize(directionalLights[0].direction+normalize(vViewPosition));
       float across=dot(along,middle),lit=saturate(dot(normal,directionalLights[0].direction)*2.);
-      outgoingLight+=directionalLights[0].color*lit*pow(max(0.,1.-across*across),40.)*(.0022+.11*diffuseColor.rgb);
+      outgoingLight+=open*directionalLights[0].color*lit*pow(max(0.,1.-across*across),40.)*(.0022+.11*diffuseColor.rgb);
     }
   #endif
   outgoingLight/=1.+.39*max(outgoingLight.r,max(outgoingLight.g,outgoingLight.b));

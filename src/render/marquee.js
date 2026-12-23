@@ -202,3 +202,47 @@ export function suite(put,{width:w,levels=1,seed=1}){
   block(metal,-half*.5,.75,back-.75,1.5,1.5,.9)
   return guests
 }
+
+// A commentary booth on scaffold: glass on three sides, a balcony for the
+// camera and lamps along the roof. It looks towards +z from its front at z=0.
+export function studio(put,{width:w,depth:d,floor,seed=1}){
+  const {block,bar}=kit(put),rng=random(seed)
+  const half=w/2,tall=2.65,top=floor+tall,porch=1.25,panes=Math.max(3,Math.round(w/1.5)),pane=w/panes
+  block(SCRIM,0,floor/2-.5,(porch-d)/2,w,floor+.9,d+porch)
+  block(plank,0,floor-.04,(porch-d)/2,w+.12,.1,d+porch+.1)
+  block(white,0,floor-.2,porch+.05,w+.2,.3,.07)
+  for(const s of [-1,1])block(white,s*(half+.06),floor-.2,(porch-d)/2,.07,.3,d+porch)
+  // Back wall, glass front and glass corners with a desk in the light behind.
+  block(white,0,floor+tall/2,-d+.05,w,tall,.1)
+  block(glass,0,floor+1.4,0,w-.1,2.1,.05)
+  for(const s of [-1,1]){
+    block(glass,s*(half-.03),floor+1.4,-d*.28,.05,2.1,d*.5)
+    block(white,s*half,floor+tall/2,-d*.77,.1,tall,d*.46)
+  }
+  for(let i=0;i<=panes;i++)block(metal,-half+i*pane,floor+1.4,.02,.06,2.2,.09)
+  block(white,0,floor+.18,.02,w,.36,.1)
+  block(white,0,top+.02,.05,w+.1,.42,.16)
+  block(metal,0,top+.27,-d/2+.3,w+.7,.12,d+1.3)
+  for(const s of [-1,1])for(const h of [.5,.95]){
+    block(metal,0,top+.33+h,s>0?.75:-d-.2,w+.5,.04,.04)
+    block(metal,s*(half+.25),top+.33+h,-d/2+.3,.04,.04,d+1)
+  }
+  for(let i=0;i<=4;i++)for(const z of [.75,-d-.2])block(metal,(i/4-.5)*(w+.5),top+.8,z,.045,1,.045)
+  for(let i=0;i<4;i++){
+    const x=(i-1.5)*w*.24
+    block(dark,x,top+.52,.55,.34,.26,.2)
+    bar(metal,[x,top+.3,.45],[x,top+.5,.52],.03)
+  }
+  block(white,-half*.45,top+.78,-d*.62,1.3,.9,.9)
+  bar(metal,[half*.62,top+.3,-d*.7],[half*.62,top+3.4,-d*.7],.05)
+  for(const h of [2.3,2.9])block(metal,half*.62,top+h,-d*.7,.9,.03,.03)
+  // Balcony rail, and a camera on its pedestal.
+  for(let i=0;i<=panes;i++)block(metal,-half+i*pane,floor+.52,porch-.05,.045,1.04,.045)
+  for(const h of [.35,.7,1.04])block(metal,0,floor+h,porch-.05,w,.03,.035)
+  for(const s of [-1,1])for(const h of [.35,.7,1.04])block(metal,s*(half-.02),floor+h,porch/2,.035,.03,porch)
+  const x=(rng()-.5)*w*.4
+  block(dark,x,floor+.62,porch-.5,.12,1.2,.12)
+  block(dark,x,floor+1.42,porch-.42,.24,.3,.66)
+  block(dark,x,floor+1.42,porch+.02,.2,.2,.3)
+  return [{x:x+.12,y:floor+.01,z:porch-.98,yaw:0}]
+}

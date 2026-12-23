@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import * as T from 'three'
 import {cottage,hamlet} from '../src/render/house.js'
 import {Course} from '../src/game/course.js'
+import {structureCaster} from '../src/render/shade.js'
 
 const plan={width:13,depth:8.2,eave:3}
 test('every style of home is whole, repeats exactly and keeps to its plot',()=>{
@@ -49,4 +50,20 @@ test('a hamlet keeps every home in place in a single draw',()=>{
   all.geometry.computeBoundingBox()
   const {min,max}=all.geometry.boundingBox
   assert.ok(min.x<-45&&max.x>63&&min.z<-320&&max.z>-300)
+})
+
+test('everything built casts into the shadow map of the whole hole, where it stands',()=>{
+  const scene=new T.Scene(),group=new T.Group()
+  group.position.set(30,2,-200)
+  scene.add(group)
+  cottage(group,[5,0,0],0,plan)
+  scene.add(new T.Mesh(new T.BoxGeometry(),new T.MeshStandardMaterial()))
+  const structures=structureCaster(scene)
+  assert.equal(structures.count,1,'plain meshes stay out')
+  let drawn
+  structures.cast({render:stage=>{drawn=stage}},null,new T.Vector3(0,1,0))
+  const [caster]=drawn.children
+  assert.deepEqual(new T.Vector3().setFromMatrixPosition(caster.matrixWorld).toArray(),[35,2,-200])
+  assert.equal(caster.material.uniforms.toSun.value.y,1)
+  structures.dispose()
 })

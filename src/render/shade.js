@@ -65,6 +65,34 @@ export const canopyShade=/* glsl */`
 
 const right=new T.Vector3(),up=new T.Vector3(),corner=new T.Vector3()
 
+// Everything built stands in the same map as the trees, so that a house at the
+// far end throws its shadow as well. Walls are moved half a metre down the
+// light. The map is too coarse to tell a lit wall from its own shadow.
+export function structureCaster(scene){
+  const toSun={value:new T.Vector3()},stage=new T.Scene()
+  const material=new T.ShaderMaterial({uniforms:{toSun},side:T.DoubleSide,colorWrite:false,
+    vertexShader:'uniform vec3 toSun;void main(){vec4 p=modelMatrix*vec4(position,1.);p.xyz-=.5*toSun;gl_Position=projectionMatrix*viewMatrix*p;}',
+    fragmentShader:'void main(){gl_FragColor=vec4(1.);}'})
+  scene.updateMatrixWorld(true)
+  scene.traverse(object=>{
+    if(!object.isMesh||object.isInstancedMesh||!object.visible)return
+    if(!/^built-/.test(object.material.customProgramCacheKey?.()??''))return
+    const caster=new T.Mesh(object.geometry,material)
+    caster.matrixAutoUpdate=false
+    caster.matrix.copy(object.matrixWorld)
+    caster.frustumCulled=false
+    stage.add(caster)
+  })
+  stage.matrixWorldAutoUpdate=false
+  stage.updateMatrixWorld(true)
+  return {count:stage.children.length,cast(renderer,camera,direction){
+    toSun.value.copy(direction)
+    renderer.autoClear=false
+    renderer.render(stage,camera)
+    renderer.autoClear=true
+  },dispose:()=>material.dispose()}
+}
+
 export class CanopyMap{
   constructor(course,detail=1){
     this.detail=detail

@@ -1,4 +1,4 @@
-import {peakedTent,suite} from './marquee.js'
+import {peakedTent,studio,suite} from './marquee.js'
 import {cullInstances} from './visibility.js'
 import { smooth } from '../game/physics.js'
 import * as T from 'three'
@@ -191,16 +191,26 @@ function signTexture(c,marker=false) {
   })
 }
 
-// Suites leave the places of their guests here until the whole gallery stands.
-let guests=[]
-function hospitality(scene,c,x,d,width,levels=1,yaw=0) {
+// Suites wait here with the places of their guests until the whole gallery
+// stands. Then a hole draws all of them at once.
+let guests=[],village=new T.Group()
+function invite(scene,places,site){
+  scene.updateWorldMatrix(true,false)
+  site.updateMatrix()
+  const at=scene.matrixWorld.clone().multiply(site.matrix),turn=Math.atan2(at.elements[8],at.elements[10])
+  for(const {x,y,z,yaw} of places){
+    const p=new T.Vector3(x,y,z).applyMatrix4(at)
+    guests.push({x:p.x,y:p.y,z:p.z,yaw:yaw+turn})
+  }
+}
+function hospitality(scene,c,x,d,width,levels=1,yaw=0,yard=scene.isScene&&scene) {
   const parts=new T.Group()
   parts.position.set(x,c.height(x,-d),-d)
   parts.rotation.y=yaw
   const places=suite((color,geometry)=>mesh(parts,geometry,color),{width,levels,seed:Math.round(x*37+d*101+width)})
-  mergeStructures(scene,parts)
-  if(scene.isScene)for(const p of places)guests.push({
-    ...p,x:x+Math.cos(yaw)*p.x+Math.sin(yaw)*p.z,y:parts.position.y+p.y,z:Math.cos(yaw)*p.z-Math.sin(yaw)*p.x-d,yaw:p.yaw+yaw})
+  if(yard)invite(yard,places,parts)
+  if(scene.isScene)village.add(parts)
+  else mergeStructures(scene,parts)
 }
 
 // Spectators form two ropes behind the green. Limit dynamic shadows to
@@ -478,7 +488,9 @@ export function doglegRope(c,d,row){
 
 export function gallery(scene,c,model,shade){
   guests=[]
+  village=new T.Group()
   const crowd=spectators(scene,c,model,shade)
+  mergeStructures(scene,village)
   // They draw from their own stream, so nobody else on the course changes.
   people(scene,guests,model,random(c.number*977+5),crowd.time,crowd.cheer)
   return crowd
@@ -942,6 +954,8 @@ function spectators(scene,c,model,shade){
     return {time,cheer}
   }
   if(c.number===15){
+    // Two decks look down the fairway from behind the tee.
+    hospitality(scene,c,-6.64,-34.6,18,2,.128-Math.PI)
     scoringTower(scene,c,-7.01,44.6,.39,15,.647)
     scoringTower(scene,c,c.turn+7.97,c.length+37.98,.15,15,1.186)
     const sign=sponsorSign(true)
@@ -2174,17 +2188,23 @@ function finalGallery(scene,c,far,rng){
     far.push({...pos,yaw:fan.yaw+root.rotation.y})
   }
   scoringTower(root,base,2.8,18.75,.01,18,.99)
-  box(pieces,white,-1.76,2.74,-20.3,6.84,6.36,5.77)
-  box(pieces,slate,-1.56,4.4,-17.388,4.35,.57,.13)
-  box(pieces,white,-1.56,4.81,-17.31,5.12,.15,.52)
-  box(pieces,0x6c7570,-1.72,6,-20.31,7.11,.2,6.1)
+  const booth=new T.Group()
+  booth.position.set(-1.76,0,-18.4)
+  const crew=studio((color,geometry)=>mesh(booth,geometry,color),{width:6.84,depth:4.6,floor:2.9,seed:18})
+  invite(root,crew,booth)
+  pieces.add(booth)
   const screen=new T.Group()
   screen.position.set(-7.58,0,-18.52)
   screen.rotation.y=.743
   screen.scale.set(.91,.819,1)
   root.add(screen)
-  box(screen,white,0,3.84,-1.72,11.31,8.39,3.2)
-  box(screen,slate,0,4.41,-.06,11.41,9.18,.11)
+  // The printed sheet hangs on scaffold in windscreen cloth.
+  for(const side of [-1,1]){
+    mesh(screen,new T.PlaneGeometry(3.2,9.1),SCRIM,5.6*side,4.38,-1.66).rotation.y=side*Math.PI/2
+    for(const z of [-.06,-1.66,-3.26])box(screen,steel,5.62*side,4.45,z,.07,9.3,.07)
+  }
+  mesh(screen,new T.PlaneGeometry(11.2,9.1),SCRIM,0,4.38,-3.26).rotation.y=Math.PI
+  box(screen,slate,0,4.41,-.06,11.41,9.18,.06)
   for(const side of [-1,1]){
     box(screen,steel,5.64*side,6.27,-1.31,.106,5.41,.115)
     for(let j=0;j<6;j++)box(screen,steel,5.64*side,3.35+.96*j,-.61,.09,.082,1.28)
@@ -2228,7 +2248,7 @@ function finalGallery(scene,c,far,rng){
     for(const [i,s] of ['AT&T','PEBBLE BEACH','PRO-AM'].entries())g.fillText(s,490,628+i*46)
   })
   mesh(screen,new T.PlaneGeometry(11.33,9.02),logo,0,4.45,.01)
-  for(let i=0;i<6;i++)hospitality(pieces,base,-16+11.93*i,38.8,11.7,3)
+  for(let i=0;i<6;i++)hospitality(pieces,base,-16+11.93*i,38.8,11.7,3,0,root)
   for(let j=0;j<3;j++){
     for(let i=0;i<105;i++){
       const d=333+i*.89,x=c.center(d)+28.21+.73*j+.7*Math.sin(d*.16)

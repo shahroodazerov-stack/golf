@@ -23,23 +23,10 @@ export function fifteenthHouses(scene,c){
   }
 
   // Looking back up the slope, the long lens compresses the clubhouse
-  // and the spectator platform behind the tee into the last line of trees.
+  // into the last line of trees.
   villa(14.14,-36.38,Math.PI+.31,18.93,12.84,5.26,true,true)
   villa(26.31,-50.5,Math.PI-.145,18.66,9.72,5.86,false,true)
-  const platform=building(-6.64,-32.6,Math.PI-.128)
   const white=0xecf0e9,steel=0x8e958c,wall=0xd2d5cf
-  const {block}=platform
-  block(0,0,-2.12,6.46,18.15,9.52,wall,0xb9bdb8)
-  block(0,0,6.42,6.72,18.52,9.91,white,wall)
-  block(0,-1.17,6.73,14.94,16.42,6.68,0x38434a,0x334145)
-  for(let i=-4;i<=4;i++){
-    block(i*2.18,4.7,6.61,8.85,.15,.17,steel,wall)
-    if(i%2===0)block(i*2.21,3.3,6.71,15.29,.47,.49,white,wall)
-  }
-  for(let i=0;i<3;i++)block(0,4.77,7.16+.83*i,7.28+.83*i,18.03,.16,white,steel)
-  block(0,0,15.06,15.62,19.2,10.62,white,wall)
-  block(6.91,4.82,3.01,4.66,1.71,.13,0x446b83,steel)
-  block(5.16,4.82,3.88,4.23,1.13,.13,0x69757f,steel)
   const sign=building(31.57,119.42,Math.PI+.42)
   sign.block(0,0,.17,2.39,1.65,.13,white,steel)
   sign.block(.29,.06,.81,.94,.73,.06,wall,steel)
